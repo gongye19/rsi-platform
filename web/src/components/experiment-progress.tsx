@@ -10,7 +10,7 @@ const roles=[['execution','Execution'],['analysis','Analysis'],['evaluation','Sc
 const fullCount=(value:number)=>value.toLocaleString('en-US');
 
 export default function ExperimentProgress({run,connected}:{run:Run;connected:boolean}) {
-  const {active,stage,progress,jobs,liveBatch,activity,paired,batchRole}=observation(run);
+  const {active,stage,progress,liveBatch,activity,paired,batchRole}=observation(run);
   const [now,setNow]=useState(0);
   useEffect(()=>{
     const first=setTimeout(()=>setNow(Date.now()/1000),0);
@@ -28,6 +28,8 @@ export default function ExperimentProgress({run,connected}:{run:Run;connected:bo
   const budget=run.budget;
   const budgetReady=budget?.used!=null && budget.total!=null && budget.total>0;
   const batchDone=liveBatch?(liveBatch.completed+liveBatch.failed):0;
+  const repeats=liveBatch && liveBatch.task_count>0 ? liveBatch.total/liveBatch.task_count : 1;
+  const runningQuestions=new Set(liveBatch?.active.map(task=>task.task_id)).size;
   return <section className="experiment-observation" aria-label="Experiment progress and resources">
     <div className="run-overview">
       <div className="run-overview-heading"><h2>Run progress</h2><div className="run-overview-meta">
@@ -44,11 +46,10 @@ export default function ExperimentProgress({run,connected}:{run:Run;connected:bo
     </div>
     {active && <div className="run-live-work" aria-label="Current activity">
       <div className="run-live-heading"><div>{connected && run.state!=='queued' && <Loader2 size={14} className="animate-spin" aria-hidden="true"/>}<strong>{activity}</strong>{!!progress?.iteration && <span className="run-round">Round {String(progress.iteration).padStart(2,'0')}</span>}</div>
-        {liveBatch && <span className="run-batch-count" title={`Latest updated batch · ${liveBatch.task_count} ${liveBatch.scope} tasks × ${liveBatch.total/liveBatch.task_count} runs per task`}>{paired && <small>{batchRole} · {liveBatch.version}</small>}<b>{batchDone}</b><span>/ {liveBatch.total}</span><small>done</small></span>}
-        {!liveBatch && jobs.length>1 && <span className="run-job-count">{jobs.length} jobs</span>}
+        {liveBatch && <span className="run-batch-count" title={paired?`${batchRole==='Previous'?'Previous':'New'} version · ${liveBatch.version}`:undefined}>{paired && <small>{batchRole==='Previous'?'Previous version':'New version'}</small>}<span>{liveBatch.task_count} {liveBatch.task_count===1?'question':'questions'}{repeats>1 && <> × {repeats} runs</>}</span></span>}
       </div>
       {liveBatch && <div className="run-batch-meter" role="progressbar" aria-label="Current evaluation batch" aria-valuemin={0} aria-valuemax={liveBatch.total} aria-valuenow={batchDone} aria-valuetext={`${liveBatch.completed} completed, ${liveBatch.failed} failed, ${liveBatch.total} total`}><span style={{width:`${Math.min(100,liveBatch.completed/liveBatch.total*100)}%`}}/>{liveBatch.failed>0 && <span className="run-batch-errors" style={{width:`${liveBatch.failed/liveBatch.total*100}%`}}/>}</div>}
-      {!!liveBatch?.active.length && <div className="run-active-tasks"><span className="run-active-label">Running tasks</span>{liveBatch.active.map(task=><span key={`${task.task_id}-${task.trial}`} title={`Task ${task.task_id} · Run ${task.trial+1} · ${liveBatch.version}`}><span>{task.task_id.split('/').at(-1)}</span><small title="Elapsed time for this task run"><Clock3 size={11} aria-hidden="true"/>{duration((connected && now?now:t?.checked_at || task.started_at)-task.started_at)}</small></span>)}</div>}
+      {liveBatch && <div className="run-batch-status"><span><b>{batchDone}</b> / {liveBatch.total} {repeats===1?'questions':'runs'} complete</span>{runningQuestions>0 && <span><i aria-hidden="true"/>{runningQuestions} {runningQuestions===1?'question':'questions'} running</span>}{liveBatch.failed>0 && <span className="run-batch-failure">{liveBatch.failed} failed</span>}</div>}
     </div>}
     <details className="run-resource-details">
       <summary aria-label="Resource usage details">
@@ -60,7 +61,7 @@ export default function ExperimentProgress({run,connected}:{run:Run;connected:bo
       </summary>
       <div className="run-resource-expanded">
         <div className="run-usage-table-scroll"><table className="run-usage-table"><caption className="sr-only">Provider-reported model usage by role</caption><thead><tr><th scope="col">Role / model</th><th scope="col">Total tokens</th><th scope="col">Input</th><th scope="col">Output</th><th scope="col">Requests</th><th scope="col">Failed / retried</th></tr></thead><tbody>{visibleRoles.map(([role,label])=><UsageRow key={role} label={label} usage={t?.usage[role]} model={role==='evaluation'?undefined:run.configuration?.models?.[role]?.model}/>)}</tbody></table></div>
-        <div className="run-resource-footnote"><span>{budgetReady?`${budget.remaining ?? budget.total!-budget.used!} TRAIN sessions left`:'Budget not initialized'}{progress?` · ${progress.completed_trials} evaluated trials`:''}{progress?.reviewed_rounds?` · ${progress.reviewed_rounds} rounds reviewed`:''}</span><span>Last output <time dateTime={last?new Date(last*1000).toISOString():undefined}>{lastOutput}</time></span></div>
+
         {!!missingUsage && <p className="run-usage-note"><Info size={13} aria-hidden="true"/>{missingUsage} requests without usage. Totals include reported tokens only.</p>}
       </div>
     </details>

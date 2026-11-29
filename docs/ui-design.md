@@ -242,7 +242,7 @@ state appear once at the top right, with last output and refresh cadence in the
 connection tooltip. No overall percentage or ETA is inferred from budget usage.
 
 The next row contains only current activity, round, and—during evaluation—the
-actual batch completion bar and active task chips. Completed batches disappear
+actual batch completion bar and question/run counts. Completed batches disappear
 when analysis resumes. Paired validation identifies the displayed parent/candidate
 batch; the backend's latest batch is not presented as an aggregate of concurrent
 batches. Failed trials remain distinct in the bar. Queued work shows waiting.
@@ -250,7 +250,8 @@ batches. Failed trials remain distinct in the bar. Queued work shows waiting.
 Budget consumption and Execution / Analysis / Scoring tokens share a compact,
 whole-row native disclosure. Compact token totals stay visible; exact totals,
 models, input/output, requests, failures/retries and missing-usage
-notes are available on expansion. API time is omitted; elapsed wall time remains in the stage header. Role counters remain separate even when
+notes are available on expansion. Cumulative sessions-left, evaluated-trial and
+reviewed-round footnotes are omitted. API time is omitted; elapsed wall time remains in the stage header. Role counters remain separate even when
 models are shared. Provider-reported cached input is included; absent usage is
 not estimated. Budget is a separate consumption meter, never completion progress.
 
@@ -269,9 +270,11 @@ pass. Browser checks at 1280px and 640px confirm the compact layout, whole-row
 resource disclosure, Enter to collapse, and separate Evaluation waiting state.
 The chart keeps its existing horizontal overflow on narrow screens.
 
-Comparison activity uses “Comparing versions · TRAIN”, with “Previous / New” plus
-the actual version and a completed/total count. Parent identity comes from the
-recorded confirmation batch ID, including parents beyond v0. The current API only
-exposes the latest updated batch; the version label and tooltip identify that scope.
-Task chips sit beside “Running tasks”; their clock shows elapsed time for the
-current task run (not a score or ETA), with task/run identity in the tooltip.
+Comparison activity names the stage and previous/new version. Version IDs remain
+in the tooltip. The batch shows its question count and repeats, a completion bar,
+completed/total executions and the number of questions running. If questions repeat,
+completed executions are explicitly labeled “runs”; they are never relabeled as
+completed unique questions. The current API exposes aggregate trial counters and
+active tasks, not per-question completion. No question IDs or per-question timers
+are displayed. Completed batches disappear while analysis resumes, without stale
+question counters, blank bars or internal job counts.
