@@ -110,6 +110,8 @@ harnesses/business-agent/
 
 ## 界面中的 Benchmark 和 Harness 目录
 
+当前内置适配仅保留已配置的 CRM Arena Pro 和 FDABench；命令行、拆分与界面使用同一支持范围。模型设置保持各模板配置，未强制切换到服务器分支的模型。
+
 当前界面从项目根目录自动发现，不再要求用户手填服务器路径：
 
 - `benchmarks/<id>/benchmark.toml`：注册入口；自有 JSONL 数据固定为 `data/tasks.jsonl`，可选 `scorer.py` 和 `references/`。目录名和 manifest 的 `id` 一致。已有原生适配器也有注册入口，原数据路径保持兼容。

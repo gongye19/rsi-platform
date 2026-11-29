@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Create the orchestrator virtualenv and install HarnessLens' own dependencies.
 #
-# This does NOT install the benchmarks or the agent runtimes: those are large
-# external checkouts with their own virtualenvs. See docs/benchmarks.md and
+# Benchmark assets and agent runtimes are prepared separately. See docs/benchmarks.md and
 # run scripts/check_env.py afterwards to see what is still missing.
 set -euo pipefail
 
@@ -25,7 +24,7 @@ fi
 
 echo "==> installing HarnessLens and dependencies"
 "$VENV/bin/pip" install --upgrade pip >/dev/null
-"$VENV/bin/pip" install -e ".[tau2,dev]"
+"$VENV/bin/pip" install -e ".[crm,dev]"
 
 if [[ ! -f .env ]]; then
   cp .env.example .env
@@ -35,5 +34,5 @@ fi
 echo
 echo "==> done. Next steps:"
 echo "    1. edit .env and configure models.execution/models.analysis in your task profile"
-echo "    2. provide the benchmark checkouts under third_party/ (docs/benchmarks.md)"
-echo "    3. $VENV/bin/python scripts/check_env.py --cell retail"
+echo "    2. prepare CRM or FDABench assets (docs/benchmarks.md)"
+echo "    3. $VENV/bin/python scripts/check_env.py --cell fdabench"

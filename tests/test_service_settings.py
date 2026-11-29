@@ -188,12 +188,12 @@ def test_benchmark_can_be_selected_independently_of_runtime_profile(tmp_path, pr
     original = profile.read_bytes()
     available = {row['id'] for row in catalog(tmp_path, discover=False)['benchmarks']}
     assert available == {'crm', 'fdabench'}
-    saved = snapshot_profile(profile, {'benchmark': 'retail'}, tmp_path/'selected', tmp_path)
+    saved = snapshot_profile(profile, {'benchmark': 'fdabench'}, tmp_path/'selected', tmp_path)
     loaded = load_profile(saved)
-    assert loaded['benchmark'] == 'retail'
+    assert loaded['benchmark'] == 'fdabench'
     assert profile.read_bytes() == original
     argv, _ = invocation(loaded, 'benchmark-check')
-    assert argv[argv.index('--cell')+1] == 'retail'
+    assert argv[argv.index('--cell')+1] == 'fdabench'
 
 
 def test_custom_benchmark_descriptor_is_validated_and_frozen(tmp_path, profile):

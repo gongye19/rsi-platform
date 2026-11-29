@@ -32,3 +32,16 @@ Linux各行是前一交付的基础能力结果；本次16组件运行集成在m
 核心回归未收集BIRD、盲测外部数据、任务数据、tau2和全量跨运行时发现测试文件；另明确排除了两个依赖完整retail资源的指纹测试及一个需要其环境的Clash启动测试。发现专项仅运行OpenCode且不加载其它题库，未把缺失外部环境的用例伪装成通过。
 
 待内网完成：真实 HTTP/trace 映射与回执、隔离 CRM 数据/工具可达性、公司模型凭据及配额、Linux 沙箱策略和进程托管。按 [INTRANET.zh-CN.md](INTRANET.zh-CN.md) 先冒烟，再把 profile 改为 ready 后启动。
+
+
+## 2026-11-29：保留已配置 benchmark 的 main 清理
+
+从服务器 `remove-external-benchmarks` 分支提炼支持范围清理，在 main 单独实现；不合并该分支。只移除未配置的 Tau² Retail／Banking、BIRD、Terminal-Bench 适配、拆分、专属测试和安装依赖。CRM 与 FDABench 的适配、数据配置、执行／分析模型、评分和进化流程保留；自定义 JSONL／HTTP／Python 接入继续可用。
+
+- 常规回归：740 passed、23 skipped、6 deselected。6 个未执行用例需要本机未安装的 Pi 运行时；首次全量检查确认其失败原因为缺少 Pi 可执行文件。
+- 真正的 OpenCode 1.18.32 + 本地模拟 provider：16 组件原生加载、HTTP／Python 交付、越权／无效参数失败拦截专项 6 passed；没有付费模型调用。
+- CRM／FDA、配置与历史结果专项复查：92 passed。
+- `uv lock --check`、带 CRM／dev extras 的 locked sync dry-run、locked requirements 导出、安装脚本 shell 语法、无悬空 Python 包导入检查通过。
+- 界面 catalog 仍为 CRM Arena Pro 和 FDABench；固定拆分分别为 8／5 与 70／35，均无交集。三个公开实验入口在参数阶段拒绝已移除的 benchmark。
+
+没有在服务器执行真实 FDA／GLM 实验，也没有修改或重跑既有实验。代码变更会参与环境指纹；保留旧实验产物，新实验使用新 run ID，不将不同代码版本的结果混为同一次恢复。

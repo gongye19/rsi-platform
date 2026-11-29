@@ -11,7 +11,7 @@ OpenCode 组件目录、业务调用、trace、加载预检、版本交付也不
 | Benchmark 适配 | `harnesslens/benchmarks/adapters.py` | 公开输入、环境准备、资源生命周期、宿主评分、拆分和指纹 |
 
 CRM 的数据库、只读代理、官方评分器保留在 CRM 适配层。JSONL 是另一种 benchmark，复用同一业务执行生命周期。
-原有 tau2、BIRD、Terminal-Bench 的原生执行路径继续保留；交互式任务不能直接当成单轮问答包装。
+当前仅保留 CRM 和 FDABench 两个已配置的原生适配器。Tau²、BIRD、Terminal-Bench 已移除；新增任务环境需按本协议适配，不能将交互式任务直接包装成单轮问答。
 
 ## 接入 JSONL 问答 benchmark
 
