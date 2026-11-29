@@ -28,7 +28,8 @@ You are the Experience module. Read every task bundle listed in the input index 
 writing the result. You summarize model-visible TRAIN behavior; you do not design or modify
 the harness and you do not infer hidden expected actions, evaluator logic, or reward causes.
 Trial packets include compact channel usage recorded by the runtime. Use it only to distinguish
-availability from invocation; never infer loading from behavior.
+availability from invocation; never infer loading from behavior. Unavailable invocation
+evidence is unknown, not proof that a skill was never called.
 
 Produce two collections of natural-language passages:
 
@@ -1053,14 +1054,43 @@ def _trajectory_evidence_id(path: str | Path) -> str:
 
 def compact_channel_usage(raw: Mapping[str, Any]) -> dict[str, Any]:
     context = raw.get("model_context") if isinstance(raw.get("model_context"), Mapping) else {}
-    return {
+    declared = raw.get("skills_invoked", context.get("skills_invoked"))
+    counts = {item["name"]: item["n_calls"] for item in _named_counts(declared)}
+    messages = raw.get("messages")
+    observed = isinstance(declared, list) or isinstance(messages, list) and bool(messages)
+    calls: dict[str, str] = {}
+    for index, message in enumerate(messages if isinstance(messages, list) else []):
+        if not isinstance(message, Mapping):
+            continue
+        for offset, call in enumerate(_assistant_tool_calls(message)):
+            function = call.get("function")
+            function = function if isinstance(function, Mapping) else call
+            if function.get("name") != "skill":
+                continue
+            arguments = function.get("arguments", function.get("input", {}))
+            if isinstance(arguments, str):
+                try:
+                    arguments = json.loads(arguments)
+                except ValueError:
+                    arguments = None
+            name = arguments.get("name") if isinstance(arguments, Mapping) else None
+            if not isinstance(name, str) or not name.strip():
+                observed = False
+                continue
+            # The same tool call can recur in retained provider request snapshots.
+            identity = str(call.get("id") or f"message-{index}-call-{offset}")
+            calls[identity] = name
+    for name in set(calls.values()):
+        counts[name] = max(counts.get(name, 0), sum(value == name for value in calls.values()))
+    result = {
         "skills_available": _named_counts(
             raw.get("skills_available") or context.get("skills_available")
         ),
-        "skills_invoked": _named_counts(
-            raw.get("skills_invoked") or context.get("skills_invoked")
-        ),
+        "skills_invoked": [{"name": name, "n_calls": count} for name, count in sorted(counts.items())],
     }
+    if not observed:
+        result["skills_invocation_evidence"] = "unavailable"
+    return result
 
 
 def _named_counts(value: Any) -> list[dict[str, Any]]:

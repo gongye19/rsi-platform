@@ -150,7 +150,8 @@ An infrastructure-error trial with no messages or tool interactions contains no 
 mechanism: report it as infrastructure uncertainty and never infer an action from it. Use metric
 names and values exactly as supplied; do not relabel trial success rate as pass@k.
 For an on-demand channel such as a skill, distinguish availability from actual invocation; do not
-accept it as validated when its target trials never load it. Unknown observability stays unknown.
+accept it as validated when its target trials never load it. Unknown observability stays unknown:
+an invocations value of null means unavailable evidence, not zero invocations.
 For startup-visible instructions/prompts and tool-schema-visible descriptions, an empty invocation
 counter does not mean "not invoked"; assess whether the artifact was materialized and exposed, then
 use behavior for effect. Reserve invocation gating for genuinely on-demand channels.
@@ -1817,7 +1818,7 @@ def _rollout_channel_usage(
                             "channel": "skills",
                             "artifact": name,
                             "available": name in available,
-                            "invocations": invoked.get(name, 0),
+                            "invocations": invoked.get(name, 0) if usage.get("skills_invocation_evidence") != "unavailable" or name in invoked else None,
                         }
                         for name in sorted(skill_names)
                     ],
