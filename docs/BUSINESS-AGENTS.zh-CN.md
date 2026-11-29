@@ -1,5 +1,7 @@
 # Python／HTTP 业务 agent 接入
 
+业务代码内部调用 OpenCode serve 时，新增辅助客户端、请求日志、草稿模板和待填项见 [serve接入预备指南](BUSINESS-SERVE.zh-CN.md)。这不代表真实业务服务已经联调，也不改变内置FDA原生入口的限制。
+
 HarnessLens 现在可以通过配置调用现有 Python 函数或同步 HTTP POST/JSON 接口，业务源码无需引入 HarnessLens。
 调用适配位于 `harnesslens/harnesses/business_agent.py`，通用执行生命周期位于 `harnesslens/evaluation/business_runtime.py`。
 CRM 和配置驱动的 JSONL benchmark 共用训练、候选预检、评分、独立测试和恢复路径。

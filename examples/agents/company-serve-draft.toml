@@ -1,0 +1,49 @@
+# Platform -> BUSINESS solve endpoint. This URL is NOT the OpenCode serve URL.
+# Copy to a private *.local.toml; see docs/BUSINESS-SERVE.zh-CN.md.
+[agent]
+readiness = "draft"
+type = "http"
+name = "company-opencode-serve"
+revision = ""  # Actual business deployment revision
+url = ""       # Existing synchronous business solve endpoint
+# Set this to the ENVIRONMENT VARIABLE NAME used by your business endpoint.
+token_env = ""
+timeout = 1200
+# Fill mappings from a real successful business response; empty means unconfigured.
+answer_path = ""
+usage_path = ""
+trace_path = ""
+api_calls_path = ""
+runtime_report_path = ""
+require_trace = true
+require_harness_receipt = true
+harness_receipt_path = ""
+trace_format = "opencode"
+
+[agent.body]
+question = "{prompt}"
+request_id = "{request_id}"
+task_id = "{task_id}"
+harness_files = "{harness_files}"
+harness_digest = "{harness_digest}"
+harness_version = "{harness_version}"
+component_protocol = "{component_protocol}"
+component_policy = "{component_policy}"
+tool_patches = "{tool_patches}"
+seed = "{seed}"
+scope = "{scope}"
+
+[capabilities]
+# Declare only components whose loading has actually passed integration tests.
+channels = []
+
+# Alternative: put the evidence in a separate authenticated trace endpoint.
+# [trace]
+# url = ""
+# token_env = ""
+# session_id_path = ""
+# trace_format = "opencode"
+# messages_path = "messages"
+# api_calls_path = "api_calls"
+# usage_path = "usage.total_tokens"
+# runtime_report_path = "runtime_report"

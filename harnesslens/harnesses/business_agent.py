@@ -85,17 +85,21 @@ def load_config(path=None):
     if set(raw) - {"agent", "capabilities", "trace"}:
         raise ValueError("Agent TOML supports only [agent], [capabilities], and [trace]")
     given = raw.get("agent", {})
-    allowed = {"type", "name", "revision", "python", "python_paths", "function", "arguments", "pass_env",
+    allowed = {"readiness", "type", "name", "revision", "python", "python_paths", "function", "arguments", "pass_env",
                "read_roots", "timeout", "sandbox", "url", "body", "headers", "headers_env", "token_env",
                "answer_path", "usage_path", "trace_path", "trace_format", "api_calls_path", "require_trace", "cost_metric", "require_harness_receipt", "runtime_report_path", "harness_receipt_path"}
     if set(given) - allowed:
         raise ValueError(f"Unknown agent settings: {sorted(set(given) - allowed)}")
-    agent = {"type": "python", "name": "business-agent", "revision": "", "python": sys.executable,
+    agent = {"readiness": "ready", "type": "python", "name": "business-agent", "revision": "", "python": sys.executable,
              "python_paths": [], "function": "", "arguments": {}, "pass_env": [], "read_roots": [],
              "timeout": 600, "sandbox": "auto", "url": "", "body": {}, "headers": {}, "headers_env": {},
              "token_env": "", "answer_path": "answer", "usage_path": "usage.total_tokens", "trace_path": "messages",
              "api_calls_path": "", "require_trace": True, "trace_format": "messages", "cost_metric": "tokens",
              "require_harness_receipt": False, "runtime_report_path": "", "harness_receipt_path": "harness_receipt", **given}
+    if agent["readiness"] not in {"ready", "draft"}:
+        raise ValueError("agent.readiness must be ready or draft")
+    if agent["readiness"] == "draft":
+        raise ValueError("Business adapter is draft; fill the documented business interfaces and pass integration checks before setting ready")
     if agent["type"] not in {"python", "http"}:
         raise ValueError("agent.type must be python or http")
     for name in ("name", "revision", "python", "function", "url", "token_env", "answer_path", "usage_path", "trace_path", "api_calls_path", "runtime_report_path", "harness_receipt_path"):

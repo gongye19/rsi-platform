@@ -30,6 +30,10 @@ The internal Python package keeps its `harnesslens` name.
 
 [中文文档](README_zh.md)
 
+Business Python/HTTP services that internally call OpenCode serve can use the
+[prepared integration helpers and checklist](docs/BUSINESS-SERVE.zh-CN.md). Unknown
+service details remain blank/draft; the native FDA runner is unchanged.
+
 ## Repository layout
 
 ```text
