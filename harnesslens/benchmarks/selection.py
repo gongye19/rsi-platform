@@ -34,14 +34,7 @@ def base_and_groups(benchmark, repo_root=ROOT):
     split=load_benchmark_split(benchmark,apply_selection=False)
     external=resolve_external(root,benchmark)
     mapping={};kind='benchmark';evidence={}
-    if split.cell=='fdabench':
-        path=root/'configs/fdabench-task-groups.json'
-        raw=json.loads(path.read_text());assets=json.loads((root/'configs/fdabench-assets.json').read_text())
-        if raw.get('schema')!='rsi.benchmark-task-groups.v1' or raw.get('source_public_tasks_sha256')!=assets['public_tasks_canonical_sha256']:
-            raise ValueError('FDABench task grouping does not match pinned public inputs')
-        mapping=raw['task_domains'];kind='database';evidence={'grouping':digest(raw)}
-        if set(mapping)!=set(split.train+split.test):raise ValueError('FDABench grouping must cover the frozen scored split')
-    elif external and external.spec.get('domain_field'):
+    if external and external.spec.get('domain_field'):
         field=external.spec['domain_field'];kind='domain'
         for task_id,row in external._tasks().items():
             if task_id not in set(split.train+split.test):continue
@@ -70,7 +63,7 @@ def resolve_dataset(benchmark, raw, *, repo_root=ROOT, mode=None, full_evaluatio
     settings=normalize_dataset(raw)
     split,mapping,kind,evidence=base_and_groups(benchmark,repo_root)
     domain=settings['domain']
-    if domain!='all' and (not domain.startswith('group:') or domain[6:] not in mapping.values()):
+    if domain!='all' and (kind=='benchmark' or not domain.startswith('group:') or domain[6:] not in mapping.values()):
         raise ValueError('Unknown dataset domain')
     train=tuple(t for t in split.train if domain=='all' or mapping[t]==domain[6:])
     test=tuple(t for t in split.test if domain=='all' or mapping[t]==domain[6:])

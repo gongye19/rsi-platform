@@ -55,6 +55,6 @@ Their data may remain at the configured
 external data root; registering an adapter does not download or install it.
 Tau² Retail/Banking, BIRD and Terminal-Bench are not built in. Add new
 benchmarks using the custom adapter contract rather than registering an unavailable adapter.
-FDABench exposes its public database groups. New JSONL benchmarks can use either
+FDABench is a single report-task pool and does not expose database domains. New JSONL benchmarks can use either
 `--cell <id>` or the descriptor path; legacy external descriptor paths remain
 supported by the CLI/API. See [adapter protocol](../docs/BENCHMARK-ADAPTERS.zh-CN.md).

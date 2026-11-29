@@ -20,17 +20,15 @@ def isolate_selection(monkeypatch):
     monkeypatch.setenv('HAI_BENCHMARK_CONFIG','')
 
 
-def test_fdabench_groups_are_database_pools_not_a_new_split():
+def test_fdabench_is_one_pool_without_domain_choices():
     options=dataset_options('fdabench')
-    assert options['grouping']=='database' and (options['train_available'],options['test_available'])==(70,35)
-    bank=next(d for d in options['domains'] if d['id']=='group:bank_sales_trading')
-    assert (bank['train_available'],bank['test_available'])==(19,7)
-    assert len(options['domains'])==16  # all + 15 scored database groups
-    assert all('query' not in d and 'answer' not in d for d in options['domains'])
+    assert options['grouping']=='benchmark'
+    assert (options['train_available'],options['test_available'])==(70,35)
+    assert options['domains']==[{'id':'all','label':'All task groups','train_available':70,'test_available':35}]
 
 
 def test_selection_is_repeatable_and_never_moves_test_into_train(monkeypatch):
-    raw={'domain':'group:bank_sales_trading','train_count':10,'test_count':5}
+    raw={'domain':'all','train_count':10,'test_count':5}
     chosen=resolve_dataset('fdabench',raw,mode='train',full_evaluation=True)
     assert chosen==resolve_dataset('fdabench',raw)
     base=load_benchmark_split('fdabench',apply_selection=False)
@@ -49,9 +47,9 @@ def test_selection_is_repeatable_and_never_moves_test_into_train(monkeypatch):
 @pytest.mark.parametrize('raw',[
     {'train_count':True},{'train_count':-1},{'test_count':1.5},{'train_count':71},{'test_count':36},
     {'domain':'group:made-up'},
-    {'domain':'group:bank_sales_trading','train_count':20},
-    {'domain':'group:bank_sales_trading','test_count':8},
-    {'domain':'group:genes','train_count':4},
+    {'domain':'group:bank_sales_trading'},
+    {'domain':'group:fdabench'},
+    {'train_count':4},
 ])
 def test_invalid_or_insufficient_selections_fail_before_a_model_call(raw):
     with pytest.raises(ValueError):resolve_dataset('fdabench',raw,mode='train',full_evaluation=True)
@@ -76,7 +74,7 @@ def test_frozen_ids_cannot_be_changed_or_leaked_from_test(monkeypatch,tmp_path):
 
 def test_job_profile_freezes_both_scopes_and_rejects_edits(tmp_path,model_tables,monkeypatch):
     source=tmp_path/'runtime.toml';source.write_text('schema="harnesslens.experiment.v1"\nbenchmark="fdabench"\n'+model_tables)
-    path=snapshot_profile(source,{'dataset':{'domain':'group:bank_sales_trading','train_count':10,'test_count':5},'full_evaluation':True},tmp_path/'job',tmp_path)
+    path=snapshot_profile(source,{'dataset':{'domain':'all','train_count':10,'test_count':5},'full_evaluation':True},tmp_path/'job',tmp_path)
     profile=load_profile(path);preview=profile_preview(path,tmp_path)
     assert preview['dataset']['train_count']==10
     assert '[dataset.frozen]' in path.read_text() and 'test-only' not in path.read_text()
@@ -107,7 +105,7 @@ def test_jsonl_can_declare_a_public_domain_field(tmp_path,monkeypatch):
 
 
 def test_cli_dry_run_honors_selected_test_count_without_provider_or_data(tmp_path):
-    result=subprocess.run([sys.executable,str(ROOT/'run_test_baseline.py'),'--benchmark','fdabench','--run-id','subset-dry','--domain','group:bank_sales_trading','--train-count','10','--test-count','5','--dry-run'],cwd=ROOT,capture_output=True,text=True,timeout=15)
+    result=subprocess.run([sys.executable,str(ROOT/'run_test_baseline.py'),'--benchmark','fdabench','--run-id','subset-dry','--domain','all','--train-count','10','--test-count','5','--dry-run'],cwd=ROOT,capture_output=True,text=True,timeout=15)
     assert result.returncode==0,result.stderr
     output=json.loads(result.stdout)
     assert output['test_task_count']==5 and len(output['selected_test_task_ids'])==5
