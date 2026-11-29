@@ -26,7 +26,7 @@ test('component preflight and paired confirmation are identified by real active 
  const value=run();value.telemetry!.progress.active_jobs[0].id='rollout-iteration-02-candidate-02-channel-preflight';
  assert.equal(observation(value).activity,'Checking component loading');
  value.telemetry!.progress.active_jobs[0].id='rollout-iteration-02-confirm-candidate-02';
- assert.equal(observation(value).activity,'Paired validation');assert.equal(observation(value).paired,true);
+ assert.equal(observation(value).activity,'Comparing versions · TRAIN');assert.equal(observation(value).paired,true);
 });
 
 test('terminal and queued states cannot show a stale running batch',()=>{
@@ -43,4 +43,14 @@ test('finished batches with failed trials are not displayed as still running',()
 
 test('compact tokens remain readable without converting zero into missing usage',()=>{
  assert.equal(compactCount(15945218),'15.9M');assert.equal(compactCount(4732477),'4.7M');assert.equal(compactCount(0),'0');
+});
+
+// The retained parent can be an adopted candidate, not only the original v0.
+test('comparison labels use the actual parent batch identity rather than assuming v0',()=>{
+ const value=run();value.telemetry!.progress.active_jobs[0].id='rollout-iteration-03-confirm-candidate-03';
+ const batch=value.telemetry!.progress.batch!;batch.version='candidate-02';
+ batch.id='train/run/rollout_artifacts/benchmark_groups/run_iteration-03-confirm-candidate-03-parent-candidate-02_k2';
+ assert.equal(observation(value).batchRole,'Previous');
+ batch.version='candidate-03';batch.id='train/run/rollout_artifacts/benchmark_groups/run_iteration-03-confirm-candidate-03_k2';
+ assert.equal(observation(value).batchRole,'New');
 });

@@ -22,8 +22,9 @@ export function observation(run:Run) {
     batch.completed+batch.failed<batch.total ? batch : undefined;
   const preflight=jobs.some(job=>job.id.includes('channel-preflight'));
   const paired=jobs.some(job=>job.id.includes('confirm'));
-  const activity=!active ? stateLabels[run.state] || run.state : run.state==='queued' ? 'Waiting for worker' : run.state==='stopping' ? 'Stopping' : liveBatch ? preflight?'Checking component loading':liveBatch.scope==='TEST'?'Evaluating held-out tasks':paired?'Paired validation':'Evaluating TRAIN tasks' : jobs.length ? jobLabel(jobs.at(-1)!.id) : run.phase?.label || 'Preparing run';
-  return {active,stage,progress,jobs,liveBatch,activity,paired};
+  const activity=!active ? stateLabels[run.state] || run.state : run.state==='queued' ? 'Waiting for worker' : run.state==='stopping' ? 'Stopping' : liveBatch ? preflight?'Checking component loading':liveBatch.scope==='TEST'?'Evaluating held-out tasks':paired?'Comparing versions · TRAIN':'Evaluating TRAIN tasks' : jobs.length ? jobLabel(jobs.at(-1)!.id) : run.phase?.label || 'Preparing run';
+  const batchRole=paired && liveBatch ? /-parent-[^/]+(?:_k\d+)?$/.test(liveBatch.id) ? 'Previous' : 'New' : undefined;
+  return {active,stage,progress,jobs,liveBatch,activity,paired,batchRole};
 }
 
 const compactFormat=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1});
