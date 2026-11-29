@@ -204,8 +204,8 @@ Latest layout proof: `runs/platform/lineage-layout-ui.png`.
 The console's Evaluation tab now reads `Run.tests.initial` and
 `Run.tests.selected`, not per-iteration TRAIN bundle metrics. It shows only TEST
 Baseline and Final. Missing scores remain absent, with a waiting state if neither
-exists. A retained v0 explicitly reuses its initial TEST result. The summary also
-uses TEST baseline so its two scores are comparable. Intermediate TRAIN trials
+exists. A retained v0 explicitly reuses its initial TEST result. The Evaluation chart keeps the two TEST scores comparable without repeating them
+in the run header. Intermediate TRAIN trials
 remain available through the Lineage component comparisons; they do not become
 TEST points. No additional model calls or evaluation jobs are introduced.
 
@@ -231,22 +231,41 @@ experiment records are preserved. Proof: `runs/platform/benchmark-options-ui.png
 
 The existing Linear light console remains the reference. The flow is unchanged:
 select an experiment, observe it, inspect its lineage or held-out evaluation.
-A single compact observation panel between the summary and charts groups stage,
-current batch, active tasks, last output, elapsed wall time and role-specific usage.
-It reuses the existing typography, borders and icons; no new navigation or dependency.
+The hierarchy is overall stages, current work, compact resource counters, then
+Lineage / Evaluation. TEST scores belong only to Evaluation; the run header has
+no duplicate score placeholders, budget counters or phase subtitle.
 
-States: queued shows waiting, running polls sequentially every 3s, failed/stopped
-freezes elapsed time and retains evidence, succeeded shows recorded totals,
-disconnected retains the last snapshot and stops claiming a live connection.
-Only current batch has a factual completed/total bar. No invented overall completion
-percentage or ETA. Execution and analysis stay separate even for the same model;
-FDA evaluation calls get a third role. Provider usage and missing usage stay distinct.
-Cached inputs are included. Summed API time is separate from wall-clock elapsed.
+A connected four-stage track (Baseline → Analyze → Optimize → TEST) conveys the
+whole run. Green checks mark completed stages, the current stage is purple, and
+failed/stopped states retain the reached stage. Elapsed wall time and connection
+state appear once at the top right, with last output and refresh cadence in the
+connection tooltip. No overall percentage or ETA is inferred from budget usage.
 
-Components: existing ExperimentConsole owns abortable polling; ExperimentProgress
-renders the read-only observation panel; BatchProgress writes atomic counters in
-CRM/native/business runners; service telemetry incrementally reads compact sidecars
-or historical traces and excludes copied evidence. No extra model calls.
-Acceptance: progress changes without manual refresh; concurrent task counts remain
-consistent; failed/retried requests remain charged in usage; TEST v0 reuse is not
-counted twice; no prompts or keys are included in telemetry; responsive layout.
+The next row contains only current activity, round, and—during evaluation—the
+actual batch completion bar and active task chips. Completed batches disappear
+when analysis resumes. Paired validation identifies the displayed parent/candidate
+batch; the backend's latest batch is not presented as an aggregate of concurrent
+batches. Failed trials remain distinct in the bar. Queued work shows waiting.
+
+Budget consumption and Execution / Analysis / Scoring tokens share a compact,
+whole-row native disclosure. Compact token totals stay visible; exact totals,
+models, input/output, requests, summed API time, failures/retries and missing-usage
+notes are available on expansion. API time is a sum of request durations and may
+overlap; it is separate from wall time. Role counters remain separate even when
+models are shared. Provider-reported cached input is included; absent usage is
+not estimated. Budget is a separate consumption meter, never completion progress.
+
+States: running polls sequentially every 3s; disconnected retains the last
+snapshot without a live spinner or advancing elapsed time. Terminal states freeze
+the elapsed time and keep recorded totals available. Held-out results remain in
+the Evaluation tab and never become intermediate TRAIN points. No extra model
+calls, changes to orchestration, or new dependencies are introduced.
+
+Components: ExperimentConsole owns polling; run-observation derives current work
+from actual job/batch state; ExperimentProgress renders the stage track, live work,
+and usage disclosure. Existing backend telemetry and runner counters are unchanged.
+
+Validation on 2026-11-29: 75 frontend tests, TypeScript, lint and production build
+pass. Browser checks at 1280px and 640px confirm the compact layout, whole-row
+resource disclosure, Enter to collapse, and separate Evaluation waiting state.
+The chart keeps its existing horizontal overflow on narrow screens.
