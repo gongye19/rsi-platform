@@ -53,6 +53,31 @@ def test_transactional_queue_claim_and_fingerprint(tmp_path, profile):
         store.transition("one", "resume")
 
 
+def test_concurrent_status_polling_and_events_finish_without_sqlite_deadlock(tmp_path, profile):
+    state = tmp_path / "polling-state"
+    Store(state).create("one", profile)
+    code = '''
+from concurrent.futures import ThreadPoolExecutor
+import sys
+from harnesslens.service.store import Store
+store = Store(sys.argv[1])
+def poll(worker):
+    for index in range(10):
+        store.event("one", "poll", {"worker": worker, "index": index})
+        assert store.get("one")["state"] == "draft"
+        assert store.list()[0]["id"] == "one"
+with ThreadPoolExecutor(max_workers=12) as pool:
+    list(pool.map(poll, range(24)))
+assert len([event for event in store.events("one") if event["kind"] == "poll"]) == 240
+'''
+    # A subprocess deadline also catches a native SQLite mutex deadlock; joining
+    # the affected thread pool inside pytest would hang the entire test suite.
+    result = subprocess.run([sys.executable, "-c", code, str(state)],
+                            cwd=Path(__file__).resolve().parents[1],
+                            capture_output=True, text=True, timeout=20)
+    assert result.returncode == 0, result.stderr
+
+
 def test_worker_real_subprocess_stop_resume_and_secret_not_persisted(tmp_path, profile):
     private = tmp_path / "private.env"
     private.write_text("DEEPSEEK_API_KEY=service-test-secret-not-for-artifacts\n")

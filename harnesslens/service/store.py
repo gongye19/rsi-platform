@@ -1,10 +1,17 @@
 import json
 from pathlib import Path
 import sqlite3
+import threading
 import time
 from contextlib import contextmanager
 
 from .config import run_id, load_profile
+
+
+# API request threads must not overlap SQLite handle open/close operations.
+# In-process serialization also keeps WAL teardown from racing a new handle;
+# the independent worker remains coordinated through SQLite's own file locks.
+_DATABASE_LOCK = threading.RLock()
 
 
 class Store:
@@ -28,14 +35,15 @@ class Store:
 
     @contextmanager
     def connect(self):
-        db = sqlite3.connect(self.path, timeout=15)
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA journal_mode=WAL")
-        try:
-            with db:
-                yield db
-        finally:
-            db.close()
+        with _DATABASE_LOCK:
+            db = sqlite3.connect(self.path, timeout=15)
+            try:
+                db.row_factory = sqlite3.Row
+                db.execute("PRAGMA journal_mode=WAL")
+                with db:
+                    yield db
+            finally:
+                db.close()
 
     def event(self, identity, kind, payload):
         with self.connect() as db:
