@@ -1189,3 +1189,28 @@ def test_rollout_service_identifies_the_exact_corrupt_retained_trial(
         service.recover_retained(request)
 
     assert error.value.trajectory_path == trajectory.resolve()
+
+
+@pytest.mark.parametrize('kind', ['jsonl', 'pretty_json'])
+def test_retention_accepts_both_adapter_trajectory_formats(tmp_path, kind):
+    from harnesslens.evaluation.rollout_bridge import retain_trial_trajectories
+    rows=[{'task_id':'task','trial':i,'reward':float(i)} for i in range(2)]
+    if kind=='jsonl':
+        paths=[tmp_path/'trials.jsonl']
+        paths[0].write_text(''.join(json.dumps(row)+'\n' for row in rows))
+    else:
+        paths=[tmp_path/f'trial-{i}.jsonl' for i in range(2)]
+        for path,row in zip(paths,rows):path.write_text(json.dumps(row,indent=2)+'\n')
+    result=retain_trial_trajectories({'records':[{'task_id':'task','rewards':[0.,1.],
+        'trajectory_paths':[str(path) for path in paths]}]},target_root=tmp_path/'retained')
+    saved=[json.loads(Path(p).read_text()) for p in result['records'][0]['trajectory_paths']]
+    assert saved==rows
+
+
+@pytest.mark.parametrize('text', ['[]\n', '{"task_id":\n', '{"task_id":"task"}\nnot-json\n'])
+def test_retention_rejects_invalid_trajectory_without_hiding_corruption(tmp_path,text):
+    from harnesslens.evaluation.rollout_bridge import retain_trial_trajectories
+    source=tmp_path/'trial.jsonl';source.write_text(text)
+    with pytest.raises(ValueError):
+        retain_trial_trajectories({'records':[{'task_id':'task','rewards':[0.],
+            'trajectory_paths':[str(source)]}]},target_root=tmp_path/'retained')

@@ -412,6 +412,21 @@ def test_native_attempts_are_bounded_and_preserve_failed_workspace(tmp_path,monk
     result=native.run_batch(adapter=Adapter(),run_root=tmp_path,scope='TRAIN',harness='opencode',harness_version='v0',harness_manifest={'files':[]},task_repeats={'t':1},pairing_offsets={},max_concurrency=1)
     assert result['metrics']['mean_reward']==.5 and len(calls)==2
     assert len(list(tmp_path.glob('trials/*/trial_0000/failed_attempts/attempt-0001/workspace')))==1
+    # Exercise the shared consumer too: the native atomic writer creates a
+    # multiline JSON object despite the historical trial.jsonl filename.
+    from harnesslens.evaluation.rollout_bridge import retain_trial_trajectories, validate_rollout_interactions, TrainRolloutRecord
+    retained=retain_trial_trajectories(result,target_root=tmp_path/'retained')
+    path=Path(retained['records'][0]['trajectory_paths'][0])
+    saved=json.loads(path.read_text())
+    assert len(path.read_text().splitlines())==1
+    assert saved['reward']==.5 and saved['verifier_completed']
+    validate_rollout_interactions([TrainRolloutRecord(task_id='t',harness_version='v0',rewards=(.5,),trajectory_paths=(str(path),))])
+    def no_execution(*args,**kwargs):
+        raise AssertionError('Recovery must not invoke the provider or grader')
+    monkeypatch.setattr(native,'run_process',no_execution)
+    monkeypatch.setattr(Adapter,'grade',no_execution)
+    recovered=native.run_batch(adapter=Adapter(),run_root=tmp_path,scope='TRAIN',harness='opencode',harness_version='v0',harness_manifest={'files':[]},task_repeats={'t':1},pairing_offsets={},max_concurrency=1)
+    assert recovered['records']==result['records']
 
 def test_remote_zip_reader_handles_stored_nested_archive(monkeypatch):
     inner=io.BytesIO()

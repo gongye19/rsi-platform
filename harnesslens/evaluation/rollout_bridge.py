@@ -646,9 +646,17 @@ def retain_trial_trajectories(
             source = Path(raw_path)
             if not source.is_file():
                 continue
-            for line in source.read_text(encoding="utf-8", errors="replace").splitlines():
-                if line.strip():
-                    rows.append((dict(json.loads(line)), source.parent))
+            text = source.read_text(encoding="utf-8", errors="replace")
+            try:
+                # Native trials use the atomic JSON writer (pretty-printed),
+                # while other adapters can return a JSONL stream of trials.
+                values = [json.loads(text)]
+            except json.JSONDecodeError:
+                values = [json.loads(line) for line in text.splitlines() if line.strip()]
+            for value in values:
+                if not isinstance(value, Mapping):
+                    raise ValueError(f"retained trajectory must contain JSON objects: {source}")
+                rows.append((dict(value), source.parent))
         expected = int(task_payload.get("repeats") or len(record.get("rewards") or []) or len(rows))
         retained: list[str] = []
         task_root = target / _safe(task_id)
