@@ -74,8 +74,8 @@ would be insufficient or unnecessarily risky when another channel is used. Every
 experience must be incorporated by at least one candidate. A candidate is an evidence-backed
 editor brief, not a file patch: identify the behavior, likely harness mechanisms, evidence, and
 observable checks. A separate Harness Editor will inspect the actual isolated harness workspace
-and choose the concrete native files or configuration. Treat Harness Query as an architectural map,
-not a whitelist, and do not write `manifest_delta`.
+and choose the concrete native files or configuration. Use only channel IDs in
+`editable_channel_ids` for the candidate's channel plan. Do not write `manifest_delta`.
 Use one channel_plan entry per changed channel and explain that channel's responsibility. A
 candidate may contain multiple artifacts only when they cooperate on its single behavior
 hypothesis. Rank candidates by
@@ -107,9 +107,12 @@ independent problem fixes must remain separate candidates. Omit a candidate when
 precede editing. Validation must require local behavior recovery, not reward alone. Candidate
 content should express the smallest causal invariant supported by the failure/success contrast,
 without copying incidental syntax or an entire trajectory as the fix.
-priority is global across this side. Consider instructions, skills, system prompt, tool descriptions,
-and parameter descriptions according to their visibility, scope, trigger mechanism, and constraint
-strength; do not default every problem to instructions or skills. Route the fix to the narrowest
+priority is global across this side. Use only IDs in `editable_channel_ids` in
+`problem.channel_hypotheses` and `candidate.channel_plan`. A cause suspected on an unavailable
+surface belongs in the problem's prose. If the problem has no supported edit, leave
+`candidate_id` empty and omit its candidate.
+Consider the listed channels according to visibility, scope, trigger mechanism, and constraint
+strength. Route the fix to the narrowest
 channel that can change the observed behavior. If a skill was available but not invoked, consider
 whether trigger wording, skill description/name, a concise earlier-visible instruction, or a
 tool/parameter-local artifact is the better next channel; do not merely lengthen the skill body.
@@ -122,7 +125,7 @@ Every candidate must state the observed terminal failure, causal hypothesis, int
 expected runtime event, and a falsifying observation. These fields must describe observable behavior,
 not merely restate reward or promise that an instruction will be followed.
 If diagnosis must precede any edit, return the problem with an empty `candidate_id` and omit its
-candidate. Treat Harness Query as an architectural map rather than a whitelist.
+candidate. Use Harness Query to understand the listed channels.
 
 Return exactly:
 {"coverage":{"experience_ids":["all supplied IDs"]},"problems":[{"id":"...","priority":1,"summary":"...","experience_ids":["..."],"evidence_refs":["..."],"channel_hypotheses":[{"channel_id":"exact discovered channel or MCP point","reason":"..."}],"modification_direction":"...","diagnostic_rollout_needed":true,"local_success_criteria":["..."],"candidate_id":"candidate id or empty"}],"candidates":[{"id":"...","priority":1,"objective":"...","observed_terminal_failure":"...","causal_hypothesis":"...","intervention_point":"...","expected_runtime_event":"...","falsifying_observation":"...","channel_plan":[{"channel_id":"...","operation":"...","experience_ids":["..."],"rationale":"..."}],"validation":{"local_behavior_checks":["..."]}}]}
@@ -829,6 +832,7 @@ class AnalyzerModule:
                 system_prompt=system,
                 input_payload={
                     "side": side,
+                    "editable_channel_ids": sorted(channel_ids),
                     "experiences": list(experiences),
                     "task_categories": discovery["task_categories"],
                     "harness_query": harness_query,
@@ -1097,11 +1101,12 @@ def validate_analyzer_output(
                 raise ValueError(
                     "actionable adjustment problem requires channel hypotheses"
                 )
-            if any(
-                str(item.get("channel_id") or "") not in channel_ids
-                for item in hypotheses
-            ):
-                raise ValueError("Analyzer referenced an undiscovered channel")
+            unknown = {str(item.get("channel_id") or "") for item in hypotheses} - channel_ids
+            if unknown:
+                raise ValueError(
+                    f"Analyzer referenced an undiscovered channel: {sorted(unknown)}. "
+                    f"Use only editable_channel_ids: {sorted(channel_ids)}"
+                )
             if "rollout_task_ids" in problem:
                 raise ValueError("Adjustment Analyzer must not select rollout task IDs")
             if problem.get("diagnostic_rollout_needed") is not True:

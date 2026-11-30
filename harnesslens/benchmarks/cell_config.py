@@ -35,6 +35,10 @@ class BenchmarkConfig:
             from .fdabench.adapter import FDABenchAdapter
             root = Path(__file__).resolve().parents[2]
             return tuple(str(p.relative_to(root)) for p in FDABenchAdapter(root).source_files()) + self.domain_files
+        if self.kind == "dataclaw":
+            from .dataclaw.adapter import DataClawAdapter
+            root = Path(__file__).resolve().parents[2]
+            return tuple(str(path.relative_to(root)) for path in DataClawAdapter(root).source_files())
         if self.kind == "business_extension":
             from .adapters import runtime_sources
             return (*common, *runtime_sources(), *self.domain_files)
@@ -47,17 +51,18 @@ class BenchmarkConfig:
         raise ValueError(f"unsupported benchmark kind: {self.kind}")
 
     def task_source_files(self) -> tuple[str, ...]:
-        if self.kind in {"business_extension", "fdabench", "crm"}:
+        if self.kind in {"business_extension", "fdabench", "crm", "dataclaw"}:
             return self.domain_files
         raise ValueError(f"unsupported benchmark kind: {self.kind}")
 
 
 _ALIASES = {
+    "dataclaw": "dataclaw", "dataclawbench-116": "dataclaw",
     "fdabench": "fdabench", "fdabench-lite-report": "fdabench",
     "crm": "crmarenapro", "crmarenapro": "crmarenapro", "dab-crmarenapro": "crmarenapro",
 }
 
-SUPPORTED_CELLS = ("crm", "fdabench")
+SUPPORTED_CELLS = ("crm", "fdabench", "dataclaw")
 
 
 def supported_cell_help() -> str:
@@ -101,6 +106,10 @@ def _base_benchmark_config(repo_root: str | Path, cell: str) -> BenchmarkConfig:
     if external:
         return external.benchmark_config()
     normalized = normalize_benchmark_cell(cell)
+    if normalized == "dataclaw":
+        split = _load_split(root, "dataclaw_split.json")
+        return BenchmarkConfig("dataclawbench-116", "dataclaw", "dataclaw", tuple(split["train"]),
+                               False, "authoritative", domain_files=("configs/dataclaw_split.json",))
     if normalized == "fdabench":
         split = _load_split(root, "fdabench_split.json")
         return BenchmarkConfig("fdabench-lite-report", "fdabench", "fdabench", tuple(split["train"]), False, "behavioral", domain_files=("configs/fdabench_split.json", "configs/fdabench-assets.json"), primary_metric="mean_reward")

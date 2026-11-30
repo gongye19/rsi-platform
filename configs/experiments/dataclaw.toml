@@ -1,0 +1,32 @@
+schema = "harnesslens.experiment.v1"
+benchmark = "dataclaw"
+mode = "train"
+env_file = "../../.env"
+readiness = "ready"
+full_evaluation = true
+
+[dataset]
+domain = "all"
+train_count = 0
+test_count = 0
+
+# Replace the model IDs and point these connections at local model servers.
+[models.execution]
+model = "local/your-execution-model"
+api = "chat_completions"
+base_url_env = "HAI_DATACLAW_EXECUTION_BASE_URL"
+api_key_env = "HAI_DATACLAW_EXECUTION_API_KEY"
+
+[models.analysis]
+model = "local/your-analysis-model"
+api = "chat_completions"
+base_url_env = "HAI_DATACLAW_ANALYSIS_BASE_URL"
+api_key_env = "HAI_DATACLAW_ANALYSIS_API_KEY"
+
+[environment]
+HAI_TOTAL_CREATION_BUDGET = 800
+HAI_TRAIN_ROLLOUT_REPEATS = 2
+HAI_TEST_ROLLOUT_REPEATS = 2
+HAI_MAX_ROLLOUT_CONCURRENCY = 4
+HAI_MAX_ANALYSIS_CONCURRENCY = 2
+HAI_PROVIDER_MAX_CONCURRENCY = 4

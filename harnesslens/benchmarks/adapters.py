@@ -187,5 +187,8 @@ def benchmark_adapter(repo_root, cell):
     if str(cell) in {"fdabench", "fdabench-lite-report"}:
         from .fdabench.adapter import FDABenchAdapter
         return FDABenchAdapter(repo_root)
+    if str(cell) in {"dataclaw", "dataclawbench-116"}:
+        from .dataclaw.adapter import DataClawAdapter
+        return DataClawAdapter(repo_root)
     from .jsonl_adapter import resolve_external
     return resolve_external(repo_root, cell)

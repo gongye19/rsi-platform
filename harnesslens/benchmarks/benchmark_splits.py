@@ -23,11 +23,13 @@ class BenchmarkSplit:
 
 
 _SPECS: Mapping[str, Mapping[str, Any]] = {
+    "dataclawbench-116": {"cell": "dataclaw", "config": "dataclaw_split.json", "local_rootless_rollout": False},
     "fdabench-lite-report": {"cell": "fdabench", "config": "fdabench_split.json", "local_rootless_rollout": False},
     "dab-crmarenapro": {"cell": "crmarenapro", "config": "crmarenapro_split.json", "local_rootless_rollout": False},
 }
 
 _ALIASES = {
+    "dataclaw": "dataclawbench-116", "dataclawbench-116": "dataclawbench-116",
     "fdabench": "fdabench-lite-report", "fdabench-lite-report": "fdabench-lite-report",
     "crm": "dab-crmarenapro", "crmarenapro": "dab-crmarenapro", "dab-crmarenapro": "dab-crmarenapro",
 }

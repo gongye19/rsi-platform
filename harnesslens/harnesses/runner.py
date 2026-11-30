@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping
 
 from harnesslens.core.budget import CreationBudget
+from harnesslens.core.artifacts import write_json
 from harnesslens.harnesses.native_intelligent_runtime import NativeIntelligentAdapter
 from harnesslens.harnesses.opencode_runtime import OpenCodeIntelligentAdapter
 from harnesslens.core.profiles import HarnessProfile
@@ -171,12 +172,15 @@ class IntelligentHarnessRunner:
         job_root.mkdir(parents=True, exist_ok=True)
         effective_payload = deepcopy(dict(input_payload))
         adapter_tools = self.allowed_builtin_tools
-        if self.profile.harness == "codex" and set(adapter_tools) == {"read"}:
-            effective_payload = _inline_controller_read_files(
-                effective_payload,
-                allowed_root=self.workspace_root.resolve().parent,
-            )
-            adapter_tools = ()
+        if set(adapter_tools) == {"read"}:
+            run_root = self.workspace_root.resolve().parent
+            if self.profile.harness == "codex":
+                effective_payload = _inline_controller_read_files(
+                    effective_payload, allowed_root=run_root,
+                )
+                adapter_tools = ()
+            elif self.profile.harness == "opencode":
+                _stage_experience_read_files(effective_payload, run_root, job_root)
         input_path = job_root / "input.json"
         input_path.write_text(
             json.dumps(effective_payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
@@ -311,6 +315,37 @@ class IntelligentHarnessRunner:
             api_trace_path=result.api_trace_path,
             interaction_manifest_path=str(interaction_manifest_path),
         )
+
+
+def _stage_experience_read_files(payload: dict[str, Any], run_root: Path, job_root: Path) -> None:
+    """Give OpenCode the specific TRAIN inputs inside its private job workspace."""
+    if "task_bundle_paths" not in payload:
+        return
+    evidence_root = (run_root / "experience").resolve()
+    if not evidence_root.is_relative_to(run_root):
+        raise ValueError("Experience evidence directory is outside the run root")
+    staged_root = job_root.resolve() / "experience_inputs"
+
+    def stage(raw_path: str) -> tuple[Path, Path]:
+        source = Path(raw_path).resolve(strict=True)
+        if not source.is_relative_to(evidence_root) or not source.is_file():
+            raise ValueError(f"Expected a run-owned Experience file: {source}")
+        target = staged_root / source.relative_to(evidence_root)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+        return source, target
+
+    payload["task_bundle_paths"] = [
+        str(stage(path)[1]) for path in payload["task_bundle_paths"]
+    ]
+    if "draft_path" in payload:
+        payload["draft_path"] = str(stage(payload["draft_path"])[1])
+    if "source_index_path" in payload:
+        source, target = stage(payload["source_index_path"])
+        index = json.loads(source.read_text(encoding="utf-8"))
+        index["task_bundle_paths"] = payload["task_bundle_paths"]
+        write_json(target, index)
+        payload["source_index_path"] = str(target)
 
 
 def _inline_controller_read_files(

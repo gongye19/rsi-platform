@@ -1,6 +1,6 @@
 # Environment Setup
 
-The platform ships the native CRM and FDABench benchmarks plus configuration-driven
+The platform ships native CRM, FDABench and DataClawBench adapters plus configuration-driven
 custom JSONL benchmarks. FDABench data is prepared locally with
 `scripts/prepare_fdabench.py`; see the [FDABench guide](FDABENCH.zh-CN.md).
 Agent runtimes are external dependencies and are not distributed with
@@ -13,6 +13,7 @@ files and executables required by the selected environment.
 | --- | --- |
 | CRM Arena Pro | Existing 13-task dataset and read-only PostgreSQL; [CRM guide](CRM.zh-CN.md) |
 | FDABench Lite · Reports | Prepared SQLite databases, task data and document index; [FDA guide](FDABENCH.zh-CN.md) |
+| DataClawBench · 116 tasks | Fixed 81 TRAIN / 35 TEST, local DuckDB and deterministic scoring. [DataClaw setup](DATACLAW.zh-CN.md) |
 
 Tau² Retail/Banking, BIRD and Terminal-Bench are not supported built-ins.
 Custom JSONL adapters remain available; see the [adapter protocol](BENCHMARK-ADAPTERS.zh-CN.md).

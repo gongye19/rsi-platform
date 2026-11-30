@@ -136,7 +136,7 @@ Pass `--live` to include real runtime and provider checks.
 ## Scope and limitations
 
 Historical paper results cover a broader benchmark matrix than this deployment.
-This checkout retains the configured CRM and FDABench integrations.
+The configured native benchmarks are CRM, FDABench, and DataClawBench.
 Interaction units make the budget auditable, but they do not
 normalize tokens, latency, or monetary cost across roles and environments.
 Behavior-aware evolution is most effective when multiple tasks expose a shared,

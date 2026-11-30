@@ -28,6 +28,31 @@ _BASELINE_EQUIVALENT_RUNTIME_HASHES = {
     },
 }
 
+# DataClaw adds registry entries without changing FDA execution or grading.
+# Limit the equivalence to the exact reviewed file pairs and the FDA cell.
+_FDA_REGISTRY_HASHES = {
+    "harnesslens/benchmarks/adapters.py": {
+        "579ce5700f954f0208fb0f4f52b3fd09626b50d630ab893c52b1b423158cb018",
+        "51a80070f5f8489b1912b9c01387bbc67fa7d2c8de63dd83e010a7b9367d3aef",
+    },
+    "harnesslens/benchmarks/benchmark_splits.py": {
+        "89c0dadd8dac68d675bbb536d66f17ae07bb0506e1a536c5b0893f80efb9b657",
+        "b4b1b02729de77c211d90042cfc513f96b995f688151dc0ea28903c2dee97ce9",
+    },
+    "harnesslens/benchmarks/cell_config.py": {
+        "2f089db60208b0d23c69893f4a1aa142b9e9529016d859eee5a0c17c76f34e3a",
+        "0a8defd83d46d21b565f9d0eaee99ece713e2e8c649b1fabf8942e52862e87dd",
+    },
+}
+
+
+def _fda_registry_fingerprint(files: Mapping[str, str]) -> dict[str, str]:
+    return {
+        path: "fdabench-dataclaw-registry-equivalent-v1"
+        if digest in _FDA_REGISTRY_HASHES.get(path, ()) else digest
+        for path, digest in files.items()
+    }
+
 
 def build_baseline_fingerprint(
     repo_root: str | Path,
@@ -182,6 +207,15 @@ def _semantic_fingerprint(fingerprint: Mapping[str, Any]) -> dict[str, Any]:
             if digest in aliases:
                 runtime_files[path] = aliases[digest]
         normalized["runtime_file_sha256"] = runtime_files
+    if normalized.get("cell") == "fdabench":
+        files = normalized.get("runtime_file_sha256")
+        if isinstance(files, Mapping):
+            normalized["runtime_file_sha256"] = _fda_registry_fingerprint(files)
+        environment = normalized.get("benchmark_environment")
+        if isinstance(environment, Mapping) and isinstance(environment.get("source"), Mapping):
+            normalized["benchmark_environment"] = {
+                **environment, "source": _fda_registry_fingerprint(environment["source"]),
+            }
     return normalized
 
 

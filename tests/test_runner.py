@@ -11,9 +11,37 @@ from harnesslens.core.profiles import power_profile
 from harnesslens.harnesses.runner import (
     IntelligentHarnessRunner,
     _inline_controller_read_files,
+    _stage_experience_read_files,
     intelligent_stdout_path,
     parse_json_object,
 )
+
+
+def test_opencode_experience_stages_bundle_and_index_inside_private_job(tmp_path):
+    run = tmp_path / "run"
+    evidence = run / "experience"
+    bundle = evidence / "baseline_task_bundles" / "task_1.json"
+    bundle.parent.mkdir(parents=True)
+    bundle.write_text('{"task":"visible"}', encoding="utf-8")
+    index = evidence / "group_source_index.json"
+    index.write_text(json.dumps({"task_bundle_paths": [str(bundle)]}), encoding="utf-8")
+    job = run / "intelligent_jobs" / "analysis-1"
+    payload = {"task_bundle_paths": [str(bundle)], "source_index_path": str(index)}
+
+    _stage_experience_read_files(payload, run, job)
+
+    copied = Path(payload["task_bundle_paths"][0])
+    assert copied.is_relative_to(job)
+    assert copied.read_bytes() == bundle.read_bytes()
+    assert json.loads(Path(payload["source_index_path"]).read_text())["task_bundle_paths"] == [str(copied)]
+    assert json.loads(index.read_text())["task_bundle_paths"] == [str(bundle)]
+
+    import pytest
+    outside = tmp_path / "secret.json"
+    outside.write_text("{}", encoding="utf-8")
+    (evidence / "escape.json").symlink_to(outside)
+    with pytest.raises(ValueError, match="run-owned Experience file"):
+        _stage_experience_read_files({"task_bundle_paths": [str(evidence / "escape.json")]}, run, job)
 
 
 def test_codex_read_role_inlines_only_run_owned_files(tmp_path):

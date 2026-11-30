@@ -160,6 +160,7 @@ ALLOWED_HOSTS = re.compile(
         | developers\.openai\.com | opencode\.ai
         | archive\.ubuntu\.com | (?:[a-z0-9-]+\.)*astral\.sh
         | (?:[a-z0-9-]+\.)*(?:github\.com|huggingface\.co)
+        | media\.githubusercontent\.com
         | (?:[a-z0-9-]+\.)*(?:schemastore\.org|json-schema\.org)
     )(?::\d+)?$""",
     re.VERBOSE,

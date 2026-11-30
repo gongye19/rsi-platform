@@ -22,7 +22,7 @@
 **内网 Linux（无 Docker）部署**：从 [内网使用指南](docs/INTRANET.zh-CN.md) 开始。
 Python 依赖由 uv/uv.lock 管理；API、独立 Worker、实验管理界面与离线依赖准备脚本已提供。
 
-当前内置题库只保留 **CRM Arena Pro** 和 **FDABench Lite · Reports**。CRM 继续使用已接入的13题（8训练／5测试），见 [CRM 接入说明](docs/CRM.zh-CN.md) 和 [本机启动单](docs/CRM-LOCAL-RUN.zh-CN.md)。未配置的 Tau²、BIRD、Terminal-Bench 已移除。
+内置题库包括 **CRM Arena Pro**、**FDABench Lite · Reports** 和 **DataClawBench**。CRM 使用 8 道训练题和 5 道测试题，见 [CRM 接入说明](docs/CRM.zh-CN.md)。DataClawBench 使用 81 道训练题和 35 道测试题，见 [离线准备指南](docs/DATACLAW.zh-CN.md)。
 
 新增题库可使用 [通用 benchmark 适配](docs/BENCHMARK-ADAPTERS.zh-CN.md)，复用 Python／HTTP 调用、trace 和原有选优流程。
 

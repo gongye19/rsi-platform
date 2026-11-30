@@ -50,7 +50,7 @@ name = "FDABench Lite · Reports"
 adapter = "fdabench"
 ```
 
-The console ships with CRM Arena Pro and FDABench Lite · Reports registrations.
+The console ships with CRM Arena Pro, FDABench Lite · Reports, and DataClawBench registrations.
 Their data may remain at the configured
 external data root; registering an adapter does not download or install it.
 Tau² Retail/Banking, BIRD and Terminal-Bench are not built in. Add new
