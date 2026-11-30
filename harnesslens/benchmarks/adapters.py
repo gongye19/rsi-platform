@@ -117,7 +117,7 @@ class CrmAdapter(BusinessBenchmark):
     @property
     def max_concurrency(self):
         from .crm_eval import crm_workers
-        return crm_workers(30, 30)
+        return crm_workers(64, 64)
 
     def __init__(self, repo_root):
         self.repo_root = Path(repo_root).resolve()

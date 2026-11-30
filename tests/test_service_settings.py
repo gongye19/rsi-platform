@@ -23,7 +23,8 @@ def test_snapshot_freezes_choices_and_runtime_without_touching_source(tmp_path, 
     choice = preview['model_selection']
     saved = snapshot_profile(profile, {'models': {'execution': choice['analysis'], 'analysis': choice['execution']},
         'components': {'allowed': ['skills'], 'denied': ['commands']},
-        'parameters': {'HAI_TOTAL_CREATION_BUDGET': 80, 'HAI_MAX_ROLLOUT_CONCURRENCY': 3, 'HAI_TEST_ROLLOUT_REPEATS': 1,
+        'parameters': {'HAI_TOTAL_CREATION_BUDGET': 80, 'HAI_MAX_ROLLOUT_CONCURRENCY': 64, 'HAI_TEST_ROLLOUT_REPEATS': 1,
+                       'HAI_MAX_ANALYSIS_CONCURRENCY': 64, 'HAI_PROVIDER_MAX_CONCURRENCY': 64,
                        'HAI_EXECUTION_MAX_OUTPUT_TOKENS': 8192, 'HAI_ANALYSIS_MAX_OUTPUT_TOKENS': 24576,
                        'HAI_JUDGE_MAX_OUTPUT_TOKENS': 8192},
         'initial_harness': '', 'full_evaluation': True}, tmp_path / 'snapshot', tmp_path)
@@ -37,7 +38,8 @@ def test_snapshot_freezes_choices_and_runtime_without_touching_source(tmp_path, 
     assert env['HAI_EXECUTION_API_KEY'] == 'analysis-test-only'
     assert env['HAI_ANALYSIS_MODEL'] == 'test/execution'
     assert env['HAI_ANALYSIS_API_KEY'] == 'execution-test-only'
-    assert env['HAI_CRM_MAX_CONCURRENCY'] == env['HAI_MAX_ROLLOUT_CONCURRENCY'] == '3'
+    assert env['HAI_CRM_MAX_CONCURRENCY'] == env['HAI_FDABENCH_MAX_CONCURRENCY'] == env['HAI_MAX_ROLLOUT_CONCURRENCY'] == '64'
+    assert env['HAI_MAX_ANALYSIS_CONCURRENCY'] == env['HAI_PROVIDER_MAX_CONCURRENCY'] == '64'
     assert env['HAI_TOTAL_CREATION_BUDGET'] == '80'
     assert env['HAI_EXECUTION_MAX_OUTPUT_TOKENS'] == env['HAI_JUDGE_MAX_OUTPUT_TOKENS'] == '8192'
     assert env['HAI_ANALYSIS_MAX_OUTPUT_TOKENS'] == '24576'
@@ -106,6 +108,7 @@ def test_private_provider_discovery_without_models_in_runtime_profile(tmp_path, 
 @pytest.mark.parametrize('settings', [
     {'parameters': {'HAI_TOTAL_CREATION_BUDGET': 0}},
     {'parameters': {'HAI_MAX_ROLLOUT_CONCURRENCY': True}},
+    {'parameters': {'HAI_MAX_ROLLOUT_CONCURRENCY': 65}},
     {'parameters': {'arbitrary': 1}},
     {'components': {'allowed': ['model']}},
     {'full_evaluation': 'true'},

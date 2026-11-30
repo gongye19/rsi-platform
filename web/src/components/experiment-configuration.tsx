@@ -6,8 +6,9 @@ import {Input} from '@/components/ui/input';
 import {Select, SelectTrigger, SelectValue, SelectContent, SelectItem} from '@/components/ui/select';
 import {DEMO_MODE} from '@/lib/branding';
 import {COMPONENT_COLORS} from '@/lib/component-types';
-import {componentLabels, componentPolicyForRun, platformRead, type Options, type Preview, type Settings, type DatasetOptions} from '@/lib/console-types';
+import {componentLabels, componentPolicyForRun, platformRead, type Options, type Parameter, type Preview, type Settings, type DatasetOptions} from '@/lib/console-types';
 const primary = new Set(['HAI_TOTAL_CREATION_BUDGET','HAI_TRAIN_ROLLOUT_REPEATS','HAI_TEST_ROLLOUT_REPEATS','HAI_MAX_ROLLOUT_CONCURRENCY','HAI_MAX_ANALYSIS_CONCURRENCY','HAI_PROVIDER_MAX_CONCURRENCY']);
+type FormSettings = Omit<Settings, 'parameters'> & {parameters: Record<string, string>};
 export default function ExperimentConfiguration({options, profiles, busy, error, onSubmit, onCancel}: {
   options: Options | null; profiles: string[]; busy: boolean; error: string;
   onSubmit: (profile: string, settings: Settings) => Promise<void>; onCancel: () => void;
@@ -15,7 +16,7 @@ export default function ExperimentConfiguration({options, profiles, busy, error,
   const [profile, setProfile] = useState('');
   const [benchmarkChoice,setBenchmarkChoice] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
-  const [settings, setSettings] = useState<Settings | null>(null);
+  const [settings, setSettings] = useState<FormSettings | null>(null);
   const [localError, setLocalError] = useState('');
   const [datasetOptions,setDatasetOptions]=useState<DatasetOptions | null>(null);
   const [datasetError,setDatasetError]=useState('');
@@ -24,7 +25,7 @@ export default function ExperimentConfiguration({options, profiles, busy, error,
     if (!selectedProfile) return;
     const abort = new AbortController();
     void platformRead<Preview>('?' + new URLSearchParams({profiles:'1',name:selectedProfile}), {signal:abort.signal})
-      .then(value => {if(abort.signal.aborted)return;setPreview(value); setSettings({dataset:value.dataset ?? {domain:'all',train_count:0,test_count:0},models:value.model_selection, components:{...value.components,proposal_only:value.components.proposal_only ?? options?.proposal_only ?? []}, parameters:value.parameters, initial_harness:value.initial_harness_selection || value.initial_harness || '', full_evaluation:value.mode === 'train' && !!value.full_evaluation}); setLocalError('');})
+      .then(value => {if(abort.signal.aborted)return;setPreview(value); setSettings({dataset:value.dataset ?? {domain:'all',train_count:0,test_count:0},models:value.model_selection, components:{...value.components,proposal_only:value.components.proposal_only ?? options?.proposal_only ?? []}, parameters:Object.fromEntries(Object.entries(value.parameters).map(([key, number]) => [key, String(number)])), initial_harness:value.initial_harness_selection || value.initial_harness || '', full_evaluation:value.mode === 'train' && !!value.full_evaluation}); setLocalError('');})
       .catch(e => {if (!abort.signal.aborted) setLocalError((e as Error).message);});
     return () => abort.abort();
   }, [selectedProfile,options?.proposal_only]);
@@ -70,8 +71,28 @@ export default function ExperimentConfiguration({options, profiles, busy, error,
     ? settings?.models.execution === 'business_agent'
     : selectableModels.has(settings?.models.execution ?? '');
   const invalidModels = !settings || !validExecution || !selectableModels.has(settings.models.analysis);
+  const invalidParameters = options?.parameters.some(parameter => {
+    const value = settings?.parameters[parameter.key] ?? String(parameter.default);
+    const number = Number(value);
+    return value.trim() === '' || !Number.isInteger(number) || number < parameter.min || number > parameter.max;
+  });
+  function renderParameter(parameter: Parameter) {
+    return <ConfigField key={parameter.key} label={parameter.label} hint={`${parameter.min}–${parameter.max}`}>
+      <Input aria-label={parameter.label} type="number" disabled={busy} required min={parameter.min} max={parameter.max} step={1}
+        value={settings?.parameters[parameter.key] ?? String(parameter.default)}
+        onChange={event => {
+          const value = event.currentTarget.value;
+          setSettings(current => current && {...current, parameters:{...current.parameters,[parameter.key]:value}});
+        }}/>
+    </ConfigField>;
+  }
   return <section className="console-config-editor" aria-label="Experiment configuration">
-    <form className="console-config-form" onSubmit={e => {e.preventDefault(); if (settings && options && datasetOptions && !datasetIssue && preview?.readiness === 'ready') void onSubmit(selectedProfile,{...settings,benchmark,components:componentPolicyForRun(settings.components,options.experimental_fields)});}}>
+    <form className="console-config-form" onSubmit={event => {
+      event.preventDefault();
+      if (!settings || !options || !datasetOptions || datasetIssue || invalidModels || invalidParameters || preview?.readiness !== 'ready') return;
+      const parameters = Object.fromEntries(Object.entries(settings.parameters).map(([key,value]) => [key, Number(value)]));
+      void onSubmit(selectedProfile, {...settings, benchmark, parameters, components:componentPolicyForRun(settings.components,options.experimental_fields)});
+    }}>
       <div className="console-config-scroll">
         {(error || localError) && <div className="console-alert" role="alert">{error || localError}</div>}
         <section className="config-section"><h3>Experiment setup</h3>
@@ -103,11 +124,11 @@ export default function ExperimentConfiguration({options, profiles, busy, error,
           </section>
           <section className="config-section"><div className="config-section-heading"><h3>Editable components <b>{settings.components.allowed.length}/16</b></h3><div><Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setSettings({...settings,components:{...settings.components,allowed:options.components.map(c => c.id),denied:[]}})}>Select all</Button><Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setSettings({...settings,components:{...settings.components,allowed:[],denied:options.components.map(c => c.id)}})}>Clear</Button></div></div><p className="config-note">Allowed components remain subject to discovery and runtime preflight.</p><div className="config-components">{options.components.map((c,i) => <label key={c.id} style={{'--component-color':COMPONENT_COLORS[i % COMPONENT_COLORS.length]} as CSSProperties} className={settings.components.allowed.includes(c.id) ? 'is-selected' : ''}><input type="checkbox" disabled={busy} checked={settings.components.allowed.includes(c.id)} onChange={() => toggleComponent(c.id)}/><span className="config-component-dot"/><span className="config-component-name">{componentLabels[c.id] || c.id}</span><span className="config-check"><Check size={11}/></span></label>)}</div>{settings.components.allowed.length === 0 && <p className="config-note">No component edits are allowed. This run can only retain its initial Harness.</p>}</section>
           <section className="config-section config-declarations"><div className="config-section-heading"><h3>Declaration-only components <b>{settings.components.proposal_only?.length ?? 0}/{options.proposal_only.length}</b></h3><div><Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setSettings({...settings,components:{...settings.components,proposal_only:[...options.proposal_only]}})}>Select all</Button><Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setSettings({...settings,components:{...settings.components,proposal_only:[]}})}>Clear</Button></div></div><p className="config-note">Allow analysis to describe recommendations for these fixed components. The optimizer cannot edit or apply them.</p><div className="config-components config-declaration-options">{options.proposal_only.map(id => <label key={id} className={settings.components.proposal_only?.includes(id) ? 'is-selected' : ''}><input type="checkbox" disabled={busy} checked={settings.components.proposal_only?.includes(id) ?? false} onChange={() => {const selected=settings.components.proposal_only ?? [];setSettings({...settings,components:{...settings.components,proposal_only:selected.includes(id)?selected.filter(value=>value!==id):[...selected,id]}});}}/><span className="config-component-name">{componentLabels[id] || id}</span><span className="config-check"><Check size={11}/></span></label>)}</div></section>
-          <section className="config-section"><h3>Evolution settings</h3><div className="config-grid config-numbers">{options.parameters.filter(p => primary.has(p.key)).map(p => <ConfigField key={p.key} label={p.label} hint={`${p.min}–${p.max}`}><Input aria-label={p.label} type="number" disabled={busy} required min={p.min} max={p.max} step={1} value={settings.parameters[p.key] ?? p.default} onChange={e => setSettings({...settings,parameters:{...settings.parameters,[p.key]:Number(e.target.value)}})}/></ConfigField>)}</div><p className="config-note">Creation budget covers TRAIN sessions; it is not a total cost limit.</p><details className="config-advanced"><summary><ChevronDown size={13}/>Advanced settings</summary><div className="config-grid config-numbers">{options.parameters.filter(p => !primary.has(p.key) && (!preview.business_agent || p.key !== 'HAI_CRM_TIMEOUT_S')).map(p => <ConfigField key={p.key} label={p.label} hint={`${p.min}–${p.max}`}><Input aria-label={p.label} type="number" disabled={busy} required min={p.min} max={p.max} step={1} value={settings.parameters[p.key] ?? p.default} onChange={e => setSettings({...settings,parameters:{...settings.parameters,[p.key]:Number(e.target.value)}})}/></ConfigField>)}</div></details></section>
+          <section className="config-section"><h3>Evolution settings</h3><div className="config-grid config-numbers">{options.parameters.filter(p => primary.has(p.key)).map(renderParameter)}</div><p className="config-note">Creation budget covers TRAIN sessions; it is not a total cost limit.</p><details className="config-advanced"><summary><ChevronDown size={13}/>Advanced settings</summary><div className="config-grid config-numbers">{options.parameters.filter(p => !primary.has(p.key) && (!preview.business_agent || p.key !== 'HAI_CRM_TIMEOUT_S')).map(renderParameter)}</div></details></section>
           {preview.mode === 'train' && <label className="config-test"><input type="checkbox" disabled={busy} checked={settings.full_evaluation} onChange={e => setSettings({...settings,full_evaluation:e.target.checked})}/><span><strong>Evaluate on TEST after training</strong><small>Runs when training selects a new Harness.</small></span></label>}
           {preview.readiness !== 'ready' && <div className="console-alert">This profile is not ready. Complete the business, data and trace integration before starting. Select a ready profile to continue.</div>}
         </> : <div className="config-loading"><Loader2 size={17} className="animate-spin"/>Loading server configuration…</div>}
-      </div><footer className="console-config-footer"><Button type="button" variant="outline" disabled={busy} onClick={onCancel}>Cancel</Button><Button type="submit" disabled={busy || !settings || !benchmark.trim() || invalidModels || !datasetOptions || !!datasetIssue || preview?.readiness !== 'ready'}>{busy && <Loader2 size={14} className="animate-spin"/>}Start run</Button></footer>
+      </div><footer className="console-config-footer"><Button type="button" variant="outline" disabled={busy} onClick={onCancel}>Cancel</Button><Button type="submit" disabled={busy || !settings || !benchmark.trim() || invalidModels || invalidParameters || !datasetOptions || !!datasetIssue || preview?.readiness !== 'ready'}>{busy && <Loader2 size={14} className="animate-spin"/>}Start run</Button></footer>
     </form>
   </section>;
 }

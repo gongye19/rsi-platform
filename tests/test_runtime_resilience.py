@@ -173,7 +173,14 @@ def test_global_provider_cap_is_shared_by_real_proxy_processes(upstream, monkeyp
 
 
 def test_crm_concurrency_honors_configured_cap(monkeypatch):
+    from harnesslens.benchmarks.adapters import CrmAdapter
+    from harnesslens.core.train_protocol import _max_rollout_concurrency
+
     monkeypatch.setenv("HAI_CRM_MAX_CONCURRENCY", "4")
     assert crm_workers(10, 10) == 4
     assert crm_workers(1, 10) == 1
     assert crm_workers(4, 2) == 2
+    monkeypatch.setenv("HAI_CRM_MAX_CONCURRENCY", "64")
+    monkeypatch.setenv("HAI_MAX_ROLLOUT_CONCURRENCY", "64")
+    assert _max_rollout_concurrency() == CrmAdapter(Path.cwd()).max_concurrency == 64
+    assert crm_workers(80, 80) == 64

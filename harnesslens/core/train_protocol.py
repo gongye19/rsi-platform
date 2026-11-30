@@ -24,8 +24,8 @@ def _max_rollout_concurrency() -> int:
         concurrency = int(raw)
     except ValueError as exc:
         raise ValueError("HAI_MAX_ROLLOUT_CONCURRENCY must be an integer") from exc
-    if not 1 <= concurrency <= 30:
-        raise ValueError("HAI_MAX_ROLLOUT_CONCURRENCY must be between 1 and 30")
+    if not 1 <= concurrency <= 64:
+        raise ValueError("HAI_MAX_ROLLOUT_CONCURRENCY must be between 1 and 64")
     return concurrency
 
 

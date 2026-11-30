@@ -63,8 +63,8 @@ def effective_limits():
 
 def crm_workers(requested, task_count):
     cap = int(os.environ.get("HAI_CRM_MAX_CONCURRENCY", "2"))
-    if not 1 <= cap <= 30:
-        raise ValueError("HAI_CRM_MAX_CONCURRENCY must be between 1 and 30")
+    if not 1 <= cap <= 64:
+        raise ValueError("HAI_CRM_MAX_CONCURRENCY must be between 1 and 64")
     return max(1, min(int(requested), int(task_count), cap))
 
 

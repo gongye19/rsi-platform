@@ -74,9 +74,9 @@ OpenCode 的查找顺序为显式 `HAI_OPENCODE_BIN` → 仓库内固定的 `run
 | --- | --- | --- |
 | `HAI_TOTAL_CREATION_BUDGET` | `200` | 一次 run 允许创建的隔离智能会话总数（硬上限）。 |
 | `HAI_TRAIN_ROLLOUT_REPEATS` | `2` | 每个 TRAIN 任务的 trial 数，只允许 `1` 或 `2`。论文实验用 2。 |
-| `HAI_MAX_ROLLOUT_CONCURRENCY` | `20` | rollout 并发，允许 1–30。 |
-| `HAI_MAX_ANALYSIS_CONCURRENCY` | `20` | 分析类角色的并发。 |
-| `HAI_PROVIDER_MAX_CONCURRENCY` | `20` | provider 代理层的全局并发闸。 |
+| `HAI_MAX_ROLLOUT_CONCURRENCY` | `20` | rollout 并发，允许 1–64。 |
+| `HAI_MAX_ANALYSIS_CONCURRENCY` | `20` | 分析类角色的并发，允许 1–64。 |
+| `HAI_PROVIDER_MAX_CONCURRENCY` | `20` | provider 代理层的全局并发闸，允许 1–64。 |
 | `HAI_PROVIDER_TRIAL_MAX_CONCURRENCY` | `20` | 单个 trial 维度的 provider 并发闸。 |
 | `HAI_PROVIDER_RETRY_ATTEMPTS` | `4` | provider 单请求总尝试次数（含首次，最多6次）；仅重试临时限流、5xx及连接异常，明确额度不足/鉴权错误立即停止。 |
 | `HAI_PROVIDER_HTTP_TIMEOUT_S` | `300` | 单次上游 HTTP/socket 超时秒数；本机 fdabench 配置180。 |
