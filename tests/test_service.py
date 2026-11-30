@@ -156,25 +156,29 @@ def test_api_lifecycle_auth_cursor_and_path_boundaries(tmp_path, profile):
         api.shutdown(); api.server_close(); thread.join()
 
 
-def test_history_uses_real_branch_parent_and_does_not_invent_component_results(tmp_path, monkeypatch):
+def test_history_uses_lineage_when_snapshot_timestamps_disagree(tmp_path, monkeypatch):
     import importlib
     module = importlib.import_module("harnesslens.service.history")
     monkeypatch.setattr(module, "ROOT", tmp_path)
     root = tmp_path / "runs/train/branch"
-    def snapshot(version, parent, text):
+    def snapshot(version, parent, text, timestamp):
         directory = root / f"rollout_evidence/run/versions_percell/crm/{version}"
         path = directory / "harness/opencode"
         path.mkdir(parents=True)
         (path / "workspace.json").write_text(json.dumps({"files": [{"scope": "project", "path": "AGENTS.md", "content": text}]}))
         (directory / "lineage.json").write_text(json.dumps({"parent": parent}))
-    snapshot("v1", "v0", "one")
-    snapshot("v2", "v0", "two")
-    snapshot("v3", "v1", "one")
+        os.utime(path / "workspace.json", (timestamp, timestamp))
+    snapshot("v1", "v0", "one", 500)
+    snapshot("v2", "v0", "two", 400)
+    snapshot("v3", "v1", "three", 300)
+    snapshot("v4", "v3", "one", 200)
     data = module.history("branch")
     assert len(data["components"]) == 16
     versions = [row for row in data["versions"] if row["component_id"] == "instructions_rules"]
-    assert len(versions) == 3
+    assert len(versions) == 4
+    assert [item["id"] for item in data["bundles"]] == ["v0", "v1", "v2", "v3", "v4"]
     assert versions[2]["parent_id"] == versions[0]["id"]
+    assert versions[3]["parent_id"] == versions[1]["id"]
     assert data["decisions"] == []
     assert data["bundles"][-1]["components"] == data["bundles"][1]["components"]
 

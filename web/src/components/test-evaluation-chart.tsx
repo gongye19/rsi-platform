@@ -8,6 +8,7 @@ const config={score:{label:'TEST score',color:'#5e6ad2'}};
 const percent=(value:number)=>`${(value*100).toFixed(1)}%`;
 
 export default function TestEvaluationChart({tests,selectedVersion}:{tests:Run['tests'];selectedVersion?:string}) {
+  if(tests.skipped_unchanged)return <div className="ce-test-empty"><strong>TEST skipped</strong><span>Training retained the initial Harness.</span></div>;
   const points=testResults(tests,selectedVersion);
   if(!points.some(point=>point.score!==null))return <div className="ce-test-empty"><strong>No TEST results yet</strong><span>Held-out evaluation runs after training and version selection.</span></div>;
   return <div className="ce-chart-scroll ce-test-chart" aria-label="Held-out TEST baseline and final scores">

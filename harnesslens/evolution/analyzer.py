@@ -309,6 +309,13 @@ class AnalyzerModule:
     ) -> Mapping[str, Any]:
         output_path = self.root / f"{label}_reusable.json"
         experience_ids = tuple(str(item["id"]) for item in experiences)
+        if not experience_ids:
+            plan = self._run_reusable_plan(
+                label=label, experiences=experiences, task_categories=discovery["task_categories"],
+            )
+            combined = combine_reusable_outputs(plan=plan, outputs=())
+            write_json(output_path, combined)
+            return combined
         channel_contracts = _query_channel_contracts(discovery["harness_query"])
         channel_ids = set(channel_contracts)
         if output_path.exists():
@@ -388,6 +395,10 @@ class AnalyzerModule:
     ) -> Mapping[str, Any]:
         output_path = self.root / f"{label}_adjustment.json"
         experience_ids = tuple(str(item["id"]) for item in experiences)
+        if not experience_ids:
+            combined = combine_adjustment_outputs(experience_ids=experience_ids, outputs=())
+            write_json(output_path, combined)
+            return combined
         channel_contracts = _query_channel_contracts(discovery["harness_query"])
         channel_ids = set(channel_contracts)
         if output_path.exists():
@@ -447,6 +458,10 @@ class AnalyzerModule:
     ) -> Mapping[str, Any]:
         output_path = self.root / f"{label}_reusable_plan.json"
         experience_ids = tuple(str(item["id"]) for item in experiences)
+        if not experience_ids:
+            plan = {"groups": []}
+            write_json(output_path, plan)
+            return plan
         if output_path.exists():
             cached = json.loads(output_path.read_text(encoding="utf-8"))
             validate_reusable_plan(cached, experience_ids=experience_ids)
@@ -883,6 +898,8 @@ def validate_reusable_plan(
     output: Mapping[str, Any], *, experience_ids: Sequence[str]
 ) -> None:
     groups = output.get("groups")
+    if not experience_ids and groups == []:
+        return
     if (
         not isinstance(groups, list)
         or not 1 <= len(groups) <= MAX_REUSABLE_COMPILATION_GROUPS
@@ -939,7 +956,7 @@ def combine_reusable_outputs(
     return {
         "coverage": {
             "experience_ids": experience_ids,
-            "public_environment_reviewed": True,
+            "public_environment_reviewed": bool(plan["groups"]),
         },
         "candidates": compiled_candidates,
         "compilation_plan": dict(plan),
@@ -1072,11 +1089,11 @@ def validate_analyzer_output(
         coverage.get("experience_ids") or []
     ) != set(experience_ids):
         raise ValueError("Analyzer must cover every experience ID")
-    if side == "reusable" and coverage.get("public_environment_reviewed") is not True:
+    if side == "reusable" and experience_ids and coverage.get("public_environment_reviewed") is not True:
         raise ValueError("Reusable Analyzer must review the public environment")
     if side == "adjustment":
         problems = output.get("problems")
-        if not isinstance(problems, list) or not problems:
+        if not isinstance(problems, list) or (experience_ids and not problems):
             raise ValueError("Adjustment Analyzer requires ranked problems")
         problem_ids: set[str] = set()
         for problem in problems:
@@ -1117,7 +1134,9 @@ def validate_analyzer_output(
     candidates = output.get("candidates")
     if not isinstance(candidates, list):
         raise ValueError("Analyzer candidates must be an array")
-    if side == "reusable" and not candidates:
+    if not experience_ids and candidates:
+        raise ValueError("Analyzer candidates require supporting experiences")
+    if side == "reusable" and experience_ids and not candidates:
         raise ValueError("Reusable Analyzer requires at least one candidate")
     candidate_ids: set[str] = set()
     for candidate in candidates:

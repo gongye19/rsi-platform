@@ -1,5 +1,7 @@
 """Convert real run artifacts into the existing method-independent UI contract."""
+from graphlib import CycleError, TopologicalSorter
 import hashlib
+import heapq
 import json
 import re
 from pathlib import Path
@@ -13,6 +15,40 @@ def read(path, default=None):
         return json.loads(Path(path).read_text())
     except (OSError, ValueError):
         return default
+
+
+def ordered_snapshots(root, recorded):
+    snapshots = {}
+    for path in sorted(root.glob("rollout_evidence/**/versions_percell/*/*/harness/opencode/workspace.json")):
+        version = path.parents[2].name
+        if version != "v0":
+            snapshots.setdefault(version, path)
+
+    parents = {}
+    graph = TopologicalSorter()
+    for version, path in snapshots.items():
+        lineage = read(path.parents[2] / "lineage.json", {})
+        parent = lineage.get("parent") or recorded.get(version, {}).get("parent_version") or "v0"
+        parents[version] = parent
+        graph.add(version, *((parent,) if parent in snapshots else ()))
+
+    def order(version):
+        return recorded.get(version, {}).get("iteration") or float("inf"), version
+
+    try:
+        graph.prepare()
+    except CycleError:
+        # Render valid branches even when historical lineage metadata is damaged.
+        pass
+    ready = []
+    while graph.is_active():
+        for version in graph.get_ready():
+            heapq.heappush(ready, order(version))
+        _, version = heapq.heappop(ready)
+        graph.done(version)
+        yield version, snapshots.pop(version), parents[version]
+    for version in sorted(snapshots, key=order):
+        yield version, snapshots[version], parents[version]
 
 
 def history(identity):
@@ -42,7 +78,6 @@ def history(identity):
     bundles.append({"id": "v0", "label": "H0", "step": 0, "round": 0, "components": dict(current),
                     "execution": {"status": "baseline"}, "metrics": baseline_metrics})
     steps.append({"index": 0, "round": 0, "label": "Initial version", "kind": "baseline", "bundle_id": "v0", "active_bundle_id": "v0"})
-    snapshots = sorted(root.glob("rollout_evidence/**/versions_percell/*/*/harness/opencode/workspace.json"), key=lambda p: p.stat().st_mtime_ns)
     bundle_components = {"v0": dict(current)}
     final = read(root / "submission/final.json", {})
     recorded = {row["candidate_version"]: row for row in final.get("iteration_history", []) if row.get("candidate_version")}
@@ -54,7 +89,8 @@ def history(identity):
             continue
         label = decision.stem
         review = read(root / "main_agent" / (label + "-confirmation-review.json")) or read(root / "main_agent" / (label + "-review.json"), {})
-        recorded.setdefault(row["harness_version"], {"iteration": int(match[1]), "selected_version": review.get("selected_version")})
+        recorded.setdefault(row["harness_version"], {"iteration": int(match[1]), "selected_version": review.get("selected_version"),
+                            "parent_version": row.get("candidate", {}).get("parent_version")})
     checkpoint = read(root / "controller_state.json", {})
     latest = checkpoint.get("details", {}).get("record", {})
     if latest.get("candidate_version"):
@@ -67,7 +103,6 @@ def history(identity):
             proposal = read(root / "main_agent" / (f"iteration-{int(match[1]):02d}.json"), {})
             recorded[version] = {"iteration": int(match[1]), "selected_version": proposal.get("candidate", {}).get("parent_version") or proposal.get("parent_version"),
                 "review_decision": "channel_preflight_failed", "review_rationale": "Candidate did not pass component runtime preflight."}
-    seen = {"v0"}
     metrics = {}
     for record in sorted((root / "rollout").glob("*.json")):
         payload = read(record, {})
@@ -79,19 +114,14 @@ def history(identity):
     for values in metrics.values():
         if "pass_at_1" in values: values.setdefault("score", values["pass_at_1"])
     decisions = []
-    for index, path in enumerate(snapshots, 1):
+    for version, path, parent_version in ordered_snapshots(root, recorded):
         snapshot = path.parents[2]
-        version = snapshot.name
-        if version in seen:
-            continue
-        seen.add(version)
         record = recorded.get(version, {})
         # Unmapped snapshots share one unresolved group. Their mere creation
         # cannot be treated as proof of a completed/adopted optimizer round.
         round_number = record.get("iteration", 1)
         step_index = len(steps)
-        lineage = read(snapshot / "lineage.json", {})
-        parent = bundle_components.get(lineage.get("parent"), bundle_components["v0"])
+        parent = bundle_components.get(parent_version, bundle_components["v0"])
         grouped = grouped_files(read(path, {"files": []}), read(path.with_name("manifest.json"), {}))
         active = {}
         for key, _ in COMPONENTS:
@@ -113,7 +143,7 @@ def history(identity):
         steps.append({"index": step_index, "round": round_number, "label": version, "kind": "candidate", "bundle_id": version})
         selected = record.get("selected_version")
         if not selected and record.get("review_decision") == "channel_preflight_failed":
-            selected = lineage.get("parent")
+            selected = parent_version
         if record.get("review_decision"):
             decisions.append({"version_id": version, "step": step_index, "scope": "bundle",
                 "outcome": "retained" if selected == version else "not_retained",

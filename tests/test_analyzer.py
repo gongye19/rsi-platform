@@ -4,6 +4,7 @@ import pytest
 
 from harnesslens.evolution.analyzer import (
     ADJUSTMENT_ANALYZER_SYSTEM,
+    AnalyzerModule,
     POST_ADJUSTMENT_ANALYZER_SYSTEM,
     POST_REUSABLE_ANALYZER_SYSTEM,
     REUSABLE_ANALYZER_SYSTEM,
@@ -23,6 +24,30 @@ from harnesslens.evolution.analyzer import (
     validate_reusable_plan,
     validate_post_analyzer_output,
 )
+
+
+@pytest.mark.parametrize("empty_side", ["reusable", "adjustment"])
+def test_baseline_analyzer_handles_an_empty_section_without_a_model_call(tmp_path, monkeypatch, empty_side):
+    from harnesslens.core.budget import CreationBudget
+    from harnesslens.evolution import analyzer
+
+    budget = CreationBudget(tmp_path / "creation_budget.json", total=30, baseline_used=0)
+    module = AnalyzerModule(run_root=tmp_path, budget=budget)
+    def unexpected_model_call(**kwargs):
+        pytest.fail("An empty experience section should not start a model")
+    monkeypatch.setattr(analyzer, "IntelligentHarnessRunner", unexpected_model_call)
+    discovery = {"harness_query": {}, "task_categories": {}}
+    run_empty = getattr(module, f"_run_{empty_side}_partitioned")
+    output = run_empty(label="baseline", experiences=[], discovery=discovery)
+    validate_analyzer_output(output, side=empty_side, experience_ids=(), channel_ids=set())
+    assert output["candidates"] == []
+    assert budget.status()["used"] == 0
+    assert json.loads((module.root / f"baseline_{empty_side}.json").read_text()) == output
+    if empty_side == "reusable":
+        assert json.loads((module.root / "baseline_reusable_plan.json").read_text()) == {"groups": []}
+        validate_reusable_plan({"groups": []}, experience_ids=())
+        with pytest.raises(ValueError):
+            validate_reusable_plan({"groups": []}, experience_ids=("experience",))
 
 
 def test_query_channel_contracts_exclude_conditional_surfaces():

@@ -52,7 +52,7 @@ def run(*, profile_path, identity, live=False, smoke_only=False):
     if profile["benchmark"] not in {"crm", "crmarenapro", "dab-crmarenapro"} or profile["mode"] != "train" or profile["agent_config"]:
         raise ValueError("This simple launcher is for native local CRM TRAIN, not company HTTP/Python profiles")
     run_id(identity)
-    training, env = invocation(profile, identity)
+    training, env = invocation({**profile, "full_evaluation": False}, identity)
     directory = ROOT / "runs/local_experiments" / identity
     directory.mkdir(parents=True, exist_ok=True)
     config = {"profile": profile["profile_path"], "fingerprint": profile["fingerprint"], "run_id": identity, "models": json.loads(env["HAI_MODEL_CONNECTIONS"])}
@@ -80,6 +80,12 @@ def run(*, profile_path, identity, live=False, smoke_only=False):
     train_root = ROOT / "runs/train" / identity
     final = train_root / "submission/final.json"
     chosen = json.loads(final.read_text())
+    selected = chosen["selected_version"]
+    result = {"train_submission": str(final), "selected_version": selected, "selected_equals_initial": selected == "v0"}
+    if selected == "v0":
+        write_json(directory / "result.json", {**result, "test_status": "skipped_unchanged"})
+        print("TRAIN completed. TEST skipped because the initial Harness was retained.", flush=True)
+        return
     # Freeze TEST's parent from the actual TRAIN v0, including nonempty starts.
     from harnesslens.harnesses.initial_harness import freeze_initial_harness
     from harnesslens.harnesses.opencode_package import export_package
@@ -88,13 +94,11 @@ def run(*, profile_path, identity, live=False, smoke_only=False):
     test_id = identity + "-test"
     execute([python, "run_test_baseline.py", "--run-id", test_id, "--benchmark", "crm", "--harness", "opencode",
              "--initial-harness", package["path"]], env, "test_initial", directory)
-    if chosen["selected_version"] != "v0":
-        execute([python, "run_test_candidate.py", "--run-id", test_id, "--benchmark", "crm", "--harness", "opencode",
-                 "--patch-json", str(final)], env, "test_selected", directory)
-    write_json(directory / "result.json", {"train_submission": str(final), "selected_version": chosen["selected_version"],
-        "test_run_id": test_id, "selected_equals_initial": chosen["selected_version"] == "v0",
+    execute([python, "run_test_candidate.py", "--run-id", test_id, "--benchmark", "crm", "--harness", "opencode",
+             "--patch-json", str(final)], env, "test_selected", directory)
+    write_json(directory / "result.json", {**result, "test_run_id": test_id,
         "test_initial": str(ROOT / "runs/test_baselines" / test_id),
-        "test_selected": str(ROOT / "runs/test_baselines" / test_id) if chosen["selected_version"] == "v0" else str(ROOT / "runs/test_candidates" / test_id)})
+        "test_selected": str(ROOT / "runs/test_candidates" / test_id)})
     print("TRAIN and frozen TEST completed. See " + str(directory / "result.json"), flush=True)
 
 

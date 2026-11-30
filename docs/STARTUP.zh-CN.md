@@ -78,7 +78,7 @@ harnesses/business-agent/
 - `baseline/`、`rollout*/`、分析目录：轨迹、评分和阶段记录。
 - `submission/final.json`：选定版本、快照及完整 Harness 包引用。
 
-输入目录不被修改。候选从当前采用版本继承；候选未被采用时保留父版本。最终即使选择非空 v0，也导出其真实文件，并在 TEST 中加载这些文件。
+输入目录不被修改。候选从当前采用版本继承；候选未被采用时保留父版本。即使最终保留非空 v0，也会导出其真实文件供后续使用。
 
 同一实验恢复使用已冻结快照；直接 CLI 恢复时可以省略初版参数。再次指定不同初版会拒绝混用，要求新 run_id。平台配置还会检查输入指纹，源目录发生变化后应新建实验。不同初版不能共用旧基线评分缓存。
 
@@ -120,6 +120,6 @@ harnesses/business-agent/
 
 训练／测试数量直接在 Benchmark 下方设置，最大值来自它自己的固定划分。提供 `domain_field` 的数据才出现 domain 选择；未提供时全部数据视为一个 domain。FDABench 统一视为一类报告任务，不按数据库划分 domain，也不展示 domain 选择。这里的 TEST 是最终保留集，不会作为训练验证题混入进化。每轮内部验证仍沿用原算法。
 
-开启完整评测后，实际顺序是：选定 TRAIN 全量 baseline → 多轮 TRAIN 子集修改、配对验证与必要的确认 → 冻结最终版本 → 初版 TEST baseline → 最终版本 TEST。初版 TEST 当前在训练结束后补测，不参与优化决策；若最终仍选择初版，就复用它的 TEST 成绩。Evaluation 只显示这两份 TEST 成绩，中间候选轮次放在 Lineage，不作为 TEST 曲线点。一次实验没有额外的“每个候选都跑 TEST”的外层循环。
+开启完整评测后，先跑 TRAIN 全量基线，再做 TRAIN 子集优化及验证，最后冻结版本。选出新版本时，才在同一保留集上分别评测初版和最终版本。仍保留 v0 时直接结束，Evaluation 显示已跳过 TEST。Lineage 记录中间的 TRAIN 轮次。
 
 添加目录后重新打开 New experiment 即可刷新列表。详细文件规范见 [`benchmarks/README.md`](../benchmarks/README.md) 和 [`harnesses/README.md`](../harnesses/README.md)。数据、业务 Harness 和自动生成的版本均默认不上传 GitHub；服务器上自行复制或下载数据后即可使用。

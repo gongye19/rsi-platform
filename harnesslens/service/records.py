@@ -48,7 +48,8 @@ def run_record(job, *, include_telemetry=False):
         row = read(path, {})
         candidates.append({'label': path.stem, 'version': row.get('harness_version'),
                            'preflight': 'preflight' in path.stem, 'metrics': row.get('metrics', {})})
-    test_id = read(local / 'result.json', {}).get('test_run_id', identity + '-test')
+    receipt = read(local / 'result.json', {})
+    test_id = receipt.get('test_run_id', identity + '-test')
     tests = {}
     from .config import run_id
     run_id(test_id)
@@ -59,9 +60,10 @@ def run_record(job, *, include_telemetry=False):
             tests['initial' if kind == 'test_baselines' else 'selected'] = {'metrics': trial_metrics(value), 'repeats': value.get('repeats')}
     if final.get('selected_version') == 'v0' and tests.get('initial'):
         tests['selected'] = {**tests['initial'], 'reused_initial': True}
+    if receipt.get('test_status') == 'skipped_unchanged' and not tests:
+        tests['skipped_unchanged'] = True
     models = read(root / 'model_connections.json', {}) or read(local / 'configuration.json', {}).get('models', {})
     configuration = {}
-    receipt = read(local / 'result.json', {})
     try:
         profile = load_profile(job['profile'])
         configuration = {'benchmark': profile['benchmark'], 'dataset': profile.get('dataset'), 'dataset_selection': read(root/'dataset_selection.json') or read(ROOT/'runs/test_baselines'/identity/'dataset_selection.json') or read(ROOT/'runs/test_candidates'/identity/'dataset_selection.json') or profile.get('dataset_selection'), 'models': profile.get('models'), 'components': profile['components'],

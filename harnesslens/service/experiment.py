@@ -30,6 +30,12 @@ def run(profile_path, identity):
     train_root = ROOT / 'runs/train' / identity
     final_path = train_root / 'submission/final.json'
     final = json.loads(final_path.read_text())
+    selected = final['selected_version']
+    result = {'train_submission': str(final_path), 'selected_version': selected,
+              'selected_equals_initial': selected == 'v0'}
+    if selected == 'v0':
+        write_json(directory / 'result.json', {**result, 'test_status': 'skipped_unchanged'})
+        return
     from harnesslens.harnesses.initial_harness import freeze_initial_harness
     from harnesslens.harnesses.opencode_package import export_package
     from harnesslens.benchmarks.cell_config import benchmark_config
@@ -40,10 +46,8 @@ def run(profile_path, identity):
     common = ['--run-id', test_id, '--benchmark', profile['benchmark'], '--harness', 'opencode', '--repeats', repeats]
     if profile['agent_config']: common += ['--agent-config', profile['agent_config']]
     execute([sys.executable, 'run_test_baseline.py', *common, '--initial-harness', package['path']], env, 'test_initial', directory)
-    if final['selected_version'] != 'v0':
-        execute([sys.executable, 'run_test_candidate.py', *common, '--patch-json', str(final_path)], env, 'test_selected', directory)
-    write_json(directory / 'result.json', {'train_submission': str(final_path), 'selected_version': final['selected_version'],
-               'test_run_id': test_id, 'selected_equals_initial': final['selected_version'] == 'v0', 'test_repeats': int(repeats)})
+    execute([sys.executable, 'run_test_candidate.py', *common, '--patch-json', str(final_path)], env, 'test_selected', directory)
+    write_json(directory / 'result.json', {**result, 'test_run_id': test_id, 'test_repeats': int(repeats)})
 
 
 def main():

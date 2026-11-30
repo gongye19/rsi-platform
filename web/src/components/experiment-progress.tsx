@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useState} from 'react';
-import {Check,ChevronDown,Clock3,Info,Loader2,X} from 'lucide-react';
+import {Check,ChevronDown,Clock3,Info,Loader2,Minus,X} from 'lucide-react';
 import {type Run} from '@/lib/console-types';
 import {DEMO_MODE} from '@/lib/branding';
 import {duration,type ModelUsage} from '@/lib/telemetry';
@@ -37,6 +37,7 @@ export default function ExperimentProgress({run,connected}:{run:Run;connected:bo
         <span className="run-elapsed" title="Elapsed wall time"><Clock3 size={13} aria-hidden="true"/><span>{duration(elapsed)}</span></span>
       </div></div>
       <ol className="run-stage-track" aria-label="Experiment stages">{runStages.map(({label,description},index)=>{
+        if(label==='TEST' && run.tests.skipped_unchanged)return <li key={label} title="Training retained the initial Harness"><span className="stage-marker"><Minus size={12} aria-hidden="true"/></span><span>TEST skipped</span></li>;
         const done=index<stage;
         const current=index===stage;
         return <li key={label} className={done?'done':current?`current${halted?' is-halted':''}`:''} aria-current={current?'step':undefined} title={description}>

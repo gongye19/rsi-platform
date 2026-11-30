@@ -89,7 +89,7 @@ def test_import_finished_cli_evidence_is_read_only_and_idempotent(tmp_path, monk
     assert store.claim() is None
 
 
-@pytest.mark.parametrize('selected,repeats,stages', [('v0', 1, ['train','test_initial']), ('candidate-01', 2, ['train','test_initial','test_selected'])])
+@pytest.mark.parametrize('selected,repeats,stages', [('v0', 1, ['train']), ('candidate-01', 2, ['train','test_initial','test_selected'])])
 def test_ui_full_evaluation_freezes_parent_and_preserves_test_repeats(tmp_path, monkeypatch, profile, selected, repeats, stages):
     import harnesslens.service.experiment as experiment
     import scripts.run_crm_experiment as launcher
@@ -111,10 +111,19 @@ def test_ui_full_evaluation_freezes_parent_and_preserves_test_repeats(tmp_path, 
     monkeypatch.setattr(package, 'export_package', lambda **kwargs: {'path': '/frozen/v0.json'})
     experiment.run(p, 'ui')
     assert [c[0] for c in calls] == stages
+    receipt = json.loads((tmp_path / 'runs/local_experiments/ui/result.json').read_text())
+    if selected == 'v0':
+        from harnesslens.service import records
+        monkeypatch.setattr(records, 'ROOT', tmp_path)
+        assert receipt['test_status'] == 'skipped_unchanged'
+        assert 'test_run_id' not in receipt
+        assert records.run_record({'id': 'ui', 'state': 'succeeded', 'profile': str(p)})['tests'] == {'skipped_unchanged': True}
+        return
     for stage, argv in calls[1:]:
         assert argv[argv.index('--repeats') + 1] == str(repeats)
     assert '--initial-harness' in calls[1][1]
-    assert json.loads((tmp_path / 'runs/local_experiments/ui/result.json').read_text())['test_repeats'] == repeats
+    assert '--patch-json' in calls[2][1]
+    assert receipt['test_repeats'] == repeats
 
 
 def test_full_evaluation_rejects_overlong_test_id_before_training(tmp_path, profile):
