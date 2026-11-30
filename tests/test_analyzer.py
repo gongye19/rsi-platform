@@ -15,6 +15,7 @@ from harnesslens.evolution.analyzer import (
     analyzer_retry_context,
     build_experience_dispositions,
     canonicalize_analyzer_output,
+    canonicalize_candidate_tool_checks,
     canonicalize_post_analyzer_output,
     combine_adjustment_outputs,
     combine_reusable_outputs,
@@ -189,6 +190,29 @@ def test_new_candidate_scope_requires_a_distinct_exclusion_and_complete_tool_che
         _validate_candidate(candidate, require_behavior_scope=True, **options)
     validation["tool_checks"]["preservation"]["argument"] = "query"
     _validate_candidate(candidate, require_behavior_scope=True, **options)
+
+
+def test_optional_tool_check_normalization_keeps_one_unambiguous_check():
+    target = {"tool": "search", "argument": "query", "contains": "source table"}
+    candidate = {
+        "id": "fixture",
+        "validation": {
+            "trigger": "A lookup has no result",
+            "out_of_scope": "The query result already exists",
+            "preservation_check": "Preserve the existing lookup",
+            "local_behavior_checks": ["Observe tool result"],
+            "tool_checks": {
+                "target": [target],
+                "preservation": [{"tool": "lookup"}, {"tool": "search"}],
+            },
+        },
+    }
+    normalized = canonicalize_candidate_tool_checks(candidate)
+    assert normalized["validation"]["tool_checks"] == {"target": target}
+    assert normalized["validation"]["discarded_tool_check_roles"] == ["preservation"]
+    assert normalized["validation"]["trigger"] == candidate["validation"]["trigger"]
+    assert candidate["validation"]["tool_checks"]["target"] == [target]
+    assert canonicalize_candidate_tool_checks(normalized) == normalized
 
 
 def test_analyzer_retry_context_carries_the_exact_validator_error():

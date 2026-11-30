@@ -16,6 +16,7 @@ from harnesslens.evolution.analyzer import (
     _validate_candidate,
     analyzer_candidates,
     canonicalize_analyzer_output,
+    canonicalize_candidate_tool_checks,
 )
 from harnesslens.core.artifacts import content_digest, write_json, write_text
 from harnesslens.core.budget import CreationBudget
@@ -2723,6 +2724,10 @@ def canonicalize_final_decision(
                 if source_ids:
                     revision["origin_candidate_id"] = str(source_ids[0])
             output["revision_candidate"] = revision
+        elif decision == "revise_delta" and isinstance(output.get("revision_candidate"), Mapping):
+            output["revision_candidate"] = canonicalize_candidate_tool_checks(
+                output["revision_candidate"]
+            )
         elif decision != "revise_delta":
             output.pop("revision_candidate", None)
     evidence = output.get("evidence")

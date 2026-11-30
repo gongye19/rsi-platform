@@ -55,6 +55,7 @@ decisions and for cases where that evidence is already established.
 When an existing trace supports a stable tool name and, if needed, a literal string in one
 top-level tool argument, add validation.tool_checks with target and/or preservation entries.
 Each entry is {"tool":"recorded name"} or {"tool":"recorded name","argument":"key","contains":"literal"}.
+Provide one object per role. Leave a role out if you cannot express it as a single check.
 Use these only for actions that the named operation must perform, not for plausible alternative
 routes, arbitrary paths, answer values, or claims about quality. Omit tool_checks if no reliable
 literal observation exists. Tool presence shows an attempted action; inspect the result separately.
@@ -1279,7 +1280,7 @@ def canonicalize_analyzer_output(
         if not isinstance(raw_candidate, Mapping):
             candidates.append(raw_candidate)
             continue
-        candidate = dict(raw_candidate)
+        candidate = canonicalize_candidate_tool_checks(raw_candidate)
         channel_plan = []
         for raw_plan in candidate.get("channel_plan") or []:
             if not isinstance(raw_plan, Mapping):
@@ -1506,6 +1507,42 @@ def _canonical_config_patch(value: Any) -> dict[str, Any]:
     }
 
 
+def _valid_tool_check(check: Any) -> bool:
+    return (
+        isinstance(check, Mapping)
+        and set(check) in ({"tool"}, {"tool", "argument", "contains"})
+        and all(isinstance(value, str) and value.strip() for value in check.values())
+    )
+
+
+def canonicalize_candidate_tool_checks(candidate: Mapping[str, Any]) -> dict[str, Any]:
+    """Keep optional literal checks only when their meaning is unambiguous."""
+    result = dict(candidate)
+    raw_validation = result.get("validation")
+    if not isinstance(raw_validation, Mapping) or "tool_checks" not in raw_validation:
+        return result
+    validation = dict(raw_validation)
+    raw_checks = validation.pop("tool_checks")
+    checks = {}
+    discarded = []
+    if isinstance(raw_checks, Mapping):
+        for role, check in raw_checks.items():
+            if isinstance(check, list) and len(check) == 1:
+                check = check[0]
+            if role in {"target", "preservation"} and _valid_tool_check(check):
+                checks[role] = check
+            else:
+                discarded.append(str(role))
+    else:
+        discarded.append("tool_checks")
+    if checks:
+        validation["tool_checks"] = checks
+    if discarded:
+        validation["discarded_tool_check_roles"] = sorted(discarded)
+    result["validation"] = validation
+    return result
+
+
 def _validate_candidate(
     candidate: Mapping[str, Any],
     *,
@@ -1615,11 +1652,7 @@ def _validate_candidate(
     }:
         raise ValueError("tool_checks must be an object with target or preservation entries")
     for check in tool_checks.values():
-        if (
-            not isinstance(check, Mapping)
-            or set(check) not in ({"tool"}, {"tool", "argument", "contains"})
-            or any(not isinstance(value, str) or not value.strip() for value in check.values())
-        ):
+        if not _valid_tool_check(check):
             raise ValueError("tool check requires a tool name and an optional argument and literal")
     no_regression = {
         str(item) for item in validation.get("no_regression_experience_ids") or []
@@ -2164,6 +2197,8 @@ def canonicalize_post_analyzer_output(
         replan = normalized.get("replan_candidate")
         if replan is not None:
             try:
+                if isinstance(replan, Mapping):
+                    replan = canonicalize_candidate_tool_checks(replan)
                 _validate_candidate(
                     replan,
                     experience_ids=set(baseline_ids),
@@ -2174,4 +2209,6 @@ def canonicalize_post_analyzer_output(
             except (ValueError, TypeError, AttributeError) as exc:
                 normalized["replan_candidate"] = None
                 normalized["discarded_replan_error"] = str(exc)
+            else:
+                normalized["replan_candidate"] = replan
     return normalized
