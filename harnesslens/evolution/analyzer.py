@@ -35,6 +35,30 @@ MAX_REUSABLE_COMPILATION_GROUPS = 4
 MAX_ADJUSTMENT_ANALYSIS_GROUPS = 4
 TARGET_ADJUSTMENT_EXPERIENCES_PER_GROUP = 4
 POST_ANALYZER_OUTPUT_LIMIT = 49_152
+CAUSAL_FIELDS = (
+    "observed_terminal_failure",
+    "causal_hypothesis",
+    "intervention_point",
+    "expected_runtime_event",
+    "falsifying_observation",
+)
+
+BEHAVIOR_SCOPE_PROMPT = """
+In validation, state a concrete trigger, the closest plausible out_of_scope case, and a
+preservation_check for what that case should still do. The trigger must identify when to
+intervene in the workflow, such as the evidence missing before a decision. A business category,
+broad keywords, or "whenever useful" cannot define it. Specify a local_behavior_checks entry
+for the action and visible result that would distinguish recovery from ordinary completion.
+Choose the smallest change that can pass those checks. For example, add a lookup only when
+one particular decision lacks its required evidence. Keep the existing checks for neighboring
+decisions and for cases where that evidence is already established.
+When an existing trace supports a stable tool name and, if needed, a literal string in one
+top-level tool argument, add validation.tool_checks with target and/or preservation entries.
+Each entry is {"tool":"recorded name"} or {"tool":"recorded name","argument":"key","contains":"literal"}.
+Use these only for actions that the named operation must perform, not for plausible alternative
+routes, arbitrary paths, answer values, or claims about quality. Omit tool_checks if no reliable
+literal observation exists. Tool presence shows an attempted action; inspect the result separately.
+""".strip()
 
 
 REUSABLE_PLANNER_SYSTEM = """
@@ -49,7 +73,8 @@ Return exactly:
 """.strip()
 
 
-REUSABLE_ANALYZER_SYSTEM = """
+REUSABLE_ANALYZER_SYSTEM = (
+    """
 You are the reusable-experience Analyzer. Analyze every supplied reusable experience, the
 frozen task categories, public environment policy/tools, and every editable harness/MCP surface. Preserve different successful
 branches; task categories organize review but never justify merging behavior.
@@ -85,12 +110,18 @@ Every normative claim in candidate content must agree with the public policy. To
 a successful trajectory does not prove a policy restriction. In particular, do not add payment
 method restrictions unless the policy states them for that exact operation.
 
+"""
+    + BEHAVIOR_SCOPE_PROMPT
+    + """
+
 Return exactly:
-{"coverage":{"experience_ids":["all supplied IDs"],"public_environment_reviewed":true},"candidates":[{"id":"...","priority":1,"objective":"...","channel_plan":[{"channel_id":"exact discovered channel","operation":"...","experience_ids":["..."],"rationale":"..."}],"validation":{"local_behavior_checks":["..."]}}]}
-""".strip()
+{"coverage":{"experience_ids":["all supplied IDs"],"public_environment_reviewed":true},"candidates":[{"id":"...","priority":1,"objective":"...","channel_plan":[{"channel_id":"exact discovered channel","operation":"...","experience_ids":["..."],"rationale":"..."}],"validation":{"trigger":"...","out_of_scope":"...","preservation_check":"...","local_behavior_checks":["..."]}}]}
+"""
+).strip()
 
 
-ADJUSTMENT_ANALYZER_SYSTEM = """
+ADJUSTMENT_ANALYZER_SYSTEM = (
+    """
 You are the needs-adjustment Analyzer. Analyze every supplied needs_adjustment experience and
 all editable harness/MCP surfaces. Return a ranked list of the main modifiable problems,
 prioritizing repeated cross-task patterns with observable triggers and local behavior checks. A shared
@@ -127,10 +158,15 @@ not merely restate reward or promise that an instruction will be followed.
 If diagnosis must precede any edit, return the problem with an empty `candidate_id` and omit its
 candidate. Use Harness Query to understand the listed channels.
 
+"""
+    + BEHAVIOR_SCOPE_PROMPT
+    + """
+
 Return exactly:
-{"coverage":{"experience_ids":["all supplied IDs"]},"problems":[{"id":"...","priority":1,"summary":"...","experience_ids":["..."],"evidence_refs":["..."],"channel_hypotheses":[{"channel_id":"exact discovered channel or MCP point","reason":"..."}],"modification_direction":"...","diagnostic_rollout_needed":true,"local_success_criteria":["..."],"candidate_id":"candidate id or empty"}],"candidates":[{"id":"...","priority":1,"objective":"...","observed_terminal_failure":"...","causal_hypothesis":"...","intervention_point":"...","expected_runtime_event":"...","falsifying_observation":"...","channel_plan":[{"channel_id":"...","operation":"...","experience_ids":["..."],"rationale":"..."}],"validation":{"local_behavior_checks":["..."]}}]}
+{"coverage":{"experience_ids":["all supplied IDs"]},"problems":[{"id":"...","priority":1,"summary":"...","experience_ids":["..."],"evidence_refs":["..."],"channel_hypotheses":[{"channel_id":"exact discovered channel or MCP point","reason":"..."}],"modification_direction":"...","diagnostic_rollout_needed":true,"local_success_criteria":["..."],"candidate_id":"candidate id or empty"}],"candidates":[{"id":"...","priority":1,"objective":"...","observed_terminal_failure":"...","causal_hypothesis":"...","intervention_point":"...","expected_runtime_event":"...","falsifying_observation":"...","channel_plan":[{"channel_id":"...","operation":"...","experience_ids":["..."],"rationale":"..."}],"validation":{"trigger":"...","out_of_scope":"...","preservation_check":"...","local_behavior_checks":["..."]}}]}
 Never include rollout_task_ids.
-""".strip()
+"""
+).strip()
 
 
 POST_REUSABLE_ANALYZER_SYSTEM = """
@@ -142,6 +178,13 @@ For cumulative iterations, `reference_versions` identifies whether each task com
 direct parent or frozen v0. Attribute the current delta against the direct parent when available;
 when only v0 is available, do not claim the current delta caused behavior already present in an
 earlier accepted version.
+Use candidate.validation.out_of_scope and preservation_check to look for nearby tasks where the
+new rule should stay inactive and the parent's independent checks should still run. Read the
+actual workspace delta for wider wording than the proposed trigger. Where tool_observations
+are supplied, cite the matching trial evidence IDs and compare reference and candidate on the same
+task. A tool call shows an attempt, not a correct result. A missing or unknown observation does
+not establish regression. Report confirmed preservation failures through the existing regression
+assessment, with evidence tying the failure to the actual change.
 
 A lower reward or different action is a regression only when the visible behavior change can be
 attributed to one or more changed channels. Randomness, unchanged behavior, or an ungrounded
@@ -186,6 +229,14 @@ invocation gating for genuinely on-demand channels such as skill bodies.
 Use `reference_versions` and candidate.parent_version to distinguish this delta from behavior
 already introduced by an accepted parent. A v0 fallback can diagnose end-to-end behavior but does
 not by itself prove which cumulative delta caused the change.
+Use candidate.validation.trigger and local_behavior_checks to evaluate the target action and
+its result. Base attribution on comparable reference and candidate traces where the trigger
+applies. Use the supplied tool_observations as recorded facts and cite evidence IDs. A matching
+call is only an attempt. If the target action was absent, unknown, or already present in the
+reference, explain the evidence without treating a higher reward as proof of recovery. Inspect
+the actual workspace delta for trigger expansion and describe it in the relevant task assessments.
+The task roles describe the original screen; for confirmation, ground applicability in the
+current task comparison and the proposed trigger.
 
 For every rolled-out task, retain its comparison status and state whether the changed channel is
 attributed, possibly_related, not_attributed, unresolved, or random. Reward alone never proves
@@ -218,7 +269,8 @@ pivot to trigger wording, skill metadata, a concise earlier-visible instruction,
 local artifact instead of only editing the artifact body.
 If this rollout falsifies the tested hypothesis but exposes a different concrete blocker, emit one
 `replan_candidate` grounded in baseline experience IDs. It must use a discovered editable channel
-and the same falsifiable causal fields as an initial adjustment candidate. This is a new independent
+and the same falsifiable causal fields and validation trigger, out_of_scope, preservation_check,
+and local_behavior_checks as an initial adjustment candidate. This is a new independent
 hypothesis, not a rewrite of the rejected delta. Use null when the evidence only says that the
 tested hypothesis failed or remains opaque.
 
@@ -536,6 +588,12 @@ class AnalyzerModule:
             "channel_usage": _rollout_channel_usage(rollout_output, decision),
             "available_channel_ids": sorted(_query_channel_contracts(harness_query)),
         }
+        if (decision["candidate"].get("validation") or {}).get("tool_checks"):
+            comparison_index = json.loads(
+                (self.run_root / "experience" / f"{comparison_label}_source_index.json")
+                .read_text(encoding="utf-8")
+            )
+            common["tool_observations"] = comparison_index["tool_observations"]
         with ThreadPoolExecutor(max_workers=analysis_workers(2)) as executor:
             reusable_future = executor.submit(
                 self._run_post_side,
@@ -595,20 +653,26 @@ class AnalyzerModule:
         available_channel_ids = {
             str(item) for item in common.get("available_channel_ids") or []
         }
+        candidate_validation = (common["candidate"].get("validation") or {})
+
+        def normalize(output: Mapping[str, Any]) -> dict[str, Any]:
+            return canonicalize_post_analyzer_output(
+                output,
+                side=side,
+                baseline_ids=baseline_ids,
+                comparison_ids=comparison_ids,
+                task_statuses=task_statuses,
+                changed_channels=set(changed_channels),
+                task_outcomes=task_outcomes,
+                available_channel_ids=available_channel_ids,
+                require_behavior_scope=bool(candidate_validation.get("trigger")),
+            )
+
         output_path = self.root / f"{label}_{side}.json"
         if output_path.exists():
             cached = json.loads(output_path.read_text(encoding="utf-8"))
             try:
-                cached = canonicalize_post_analyzer_output(
-                    cached,
-                    side=side,
-                    baseline_ids=baseline_ids,
-                    comparison_ids=comparison_ids,
-                    task_statuses=task_statuses,
-                    changed_channels=set(changed_channels),
-                    task_outcomes=task_outcomes,
-                    available_channel_ids=available_channel_ids,
-                )
+                cached = normalize(cached)
                 validate_post_analyzer_output(
                     cached,
                     side=side,
@@ -638,16 +702,7 @@ class AnalyzerModule:
                         stdout_path.read_text(encoding="utf-8", errors="replace")
                     )
                 )
-                recovered = canonicalize_post_analyzer_output(
-                    recovered,
-                    side=side,
-                    baseline_ids=baseline_ids,
-                    comparison_ids=comparison_ids,
-                    task_statuses=task_statuses,
-                    changed_channels=set(changed_channels),
-                    task_outcomes=task_outcomes,
-                    available_channel_ids=available_channel_ids,
-                )
+                recovered = normalize(recovered)
                 validate_post_analyzer_output(
                     recovered,
                     side=side,
@@ -704,16 +759,7 @@ class AnalyzerModule:
                     ),
                 },
                 validator=lambda output: validate_post_analyzer_output(
-                    canonicalize_post_analyzer_output(
-                        output,
-                        side=side,
-                        baseline_ids=baseline_ids,
-                        comparison_ids=comparison_ids,
-                        task_statuses=task_statuses,
-                        changed_channels=set(changed_channels),
-                        task_outcomes=task_outcomes,
-                        available_channel_ids=available_channel_ids,
-                    ),
+                    normalize(output),
                     side=side,
                     baseline_ids=baseline_ids,
                     comparison_ids=comparison_ids,
@@ -723,16 +769,7 @@ class AnalyzerModule:
                 ),
             )
             if result.output is not None:
-                output = canonicalize_post_analyzer_output(
-                    result.output,
-                    side=side,
-                    baseline_ids=baseline_ids,
-                    comparison_ids=comparison_ids,
-                    task_statuses=task_statuses,
-                    changed_channels=set(changed_channels),
-                    task_outcomes=task_outcomes,
-                    available_channel_ids=available_channel_ids,
-                )
+                output = normalize(result.output)
                 write_json(output_path, output)
                 return output
         assert result is not None
@@ -822,6 +859,7 @@ class AnalyzerModule:
                     channel_ids=channel_ids,
                     channel_contracts=channel_contracts,
                     harness=self.harness,
+                    require_behavior_scope=True,
                 )
             except (ValueError, KeyError, TypeError):
                 continue
@@ -883,6 +921,7 @@ class AnalyzerModule:
                     channel_ids=channel_ids,
                     channel_contracts=channel_contracts,
                     harness=self.harness,
+                    require_behavior_scope=True,
                 ),
             )
             if result.output is not None:
@@ -1083,6 +1122,7 @@ def validate_analyzer_output(
     channel_ids: set[str],
     channel_contracts: Mapping[str, Mapping[str, Any]] | None = None,
     harness: str = "opencode",
+    require_behavior_scope: bool = False,
 ) -> None:
     coverage = output.get("coverage")
     if not isinstance(coverage, Mapping) or set(
@@ -1151,6 +1191,7 @@ def validate_analyzer_output(
             channel_contracts=channel_contracts,
             harness=harness,
             require_causal_contract=(side == "adjustment"),
+            require_behavior_scope=require_behavior_scope,
         )
     if side == "reusable":
         incorporated = {
@@ -1473,21 +1514,17 @@ def _validate_candidate(
     channel_contracts: Mapping[str, Mapping[str, Any]] | None = None,
     harness: str = "opencode",
     require_causal_contract: bool = False,
+    require_behavior_scope: bool = False,
 ) -> None:
+    if not isinstance(candidate, Mapping):
+        raise ValueError("Analyzer candidate must be an object")
     if (
         not str(candidate.get("id") or "").strip()
         or not str(candidate.get("objective") or "").strip()
     ):
         raise ValueError("Analyzer candidate requires ID and objective")
     if require_causal_contract:
-        causal_fields = (
-            "observed_terminal_failure",
-            "causal_hypothesis",
-            "intervention_point",
-            "expected_runtime_event",
-            "falsifying_observation",
-        )
-        if any(not str(candidate.get(field) or "").strip() for field in causal_fields):
+        if any(not str(candidate.get(field) or "").strip() for field in CAUSAL_FIELDS):
             raise ValueError(
                 "adjustment candidate requires a complete falsifiable causal contract"
             )
@@ -1558,6 +1595,32 @@ def _validate_candidate(
         "local_behavior_checks"
     ):
         raise ValueError("candidate requires local behavior checks")
+    scope_fields = ("trigger", "out_of_scope", "preservation_check")
+    if require_behavior_scope or any(field in validation for field in scope_fields):
+        for field in scope_fields:
+            if not isinstance(validation.get(field), str) or not validation[field].strip():
+                raise ValueError(f"candidate validation requires nonempty {field}")
+        trigger = validation["trigger"].strip().casefold()
+        exclusion = validation["out_of_scope"].strip().casefold()
+        if trigger == exclusion:
+            raise ValueError("candidate trigger and out-of-scope case must be distinct")
+        checks = validation["local_behavior_checks"]
+        if not isinstance(checks, list) or any(
+            not isinstance(check, str) or not check.strip() for check in checks
+        ):
+            raise ValueError("candidate local behavior checks must be nonempty strings")
+    tool_checks = validation.get("tool_checks", {})
+    if not isinstance(tool_checks, Mapping) or set(tool_checks) - {
+        "target", "preservation"
+    }:
+        raise ValueError("tool_checks must be an object with target or preservation entries")
+    for check in tool_checks.values():
+        if (
+            not isinstance(check, Mapping)
+            or set(check) not in ({"tool"}, {"tool", "argument", "contains"})
+            or any(not isinstance(value, str) or not value.strip() for value in check.values())
+        ):
+            raise ValueError("tool check requires a tool name and an optional argument and literal")
     no_regression = {
         str(item) for item in validation.get("no_regression_experience_ids") or []
     }
@@ -1769,15 +1832,10 @@ def _post_candidate_context(decision: Mapping[str, Any]) -> dict[str, Any]:
         "workspace_delta": dict(candidate.get("workspace_delta") or {"files": []}),
         "workspace_diff": list(candidate.get("workspace_diff") or []),
         "editor_summary": candidate.get("editor_summary"),
+        "validation": dict(candidate.get("validation") or {}),
         "causal_contract": {
             field: str(candidate.get(field) or "")
-            for field in (
-                "observed_terminal_failure",
-                "causal_hypothesis",
-                "intervention_point",
-                "expected_runtime_event",
-                "falsifying_observation",
-            )
+            for field in CAUSAL_FIELDS
             if candidate.get(field)
         },
         "rollout_request": {
@@ -2064,6 +2122,7 @@ def canonicalize_post_analyzer_output(
     changed_channels: set[str],
     task_outcomes: Mapping[str, Mapping[str, Any]] | None = None,
     available_channel_ids: set[str] | None = None,
+    require_behavior_scope: bool = False,
 ) -> dict[str, Any]:
     normalized = dict(output)
     normalized["coverage"] = {
@@ -2102,4 +2161,17 @@ def canonicalize_post_analyzer_output(
             attribution["channel_ids"] = channels
         problem["channel_attribution"] = attribution
         normalized["primary_problem"] = problem
+        replan = normalized.get("replan_candidate")
+        if replan is not None:
+            try:
+                _validate_candidate(
+                    replan,
+                    experience_ids=set(baseline_ids),
+                    channel_ids=set(available_channel_ids or changed_channels),
+                    require_causal_contract=True,
+                    require_behavior_scope=require_behavior_scope,
+                )
+            except (ValueError, TypeError, AttributeError) as exc:
+                normalized["replan_candidate"] = None
+                normalized["discarded_replan_error"] = str(exc)
     return normalized

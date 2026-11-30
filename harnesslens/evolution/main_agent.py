@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from harnesslens.evolution.analyzer import (
+    BEHAVIOR_SCOPE_PROMPT,
+    CAUSAL_FIELDS,
     _validate_candidate,
     analyzer_candidates,
     canonicalize_analyzer_output,
@@ -286,6 +288,9 @@ recommended capacity when this is the last affordable screen and additional case
 retain success-preservation cases for accepted behavior. The controller owns the fixed training
 repeat count supplied in the input; do not specify repeats. The local success criteria must test
 behavior, not reward alone.
+Carry the selected candidate's local behavior and preservation checks into the rollout criteria.
+Choose tasks where its trigger applies and, when available in TRAIN, a similar excluded case
+where the stated preservation check applies.
 Before choosing rollout task IDs, use the initial task categories and harness-query channel
 descriptions to reflect on the changed channel's blast radius. Treat system instructions, tool
 descriptions, tool parameter descriptions, MCP tool descriptions, and skill names/descriptions as
@@ -304,7 +309,8 @@ Return exactly:
 """.strip()
 
 
-FINAL_MAIN_AGENT_SYSTEM = """
+FINAL_MAIN_AGENT_SYSTEM = (
+    """
 You are the cumulative-delta review Main Agent. You do not inspect or re-analyze trajectories. Read
 the two post-rollout Analyzer decisions, rollout metrics, exact tested delta, its direct parent,
 and creation budget. Accept the tested delta, keep its parent, or create one bounded revision for
@@ -377,9 +383,14 @@ validation.local_behavior_checks. Describe the bounded repair; do not write harn
 manifest_delta. The next iteration's Harness Editor owns concrete native changes. Omit
 revision_candidate for accept/reject.
 
+"""
+    + BEHAVIOR_SCOPE_PROMPT
+    + """
+
 Return exactly:
-{"decision":"accept_delta|reject_delta|revise_delta|confirm_delta|replan_problem","selected_version":"tested child or direct parent","rationale":"...","evidence":{"recovered_task_ids":["..."],"uncertain_recovery_task_ids":["..."],"preserved_task_ids":["..."],"attributable_regression_task_ids":["..."],"unresolved_findings":["..."]},"revision_candidate":{"id":"...","objective":"...","channel_plan":[{"channel_id":"...","operation":"...","experience_ids":["..."],"rationale":"..."}],"validation":{"local_behavior_checks":["..."]}},"budget_disposition":{"remaining_creations_after_this_decision":0,"minimum_next_rollout_creations":10,"rollout_possible":false,"minimum_next_iteration_creations":19,"iteration_possible":false}}
-""".strip()
+{"decision":"accept_delta|reject_delta|revise_delta|confirm_delta|replan_problem","selected_version":"tested child or direct parent","rationale":"...","evidence":{"recovered_task_ids":["..."],"uncertain_recovery_task_ids":["..."],"preserved_task_ids":["..."],"attributable_regression_task_ids":["..."],"unresolved_findings":["..."]},"revision_candidate":{"id":"...","objective":"...","channel_plan":[{"channel_id":"...","operation":"...","experience_ids":["..."],"rationale":"..."}],"validation":{"trigger":"...","out_of_scope":"...","preservation_check":"...","local_behavior_checks":["..."]}},"budget_disposition":{"remaining_creations_after_this_decision":0,"minimum_next_rollout_creations":10,"rollout_possible":false,"minimum_next_iteration_creations":19,"iteration_possible":false}}
+"""
+).strip()
 
 
 @dataclass(frozen=True)
@@ -411,7 +422,7 @@ def materialize_selected_problem(
 ) -> tuple[str, dict[str, Any]]:
     base_problem = {
         key: selected_candidate[key]
-        for key in ("id", "objective", "channel_plan", "validation")
+        for key in ("id", "objective", "channel_plan", "validation", *CAUSAL_FIELDS)
         if key in selected_candidate
     }
     base_workspace = repository.read_workspace_snapshot(parent_version)
@@ -495,6 +506,13 @@ def materialize_selected_problem(
                 raise ValueError(
                     "Harness Editor must remove changes outside discovered channels: "
                     + ",".join(sorted(unclassified_channel_ids))
+                )
+            unexpected_channels = actual_channel_ids - declared_channel_ids
+            validation = selected_candidate.get("validation") or {}
+            if validation.get("trigger") and unexpected_channels:
+                raise ValueError(
+                    "Scoped candidate changed undeclared channels: "
+                    + ",".join(sorted(unexpected_channels))
                 )
             if getattr(repository, "harness", harness_query.get("harness")) == "opencode":
                 from harnesslens.harnesses.opencode_execution import validate_manifest
@@ -1430,13 +1448,7 @@ class MainAgentModule:
             "validation": dict(selected_candidate.get("validation") or {}),
             **{
                 field: str(selected_candidate.get(field) or "")
-                for field in (
-                    "observed_terminal_failure",
-                    "causal_hypothesis",
-                    "intervention_point",
-                    "expected_runtime_event",
-                    "falsifying_observation",
-                )
+                for field in CAUSAL_FIELDS
                 if selected_candidate.get(field)
             },
             "source_candidate_ids": [selected_id],
@@ -1654,6 +1666,7 @@ class MainAgentModule:
                             "workspace_sha256", ""
                         ),
                         "editor_summary": tested["candidate"].get("editor_summary"),
+                        "validation": tested["candidate"].get("validation", {}),
                         "portfolio_side": tested["candidate"].get(
                             "portfolio_side", tested.get("selected_candidate_side")
                         ),
@@ -2631,6 +2644,9 @@ def validate_final_decision(
         revision,
         experience_ids=experience_ids,
         channel_ids=channel_ids,
+        require_behavior_scope=bool(
+            (tested_candidate.get("validation") or {}).get("trigger")
+        ),
     )
     revision_delta = revision.get("manifest_delta")
     tested_delta = tested_candidate.get("manifest_delta")

@@ -261,6 +261,41 @@ def test_visible_trial_packet_keeps_exact_calls_but_bounds_large_results(tmp_pat
     assert "events" not in packet
 
 
+@pytest.mark.parametrize(
+    ("termination", "argument", "tool_count", "expected"),
+    [
+        ("completed", "x" * 750 + "quantity cap", 1, "observed"),
+        ("completed", {"wrong_key": "quantity cap"}, 1, "absent"),
+        ("timeout", {"query": "installation"}, 1, "unknown"),
+        ("completed", {"query": "installation"}, 2, "unknown"),
+        ("completed", None, 1, "unknown"),
+    ],
+)
+def test_candidate_tool_check_uses_raw_arguments_and_trace_completeness(
+    tmp_path, termination, argument, tool_count, expected
+):
+    path = tmp_path / "trial.jsonl"
+    if isinstance(argument, str):
+        argument = json.dumps({"query": argument})
+    path.write_text(json.dumps({
+        "termination": termination,
+        "n_tool_calls": tool_count,
+        "messages": [
+            {"role": "assistant", "tool_calls": [{"name": "search", "arguments": argument}]},
+            {"role": "assistant", "content": "I checked the quantity cap."},
+        ],
+    }))
+    packet = _visible_trial_packet(
+        path,
+        evidence_id="ev_checked",
+        tool_checks={"preservation": {"tool": "search", "argument": "query", "contains": "quantity cap"}},
+    )
+    assert packet["tool_observations"]["preservation"] == {
+        "status": expected,
+        "message_indices": [0] if expected == "observed" else [],
+    }
+
+
 def test_visible_trial_packet_keeps_terminal_execution_authority(tmp_path):
     path = tmp_path / "terminal.jsonl"
     path.write_text(
@@ -931,12 +966,24 @@ def test_baseline_and_comparison_accept_public_query_formats(tmp_path, monkeypat
     rollout = tmp_path / 'rollout.json'
     rollout.write_text(json.dumps({'requested_task_ids': ['1'], 'harness_version': 'candidate',
         'records': [{'task_id': '1', 'trajectory_paths': paths}]}))
+    validation = {
+        "trigger": "Explicitly request a report",
+        "out_of_scope": "Request only a lookup",
+        "preservation_check": "Keep the existing lookup",
+        "local_behavior_checks": ["Read the evidence before writing the report"],
+        "tool_checks": {"target": {"tool": "read"}},
+    }
     def inspect_comparison(label, group, comparison_index):
         packet = json.loads(Path(comparison_index['bundle_paths']['1']).read_text())
         assert packet['query'] == expected
         assert 'PRIVATE_GT_MUST_NOT_ENTER_BUNDLE' not in json.dumps(packet)
+        assert comparison_index["behavior_checks"]["trigger"] == validation["trigger"]
+        observations = comparison_index["tool_observations"]["1"]
+        for side in ("reference", "candidate"):
+            assert len(observations[side]) == 2
+            assert all(row["checks"]["target"]["status"] == "unknown" for row in observations[side])
         raise RuntimeError('comparison reached analysis boundary')
     monkeypatch.setattr(module, '_run_comparison_group', inspect_comparison)
     with pytest.raises(RuntimeError, match='reached analysis boundary'):
         module.run_comparison(baseline_event=tmp_path / 'baseline.json', rollout_output=rollout,
-                              label='candidate-01')
+                              label='candidate-01', candidate_validation=validation)

@@ -642,7 +642,8 @@ def test_editor_mcp_patch_must_use_query_discovered_parameter():
         )
 
 
-def test_materialization_retries_same_problem_after_invalid_editor_output():
+@pytest.mark.parametrize("adds_undeclared_channel", [False, True])
+def test_materialization_retries_same_problem_after_invalid_editor_output(adds_undeclared_channel):
     class Repository:
         def read_workspace_snapshot(self, version):
             assert version == "v0"
@@ -663,21 +664,22 @@ def test_materialization_retries_same_problem_after_invalid_editor_output():
         def edit(self, *, job_id, problem, **kwargs):
             del kwargs
             self.problems.append((job_id, dict(problem)))
-            if len(self.problems) == 1:
+            first = len(self.problems) == 1
+            if first and not adds_undeclared_channel:
                 raise ValueError("candidate artifacts must generalize evidence")
+            files = [{
+                "scope": "project",
+                "path": "AGENTS.md",
+                "content": "Return only requested output fields.\n",
+            }]
+            if first:
+                files.append({
+                    "scope": "project",
+                    "path": ".opencode/skills/unrelated/SKILL.md",
+                    "content": "An unrelated workflow.\n",
+                })
             return SimpleNamespace(
-                snapshot={
-                    "files": [
-                        {
-                            "scope": "project",
-                            "path": "AGENTS.md",
-                            "content": "Return only requested output fields.\n",
-                        }
-                    ]
-                },
-                changes=[
-                    {"scope": "project", "path": "AGENTS.md", "change": "added"}
-                ],
+                snapshot={"files": files},
                 summary={},
                 root=Path("/tmp/editor"),
                 stdout_path=Path("/tmp/editor/stdout"),
@@ -701,12 +703,27 @@ def test_materialization_retries_same_problem_after_invalid_editor_output():
                         "path": "AGENTS.md",
                         "mechanism": "file",
                     },
-                }
+                },
+                {
+                    "id": "skills",
+                    "edit_contract": {
+                        "scope": "project",
+                        "path": ".opencode/skills/<name>/SKILL.md",
+                        "mechanism": "file",
+                    },
+                },
             ]
         },
         selected_candidate={
             "id": "candidate-a",
             "objective": "Generalize output selection.",
+            "intervention_point": "After verification, before final response",
+            "validation": {
+                "trigger": "Explicit field-only output",
+                "out_of_scope": "A request for an explanation",
+                "preservation_check": "Include the explanation",
+                "local_behavior_checks": ["The final output includes only the requested fields"],
+            },
             "channel_plan": [
                 {
                     "channel_id": "project_instructions",
@@ -722,9 +739,9 @@ def test_materialization_retries_same_problem_after_invalid_editor_output():
         {"channel_id": "project_instructions", "experience_ids": ["exp-a"]}
     ]
     assert editor.problems[1][0] == "editor-01-repair-02"
-    assert "must generalize" in editor.problems[1][1][
-        "previous_materialization_error"
-    ]
+    assert editor.problems[1][1]["intervention_point"] == "After verification, before final response"
+    expected_error = "undeclared channels: skills" if adds_undeclared_channel else "must generalize"
+    assert expected_error in editor.problems[1][1]["previous_materialization_error"]
 
 
 def test_materialization_repairs_non_list_opencode_instructions():

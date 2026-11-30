@@ -657,6 +657,7 @@ class IterationController:
             baseline_event=baseline_event,
             rollout_output=rollout.output_path,
             label=comparison_label,
+            candidate_validation=decision.output["candidate"].get("validation"),
             reference_rollout_output=(
                 rollout_pair.parent.output_path if rollout_pair.parent else None
             ),

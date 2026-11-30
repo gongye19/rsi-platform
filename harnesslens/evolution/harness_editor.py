@@ -29,6 +29,14 @@ permission list: you may use any genuine user-customizable mechanism of this har
 local MCP or extension code, when it is justified by the evidence.
 
 Make one coherent, reviewable change. Preserve behavior that the evidence does not challenge.
+Use the selected problem's validation.trigger and out_of_scope as the boundary of the actual
+edit, including when a startup instruction is visible to every task. Place any new action inside
+the stated trigger. Preserve the named preservation_check, including existing independent checks,
+and use only the declared channels when the proposal specifies this boundary. Before finishing,
+read the resulting changes and walk through both a trigger case and the closest excluded case.
+Narrow the edit if it could redirect the excluded case or change what it checks.
+If the declared change cannot be scoped on the planned channel, explain what blocks it instead
+of broadening it. Describe how the edit handles both cases when you report your checks.
 Express learned behavior as a reusable principle: candidate artifacts must not contain supplied
 experience IDs, task IDs, benchmark-specific entities, literal answers, or per-example mappings.
 This is an editing constraint, not a rule to copy into the target agent's runtime instructions.

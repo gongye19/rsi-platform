@@ -118,6 +118,10 @@ The reference is the direct parent rollout when available for that task, otherwi
 baseline. Each task bundle states `reference_version`; name that version accurately in the text.
 Channel usage is retained for downstream attribution; do not guess which harness change caused a
 behavior difference.
+If behavior_checks are supplied, use them to focus the comparison text on the named target and
+preservation actions wherever they apply. Report what each side actually did and what result
+followed. State when the trigger did not apply or the trajectory does not show enough evidence.
+The checks are hypotheses to inspect; they do not change task status or establish attribution.
 
 Follow the supplied evaluation_contract. With authoritative outcomes, derive completion status from
 recorded pass/fail and use behavior only to explain it. With behavioral outcomes, classify from
@@ -173,6 +177,8 @@ Check the draft against the trajectories, not against its own prose. In particul
 - keep agent-stated limitations attributed to the observed agent unless a tool result establishes
   the capability;
 - retain every remaining failed branch as bounded or unresolved needs_adjustment;
+- preserve verified evidence for supplied behavior_checks, including missing evidence and
+  actions the reference already performed;
 - cite all evidence used for a contrast.
 
 Do not add fields, channel attribution, hidden evaluator explanations, or hypothetical capabilities.
@@ -267,6 +273,7 @@ class ExperienceModule:
         rollout_output: str | Path,
         label: str,
         reference_rollout_output: str | Path | None = None,
+        candidate_validation: Mapping[str, Any] | None = None,
     ) -> ExperienceResult:
         output_path = self.root / f"{label}.json"
         index_path = self.root / f"{label}_source_index.json"
@@ -275,10 +282,28 @@ class ExperienceModule:
             if reference_rollout_output is not None
             else None
         )
+        validation = candidate_validation or {}
+        behavior_checks = {}
+        if validation.get("trigger"):
+            behavior_checks = {
+                field: validation[field]
+                for field in (
+                    "trigger",
+                    "out_of_scope",
+                    "preservation_check",
+                    "local_behavior_checks",
+                )
+            }
+        tool_checks = validation.get("tool_checks") or {}
         if output_path.exists() and index_path.exists():
             cached_index = json.loads(index_path.read_text(encoding="utf-8"))
             if cached_index.get("reference_rollout_output") != reference_path:
                 raise ValueError("comparison cache uses a different parent reference rollout")
+            if (
+                cached_index.get("behavior_checks", {}) != behavior_checks
+                or cached_index.get("tool_checks", {}) != tool_checks
+            ):
+                raise ValueError("comparison cache uses different candidate behavior checks")
             cached_output = canonicalize_comparison(
                 json.loads(output_path.read_text(encoding="utf-8")),
                 task_ids=tuple(str(item) for item in cached_index["task_ids"]),
@@ -327,6 +352,11 @@ class ExperienceModule:
             "reference_rollout_output": reference_path,
             "evaluation_contract": dict(task_input["evaluation_contract"]),
         }
+        if behavior_checks:
+            index["behavior_checks"] = behavior_checks
+        if tool_checks:
+            index["tool_checks"] = dict(tool_checks)
+            index["tool_observations"] = {}
         for task_id in task_ids:
             baseline_trials = []
             baseline_refs = []
@@ -343,7 +373,7 @@ class ExperienceModule:
                     else _trajectory_evidence_id(path)
                 )
                 baseline_refs.append(ref)
-                packet = _visible_trial_packet(path, evidence_id=ref)
+                packet = _visible_trial_packet(path, evidence_id=ref, tool_checks=tool_checks)
                 baseline_trials.append(packet)
                 index["rewards"][ref] = float(packet["reward"])
                 index["outcomes"][ref] = (
@@ -354,7 +384,7 @@ class ExperienceModule:
             for path in records[task_id]["trajectory_paths"]:
                 ref = _trajectory_evidence_id(path)
                 candidate_refs.append(ref)
-                packet = _visible_trial_packet(path, evidence_id=ref)
+                packet = _visible_trial_packet(path, evidence_id=ref, tool_checks=tool_checks)
                 candidate_trials.append(packet)
                 index["rewards"][ref] = float(packet["reward"])
                 index["outcomes"][ref] = (
@@ -375,6 +405,20 @@ class ExperienceModule:
             index["baseline_by_task"][task_id] = baseline_refs
             index["candidate_by_task"][task_id] = candidate_refs
             index["reference_versions"][task_id] = task_reference_version
+            if tool_checks:
+                index["tool_observations"][task_id] = {
+                    side: [
+                        {
+                            "evidence_id": trial["evidence_id"],
+                            "checks": trial["tool_observations"],
+                        }
+                        for trial in trials
+                    ]
+                    for side, trials in (
+                        ("reference", baseline_trials),
+                        ("candidate", candidate_trials),
+                    )
+                }
         write_json(index_path, index)
         groups = [task_ids[offset : offset + 3] for offset in range(0, len(task_ids), 3)]
         with ThreadPoolExecutor(
@@ -496,6 +540,7 @@ class ExperienceModule:
                         "instruction": (
                             "Read every bundle; channel changes are intentionally hidden."
                         ),
+                        "behavior_checks": index.get("behavior_checks", {}),
                         "evaluation_contract": dict(index["evaluation_contract"]),
                         "retry_context": (
                             "Previous output failed validation: " + previous_error
@@ -580,6 +625,7 @@ class ExperienceModule:
                 input_payload={
                     "task_ids": list(task_ids),
                     "draft_path": str(draft_path.resolve()),
+                    "behavior_checks": index.get("behavior_checks", {}),
                     "task_bundle_paths": [
                         index["bundle_paths"][task] for task in task_ids
                     ],
@@ -932,7 +978,12 @@ class ExperienceModule:
         }
 
 
-def _visible_trial_packet(path: str | Path, *, evidence_id: str) -> dict[str, Any]:
+def _visible_trial_packet(
+    path: str | Path,
+    *,
+    evidence_id: str,
+    tool_checks: Mapping[str, Mapping[str, str]] | None = None,
+) -> dict[str, Any]:
     rows = [
         json.loads(line)
         for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
@@ -951,6 +1002,7 @@ def _visible_trial_packet(path: str | Path, *, evidence_id: str) -> dict[str, An
     interactions: list[dict[str, Any]] = []
     assistant_observations: list[dict[str, Any]] = []
     pending: list[dict[str, Any]] = []
+    recorded_calls: list[tuple[int, Mapping[str, Any]]] = []
     for index, message in enumerate(messages):
         if not isinstance(message, Mapping):
             continue
@@ -961,6 +1013,8 @@ def _visible_trial_packet(path: str | Path, *, evidence_id: str) -> dict[str, An
             if content and (calls or index >= max(0, len(messages) - 5)):
                 assistant_observations.append({"sequence": index, "content": content})
             for call in calls:
+                if tool_checks:
+                    recorded_calls.append((index, call))
                 interaction = {
                     "sequence": index,
                     "call_id": str(call.get("id") or call.get("call_id") or ""),
@@ -979,6 +1033,23 @@ def _visible_trial_packet(path: str | Path, *, evidence_id: str) -> dict[str, An
         ).strip():
             final_response = _clip_text(message.get("content"), 1200)
             break
+    tool_observations = {}
+    if tool_checks:
+        reported_count = raw.get("n_tool_calls")
+        trace_complete = (
+            bool(messages)
+            and not raw.get("infrastructure_error")
+            and not raw.get("verifier_timed_out")
+            and not (isinstance(reported_count, int) and reported_count > len(recorded_calls))
+            and (
+                raw.get("verifier_completed")
+                or str(raw.get("termination") or raw.get("stop_reason") or "")
+                in {"completed", "success", "stop"}
+            )
+        )
+        tool_observations["tool_observations"] = _tool_check_observations(
+            tool_checks, recorded_calls, complete=trace_complete
+        )
     return {
         "evidence_id": str(evidence_id),
         "trial": raw.get("trial"),
@@ -1005,7 +1076,44 @@ def _visible_trial_packet(path: str | Path, *, evidence_id: str) -> dict[str, An
         "assistant_observations": assistant_observations,
         "tool_interactions": interactions,
         "final_response": final_response,
+        **tool_observations,
     }
+
+
+def _tool_check_observations(
+    checks: Mapping[str, Mapping[str, str]],
+    calls: Sequence[tuple[int, Mapping[str, Any]]],
+    *,
+    complete: bool,
+) -> dict[str, Any]:
+    observations = {}
+    for role, check in checks.items():
+        matches = []
+        undecodable = False
+        for sequence, call in calls:
+            if call.get("name") != check["tool"]:
+                continue
+            if "argument" in check:
+                arguments = call.get("arguments")
+                if isinstance(arguments, str):
+                    try:
+                        arguments = json.loads(arguments)
+                    except json.JSONDecodeError:
+                        arguments = None
+                if not isinstance(arguments, Mapping):
+                    undecodable = True
+                    continue
+                value = arguments.get(check["argument"])
+                if not isinstance(value, str) or check["contains"] not in value:
+                    continue
+            matches.append(sequence)
+        status = "unknown"
+        if matches:
+            status = "observed"
+        elif complete and not undecodable:
+            status = "absent"
+        observations[role] = {"status": status, "message_indices": matches}
+    return observations
 
 
 def _assistant_tool_calls(message: Mapping[str, Any]) -> list[Mapping[str, Any]]:

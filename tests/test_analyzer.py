@@ -100,9 +100,11 @@ def test_post_analyzers_use_channel_specific_observability():
         assert "on-demand" in prompt
 
 
-def test_post_analyzer_canonicalization_copies_metric_outcomes():
+@pytest.mark.parametrize("invalid_replan", [None, {"channel_plan": []}, "not an object"])
+def test_post_analyzer_canonicalization_copies_metric_outcomes(invalid_replan):
     output = {
         "coverage": {},
+        "replan_candidate": invalid_replan,
         "primary_problem": {
             "task_assessments": [
                 {
@@ -148,6 +150,45 @@ def test_post_analyzer_canonicalization_copies_metric_outcomes():
         canonical["primary_problem"]["task_assessments"][0]["outcome_summary"]
         == summary["task-a"]
     )
+    assert canonical["primary_problem"]["task_assessments"][0]["relation"] == "attributed"
+    assert canonical["replan_candidate"] is None
+    assert ("discarded_replan_error" in canonical) == (invalid_replan is not None)
+    validate_post_analyzer_output(
+        canonical,
+        side="adjustment",
+        baseline_ids=("exp-a",),
+        comparison_ids=("cmp-a",),
+        task_statuses={"task-a": "stable_success"},
+        changed_channels={"skills"},
+        task_outcomes=summary,
+    )
+
+
+def test_new_candidate_scope_requires_a_distinct_exclusion_and_complete_tool_check():
+    validation = {"local_behavior_checks": ["Verify the governing time basis."]}
+    candidate = {
+        "id": "scope",
+        "objective": "Resolve the governing time basis",
+        "channel_plan": [{"channel_id": "skills", "experience_ids": ["exp"]}],
+        "validation": validation,
+    }
+    options = {"experience_ids": {"exp"}, "channel_ids": {"skills"}}
+    _validate_candidate(candidate, **options)
+    with pytest.raises(ValueError, match="nonempty trigger"):
+        _validate_candidate(candidate, require_behavior_scope=True, **options)
+    validation.update(
+        trigger="The installation date depends on an ambiguous policy clock.",
+        out_of_scope=" The installation date depends on an ambiguous policy clock. ",
+        preservation_check="Verify the independent quantity cap.",
+    )
+    with pytest.raises(ValueError, match="must be distinct"):
+        _validate_candidate(candidate, require_behavior_scope=True, **options)
+    validation["out_of_scope"] = "A quote asks only whether a quantity exceeds the cap."
+    validation["tool_checks"] = {"preservation": {"tool": "lookup", "contains": "cap"}}
+    with pytest.raises(ValueError, match="optional argument and literal"):
+        _validate_candidate(candidate, require_behavior_scope=True, **options)
+    validation["tool_checks"]["preservation"]["argument"] = "query"
+    _validate_candidate(candidate, require_behavior_scope=True, **options)
 
 
 def test_analyzer_retry_context_carries_the_exact_validator_error():
