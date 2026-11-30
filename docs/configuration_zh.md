@@ -62,6 +62,9 @@ OpenCode 的查找顺序为显式 `HAI_OPENCODE_BIN` → 仓库内固定的 `run
 | `HAI_CRM_RUNTIME_ROOT` | 根据二进制推断 | 原生求解/编辑器沙箱可只读访问的 OpenCode 运行时目录。 |
 | `HAI_EXECUTION_MODEL` | 启动时指定 | 通用执行模型。 |
 | `HAI_ANALYSIS_MODEL` | 启动时指定 | 通用分析/编辑模型；替代 HAI_MODEL。 |
+| `HAI_EXECUTION_THINKING`、`HAI_ANALYSIS_THINKING`、`HAI_JUDGE_THINKING` | provider 默认 | Chat Completions 端点可配置 `enabled` 或 `disabled`，需要上游支持 `thinking.type`。 |
+| `HAI_EXECUTION_REASONING_EFFORT`、`HAI_ANALYSIS_REASONING_EFFORT`、`HAI_JUDGE_REASONING_EFFORT` | 角色或 provider 默认 | 显式配置推理力度，如支持 Responses 的模型可用 `low`；具体选项由模型支持范围决定。 |
+| `HAI_EXECUTION_MAX_OUTPUT_TOKENS`、`HAI_ANALYSIS_MAX_OUTPUT_TOKENS`、`HAI_JUDGE_MAX_OUTPUT_TOKENS` | 0 | 单次模型请求的输出预算。0 使用各阶段默认值；FDA Judge 默认 4096。 |
 
 ---
 
@@ -150,7 +153,7 @@ OpenCode 的查找顺序为显式 `HAI_OPENCODE_BIN` → 仓库内固定的 `run
 
 ## 历史变量与内部桥接
 
-`DEEPSEEK_API_KEY`、`DEEPSEEK_BASE_URL`、`DEEPSEEK_URL` 仅供旧底层适配兼容；新任务必须明确选择两组连接。`HAI_MODEL_CONNECTIONS` 是启动器传给任务的无密钥连接记录，`HAI_PROXY_API` 是记录代理使用的协议选择，`HAI_PROXY_MODEL` 是旧协议转换代理使用的上游模型；这两个由系统生成，无需手工设置。
+`DEEPSEEK_API_KEY`、`DEEPSEEK_BASE_URL`、`DEEPSEEK_URL` 供旧底层适配使用。启动器生成不含密钥的 `HAI_MODEL_CONNECTIONS`。代理读取 `HAI_PROXY_API`、`HAI_PROXY_MODEL` 和 `HAI_PROXY_GENERATION`，分别确定协议、上游模型 ID 和生成参数。这些值由系统生成。
 
 ### CRM（保留）
 

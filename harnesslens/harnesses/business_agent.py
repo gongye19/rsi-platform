@@ -245,10 +245,11 @@ def _python(config, arguments, workspace, env, context):
             if context.get("_private_ports"):
                 raise AgentError("Linux Python CRM calls need a network-isolated tool gateway; use the HTTP adapter. Host-network bubblewrap cannot block the PostgreSQL admin port.")
             index = command.index("--")
-            for name in ("source", "harness"):
-                path = workspace / name
-                if path.exists():
-                    command[index:index] = ["--ro-bind", str(path), str(path)]
+            from harnesslens.infrastructure.process_isolation import readonly_workspace_mounts
+            command[index:index] = readonly_workspace_mounts(
+                workspace, [workspace / "source", workspace / "harness"], read_only_roots=roots,
+            )
+            index = command.index("--")
             for private in context.get("_private_roots", []):
                 path = Path(private).resolve()
                 if path.is_dir():

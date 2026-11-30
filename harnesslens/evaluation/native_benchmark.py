@@ -37,6 +37,7 @@ from harnesslens.harnesses.native_harness_driver import (
 def isolated_command(command, workspace, ports, protected):
     from harnesslens.infrastructure.process_isolation import (
         bubblewrap_command,
+        readonly_workspace_mounts,
         seatbelt_command,
     )
     from harnesslens.infrastructure.loopback_gateway import host_gateway
@@ -86,11 +87,9 @@ def isolated_command(command, workspace, ports, protected):
                 read_only_roots=[*roots, gateway],
             )
             boundary = result.index("--")
-            result[boundary:boundary] = ["--unshare-net"]
-            for path in [*protected, wrapper]:
-                if Path(path).exists():
-                    boundary = result.index("--")
-                    result[boundary:boundary] = ["--ro-bind", str(path), str(path)]
+            result[boundary:boundary] = ["--unshare-net", *readonly_workspace_mounts(
+                workspace, [*protected, wrapper], read_only_roots=roots,
+            )]
             yield result
     else:
         raise RuntimeError(

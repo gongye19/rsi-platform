@@ -201,12 +201,16 @@ def _next_call_index():
 
 
 def _effective_request(role, request):
-    """Inject the per-trial seed into agent calls without changing user-sim seeds."""
+    """Apply the role's configured model options and preserve user-sim requests."""
     if not isinstance(request, dict):
         return request
     effective = dict(request)
+    api = os.environ.get("HAI_PROXY_API", "responses" if "input" in effective else "chat_completions")
     if role == "agent" and AGENT_SEED is not None and os.environ.get("HAI_PROXY_API") != "responses" and "input" not in effective:
         effective["seed"] = int(AGENT_SEED)
+    if role == "agent" and (options := os.environ.get("HAI_PROXY_GENERATION")):
+        from harnesslens.core.model_config import apply_generation_options
+        effective = apply_generation_options(effective, api, json.loads(options))
     return effective
 
 

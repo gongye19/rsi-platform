@@ -5,7 +5,7 @@ import json
 import re
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, Mapping, Sequence
 
@@ -650,9 +650,8 @@ class AnalyzerModule:
         # Post-rollout analysis receives all ten task comparisons and can exceed
         # the normal response budget before emitting its required JSON object.
         runner = IntelligentHarnessRunner(
-            profile=replace(
-                power_profile(self.harness, max_steps=60),
-                output_limit=POST_ANALYZER_OUTPUT_LIMIT,
+            profile=power_profile(
+                self.harness, max_steps=60, default_output_limit=POST_ANALYZER_OUTPUT_LIMIT,
             ),
             budget=self.budget,
             workspace_root=self.run_root / "intelligent_jobs",

@@ -1,10 +1,55 @@
 """Independent execution/analysis connections. Secrets never enter profiles."""
+import json
 import os
 import re
 from urllib.parse import urlsplit
 
 ROLES = ("execution", "analysis")
 APIS = {"chat_completions", "responses"}
+REASONING_EFFORTS = {"none", "minimal", "low", "medium", "high", "xhigh", "max"}
+
+
+def generation_options(role, env=None, *, api=None):
+    env = os.environ if env is None else env
+    prefix = "HAI_" + role.upper() + "_"
+    options = {}
+    thinking = env.get(prefix + "THINKING")
+    if thinking and thinking != "provider_default":
+        if thinking not in {"enabled", "disabled"} or api == "responses":
+            raise ValueError(f"{prefix}THINKING must be enabled or disabled for Chat Completions")
+        options["thinking"] = thinking
+    effort = env.get(prefix + "REASONING_EFFORT")
+    if effort and effort != "provider_default":
+        if effort not in REASONING_EFFORTS:
+            raise ValueError(f"Invalid {prefix}REASONING_EFFORT: {effort}")
+        options["reasoning_effort"] = effort
+    limit = env.get(prefix + "MAX_OUTPUT_TOKENS")
+    if limit not in (None, "", "0", 0):
+        if not re.fullmatch(r"[1-9][0-9]{0,6}", str(limit)) or int(limit) > 1_000_000:
+            raise ValueError(f"{prefix}MAX_OUTPUT_TOKENS must be 0 or an integer between 1 and 1000000")
+        options["max_output_tokens"] = int(limit)
+    return options
+
+
+def apply_generation_options(request, api, options):
+    updated = dict(request)
+    if "thinking" in options and api == "chat_completions":
+        updated["thinking"] = {"type": options["thinking"]}
+    if "reasoning_effort" in options:
+        if api == "responses":
+            updated["reasoning"] = {**(updated.get("reasoning") or {}), "effort": options["reasoning_effort"]}
+        else:
+            updated["reasoning_effort"] = options["reasoning_effort"]
+    if "max_output_tokens" in options:
+        limit = options["max_output_tokens"]
+        if api == "responses":
+            key = "max_output_tokens"
+        else:
+            key = "max_completion_tokens" if "max_completion_tokens" in updated else "max_tokens"
+            updated.pop("max_tokens" if key == "max_completion_tokens" else "max_completion_tokens", None)
+        current = updated.get(key)
+        updated[key] = min(current, limit) if type(current) is int and current > 0 else limit
+    return updated
 
 
 def normalize_models(raw):
@@ -76,6 +121,9 @@ def configure_models(raw, env, *, business=False):
         env.update({f"{prefix}_MODEL": row["model"], f"{prefix}_BASE_URL": base,
                     f"{prefix}_API_KEY": key, f"{prefix}_API": row["api"]})
         receipt[role] = {"model": row["model"], "base_url": base, "api": row["api"], "api_key_env": row["api_key_env"]}
+        options = generation_options(role, env, api=row["api"])
+        if options:
+            receipt[role]["generation"] = options
     # Older execution adapters consume these names; analysis never uses them
     # once its own connection has been selected.
     if not business:
@@ -103,17 +151,21 @@ def connection(role, env=None):
             "api_key": env.get(f"{prefix}_API_KEY", "") if configured else env.get("DEEPSEEK_API_KEY", ""), "api": api}
 
 
-def proxy_environment(role):
-    config = connection(role)
+def proxy_environment(role, *, connection_override=None):
+    config = connection_override if connection_override is not None else connection(role)
     if not config["api_key"] or not config["base_url"]:
         raise RuntimeError(f"{role} model credential or base URL is unavailable")
     env = without_credentials(os.environ)
     env.pop("DEEPSEEK_URL", None)
+    env.pop("HAI_PROXY_GENERATION", None)
     env.update(DEEPSEEK_API_KEY=config["api_key"], DEEPSEEK_BASE_URL=config["base_url"], HAI_PROXY_API=config["api"])
     if config["model"]:
         env["HAI_PROXY_MODEL"] = config["model"].split("/", 1)[-1]
     else:
         env.pop("HAI_PROXY_MODEL", None)
+    options = generation_options(role, api=config["api"])
+    if options:
+        env["HAI_PROXY_GENERATION"] = json.dumps(options, sort_keys=True)
     return env
 
 

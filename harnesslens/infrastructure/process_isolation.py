@@ -71,12 +71,22 @@ def bubblewrap_command(
         cwd.relative_to(writable)
     except ValueError as exc:
         raise ValueError("isolated working directory must be under writable_root") from exc
-    roots = [
+    declared = [
         path
         for path in (Path("/usr"), Path("/bin"), Path("/lib"), Path("/lib64"), Path("/etc"))
         if path.exists()
     ]
-    roots.extend(Path(path).resolve() for path in read_only_roots)
+    declared.extend(Path(path).absolute() for path in read_only_roots)
+    roots = list(dict.fromkeys(path.resolve() for path in declared))
+    # The jail starts with an empty directory tree. Mount the real targets and
+    # recreate aliases such as /bin -> /usr/bin without binding through a link.
+    aliases = {}
+    for path in (*declared, Path(writable_root).absolute(), Path(working_directory).absolute()):
+        for part in (*reversed(path.parents), path):
+            if part.is_symlink():
+                location = part.parent.resolve() / part.name
+                if not any(location.is_relative_to(root) for root in (*roots, writable)):
+                    aliases[location] = part.resolve()
     args = [
         executable,
         "--die-with-parent",
@@ -91,7 +101,7 @@ def bubblewrap_command(
         "--tmpfs",
         "/tmp",
     ]
-    destinations = [*roots, writable]
+    destinations = [*roots, writable, *aliases]
     created: set[str] = set()
     for destination in destinations:
         for parent in reversed(destination.parents):
@@ -101,16 +111,14 @@ def bubblewrap_command(
             args.extend(["--dir", text])
             created.add(text)
         text = str(destination)
-        if destination.is_dir() and text not in created:
+        if destination not in aliases and destination.is_dir() and text not in created:
             args.extend(["--dir", text])
             created.add(text)
-    seen: set[str] = set()
     for root in roots:
         text = str(root)
-        if text in seen:
-            continue
         args.extend(["--ro-bind", text, text])
-        seen.add(text)
+    for alias, target in sorted(aliases.items()):
+        args.extend(["--symlink", str(target), str(alias)])
     args.extend(
         [
             "--bind",
@@ -123,6 +131,23 @@ def bubblewrap_command(
         ]
     )
     return args
+
+
+def readonly_workspace_mounts(workspace, paths, *, read_only_roots=()):
+    """Protect real workspace paths without exposing targets outside the sandbox."""
+    root = Path(workspace).resolve()
+    trusted = tuple(Path(path).resolve() for path in read_only_roots)
+    mounts = []
+    for path in paths:
+        path = Path(path)
+        if not path.exists():
+            continue
+        target = path.resolve()
+        if target.is_relative_to(root) and target != root:
+            mounts.extend(["--ro-bind", str(target), str(target)])
+        elif target == root or not any(target.is_relative_to(base) for base in trusted):
+            raise ValueError(f"Protected workspace path escapes its read-only boundary: {path}")
+    return mounts
 
 
 def seatbelt_command(command, *, writable_root, working_directory, read_only_roots=()):

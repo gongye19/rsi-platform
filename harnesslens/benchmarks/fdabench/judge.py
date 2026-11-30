@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 from harnesslens.core.artifacts import write_json
-from harnesslens.core.model_config import connection, clean_base_url
+from harnesslens.core.model_config import connection, clean_base_url, generation_options
 from harnesslens.harnesses.native_harness_driver import stable_hash
 
 RULES = {
@@ -31,6 +31,7 @@ RULES = {
         [0, 0.5, 1],
     ),
 }
+DEFAULT_JUDGE_OUTPUT_LIMIT = 4096
 
 
 def parse_score(text, allowed):
@@ -80,6 +81,8 @@ class Judge:
         self.output = Path(output)
         self.output.mkdir(parents=True, exist_ok=True)
         self.selected = judge_connection()
+        self.generation = generation_options("judge", api=self.selected["api"])
+        self.output_limit = self.generation.get("max_output_tokens", DEFAULT_JUDGE_OUTPUT_LIMIT)
         self.requester = requester or self._request
         self.identity = stable_hash(
             {
@@ -87,6 +90,7 @@ class Judge:
                 "connection": {
                     k: self.selected[k] for k in ("model", "base_url", "api")
                 },
+                "generation": {**self.generation, "max_output_tokens": self.output_limit},
                 "source": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                 "full_reports": True,
             }
@@ -108,7 +112,7 @@ class Judge:
             proxy, port = _start_proxy(
                 run_root=call_root,
                 call_id="fdabench-judge/" + dimension,
-                role="analysis",
+                role="judge",
                 connection_override=self.selected,
             )
             model = self.selected["model"].split("/", 1)[-1]
@@ -123,7 +127,7 @@ class Judge:
                 body = {
                     "model": model,
                     "input": messages,
-                    "max_output_tokens": 4096,
+                    "max_output_tokens": self.output_limit,
                     "store": False,
                     "stream": False,
                 }
@@ -132,7 +136,7 @@ class Judge:
                 body = {
                     "model": model,
                     "messages": messages,
-                    "max_tokens": 4096,
+                    "max_tokens": self.output_limit,
                     "temperature": 0,
                     "stream": False,
                 }
@@ -148,6 +152,15 @@ class Judge:
                 value = response.json()
             _stop_process(proxy)
             proxy = None
+            if self.selected["api"] == "responses":
+                exhausted = (value.get("incomplete_details") or {}).get("reason") == "max_output_tokens"
+            else:
+                exhausted = any(c.get("finish_reason") == "length" for c in value.get("choices", ()))
+            if exhausted:
+                raise ValueError(
+                    f"Judge reached its {self.output_limit}-token output limit. "
+                    "Configure HAI_JUDGE_MAX_OUTPUT_TOKENS or the Judge reasoning setting."
+                )
             error = validate_api_trace(trace)
             if error:
                 raise RuntimeError("Judge provider trace incomplete: " + error)

@@ -236,7 +236,7 @@ class FDABenchAdapter(BusinessBenchmark):
         return self._judge
 
     def fingerprint(self):
-        from harnesslens.core.model_config import connection
+        from harnesslens.core.model_config import connection, generation_options
         from harnesslens.core.config import resolve_opencode_binary, opencode_version
         from harnesslens.harnesses.component_policy import policy_contract
         from harnesslens.harnesses.business_agent import load_config
@@ -247,6 +247,7 @@ class FDABenchAdapter(BusinessBenchmark):
             )
         self.task_map()
         binary = resolve_opencode_binary()
+        generation = generation_options("execution", api=connection("execution")["api"])
         return {
             "benchmark": self.cell,
             "primary_metric": "mean_reward",
@@ -260,6 +261,7 @@ class FDABenchAdapter(BusinessBenchmark):
             "model": {
                 k: connection("execution")[k] for k in ("model", "base_url", "api")
             },
+            **({"execution_generation": generation} if generation else {}),
             "binary": cached_sha(binary),
             "opencode_version": opencode_version(binary),
             "component_policy": policy_contract(),

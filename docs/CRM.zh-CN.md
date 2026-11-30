@@ -32,7 +32,7 @@ uv pip install --python .venv/bin/python -e '.[crm,dev]'
 | --- | --- |
 | `HAI_EXECUTION_API_KEY` / `HAI_EXECUTION_BASE_URL` | 执行接口凭据与地址 |
 | `HAI_ANALYSIS_API_KEY` | 分析连接的独立凭据 |
-| `HAI_EXECUTION_MODEL=crm/glm-5.2` | 求解模型；provider 名称 crm 只用于本地路由 |
+| `HAI_EXECUTION_MODEL=zai/glm-5.2` | 以 provider/model 命名的求解模型 |
 | `HAI_ANALYSIS_MODEL=david/gpt-6.2-sol` | 分析、编辑等演化角色的模型 |
 | `HAI_OPENCODE_BIN` | 本机固定的 OpenCode 1.18.32 官方 macOS ARM64 二进制 |
 | `HAI_OPENCODE_VERSION=1.18.32` | 启动前校验版本；不匹配立即停止 |
@@ -45,8 +45,7 @@ uv pip install --python .venv/bin/python -e '.[crm,dev]'
 执行 `.venv/bin/python scripts/install_opencode.py` 可安装同一 macOS ARM64 二进制。
 显式路径优先于 PATH；求解、分析、编辑和环境检查共用同一个解析器。
 该切换适用于 HarnessLens 新实验；旧 RRSI/Harness² 运行时和已有实验保留，不能跨版本复用旧 trial。
-原生 GLM 的 thinking 关闭，与现有本地实验配置一致；
-这不是论文默认 DeepSeek/high-reasoning 实验的直接复现。比较方法时应冻结模型、运行时、数据、预算及拆分。
+GLM 的思考模式由 provider 默认或 `HAI_EXECUTION_THINKING` 指定。比较实验时应冻结模型、生成设置、运行时、数据、预算及拆分。
 
 ## 冒烟与正式实验
 

@@ -531,6 +531,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         req = json.loads(body.decode("utf-8", errors="replace"))
         raw_tool_summary = _raw_tool_summary(req)
         chat = _translate_request(req)
+        if options := os.environ.get("HAI_PROXY_GENERATION"):
+            from harnesslens.core.model_config import apply_generation_options
+            chat = apply_generation_options(chat, "chat_completions", json.loads(options))
         try:
             completion, upstream_status, message = _complete_with_internal_tau2_tools(
                 chat, raw_tool_summary

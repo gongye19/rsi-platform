@@ -125,6 +125,11 @@ def test_proxy_routes_each_role_with_its_own_key_and_protocol(tmp_path, monkeypa
             monkeypatch.setenv(prefix + '_API', api)
             monkeypatch.setenv(prefix + '_API_KEY', role + '-private')
             monkeypatch.setenv(prefix + '_BASE_URL', f'http://127.0.0.1:{server.server_port}/v1')
+            monkeypatch.setenv(prefix + '_MAX_OUTPUT_TOKENS', '12345')
+            if api == 'responses':
+                monkeypatch.setenv(prefix + '_REASONING_EFFORT', 'low')
+            else:
+                monkeypatch.setenv(prefix + '_THINKING', 'enabled')
             proxy_env = proxy_environment(role)
             assert proxy_env['DEEPSEEK_API_KEY'] == role + '-private'
             assert 'HAI_ANALYSIS_API_KEY' not in proxy_env and 'HAI_EXECUTION_API_KEY' not in proxy_env
@@ -142,6 +147,11 @@ def test_proxy_routes_each_role_with_its_own_key_and_protocol(tmp_path, monkeypa
             assert seen[-1][1] == 'Bearer ' + role + '-private'
             if role == 'analysis':
                 assert 'seed' not in seen[-1][2]
+                assert seen[-1][2]['reasoning']['effort'] == 'low'
+                assert seen[-1][2]['max_output_tokens'] == 12345
+            else:
+                assert seen[-1][2]['thinking'] == {'type': 'enabled'}
+                assert seen[-1][2]['max_tokens'] == 12345
             trace = root / 'api_calls.jsonl'
             rows = [json.loads(x) for x in trace.read_text().splitlines()]
             assert rows[0]['usage']['total_tokens'] == 7

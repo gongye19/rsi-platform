@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 from harnesslens.benchmarks.adapters import BusinessBenchmark, BusinessLimits, runtime_sources, sha
 from harnesslens.benchmarks.fdabench.adapter import cached_sha
 from harnesslens.core.artifacts import write_json
-from harnesslens.core.model_config import connection
+from harnesslens.core.model_config import connection, generation_options
 from .prepare import ASSETS
 from .scorer import grade_answer
 
@@ -56,7 +56,9 @@ def local_model(role):
             address = None
         if address is None or address.is_unspecified or not address.is_private:
             raise ValueError(f"Offline DataClaw {role} requires localhost or a private model IP")
-    return {name: selected[name] for name in ("model", "base_url", "api")}
+    options = generation_options(role, api=selected["api"])
+    return {**{name: selected[name] for name in ("model", "base_url", "api")},
+            **({"generation": options} if options else {})}
 
 
 class DataClawAdapter(BusinessBenchmark):

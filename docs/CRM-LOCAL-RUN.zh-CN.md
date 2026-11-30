@@ -40,7 +40,7 @@
 
 | 设置 | 本轮值 |
 | --- | --- |
-| 执行模型 | `crm/glm-5.2`，沿用当前执行接口 |
+| 执行模型 | `zai/glm-5.2`，沿用当前执行接口 |
 | 分析模型 | David AI `david/gpt-6.2-sol`，Responses API，独立密钥 |
 | 初始 Harness | 默认空 v0；可在私有 profile 设置 initial_harness |
 | 组件范围 | 16类全纳入探索；模型自行选择，逐项经过加载/请求/触发验证 |

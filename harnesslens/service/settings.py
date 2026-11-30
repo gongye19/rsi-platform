@@ -25,6 +25,9 @@ PARAMETERS = {
     'HAI_PROVIDER_REQUEST_BUDGET_S': ('Request retry deadline (s)', 420, 1, 7200),
     'HAI_PROVIDER_RETRY_ATTEMPTS': ('Maximum request attempts', 4, 1, 6),
     'HAI_INTELLIGENT_CONTEXT_LIMIT': ('Analysis context limit (tokens)', 200000, 4096, 1050000),
+    'HAI_EXECUTION_MAX_OUTPUT_TOKENS': ('Execution output limit (0 = default)', 0, 0, 1000000),
+    'HAI_ANALYSIS_MAX_OUTPUT_TOKENS': ('Analysis output limit (0 = default)', 0, 0, 1000000),
+    'HAI_JUDGE_MAX_OUTPUT_TOKENS': ('Judge output limit (0 = default)', 0, 0, 1000000),
 }
 _cache = {}
 _lock = threading.Lock()
@@ -139,7 +142,7 @@ def profile_preview(path, profiles):
             'dataset_selection': profile.get('dataset_selection'),
             'initial_harness_selection': harness_selection, 'model_selection': selected, 'components': profile['components'], 'initial_harness': profile['initial_harness'],
             'business_agent': bool(profile['agent_config']), 'full_evaluation': profile.get('full_evaluation', True),
-            'parameters': {k: int(profile.get('environment', {}).get(k, v[1])) for k, v in PARAMETERS.items()}}
+            'parameters': {k: int(env.get(k, v[1])) for k, v in PARAMETERS.items()}}
 
 
 def dump_toml(data):

@@ -321,6 +321,9 @@ class NativeIntelligentAdapter:
             + "\n",
             encoding="utf-8",
         )
+        thinking = self.model_options.get("thinking", "high")
+        if thinking == "none" or os.environ.get("HAI_ANALYSIS_THINKING") == "disabled":
+            thinking = "off"
         command = [
             str(executable),
             "--mode",
@@ -333,7 +336,7 @@ class NativeIntelligentAdapter:
             "--model",
             self.model.split("/", 1)[-1],
             "--thinking",
-            "high",
+            thinking,
         ]
         if self.allowed_builtin_tools:
             command.extend(["--tools", ",".join(self.allowed_builtin_tools)])
@@ -378,10 +381,11 @@ class NativeIntelligentAdapter:
         shell_flag = "true" if shell_enabled else "false"
         sandbox_mode = "workspace-write" if tools_enabled else "read-only"
         configured_model = self.model.split("/", 1)[-1] if connection("analysis")["api"] == "responses" else "gpt-5.4"
+        reasoning_effort = json.dumps(self.model_options.get("reasoning_effort", "high"))
         config_path.write_text(
             f"""model = "{configured_model}"
 model_provider = "deepseek"
-model_reasoning_effort = "high"
+model_reasoning_effort = {reasoning_effort}
 sandbox_mode = "{sandbox_mode}"
 approval_policy = "never"
 web_search = "disabled"

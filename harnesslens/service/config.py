@@ -74,10 +74,20 @@ def load_profile(path):
         files['dataset_selection'] = digest(result['dataset_selection'])
     # Endpoint/model changes invalidate resume; rotating credentials does not.
     if result.get("models"):
+        from harnesslens.core.model_config import generation_options
         model_env = profile_environment(result) if not result["env_file"] or Path(result["env_file"]).is_file() else dict(os.environ)
         for role, row in result["models"].items():
             if row.get("base_url_env"):
                 files["model_endpoint:" + role] = hashlib.sha256(model_env.get(row["base_url_env"], "").encode()).hexdigest()
+            if row.get("api"):
+                options = generation_options(role, model_env, api=row["api"])
+                if options:
+                    files["model_generation:" + role] = json.dumps(options, sort_keys=True)
+        if benchmark in {"fdabench", "fdabench-lite-report"}:
+            api = model_env.get("HAI_JUDGE_API") or result["models"]["analysis"]["api"]
+            options = generation_options("judge", model_env, api=api)
+            if options:
+                files["model_generation:judge"] = json.dumps(options, sort_keys=True)
     result["fingerprint"] = hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
     return result
 

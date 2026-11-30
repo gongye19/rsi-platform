@@ -294,6 +294,10 @@ def write_opencode_config(
     options = dict(model_options or {})
     if api == "responses":
         options["store"] = False
+    else:
+        # Some compatible providers reject the OpenAI reasoning effort default.
+        # Any explicitly configured effort is applied by the host proxy.
+        options.pop("reasoningEffort", None)
     provider_id, model_id = model.split("/", 1)
     allowed = set(allowed_builtin_tools)
     provider = {
@@ -370,9 +374,7 @@ def _start_proxy(*, run_root: Path, call_id: str, role: str = "analysis", connec
         / "chat_completions_proxy.py"
     )
     from harnesslens.core.model_config import proxy_environment
-    proxy_env = proxy_environment(role)
-    if connection_override is not None:
-        proxy_env.update(DEEPSEEK_API_KEY=connection_override["api_key"], DEEPSEEK_BASE_URL=connection_override["base_url"], HAI_PROXY_API=connection_override["api"], HAI_PROXY_MODEL=connection_override["model"].split("/", 1)[-1])
+    proxy_env = proxy_environment(role, connection_override=connection_override)
     if not script.is_file():
         raise RuntimeError("OpenCode trace proxy prerequisites are unavailable")
     seed = int.from_bytes(

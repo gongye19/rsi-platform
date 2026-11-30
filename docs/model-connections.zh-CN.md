@@ -5,7 +5,7 @@
 - **执行**：运行 benchmark 中的问题，生成业务答案。
 - **分析**：Discovery、Experience、Analyzer、Main Agent、Harness Editor，负责诊断、生成和修改候选。
 
-本机当前选择执行 `crm/glm-5.2`、分析 David AI 的 `david/gpt-6.2-sol`。`david`、`crm` 是本地 provider 标签；实际上游模型名是斜线后的部分。David 的模型名来自该平台目录，不代表其他平台也提供同名模型。
+模型 ID 使用 `provider/model`，例如 `zai/glm-5.2` 和 `david/gpt-6.2-sol`。前缀标识模型连接，斜线后的部分传给上游。同一模型连接可以用于任意 benchmark。
 
 CRM 13 题的得分仍由官方 Python validator 计算，不调用分析模型充当评分器。这里的分析连接不是额外的 LLM judge；开放问答 benchmark 的评分器由其适配配置决定。
 
@@ -15,7 +15,7 @@ CRM 13 题的得分仍由官方 Python validator 计算，不调用分析模型�
 
 ```toml
 [models.execution]
-model = "crm/glm-5.2"
+model = "zai/glm-5.2"
 api = "chat_completions"
 base_url_env = "HAI_EXECUTION_BASE_URL"
 api_key_env = "HAI_EXECUTION_API_KEY"
@@ -57,6 +57,23 @@ HAI_ANALYSIS_API_KEY=your-analysis-key
 `--models-config` 只读取两张模型表；其他 benchmark、初始 Harness 和业务适配参数仍使用该 CLI 原有参数。也可明确设置两组 `HAI_EXECUTION_{MODEL,BASE_URL,API,API_KEY}` / `HAI_ANALYSIS_{MODEL,BASE_URL,API,API_KEY}` 环境变量。服务启动会将所选 TOML 解析成这些通用变量。
 
 `HAI_CRM_MODEL` 已改名为 `HAI_EXECUTION_MODEL`，`HAI_MODEL` 改为 `HAI_ANALYSIS_MODEL`。旧名仅作为底层历史适配的兼容读取，不再满足新任务启动的必填要求。历史 `DEEPSEEK_*` 只在旧适配内部桥接；分析端使用自己选定的连接，不从执行端补密钥或地址。
+
+## 思考和输出预算
+
+可在实验 profile 的 `[environment]` 或私有环境文件按角色设置。下面使用支持 `thinking.type` 的 Chat Completions 执行模型，以及 Responses 分析和评分连接。
+
+```toml
+[environment]
+HAI_EXECUTION_THINKING = "enabled"
+HAI_EXECUTION_MAX_OUTPUT_TOKENS = 16384
+HAI_ANALYSIS_MAX_OUTPUT_TOKENS = 49152
+HAI_JUDGE_REASONING_EFFORT = "low"
+HAI_JUDGE_MAX_OUTPUT_TOKENS = 8192
+```
+
+输出预算也可在界面的 Advanced settings 设置。值为 0 时沿用各阶段默认。
+Chat Completions 的 `*_THINKING` 支持 `enabled` 或 `disabled`，省略可沿用 provider 默认。Responses 通过 `*_REASONING_EFFORT` 指定推理力度，所选值须由模型支持。
+FDA Judge 可以复用分析连接，同时使用独立的 `HAI_JUDGE_*` 生成设置。Responses 的输出预算包括推理 token。遇到截断可提高上限，或对支持的模型降低推理力度。
 
 ## HTTP / Python 业务 Agent
 

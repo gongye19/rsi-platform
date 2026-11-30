@@ -47,7 +47,7 @@ def model() -> str:
     if business:
         return business["agent"]["name"]
     from harnesslens.core.model_config import connection
-    return connection("execution")["model"] or "crm/glm-5.2"
+    return connection("execution")["model"] or "zai/glm-5.2"
 
 
 def effective_limits():
@@ -85,13 +85,15 @@ def runtime_fingerprint(repo_root: Path) -> dict:
         return {"model": business["agent"]["name"], "business_agent": fingerprint(business), "component_protocol": protocol_manifest(), "shared_runtime_sources": shared,
                 "adapter_sources": {name: sha(Path(__file__).with_name(name)) for name in ("crm.py", "crm_eval.py", "crm_business.py", "crm_query.py", "crm_postgres.py")},
                 "database": pg_fingerprint(repo_root), "data": data_fingerprint(repo_root)}
-    from harnesslens.core.model_config import connection
+    from harnesslens.core.model_config import connection, generation_options
     selected = connection("execution")
+    generation = generation_options("execution", api=selected["api"])
     from harnesslens.core.config import opencode_version
     binary = executable()
     runtime_root = Path(os.environ.get("HAI_CRM_RUNTIME_ROOT") or binary.parent.parent).resolve()
     entry = runtime_root / "app/src/index.js"
     return {"model": model(), "provider_base_url": selected["base_url"], "provider_api": selected["api"], "component_protocol": protocol_manifest(), "shared_runtime_sources": shared,
+            **({"execution_generation": generation} if generation else {}),
             "opencode_version": opencode_version(binary),
             "binary": str(binary), "binary_sha256": sha(binary),
             "runtime_entry_sha256": sha(entry) if entry.is_file() else None,
@@ -155,8 +157,9 @@ def prepare_harness(trial: Path, manifest: dict, port: int, limits: CrmLimits) -
     instructions = [agents.read_text() if agents.is_file() else "", *manifest.get("instructions", []), *manifest.get("prompt_appends", [])]
     agents.write_text("\n\n".join(instructions) + "\n")
     candidate = relocate(candidate_config(home, workspace, manifest), home=home, project=workspace)
-    from harnesslens.core.model_config import connection
+    from harnesslens.core.model_config import connection, generation_options
     selected = connection("execution")
+    generation = generation_options("execution", api=selected["api"])
     provider_id, model_id = model().split("/", 1)
     # Defaults are below candidate behavioral edits. Only infrastructure/model
     # settings are fixed above them; the sandbox enforces data/network boundaries.
@@ -170,8 +173,8 @@ def prepare_harness(trial: Path, manifest: dict, port: int, limits: CrmLimits) -
         "model": model(), "small_model": model(), "enabled_providers": [provider_id],
         "provider": {provider_id: {"npm": "@ai-sdk/openai" if selected["api"] == "responses" else "@ai-sdk/openai-compatible", "name": "Execution provider",
             "options": {"baseURL": f"http://127.0.0.1:{port}/v1", "apiKey": "local-proxy", "timeout": 300000},
-            "models": {model_id: {"name": model_id, "limit": {"context": 200000, "output": limits.output_tokens},
-                                    "options": {"thinking": {"type": "disabled"}} if "/glm-" in model() else ({"store": False} if selected["api"] == "responses" else {})}}}}}
+            "models": {model_id: {"name": model_id, "limit": {"context": 200000, "output": generation.get("max_output_tokens", limits.output_tokens)},
+                                    "options": {"store": False} if selected["api"] == "responses" else {}}}}}}
     config = deep_merge(config, fixed)
     config["instructions"] = list(dict.fromkeys([str(agents.resolve()), *config.get("instructions", [])]))
     # Skills delivered in HOME remain discoverable without loading uncontrolled

@@ -7,6 +7,7 @@ import pytest
 from harnesslens.infrastructure.process_isolation import (
     bubblewrap_command,
     isolated_child_env,
+    readonly_workspace_mounts,
 )
 
 
@@ -57,6 +58,29 @@ def test_bubblewrap_exposes_only_declared_runtime_and_job_root(
     assert f"--bind {job} {job}" in joined
     assert str(tmp_path / "private") not in joined
     assert command[-2:] == [str(runtime / "agent"), "run"]
+
+
+def test_bubblewrap_mounts_real_targets_and_recreates_aliases(tmp_path, monkeypatch):
+    job = tmp_path / "job"
+    runtime = tmp_path / "runtime"
+    alias = tmp_path / "current"
+    job.mkdir()
+    runtime.mkdir()
+    alias.symlink_to(runtime)
+    (job / "data").write_text("input")
+    (job / "source").symlink_to(job / "data")
+    monkeypatch.setattr("shutil.which", lambda name: "/usr/bin/bwrap")
+    result = bubblewrap_command(
+        [str(alias / "tool")], writable_root=job, working_directory=job, read_only_roots=[alias],
+    )
+    assert ["--symlink", str(runtime.resolve()), str(alias)] == result[result.index(str(alias))-2:result.index(str(alias))+1]
+    assert readonly_workspace_mounts(job, [job / "source"]) == [
+        "--ro-bind", str((job / "data").resolve()), str((job / "data").resolve()),
+    ]
+    (tmp_path / "private").touch()
+    (job / "escape").symlink_to(tmp_path / "private")
+    with pytest.raises(ValueError, match="escapes"):
+        readonly_workspace_mounts(job, [job / "escape"])
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="macOS Seatbelt boundary")

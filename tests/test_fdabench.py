@@ -446,16 +446,18 @@ def test_remote_zip_reader_handles_stored_nested_archive(monkeypatch):
 def test_judge_proxy_override_does_not_mutate_execution_environment(tmp_path,monkeypatch):
     from types import SimpleNamespace
     import os
-    from harnesslens.core import model_config
     from harnesslens.harnesses import opencode_runtime
     captured={}
-    monkeypatch.setattr(model_config,'proxy_environment',lambda role:{'DEEPSEEK_API_KEY':'analysis-test-key','DEEPSEEK_BASE_URL':'https://analysis.invalid/v1'})
+    monkeypatch.setenv('HAI_ANALYSIS_MAX_OUTPUT_TOKENS','11111')
+    monkeypatch.setenv('HAI_JUDGE_MAX_OUTPUT_TOKENS','8192')
+    monkeypatch.setenv('HAI_JUDGE_REASONING_EFFORT','low')
     def popen(*args,**kwargs):
         captured.update(kwargs['env']);return SimpleNamespace(stdout=io.StringIO('PORT=12345\n'))
     monkeypatch.setattr(opencode_runtime.subprocess,'Popen',popen)
     previous=os.environ.get('DEEPSEEK_API_KEY')
-    _,port=opencode_runtime._start_proxy(run_root=tmp_path,call_id='judge',connection_override={'model':'provider/judge-override','api_key':'judge-test-key','base_url':'https://judge.invalid/v1','api':'responses'})
+    _,port=opencode_runtime._start_proxy(run_root=tmp_path,call_id='judge',role='judge',connection_override={'model':'provider/judge-override','api_key':'judge-test-key','base_url':'https://judge.invalid/v1','api':'responses'})
     assert port==12345 and captured['DEEPSEEK_API_KEY']=='judge-test-key' and captured['HAI_PROXY_API']=='responses' and captured['HAI_PROXY_MODEL']=='judge-override'
+    assert json.loads(captured['HAI_PROXY_GENERATION']) == {'max_output_tokens': 8192, 'reasoning_effort': 'low'}
     assert os.environ.get('DEEPSEEK_API_KEY')==previous
 
 def test_public_task_projection_and_configuration_are_generic(monkeypatch,tmp_path):
@@ -476,7 +478,8 @@ def test_judge_stops_proxy_and_isolates_trace_attempts(tmp_path,monkeypatch):
     import httpx
     from types import SimpleNamespace
     from harnesslens.harnesses import opencode_runtime
-    stopped=[];roots=[];process=object()
+    stopped=[];roots=[];responses=[];process=object()
+    monkeypatch.setenv('HAI_JUDGE_MAX_OUTPUT_TOKENS','8192')
     judge=judge_fixture(tmp_path,monkeypatch,lambda *_:None)
     def start(**kwargs):
         root=kwargs['run_root'];roots.append(root)
@@ -487,12 +490,18 @@ def test_judge_stops_proxy_and_isolates_trace_attempts(tmp_path,monkeypatch):
         def __enter__(self):return self
         def __exit__(self,*args):pass
         def post(self,*args,**kwargs):
-            return SimpleNamespace(raise_for_status=lambda:None,json=lambda:{'status':'completed','output':[{'content':[{'type':'output_text','text':'0.5'}]}],'usage':{'input_tokens':10,'output_tokens':1,'total_tokens':11},'model':'judge'})
+            assert kwargs['json']['max_output_tokens'] == 8192
+            value = responses.pop() if responses else {'status':'completed','output':[{'content':[{'type':'output_text','text':'0.5'}]}],'usage':{'input_tokens':10,'output_tokens':1,'total_tokens':11},'model':'judge'}
+            return SimpleNamespace(raise_for_status=lambda:None,json=lambda:value)
     monkeypatch.setattr(opencode_runtime,'_start_proxy',start)
     monkeypatch.setattr(opencode_runtime,'_stop_process',lambda p:stopped.append(p))
     monkeypatch.setattr(httpx,'Client',Client)
     for _ in range(2):assert judge._request('prompt',tmp_path,'DIM')[0]=='0.5'
     assert stopped.count(process)==2 and roots[0]!=roots[1]
+    responses.append({'status': 'incomplete', 'incomplete_details': {'reason': 'max_output_tokens'}})
+    with pytest.raises(ValueError, match='8192-token output limit'):
+        judge._request('prompt',tmp_path,'DIM')
+    assert stopped.count(process) == 3
 
 def test_history_chart_uses_continuous_score(tmp_path,monkeypatch):
     from harnesslens.service import history

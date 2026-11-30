@@ -23,8 +23,9 @@ class HarnessProfile:
     def __post_init__(self) -> None:
         if self.harness not in SUPPORTED_HARNESSES:
             raise ValueError(f"unsupported intelligent harness: {self.harness}")
-        if self.reasoning_effort != "high":
-            raise ValueError("intelligent harnesses require the power/high-reasoning profile")
+        from harnesslens.core.model_config import REASONING_EFFORTS
+        if self.reasoning_effort not in REASONING_EFFORTS:
+            raise ValueError("invalid reasoning effort")
         if self.max_steps <= 0:
             raise ValueError("max_steps must be positive")
         if self.context_limit <= 0:
@@ -34,18 +35,16 @@ class HarnessProfile:
 
     @property
     def provider_options(self) -> Mapping[str, Any]:
-        if "/glm-" in self.model:
-            return {"thinking": {"type": "disabled"}}
         if self.harness == "opencode":
-            return {"reasoningEffort": "high"}
+            return {"reasoningEffort": self.reasoning_effort}
         if self.harness == "codex":
-            return {"reasoning_effort": "high"}
+            return {"reasoning_effort": self.reasoning_effort}
         if self.harness == "pi":
-            return {"thinking": "high"}
+            return {"thinking": self.reasoning_effort}
         return {"thinking": {"type": "enabled"}}
 
 
-def power_profile(harness: str, *, max_steps: int) -> HarnessProfile:
+def power_profile(harness: str, *, max_steps: int, default_output_limit: int = DEFAULT_OUTPUT_LIMIT) -> HarnessProfile:
     normalized = str(harness).strip().lower().replace("-", "_")
     if normalized == "pi_agent":
         normalized = "pi"
@@ -61,15 +60,18 @@ def power_profile(harness: str, *, max_steps: int) -> HarnessProfile:
         if normalized == "opencode"
         else DEFAULT_CONTEXT_LIMIT
     )
-    from harnesslens.core.model_config import connection
+    from harnesslens.core.model_config import connection, generation_options
+    selected = connection("analysis")
+    generation = generation_options("analysis", api=selected["api"])
     return HarnessProfile(
         harness=normalized,
-        model=connection("analysis")["model"] or models[normalized],
-        reasoning_effort="high",
+        model=selected["model"] or models[normalized],
+        reasoning_effort=generation.get("reasoning_effort", "high"),
         max_steps=int(max_steps),
         context_limit=_positive_env_int(
             "HAI_INTELLIGENT_CONTEXT_LIMIT", default=default_context_limit
         ),
+        output_limit=generation.get("max_output_tokens", default_output_limit),
     )
 
 
