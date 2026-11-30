@@ -34,8 +34,12 @@ Python 依赖由 `uv.lock` 管理。FDABench 本身不新增 Python 第三方依
 编辑私有 `.env`（不要提交到 Git），至少设置：
 
 ```dotenv
+HAI_EXECUTION_MODEL=execution/model-a
+HAI_EXECUTION_API=chat_completions
 HAI_EXECUTION_BASE_URL=https://your-execution-provider.example/v1
 HAI_EXECUTION_API_KEY=...
+HAI_ANALYSIS_MODEL=analysis/model-b
+HAI_ANALYSIS_API=responses
 HAI_ANALYSIS_BASE_URL=https://your-analysis-provider.example/v1
 HAI_ANALYSIS_API_KEY=...
 HAI_FDABENCH_ROOT=/data/fdabench-lite-report
@@ -45,7 +49,7 @@ HF_TOKEN=...
 
 `HF_TOKEN` 只供下载器使用，需要你已有 FDABench-File 数据集访问权限；403 时先在 Hugging Face 申请访问，下载器不会自动同意协议。也支持在 shell 中 export 这些变量。
 
-编辑 `configs/experiments/fdabench.toml` 的两个模型 ID 与 API 类型（`responses` / `chat_completions`）。模板中的 `your-*` 必须替换；两个模型可不同。模板默认开放 16 个通道，不强迫算法同时修改它们；不设置 `initial_harness` 即从空 Harness 开始。默认 8 并发、800 次 TRAIN 创建预算，可按服务器和模型额度调整。初始 TRAIN 为 70×2=140 次 solver 执行，后续配对筛选、确认继续消耗预算；每份报告的四维评分还会产生评测模型请求。
+上述模型地址、名称和密钥是 CLI 示例，请替换为服务器的实际配置。使用控制台时，在私有 `.env` 配置[模型目录](model-connections.zh-CN.md)，两个模型可分别选择。模板默认开放 16 个通道，不强迫算法同时修改它们；不设置 `initial_harness` 即从空 Harness 开始。默认 8 并发、800 次 TRAIN 创建预算，可按服务器和模型额度调整。初始 TRAIN 为 70×2=140 次 solver 执行，后续配对筛选、确认继续消耗预算；每份报告的四维评分还会产生评测模型请求。
 
 可选：评分模型与分析模型分开时，在 `.env` **同时**设置 `HAI_JUDGE_MODEL`、`HAI_JUDGE_BASE_URL`、`HAI_JUDGE_API`、`HAI_JUDGE_API_KEY`；否则四项都不设置。不要只设置其中一项。
 

@@ -36,12 +36,12 @@
 
 ## 固定启动配置
 
-默认读取 `configs/experiments/crm-local.toml`，模型在 `[models.execution]`、`[models.analysis]` 中指定；私有地址和凭据由 `.env` 提供。与公司 HTTP 草稿配置分开：本次不需要公司的接口地址。
+默认读取 `configs/experiments/crm-local.toml`。CLI 模型可用私有 `.env` 的角色变量指定，也可在私有 profile 中显式添加模型表。控制台使用[服务器模型目录](model-connections.zh-CN.md)。
 
 | 设置 | 本轮值 |
 | --- | --- |
-| 执行模型 | `zai/glm-5.2`，沿用当前执行接口 |
-| 分析模型 | David AI `david/gpt-6.2-sol`，Responses API，独立密钥 |
+| 执行模型 | 在私有环境中配置，在界面选择 |
+| 分析模型 | 在私有环境中配置，在界面选择 |
 | 初始 Harness | 默认空 v0；可在私有 profile 设置 initial_harness |
 | 组件范围 | 16类全纳入探索；模型自行选择，逐项经过加载/请求/触发验证 |
 | TRAIN 创建预算 | 200，包含20次 TRAIN 基线会话；不是费用或 token 上限 |

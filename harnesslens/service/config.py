@@ -72,10 +72,16 @@ def load_profile(path):
         result['dataset'] = normalize_dataset(raw['dataset'])
         result['dataset_selection'] = resolve_dataset(benchmark,raw['dataset'],repo_root=ROOT)
         files['dataset_selection'] = digest(result['dataset_selection'])
+    # Older CLI deployments can still explicitly select both roles in their private environment.
+    from harnesslens.core.model_config import generation_options, models_from_environment, normalize_models
+    model_env = profile_environment(result) if not result["env_file"] or Path(result["env_file"]).is_file() else dict(os.environ)
+    if "models" not in result:
+        defaults = models_from_environment(model_env, business=bool(result["agent_config"]))
+        if all(row.get("managed_by") or all(row[key] for key in ("model", "api", "base_url")) for row in defaults.values()):
+            result["models"] = normalize_models(defaults)
+            files["environment_model_selection"] = json.dumps(defaults, sort_keys=True)
     # Endpoint/model changes invalidate resume; rotating credentials does not.
     if result.get("models"):
-        from harnesslens.core.model_config import generation_options
-        model_env = profile_environment(result) if not result["env_file"] or Path(result["env_file"]).is_file() else dict(os.environ)
         for role, row in result["models"].items():
             if row.get("base_url_env"):
                 files["model_endpoint:" + role] = hashlib.sha256(model_env.get(row["base_url_env"], "").encode()).hexdigest()

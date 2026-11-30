@@ -32,8 +32,8 @@ uv pip install --python .venv/bin/python -e '.[crm,dev]'
 | --- | --- |
 | `HAI_EXECUTION_API_KEY` / `HAI_EXECUTION_BASE_URL` | 执行接口凭据与地址 |
 | `HAI_ANALYSIS_API_KEY` | 分析连接的独立凭据 |
-| `HAI_EXECUTION_MODEL=zai/glm-5.2` | 以 provider/model 命名的求解模型 |
-| `HAI_ANALYSIS_MODEL=david/gpt-6.2-sol` | 分析、编辑等演化角色的模型 |
+| `HAI_EXECUTION_MODEL=local/model-a` | 以 provider/model 命名的求解模型 |
+| `HAI_ANALYSIS_MODEL=analysis/model-b` | 分析、编辑等演化角色的模型 |
 | `HAI_OPENCODE_BIN` | 本机固定的 OpenCode 1.18.32 官方 macOS ARM64 二进制 |
 | `HAI_OPENCODE_VERSION=1.18.32` | 启动前校验版本；不匹配立即停止 |
 | `HAI_CRM_RUNTIME_ROOT` | `runtime/opencode-1.18.32`；运行时供 agent 只读访问 |

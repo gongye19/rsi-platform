@@ -17,7 +17,7 @@ uv pip install --python .venv/bin/python -e '.[dataclaw]'
 指定服务器上的数据目录。模型权重、OpenCode、DuckDB wheel 和系统依赖需要在离线机器上预先安装。
 如需从上游重新构建，可在联网准备机用 `--archive` 指向固定提交的源归档。脚本也会校验 Git LFS 文件。
 
-以 `configs/experiments/dataclaw.toml` 为模板，分别配置执行和分析模型的实际 ID 以及本地端点。
+在服务器私有 `.env` 配置[模型目录](model-connections.zh-CN.md)，然后在控制台选 `dataclaw.toml` 和所需模型。
 模型端点使用 localhost 或内网 IP，密钥由私有环境文件提供。无鉴权的本地服务器也可用任意非空占位值。
 原生 OpenCode 执行进程只连接宿主模型代理，访问数据走任务工作区内的 DuckDB。
 运行测试前，使用系统出站策略封闭公网连接。
@@ -36,7 +36,7 @@ HAI_ANALYSIS_API_KEY=<local-value>
 ```
 
 直接运行 `scripts/check_env.py --cell dataclaw --harness opencode` 时使用这两组变量。
-用实验模板启动时，模板的 `base_url_env` 和 `api_key_env` 指向私有环境中的 DataClaw 专用变量。
+CLI 可沿用角色环境变量，也可用私有 profile 的 `base_url_env` 和 `api_key_env` 指向服务器配置。
 两种方式都可用同一个本地模型服务。上面的模型名称和鉴权值是占位示例，需替换后使用。
 
 ## 任务与评分

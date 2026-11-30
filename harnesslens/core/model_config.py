@@ -169,6 +169,18 @@ def proxy_environment(role, *, connection_override=None):
     return env
 
 
+def models_from_environment(env, *, business=False):
+    models = {}
+    for role in ROLES:
+        prefix = "HAI_" + role.upper()
+        if role == "execution" and business:
+            models[role] = {"managed_by": "business_agent"}
+        else:
+            models[role] = {"model": env.get(prefix + "_MODEL", ""), "api": env.get(prefix + "_API", ""),
+                            "base_url": env.get(prefix + "_BASE_URL", ""), "api_key_env": prefix + "_API_KEY"}
+    return models
+
+
 def task_models(path=None, *, business=False, run_root=None):
     """Direct CLI counterpart of the service's mandatory profile selection."""
     import json
@@ -181,16 +193,7 @@ def task_models(path=None, *, business=False, run_root=None):
         freeze_connections(run_root, receipt)
         return receipt
     else:
-        raw = {}
-        for role in ROLES:
-            prefix = "HAI_" + role.upper()
-            if role == "execution" and business:
-                raw[role] = {"managed_by": "business_agent"}
-            else:
-                raw[role] = {"model": os.environ.get(prefix + "_MODEL", ""),
-                             "api": os.environ.get(prefix + "_API", ""),
-                             "base_url": os.environ.get(prefix + "_BASE_URL", ""),
-                             "api_key_env": prefix + "_API_KEY"}
+        raw = models_from_environment(os.environ, business=business)
     receipt = configure_models(raw, os.environ, business=business)
     os.environ["HAI_MODEL_CONNECTIONS"] = json.dumps(receipt, sort_keys=True)
     freeze_connections(run_root, receipt)

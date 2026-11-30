@@ -47,7 +47,7 @@ def model() -> str:
     if business:
         return business["agent"]["name"]
     from harnesslens.core.model_config import connection
-    return connection("execution")["model"] or "zai/glm-5.2"
+    return connection("execution")["model"] or "execution/model"
 
 
 def effective_limits():

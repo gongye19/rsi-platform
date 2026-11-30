@@ -43,6 +43,62 @@ def test_snapshot_freezes_choices_and_runtime_without_touching_source(tmp_path, 
     assert 'test-only' not in json.dumps(public)
 
 
+def test_private_provider_discovery_without_models_in_runtime_profile(tmp_path, monkeypatch):
+    import httpx
+
+    (tmp_path / 'private.env').write_text(
+        'HAI_PROVIDER_EXEC_BASE_URL=https://exec.example/v1\n'
+        'HAI_PROVIDER_EXEC_API_KEY=exec-private\n'
+        'HAI_PROVIDER_ANALYSIS_BASE_URL=https://analysis.example/v1\n'
+        'HAI_PROVIDER_ANALYSIS_API_KEY=analysis-private\n'
+        'HAI_PROVIDER_ANALYSIS_API=responses\n'
+        'HAI_PROVIDER_FALLBACK_BASE_URL=https://fallback.example/v1\n'
+        'HAI_PROVIDER_FALLBACK_API_KEY=fallback-private\n'
+        'HAI_PROVIDER_FALLBACK_MODELS=manually-listed\n'
+    )
+    profiles = tmp_path / 'profiles'
+    profiles.mkdir()
+    profile = profiles / 'runtime.toml'
+    profile.write_text('schema="harnesslens.experiment.v1"\nbenchmark="crm"\nenv_file="../private.env"\n')
+    requests = {}
+
+    def get(url, *, headers, timeout):
+        requests[url] = headers['Authorization']
+        request = httpx.Request('GET', url)
+        if url.startswith('https://fallback.example/'):
+            return httpx.Response(404, request=request)
+        models = [{'id': 'shared'}, {'id': 'org/distinct'}] if 'exec.example' in url else [{'id': 'shared'}]
+        return httpx.Response(200, json={'data': models}, request=request)
+
+    monkeypatch.setattr(httpx, 'get', get)
+    preview = profile_preview(profile, profiles)
+    choices = {row['label']: row for row in preview['model_options']}
+    assert set(choices) == {'org/distinct', 'shared · exec', 'shared · analysis', 'manually-listed'}
+    assert preview['model_selection'] == {'execution': '', 'analysis': ''}
+    assert requests == {
+        'https://exec.example/v1/models': 'Bearer exec-private',
+        'https://analysis.example/v1/models': 'Bearer analysis-private',
+        'https://fallback.example/v1/models': 'Bearer fallback-private',
+    }
+    public = json.dumps(preview)
+    assert all(url.removesuffix('/models') not in public for url in requests)
+    assert all(header.removeprefix('Bearer ') not in public for header in requests.values())
+
+    models = {'execution': choices['org/distinct']['id'], 'analysis': choices['shared · analysis']['id']}
+    saved = snapshot_profile(profile, {'models': models}, tmp_path / 'snapshot', profiles)
+    _, env = invocation(load_profile(saved), 'test-model-routing')
+    assert env['HAI_EXECUTION_MODEL'] == 'exec/org/distinct'
+    assert env['HAI_EXECUTION_BASE_URL'] == 'https://exec.example/v1'
+    assert env['HAI_EXECUTION_API_KEY'] == 'exec-private'
+    assert env['HAI_ANALYSIS_MODEL'] == 'analysis/shared'
+    assert env['HAI_ANALYSIS_API'] == 'responses'
+    assert env['HAI_ANALYSIS_API_KEY'] == 'analysis-private'
+    assert all(key not in saved.read_text() for key in ('exec-private', 'analysis-private', 'fallback-private'))
+    models['execution'] = choices['org/distinct']['id'].replace('org/distinct', 'made-up')
+    with pytest.raises(ValueError, match='Selected model is unavailable'):
+        snapshot_profile(profile, {'models': models}, tmp_path / 'invalid', profiles)
+
+
 @pytest.mark.parametrize('settings', [
     {'parameters': {'HAI_TOTAL_CREATION_BUDGET': 0}},
     {'parameters': {'HAI_MAX_ROLLOUT_CONCURRENCY': True}},

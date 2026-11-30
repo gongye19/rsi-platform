@@ -38,9 +38,9 @@ HAI_PROVIDER_MAX_CONCURRENCY = 1
 managed_by = "business_agent"
 
 [models.analysis]
-model = "david/gpt-6.2-sol"
+model = "analysis/model-b"
 api = "responses"
-base_url = "https://api.david-ai.net/v1"
+base_url_env = "HAI_ANALYSIS_BASE_URL"
 api_key_env = "HAI_ANALYSIS_API_KEY"
 
 [components]

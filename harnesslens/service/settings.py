@@ -1,13 +1,15 @@
 """Server-owned configuration choices and immutable per-task profile snapshots."""
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 from pathlib import Path
+import re
 import threading
 import time
 import tomllib
 
 from .config import load_profile, profile_environment
-from harnesslens.core.model_config import clean_base_url
+from harnesslens.core.model_config import APIS, clean_base_url
 from harnesslens.harnesses.component_policy import EXPERIMENTAL_FIELDS
 from harnesslens.harnesses.opencode_components import COMPONENTS, PROPOSAL_ONLY
 
@@ -33,26 +35,55 @@ _cache = {}
 _lock = threading.Lock()
 
 
-def connections(profiles):
+def _register(result, row, provider, env, models=()):
+    base = row.get('base_url') or env.get(row.get('base_url_env'), '')
+    if not base:
+        return
+    try:
+        base = clean_base_url(base.strip())
+    except ValueError:
+        return
+    identity = hashlib.sha256(json.dumps([provider, base, row['api'], row['api_key_env']]).encode()).hexdigest()[:16]
+    entry = result.setdefault(identity, {'id': identity, 'config': row, 'base': base,
+        'key': env.get(row['api_key_env'], '').strip(), 'models': set(), 'provider': provider})
+    entry['models'].update(models)
+
+
+def _register_private_connections(result, env):
+    for name in sorted(env):
+        match = re.fullmatch(r'HAI_PROVIDER_([A-Z0-9]+(?:_[A-Z0-9]+)*)_BASE_URL', name)
+        if not match:
+            continue
+        provider = match[1].lower()
+        prefix = f'HAI_PROVIDER_{match[1]}'
+        api = env.get(prefix + '_API', 'chat_completions').strip()
+        if api not in APIS:
+            continue
+        row = {'api': api, 'api_key_env': prefix + '_API_KEY', 'base_url_env': name}
+        models = (model.strip() for model in env.get(prefix + '_MODELS', '').split(','))
+        _register(result, row, provider, env, (f'{provider}/{m}' for m in models if _valid_model_name(m)))
+
+
+def connections(profiles, *, active_env=None):
     result = {}
+    if active_env is not None:
+        _register_private_connections(result, active_env)
     for path in sorted(Path(profiles).glob('*.toml')):
         try:
             profile = load_profile(path)
             env = profile_environment(profile)
         except (OSError, ValueError):
             continue
+        if active_env is None:
+            _register_private_connections(result, env)
         for row in profile.get('models', {}).values():
             if row.get('managed_by'):
                 continue
-            base = row.get('base_url') or env.get(row.get('base_url_env'), '')
-            if not base:
+            refs = [row[field] for field in ('api_key_env', 'base_url_env') if field in row]
+            if active_env is not None and any(active_env.get(ref) != env.get(ref) for ref in refs):
                 continue
-            base = clean_base_url(base)
-            public = {key: row[key] for key in ('api', 'api_key_env', 'base_url', 'base_url_env') if key in row}
-            identity = hashlib.sha256(json.dumps([base, row['api'], row['api_key_env']]).encode()).hexdigest()[:16]
-            entry = result.setdefault(identity, {'id': identity, 'config': public, 'base': base,
-                'key': env.get(row['api_key_env'], ''), 'models': set(), 'provider': row['model'].split('/', 1)[0]})
-            entry['models'].add(row['model'])
+            config = {key: row[key] for key in ('api', 'api_key_env', 'base_url', 'base_url_env') if key in row}
+            _register(result, config, row['model'].split('/', 1)[0], env, (row['model'],))
     return result
 
 
@@ -81,38 +112,61 @@ def selected_benchmark(value):
     return str(path)
 
 
-def catalog(profiles, *, discover=True):
+def _valid_model_name(name):
+    return isinstance(name, str) and re.fullmatch(r'[A-Za-z0-9_./:-]{1,159}', name)
+
+
+def _model_names(item, *, discover=True):
+    models = set(item['models'])
+    if not discover or not item['key']:
+        return models
+    cache_key = (item['id'], hashlib.sha256(item['key'].encode()).hexdigest())
+    with _lock:
+        cached = _cache.get(cache_key)
+    if not cached or time.monotonic() >= cached[0]:
+        import httpx
+        found = set()
+        ttl = 30
+        try:
+            response = httpx.get(item['base'] + '/models', headers={'Authorization': 'Bearer ' + item['key']}, timeout=3)
+            response.raise_for_status()
+            data = response.json()
+            rows = data.get('data', data.get('models', [])) if isinstance(data, dict) else []
+            for row in rows if isinstance(rows, list) else []:
+                model = (row.get('id') or row.get('slug')) if isinstance(row, dict) else row
+                if _valid_model_name(model):
+                    found.add(item['provider'] + '/' + model)
+            ttl = 600
+        except (ValueError, OSError, httpx.HTTPError):
+            pass
+        cached = (time.monotonic() + ttl, found)
+        with _lock:
+            _cache[cache_key] = cached
+    return models | cached[1]
+
+
+def _model_choices(available, *, discover=True):
+    if not available:
+        return []
+    items = list(available.values())
+    with ThreadPoolExecutor(max_workers=min(6, len(items))) as executor:
+        names = list(executor.map(lambda item: _model_names(item, discover=discover), items))
     choices = []
-    for item in connections(profiles).values():
-        # Read-only provider discovery. Coding endpoints without /models retain
-        # their explicitly configured model; there is no model-generation call.
-        models = set(item['models'])
-        if discover and item['key']:
-            cache_key = (item['id'], hashlib.sha256(item['key'].encode()).hexdigest())
-            with _lock:
-                cached = _cache.get(cache_key)
-            if not cached or time.monotonic() - cached[0] > 600:
-                found = []
-                try:
-                    import httpx
-                    response = httpx.get(item['base'] + '/models', headers={'Authorization': 'Bearer ' + item['key']}, timeout=3)
-                    if response.status_code == 200:
-                        data = response.json()
-                        for row in (data.get('data', data.get('models', [])) if isinstance(data, dict) else []):
-                            if not isinstance(row, dict): continue
-                            model = row.get('id') or row.get('slug')
-                            if isinstance(model, str) and model and len(model) < 160:
-                                found.append(item['provider'] + '/' + model)
-                except (ValueError, OSError, httpx.HTTPError):
-                    pass
-                cached = (time.monotonic(), found)
-                with _lock:
-                    _cache[cache_key] = cached
-            models.update(cached[1])
-        for model in sorted(models):
-            choices.append({'id': item['id'] + ':' + model, 'connection_id': item['id'], 'model': model,
-                            'api': item['config']['api'], 'configured': bool(item['key']),
-                            'label': model + ' · ' + ('Responses' if item['config']['api'] == 'responses' else 'Chat Completions')})
+    label_counts = {}
+    for item, models in zip(items, names):
+        for model in models:
+            name = model.split('/', 1)[1]
+            label_counts[name] = label_counts.get(name, 0) + 1
+            choices.append({'id': item['id'] + ':' + model, 'model': model, 'name': name,
+                            'provider': item['provider'], 'connection_id': item['id'],
+                            'api': item['config']['api'], 'configured': bool(item['key'])})
+    for row in choices:
+        row['label'] = row['name'] if label_counts[row['name']] == 1 else row['name'] + ' · ' + row['provider']
+    return sorted(choices, key=lambda row: (row['label'].casefold(), row['id']))
+
+
+def catalog(profiles, *, discover=True):
+    choices = _model_choices(connections(profiles), discover=discover)
     from .library import harness_entries
     return {'models': choices, 'benchmarks': benchmark_choices(), 'harnesses': harness_entries(), 'components': [{'id': key, 'name': value} for key, value in COMPONENTS],
             'proposal_only': sorted(PROPOSAL_ONLY), 'experimental_fields': sorted(EXPERIMENTAL_FIELDS),
@@ -121,15 +175,20 @@ def catalog(profiles, *, discover=True):
 
 def profile_preview(path, profiles):
     profile = load_profile(path)
-    available = connections(profiles)
-    selected = {}
     env = profile_environment(profile)
+    available = connections(profiles, active_env=env)
+    selected = {'execution': 'business_agent' if profile['agent_config'] else '', 'analysis': ''}
     for role, row in profile.get('models', {}).items():
         if row.get('managed_by'):
             selected[role] = 'business_agent'
             continue
-        base = clean_base_url(row.get('base_url') or env.get(row.get('base_url_env'), ''))
-        match = next((c for c in available.values() if c['base'] == base and c['config']['api'] == row['api'] and c['config']['api_key_env'] == row['api_key_env']), None)
+        source = row.get('base_url') or env.get(row.get('base_url_env'), '')
+        if not source:
+            continue
+        base = clean_base_url(source.strip())
+        match = next((c for c in available.values() if row['model'] in c['models']
+                      and c['base'] == base and c['config']['api'] == row['api']
+                      and c['config']['api_key_env'] == row['api_key_env']), None)
         selected[role] = match['id'] + ':' + row['model'] if match else ''
     from harnesslens.benchmarks.cell_config import _ALIASES
     normalized = _ALIASES.get(profile['benchmark'].lower())
@@ -137,7 +196,9 @@ def profile_preview(path, profiles):
     benchmark_selection = next((row['id'] for row in benchmark_entries() if row['source']==profile['benchmark'] or normalized and _ALIASES.get(row['source'])==normalized),profile['benchmark'])
     harness_selection = next((row['id'] for row in harness_entries() if row['path']==profile['initial_harness']), '')
     return {'name': Path(path).name, 'benchmark': profile['benchmark'], 'benchmark_selection': benchmark_selection, 'mode': profile['mode'],
-            'readiness': profile.get('readiness', 'ready'), 'models': profile.get('models', {}),
+            'readiness': profile.get('readiness', 'ready'), 'model_options': _model_choices(available),
+            'models': {role: {k: row[k] for k in ('model', 'api', 'managed_by') if k in row}
+                       for role, row in profile.get('models', {}).items()},
             'dataset': profile.get('dataset',{'domain':'all','train_count':0,'test_count':0}),
             'dataset_selection': profile.get('dataset_selection'),
             'initial_harness_selection': harness_selection, 'model_selection': selected, 'components': profile['components'], 'initial_harness': profile['initial_harness'],
@@ -177,7 +238,8 @@ def snapshot_profile(source, settings, directory, profiles):
         selected = settings['models']
         if not isinstance(selected, dict) or set(selected) != {'execution', 'analysis'}:
             raise ValueError('Select execution and analysis models')
-        available = connections(profiles)
+        env = profile_environment(loaded)
+        available = connections(profiles, active_env=env)
         raw['models'] = {}
         for role, identity in selected.items():
             if identity == 'business_agent' and role == 'execution' and loaded['agent_config']:
@@ -189,14 +251,11 @@ def snapshot_profile(source, settings, directory, profiles):
             if connection_id not in available:
                 raise ValueError('Unknown model connection')
             conn = available[connection_id]
-            if not model.startswith(conn['provider'] + '/'):
-                raise ValueError('Model provider does not match the connection')
-            raw['models'][role] = {**{k: v for k, v in conn['config'].items() if k != 'base_url_env'}, 'base_url': conn['base'], 'model': model}
-            # Connections can originate in a different profile's private env.
-            # Use only refs resolvable by this task's env_file, never copy keys.
-            env = profile_environment(loaded)
-            if not env.get(conn['config']['api_key_env']):
+            if not conn['key']:
                 raise ValueError('Selected model credential is unavailable in this task environment')
+            if model not in _model_names(conn):
+                raise ValueError('Selected model is unavailable from this connection')
+            raw['models'][role] = {**{k: v for k, v in conn['config'].items() if k != 'base_url_env'}, 'base_url': conn['base'], 'model': model}
     if 'components' in settings:
         from harnesslens.harnesses.component_policy import normalize_policy
         raw['components'] = normalize_policy(settings['components'])

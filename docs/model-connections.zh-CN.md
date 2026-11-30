@@ -5,58 +5,50 @@
 - **执行**：运行 benchmark 中的问题，生成业务答案。
 - **分析**：Discovery、Experience、Analyzer、Main Agent、Harness Editor，负责诊断、生成和修改候选。
 
-模型 ID 使用 `provider/model`，例如 `zai/glm-5.2` 和 `david/gpt-6.2-sol`。前缀标识模型连接，斜线后的部分传给上游。同一模型连接可以用于任意 benchmark。
+## 在控制台选择模型
 
-CRM 13 题的得分仍由官方 Python validator 计算，不调用分析模型充当评分器。这里的分析连接不是额外的 LLM judge；开放问答 benchmark 的评分器由其适配配置决定。
-
-## 启动任务时指定
-
-复制一份 `configs/experiments/crm-local.toml` 为 `crm.local.toml`，设置下面两张表，再在界面或 CLI 选择这份配置：
-
-```toml
-[models.execution]
-model = "zai/glm-5.2"
-api = "chat_completions"
-base_url_env = "HAI_EXECUTION_BASE_URL"
-api_key_env = "HAI_EXECUTION_API_KEY"
-
-[models.analysis]
-model = "david/gpt-6.2-sol"
-api = "responses"
-base_url = "https://api.david-ai.net/v1"
-api_key_env = "HAI_ANALYSIS_API_KEY"
-```
-
-`model`、`api`、`api_key_env` 必填；`base_url` 或 `base_url_env` 必须选一个。模型格式为 `provider/model`。`api` 支持 `chat_completions` 和 `responses`；当前 OpenCode 1.18.32 的分析端和原生执行端均支持这两种协议。旧 benchmark 的模拟用户仍沿用其现有 Chat Completions 接口要求。
-
-私有 `.env` 只放地址和密钥，不提交 Git：
+在服务器仓库根目录的私有 `.env` 中，每个模型连接配置一组地址、密钥和 API 协议。以下是两组示例：
 
 ```dotenv
-HAI_EXECUTION_BASE_URL=https://your-execution-provider.example/v1
-HAI_EXECUTION_API_KEY=your-execution-key
-HAI_ANALYSIS_API_KEY=your-analysis-key
+HAI_PROVIDER_LOCAL_BASE_URL=http://127.0.0.1:8000/v1
+HAI_PROVIDER_LOCAL_API_KEY=local-key
+HAI_PROVIDER_LOCAL_API=chat_completions
+
+HAI_PROVIDER_ANALYSIS_BASE_URL=https://models.example/v1
+HAI_PROVIDER_ANALYSIS_API_KEY=replace-with-your-key
+HAI_PROVIDER_ANALYSIS_API=responses
 ```
 
-两边可以引用同一个 key 环境变量，但必须在配置中显式写出。密钥值不得写入 TOML 或命令行；记录中只保存变量名。不要将 `.env` 放入初始 Harness 目录。
+更换 `PROVIDER_` 后面的别名可添加更多连接。别名由大写字母、数字和下划线组成。控制台打开新建实验时，服务器用各自的密钥请求 `GET <BASE_URL>/models`，按返回的模型名称列出选项。多个连接返回同名模型时，选项会附上连接别名。只有部分模型服务提供模型列表接口，此时可在私有文件中用例如 `HAI_PROVIDER_LOCAL_MODELS=model-a,model-b` 手动补充。目录查询只读取模型列表。
 
-```bash
-# 非付费预检；显示实际选择的两组连接，不请求模型
-.venv/bin/python scripts/run_crm_experiment.py --profile configs/experiments/crm.local.toml --run-id experiment-001
-# 确认连接恢复后，沿用同一配置进行 smoke → TRAIN → 冻结 TEST
-.venv/bin/python scripts/run_crm_experiment.py --profile configs/experiments/crm.local.toml --run-id experiment-001 --run
+随仓库发布的 Runtime profile 提供 benchmark 与运行参数。选择 profile 后，在前端分别选择执行和分析模型。服务端保存选定模型、连接地址与协议，密钥值始终由私有环境提供。公司业务 Agent 的执行模型仍由业务服务管理。
+
+## 从命令行启动
+
+命令行可在 `.env` 显式设置两组 `HAI_EXECUTION_{MODEL,BASE_URL,API,API_KEY}` 与 `HAI_ANALYSIS_{MODEL,BASE_URL,API,API_KEY}`。完整键名和模型 ID 示例：
+
+```dotenv
+HAI_EXECUTION_MODEL=local/model-a
+HAI_EXECUTION_BASE_URL=http://127.0.0.1:8000/v1
+HAI_EXECUTION_API=chat_completions
+HAI_EXECUTION_API_KEY=local-key
+HAI_ANALYSIS_MODEL=analysis/model-b
+HAI_ANALYSIS_BASE_URL=https://models.example/v1
+HAI_ANALYSIS_API=responses
+HAI_ANALYSIS_API_KEY=replace-with-your-key
 ```
 
-界面先选择启动配置，显示两组模型，再创建并启动任务。缺少任一模型组、地址、协议或对应凭据，启动会被拒绝；不会先花费执行基线再发现分析配置缺失。配置或引用的地址改变后必须新建实验编号；单独轮换密钥不改变实验指纹。Worker 的 `experiment.json` 与本机启动器的 `configuration.json` 保存不含密钥的实际连接记录；直接 CLI 在对应 run 目录的 `model_connections.json` 冻结同样的记录。
+也可复制 Runtime profile 为忽略提交的 `*.local.toml`，再添加两张模型表。下面展示其中一张：
 
-直接调用原算法入口时，可指定同样包含这两张表的 TOML：
-
-```bash
-.venv/bin/python run_e2e.py --cell crm --harness opencode --run-id direct-001 --models-config configs/experiments/crm-local.toml
+```toml
+[models.analysis]
+model = "analysis/model-b"
+api = "responses"
+base_url_env = "HAI_PROVIDER_ANALYSIS_BASE_URL"
+api_key_env = "HAI_PROVIDER_ANALYSIS_API_KEY"
 ```
 
-`--models-config` 只读取两张模型表；其他 benchmark、初始 Harness 和业务适配参数仍使用该 CLI 原有参数。也可明确设置两组 `HAI_EXECUTION_{MODEL,BASE_URL,API,API_KEY}` / `HAI_ANALYSIS_{MODEL,BASE_URL,API,API_KEY}` 环境变量。服务启动会将所选 TOML 解析成这些通用变量。
-
-`HAI_CRM_MODEL` 已改名为 `HAI_EXECUTION_MODEL`，`HAI_MODEL` 改为 `HAI_ANALYSIS_MODEL`。旧名仅作为底层历史适配的兼容读取，不再满足新任务启动的必填要求。历史 `DEEPSEEK_*` 只在旧适配内部桥接；分析端使用自己选定的连接，不从执行端补密钥或地址。
+模型 ID 为 `provider/model`，第一个斜线后的完整名称传给上游。显式模型表还可以用 `base_url` 字段填地址，密钥始终用 `api_key_env` 引用。直接运行原算法 CLI 时可用 `--models-config` 指定含两张表的私有文件。配置或所选连接地址变化后使用新实验编号，单独轮换密钥不改变实验指纹。
 
 ## 思考和输出预算
 
@@ -84,9 +76,9 @@ FDA Judge 可以复用分析连接，同时使用独立的 `HAI_JUDGE_*` 生成�
 managed_by = "business_agent"
 
 [models.analysis]
-model = "david/gpt-6.2-sol"
+model = "analysis/model-b"
 api = "responses"
-base_url = "https://api.david-ai.net/v1"
+base_url_env = "HAI_ANALYSIS_BASE_URL"
 api_key_env = "HAI_ANALYSIS_API_KEY"
 ```
 
@@ -95,5 +87,3 @@ api_key_env = "HAI_ANALYSIS_API_KEY"
 ## Trace 与验证
 
 分析和原生执行分别启动本机记录代理，代理只持有对应角色的上游凭据；OpenCode 子进程只获得本机代理占位 token。Chat Completions 保持原协议转发；Responses 保持原生 `input`、`instructions`、reasoning、tool item 和最终 response，不转换成 Chat 格式。两者继续保留完整 API 请求、响应和 token 用量。Responses 不注入不受支持的 `seed`，模型随机性由 provider 决定；任务配对及接受规则不变。
-
-2026-11-25：David 模型目录可访问，`gpt-6.2-sol` Responses 实际请求通过；OpenCode 1.18.32 隔离分析调用和用量记录通过。这是连接验证，不是 13 题完整自进化实验。

@@ -98,7 +98,7 @@ systemctl --user status harnesslens-api harnesslens-worker harnesslens-web
 
 界面使用 SSH 隧道访问，例如 `ssh -L 3000:127.0.0.1:3000 user@platform-host`，打开 `http://127.0.0.1:3000/experiments`。浏览器端没有独立登录；对多人开放时必须由公司反向代理提供 TLS/SSO/访问控制，API 仍留 loopback。API token 不等于浏览器用户权限。
 
-从界面选择 `.local.toml` 模板，再选择执行/分析模型、16组件开放范围、预算、TRAIN/TEST重复次数和并发；更多设置可调整超时、重试、初始Harness与experimental字段。原5类proposal_only保持只读。业务HTTP/Python执行模型由业务服务管理，界面不会覆盖其模型。
+在服务器私有 `.env` 配置[模型连接](model-connections.zh-CN.md)。新建实验时先选 Runtime profile，再直接选择可用的执行和分析模型、组件范围、预算、重复次数和并发。更多设置可调整超时、重试、初始 Harness 与实验字段。业务 HTTP/Python 的执行模型由业务服务管理。
 
 点击 Start run 将创建并启动；Save draft 只保存草稿。两者都先将本次配置冻结到 `runs/service/profiles/{id}/profile.toml`，不修改模板。Save draft 不调用模型；Start run 随后排队，由 Worker 调用真实模型。草稿可之后在控制台点击 Start run；Resume run 恢复、Stop run 请求停止。启动/恢复会消耗模型配额。默认在 TRAIN 选出新版本后对初版和最终版本运行 TEST。若保留 v0，则直接跳过 TEST。也可关闭训练后评测。会话预算沿用原算法的TRAIN创建计数，TEST与其他已有独立预算不计入其中，并非总费用上限。可查看谱系、状态/预算、事件和产物。正式控制台只展示真实实验记录，不提供示例回放。日志/trace可能含业务内容，按公司数据权限保存。
 

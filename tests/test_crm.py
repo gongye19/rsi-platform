@@ -130,8 +130,8 @@ def test_crm_rejects_unsupported_runtime(tmp_path):
 
 def test_glm_provider_endpoint_does_not_duplicate_v1(monkeypatch):
     from harnesslens.infrastructure.chat_completions_proxy import _upstream_url
-    monkeypatch.setenv("DEEPSEEK_BASE_URL", "https://open.bigmodel.cn/api/coding/paas/v4")
-    assert _upstream_url("/v1/chat/completions") == "https://open.bigmodel.cn/api/coding/paas/v4/chat/completions"
+    monkeypatch.setenv("DEEPSEEK_BASE_URL", "https://execution.example/v1")
+    assert _upstream_url("/v1/chat/completions") == "https://execution.example/v1/chat/completions"
 
 
 def test_crm_cache_and_recovery_validate_environment_and_slash_ids(tmp_path, monkeypatch):
