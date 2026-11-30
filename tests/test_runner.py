@@ -3,6 +3,8 @@ import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 import harnesslens.harnesses.native_intelligent_runtime as native_runtime
 from harnesslens.core.budget import CreationBudget
 from harnesslens.harnesses.native_intelligent_runtime import NativeIntelligentAdapter
@@ -512,8 +514,11 @@ def test_parse_json_object_reads_codex_agent_message():
     assert parse_json_object(stdout) == {"ok": True}
 
 
-def test_opencode_runner_accepts_power_model_options(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEEPSEEK_URL", "https://example.invalid/v1")
+@pytest.mark.parametrize(("api", "options"), [
+    ("chat_completions", {}),
+    ("responses", {"reasoningEffort": "high", "store": False}),
+])
+def test_opencode_runner_only_sets_reasoning_effort_in_responses_config(tmp_path, api, options):
     path = write_opencode_config(
         tmp_path,
         model="deepseek/deepseek-v4-flash",
@@ -522,11 +527,13 @@ def test_opencode_runner_accepts_power_model_options(tmp_path, monkeypatch):
         max_steps=60,
         model_options={"reasoningEffort": "high"},
         allowed_builtin_tools=("read",),
+        base_url="https://example.invalid/v1",
+        api=api,
     )
 
     config = json.loads(path.read_text())
     model = config["provider"]["deepseek"]["models"]["deepseek-v4-flash"]
-    assert model["options"] == {"reasoningEffort": "high"}
+    assert model.get("options", {}) == options
     assert config["tools"]["read"] is True
     assert config["permission"]["read"] == "allow"
 

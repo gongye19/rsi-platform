@@ -30,7 +30,7 @@ def test_default_launcher_checks_only_and_never_launches_models(launcher, monkey
 
 
 @pytest.mark.parametrize("selected", ["v0", "candidate-01"])
-def test_launcher_train_then_frozen_test_and_avoids_duplicate_v0_test(launcher, monkeypatch, selected):
+def test_launcher_runs_frozen_test_only_for_a_new_version(launcher, monkeypatch, selected):
     module, profile = launcher
     calls = []
     def fake(command, env, stage, directory):
@@ -45,13 +45,19 @@ def test_launcher_train_then_frozen_test_and_avoids_duplicate_v0_test(launcher, 
             final.write_text(json.dumps({"selected_version": selected}))
     monkeypatch.setattr(module, "execute", fake)
     module.run(profile_path=profile, identity="one", live=True)
-    assert [stage for stage, _ in calls][:4] == ["offline_preflight", "paid_smoke", "train", "test_initial"]
-    assert [stage for stage, _ in calls][4:] == ([] if selected == "v0" else ["test_selected"])
-    baseline_args = next(args for stage, args in calls if stage == "test_initial")
-    initial_package = Path(baseline_args[baseline_args.index("--initial-harness") + 1])
-    assert "Initial rules" in initial_package.read_text()
+    stages = [stage for stage, _ in calls]
+    train_stages = ["offline_preflight", "paid_smoke", "train"]
     result = json.loads((module.ROOT / "runs/local_experiments/one/result.json").read_text())
     assert result["selected_equals_initial"] == (selected == "v0")
+    if selected == "v0":
+        assert stages == train_stages
+        assert result["test_status"] == "skipped_unchanged"
+        assert "test_run_id" not in result
+    else:
+        assert stages == [*train_stages, "test_initial", "test_selected"]
+        baseline_args = calls[-2][1]
+        initial_package = Path(baseline_args[baseline_args.index("--initial-harness") + 1])
+        assert "Initial rules" in initial_package.read_text()
 
 
 def test_launcher_stops_after_failed_smoke_without_training(launcher, monkeypatch):

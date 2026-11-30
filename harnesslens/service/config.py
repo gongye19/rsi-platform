@@ -63,7 +63,8 @@ def load_profile(path):
     for key, value in environment.items():
         if not re.fullmatch(r"[A-Z][A-Z0-9_]*", key) or not key.startswith(("HAI_", "DEEPSEEK_")):
             raise ValueError("Only explicit HarnessLens/provider settings are allowed")
-        if any(word in key for word in ("KEY", "TOKEN", "PASSWORD", "SECRET")):
+        output_budget = re.fullmatch(r"HAI_(EXECUTION|ANALYSIS|JUDGE)_MAX_OUTPUT_TOKENS", key)
+        if any(word in key for word in ("KEY", "TOKEN", "PASSWORD", "SECRET")) and not output_budget:
             raise ValueError("Secrets must be in the private env_file, not the profile")
         if type(value) not in {str, int, float, bool}:
             raise ValueError("Environment settings must be scalar")

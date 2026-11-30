@@ -23,7 +23,9 @@ def test_snapshot_freezes_choices_and_runtime_without_touching_source(tmp_path, 
     choice = preview['model_selection']
     saved = snapshot_profile(profile, {'models': {'execution': choice['analysis'], 'analysis': choice['execution']},
         'components': {'allowed': ['skills'], 'denied': ['commands']},
-        'parameters': {'HAI_TOTAL_CREATION_BUDGET': 80, 'HAI_MAX_ROLLOUT_CONCURRENCY': 3, 'HAI_TEST_ROLLOUT_REPEATS': 1},
+        'parameters': {'HAI_TOTAL_CREATION_BUDGET': 80, 'HAI_MAX_ROLLOUT_CONCURRENCY': 3, 'HAI_TEST_ROLLOUT_REPEATS': 1,
+                       'HAI_EXECUTION_MAX_OUTPUT_TOKENS': 8192, 'HAI_ANALYSIS_MAX_OUTPUT_TOKENS': 24576,
+                       'HAI_JUDGE_MAX_OUTPUT_TOKENS': 8192},
         'initial_harness': '', 'full_evaluation': True}, tmp_path / 'snapshot', tmp_path)
     loaded = load_profile(saved)
     assert profile.read_bytes() == original
@@ -37,6 +39,8 @@ def test_snapshot_freezes_choices_and_runtime_without_touching_source(tmp_path, 
     assert env['HAI_ANALYSIS_API_KEY'] == 'execution-test-only'
     assert env['HAI_CRM_MAX_CONCURRENCY'] == env['HAI_MAX_ROLLOUT_CONCURRENCY'] == '3'
     assert env['HAI_TOTAL_CREATION_BUDGET'] == '80'
+    assert env['HAI_EXECUTION_MAX_OUTPUT_TOKENS'] == env['HAI_JUDGE_MAX_OUTPUT_TOKENS'] == '8192'
+    assert env['HAI_ANALYSIS_MAX_OUTPUT_TOKENS'] == '24576'
     assert 'test-only' not in saved.read_text()
     public = catalog(tmp_path, discover=False)
     assert len(public['components']) == 16 and len(public['proposal_only']) == 5

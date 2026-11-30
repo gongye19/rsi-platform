@@ -36,6 +36,9 @@ def test_profile_blocks_draft_and_secret_in_profile(tmp_path):
     path.write_text('schema="harnesslens.experiment.v1"\n[environment]\nDEEPSEEK_API_KEY="no"')
     with pytest.raises(ValueError, match="Secrets"):
         load_profile(path)
+    path.write_text('schema="harnesslens.experiment.v1"\n[environment]\nHAI_SERVICE_TOKEN="secret"')
+    with pytest.raises(ValueError, match="Secrets"):
+        load_profile(path)
 
 
 def test_transactional_queue_claim_and_fingerprint(tmp_path, profile):
