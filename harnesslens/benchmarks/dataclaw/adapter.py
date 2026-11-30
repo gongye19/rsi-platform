@@ -1,13 +1,11 @@
 """Native OpenCode adapter for the fixed 81/35 DataClaw split."""
 
-from ipaddress import ip_address
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
-from urllib.parse import urlsplit
 
 from harnesslens.benchmarks.adapters import BusinessBenchmark, BusinessLimits, runtime_sources, sha
 from harnesslens.benchmarks.fdabench.adapter import cached_sha
@@ -46,16 +44,8 @@ def verify_assets(data_root, split_path):
     return receipt
 
 
-def local_model(role):
+def _model_fingerprint(role):
     selected = connection(role)
-    host = urlsplit(selected["base_url"]).hostname
-    if host != "localhost":
-        try:
-            address = ip_address(host or "")
-        except ValueError:
-            address = None
-        if address is None or address.is_unspecified or not address.is_private:
-            raise ValueError(f"Offline DataClaw {role} requires localhost or a private model IP")
     options = generation_options(role, api=selected["api"])
     return {**{name: selected[name] for name in ("model", "base_url", "api")},
             **({"generation": options} if options else {})}
@@ -154,7 +144,7 @@ class DataClawAdapter(BusinessBenchmark):
         binary = resolve_opencode_binary()
         return {"benchmark": self.cell, "assets": verify_assets(self.data_root, self.split_path),
                 "split": self.split().fingerprint(),
-                "models": {role: local_model(role) for role in ("execution", "analysis")},
+                "models": {role: _model_fingerprint(role) for role in ("execution", "analysis")},
                 "binary": cached_sha(binary), "opencode_version": opencode_version(binary),
                 "duckdb_version": duckdb.__version__,
                 "component_policy": policy_contract(),

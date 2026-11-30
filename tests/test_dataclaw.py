@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from harnesslens.benchmarks.adapters import benchmark_adapter
-from harnesslens.benchmarks.dataclaw.adapter import local_model
+from harnesslens.benchmarks.dataclaw.adapter import _model_fingerprint
 from harnesslens.benchmarks.dataclaw.scorer import grade_answer
 from harnesslens.benchmarks.selection import dataset_options
 
@@ -28,6 +28,9 @@ def test_frozen_split_single_pool_and_private_references(tmp_path, monkeypatch):
     workspace.mkdir()
     invocation = adapter.prepare_task(workspace, task_id, {})
     assert invocation["prompt"].startswith("Question")
+    assert "Use the local data snapshot only" in invocation["prompt"]
+    assert "Do not use the web" in invocation["prompt"]
+    assert not invocation.get("ports")
     assert {p.name for p in (workspace / "source").iterdir()} == {
         "dataclaw.py", "task.json", "database.duckdb", "companies.json",
     }
@@ -54,9 +57,17 @@ def test_local_scoring(expected, actual, reward):
     assert grade_answer(expected, actual) == reward
 
 
-def test_offline_model_endpoint(monkeypatch):
-    monkeypatch.setenv("HAI_EXECUTION_BASE_URL", "https://example.com/v1")
-    with pytest.raises(ValueError, match="Offline DataClaw"):
-        local_model("execution")
-    monkeypatch.setenv("HAI_EXECUTION_BASE_URL", "http://127.0.0.1:8000/v1")
-    assert local_model("execution")["base_url"] == "http://127.0.0.1:8000/v1"
+@pytest.mark.parametrize(("role", "endpoint"), [
+    ("execution", "https://execution.example/v1"),
+    ("analysis", "https://analysis.example/v1"),
+    ("execution", "http://127.0.0.1:8000/v1"),
+])
+def test_dataclaw_accepts_standard_model_connections(monkeypatch, role, endpoint):
+    prefix = f"HAI_{role.upper()}"
+    monkeypatch.setenv(prefix + "_BASE_URL", endpoint)
+    monkeypatch.setenv(prefix + "_MODEL", "provider/model")
+    monkeypatch.setenv(prefix + "_API", "chat_completions")
+    monkeypatch.setenv(prefix + "_API_KEY", "secret")
+    assert _model_fingerprint(role) == {
+        "base_url": endpoint, "model": "provider/model", "api": "chat_completions",
+    }

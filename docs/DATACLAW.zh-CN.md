@@ -3,7 +3,7 @@
 HarnessLens 的 `dataclaw` 使用固定的 81 道 TRAIN 和 35 道 TEST。前端将 116 道题显示为一套题库。
 `configs/dataclaw_split.json` 记录上游提交和题号。题号包含原分类，因为不同分类会复用原始编号。
 
-## 准备数据和本地模型
+## 准备数据和模型连接
 
 仓库自带普通 gzip 运行包 `benchmarks/dataclaw/dataclaw-116.tar.gz`。服务器拉取仓库后，安装运行依赖并执行以下命令即可解包，无需解密密钥或再次访问上游。
 
@@ -14,13 +14,12 @@ uv pip install --python .venv/bin/python -e '.[dataclaw]'
 
 脚本校验包与划分指纹，解出 116 道题、宿主参考答案、18 张 DuckDB 表和台账拼音索引。
 可以将准备好的 `benchmarks/dataclaw/data` 目录复制到离线机器。也可以用 `HAI_DATACLAW_ROOT`
-指定服务器上的数据目录。模型权重、OpenCode、DuckDB wheel 和系统依赖需要在离线机器上预先安装。
+指定服务器上的数据目录。完全断网部署时，提前安装 OpenCode、DuckDB wheel 和系统依赖，并配置本地模型服务。
 如需从上游重新构建，可在联网准备机用 `--archive` 指向固定提交的源归档。脚本也会校验 Git LFS 文件。
 
 在服务器私有 `.env` 配置[模型目录](model-connections.zh-CN.md)，然后在控制台选 `dataclaw.toml` 和所需模型。
-模型端点使用 localhost 或内网 IP，密钥由私有环境文件提供。无鉴权的本地服务器也可用任意非空占位值。
-原生 OpenCode 执行进程只连接宿主模型代理，访问数据走任务工作区内的 DuckDB。
-运行测试前，使用系统出站策略封闭公网连接。
+执行和分析模型都支持外部 API、内网端点或本地服务。密钥由私有环境文件提供。无鉴权的本地服务器也可用任意非空占位值。
+题目只依赖本地数据。OpenCode 执行进程通过宿主代理调用模型，用工作区内的 DuckDB 和本地检索工具取证，且无法直连网络搜索。
 
 子进程环境读取以下已有配置字段：
 
@@ -37,7 +36,7 @@ HAI_ANALYSIS_API_KEY=<local-value>
 
 直接运行 `scripts/check_env.py --cell dataclaw --harness opencode` 时使用这两组变量。
 CLI 可沿用角色环境变量，也可用私有 profile 的 `base_url_env` 和 `api_key_env` 指向服务器配置。
-两种方式都可用同一个本地模型服务。上面的模型名称和鉴权值是占位示例，需替换后使用。
+两种方式都可共用一个模型服务。上面的地址、模型名称和鉴权值是占位示例，需替换后使用。
 
 ## 任务与评分
 
