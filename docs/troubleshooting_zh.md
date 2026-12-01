@@ -68,6 +68,15 @@ Harness Editor 在隔离沙箱里改文件，需要 `bwrap`。
 
 ## 迭代过程
 
+### 分析讨论的聊天答复与实际评分答案不一致
+
+经验及对照分析的 trial packet 用 `graded_submission` 单独提供执行记录中
+实际选中送去评分的 agent 输出，保留原文、来源及已有哈希。
+`final_response` 仍表示最后一条聊天答复，两者不能混用；缺少可靠来源时明确标为不可用，
+不从聊天推测文件正文，也不把参考答案提供给优化器。
+此修复只补齐分析证据，不改评分、任务输出、晋升标准或搜索策略。
+旧冻结 run 不混用新证据源码；完整基线须经原有指纹和轨迹校验后才能在新 run 复用。
+
 ### `OpenCode instruction path is not captured in the candidate workspace`
 
 `opencode.json` 的 `instructions` 必须引用已捕获的项目文件。`rules.md`、

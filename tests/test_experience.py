@@ -406,6 +406,52 @@ def test_visible_trial_packet_exposes_only_sanitized_grader_diagnostic(tmp_path)
     assert "gold_sql" not in packet
 
 
+@pytest.mark.parametrize("source", ["artifact", "final_response"])
+@pytest.mark.parametrize("answer", ["42\n", "Equal", 0, ""])
+def test_visible_packet_separates_graded_submission_from_chat(tmp_path, source, answer):
+    path = tmp_path / "trial.jsonl"
+    path.write_text(json.dumps({
+        "answer": answer, "answer_sha256": "retained-submission-hash",
+        "submission_source": source,
+        "reference_answer": "hidden-reference-answer",
+        "messages": [{"role": "assistant", "content": "A verbose final chat message."}],
+    }) + "\n")
+    packet = _visible_trial_packet(path, evidence_id="ev_submission")
+    assert packet["graded_submission"]["available"] is True
+    assert packet["graded_submission"]["answer"] == answer
+    assert packet["graded_submission"]["source"] == source
+    assert packet["graded_submission"]["answer_sha256"] == "retained-submission-hash"
+    assert packet["final_response"] == "A verbose final chat message."
+    assert "hidden-reference-answer" not in json.dumps(packet)
+
+
+@pytest.mark.parametrize("extra", [
+    {}, {"answer": "untyped legacy field"},
+    {"submission_source": "artifact"},
+    {"submission_source": "reference", "answer": "hidden-reference-answer"},
+])
+def test_visible_packet_does_not_invent_a_missing_graded_submission(tmp_path, extra):
+    path = tmp_path / "trial.jsonl"
+    path.write_text(json.dumps({
+        **extra, "messages": [{"role": "assistant", "content": "Chat is not a scored artifact."}],
+    }) + "\n")
+    packet = _visible_trial_packet(path, evidence_id="ev_legacy")
+    assert packet["graded_submission"]["available"] is False
+    assert "answer" not in packet["graded_submission"]
+    assert "hidden-reference-answer" not in json.dumps(packet)
+
+
+def test_visible_packet_uses_recorded_grader_submission_source(tmp_path):
+    path = tmp_path / "trial.jsonl"
+    path.write_text(json.dumps({
+        "answer": "0", "grader_diagnostic": {"submission_source": "artifact"},
+        "messages": [{"role": "assistant", "content": "Explanation after writing 0."}],
+    }) + "\n")
+    packet = _visible_trial_packet(path, evidence_id="ev_source")
+    assert packet["graded_submission"]["answer"] == "0"
+    assert packet["graded_submission"]["source"] == "artifact"
+
+
 def test_small_selection_stays_in_one_experience_job(tmp_path):
     module = object.__new__(ExperienceModule)
     module.run_root = tmp_path

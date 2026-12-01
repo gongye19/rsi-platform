@@ -993,6 +993,27 @@ class ExperienceModule:
         }
 
 
+def _graded_submission_evidence(raw: Mapping[str, Any]) -> dict[str, Any]:
+    diagnostic = raw.get("grader_diagnostic")
+    diagnostic = diagnostic if isinstance(diagnostic, Mapping) else {}
+    source = str(raw.get("submission_source") or diagnostic.get("submission_source") or "unknown")
+    available = "answer" in raw and source in {"artifact", "final_response"}
+    evidence: dict[str, Any] = {
+        "available": available,
+        "source": source,
+        "interpretation": (
+            "Agent-produced output selected for grading, not a reference answer. "
+            "final_response is separate chat text and can differ. "
+            "When unavailable, do not infer the graded output from the chat."
+        ),
+    }
+    if available:
+        evidence["answer"] = raw["answer"]
+        if isinstance(raw.get("answer_sha256"), str):
+            evidence["answer_sha256"] = raw["answer_sha256"]
+    return evidence
+
+
 def _visible_trial_packet(
     path: str | Path,
     *,
@@ -1091,6 +1112,7 @@ def _visible_trial_packet(
         "user_messages": selected_user,
         "assistant_observations": assistant_observations,
         "tool_interactions": interactions,
+        "graded_submission": _graded_submission_evidence(raw),
         "final_response": final_response,
         **tool_observations,
     }
