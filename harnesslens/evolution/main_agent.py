@@ -122,6 +122,8 @@ def build_rollout_budget_plan(
     parent_version: str,
     unattempted_batch_count: int,
     max_task_count: int,
+    require_selection_comparison: bool = False,
+    selection_task_reserve: int = 0,
 ) -> dict[str, Any]:
     """Pack one evidence screen against its exact promotion cost.
 
@@ -148,9 +150,13 @@ def build_rollout_budget_plan(
         count, parent_version=parent_version
     )
     confirmation_required = confirmation_mode() == "always"
-    full_cycle_cost = lambda count: screen_cost(count) + (
-        paired_confirmation_creation_cost(count) if confirmation_required else 0
-    )
+    def full_cycle_cost(count):
+        cost = screen_cost(count)
+        if confirmation_required:
+            cost += paired_confirmation_creation_cost(count)
+        if require_selection_comparison:
+            cost += paired_confirmation_creation_cost(min(task_cap, count + selection_task_reserve))
+        return cost
     confirmable_limit = max_affordable(MIN_STANDARD_ROLLOUT_TASKS, full_cycle_cost)
     minimum_next_screen = (
         screen_cost(MIN_STANDARD_ROLLOUT_TASKS) + ITERATION_RETRY_BUFFER_CREATIONS
@@ -183,6 +189,17 @@ def build_rollout_budget_plan(
                 else None
             ),
             "remaining_creations": remaining,
+            "selection_comparison_creation_reserve": (
+                paired_confirmation_creation_cost(min(task_cap, rollout_limit + selection_task_reserve))
+                if require_selection_comparison else 0
+            ),
+        }
+
+    if require_selection_comparison:
+        return {
+            "mode": "stop", "promotion_eligible": False,
+            "rollout_task_limit": 0, "minimum_rollout_tasks": MIN_STANDARD_ROLLOUT_TASKS,
+            "reason": "Cannot fund the complete sibling and champion comparison.",
         }
 
     screen_limit = min(
@@ -1077,6 +1094,8 @@ class MainAgentModule:
         accepted_candidates: Sequence[Mapping[str, Any]] = (),
         additional_candidates: Sequence[Mapping[str, Any]] = (),
         iteration_history: Sequence[Mapping[str, Any]] = (),
+        require_selection_comparison: bool = False,
+        selection_task_reserve: int = 0,
     ) -> MainDecision:
         output_path = self.root / f"{label}.json"
         cached_payload = (
@@ -1143,6 +1162,13 @@ class MainAgentModule:
         for raw_candidate in additional_candidates:
             candidate = dict(raw_candidate)
             side = str(candidate.pop("_portfolio_side", "revision"))
+            proposed_parent = candidate.pop("_parent_version", parent_version)
+            if proposed_parent != parent_version:
+                continue
+            diagnostic_record = candidate.pop("_diagnostic_record", None)
+            diagnostic_refs = candidate.pop("_diagnostic_evidence_refs", None)
+            if diagnostic_record:
+                candidate["diagnostic_record"] = diagnostic_record
             revision_reference = candidate.pop("_revision_reference", None)
             if revision_reference:
                 if revision_reference["parent_version"] != parent_version:
@@ -1174,7 +1200,7 @@ class MainAgentModule:
                     "side": side,
                     "candidate": candidate,
                     "experience_ids": refs,
-                    "evidence_refs": sorted(
+                    "evidence_refs": sorted(diagnostic_refs) if diagnostic_refs is not None else sorted(
                         set(revision_failures) | {
                             str(ref)
                             for experience_id in refs
@@ -1287,6 +1313,8 @@ class MainAgentModule:
             parent_version=parent_version,
             unattempted_batch_count=len(all_unattempted),
             max_task_count=len(train_task_ids),
+            require_selection_comparison=require_selection_comparison,
+            selection_task_reserve=selection_task_reserve,
         )
         rollout_task_limit = int(rollout_budget_plan["rollout_task_limit"])
         minimum_rollout_tasks = int(rollout_budget_plan["minimum_rollout_tasks"])
@@ -1496,6 +1524,13 @@ class MainAgentModule:
                 "evidence_refs": sorted(selected_record["revision_failures"]),
                 "text": "\n".join(revision_evidence.get("unresolved_findings") or []),
             })
+        if selected_candidate.get("diagnostic_record"):
+            diagnosis = json.loads(Path(selected_candidate["diagnostic_record"]).read_text(encoding="utf-8"))
+            selected_evidence.append({
+                "id": "diagnosed-train-observations",
+                "evidence_refs": selected_record["evidence_refs"],
+                "text": json.dumps(diagnosis["result"]["findings"], ensure_ascii=False),
+            })
         try:
             version, edit_metadata = materialize_selected_problem(
                 repository=repository,
@@ -1525,6 +1560,7 @@ class MainAgentModule:
             "origin_candidate_id": selected_candidate.get(
                 "origin_candidate_id", selected_id
             ),
+            "diagnostic_record": selected_candidate.get("diagnostic_record"),
             "channel_diffs": [
                 {
                     "channel_id": str(plan["channel_id"]),
@@ -1574,13 +1610,17 @@ class MainAgentModule:
             self.run_root / "analyzer" / f"{post_label}_adjustment.json",
             Path(rollout_output),
         ]
-        cache_current = output_path.exists() and all(
-            path.exists() for path in dependencies
-        )
-        if cache_current:
-            cache_current = output_path.stat().st_mtime_ns >= max(
-                path.stat().st_mtime_ns for path in dependencies
-            )
+        review_input_sha256 = content_digest({
+            "dependencies": [json.loads(path.read_text(encoding="utf-8")) for path in dependencies],
+            "harness_query": json.loads((self.run_root / "discovery" / "harness_query.json").read_text(encoding="utf-8")),
+            "reference_version": base_version,
+            "reference_metrics": dict(reference_rollout_metrics or {}),
+            "promotion_metric": self.promotion_metric,
+            "require_primary_metric_improvement": require_primary_metric_improvement,
+        })
+        cache_current = output_path.exists() and json.loads(
+            output_path.read_text(encoding="utf-8")
+        ).get("review_input_sha256") == review_input_sha256
         if cache_current:
             payload = json.loads(output_path.read_text(encoding="utf-8"))
             disposition = dict(payload.get("budget_disposition") or {})
@@ -1726,8 +1766,14 @@ class MainAgentModule:
                         "adjustment": adjustment,
                     },
                     "tested_candidate": {
+                        **{key: tested["candidate"][key] for key in (
+                            "proposal_parent_version", "proposal_channel_diffs",
+                            "reference_removed_changes", "comparison_file_contents",
+                            "comparison_manifest_diff",
+                        ) if key in tested["candidate"]},
                         "version": candidate_version,
-                        "parent_version": base_version,
+                        "parent_version": tested["candidate"].get("parent_version", base_version),
+                        "reference_version": base_version,
                         "channel_diffs": tested["candidate"]["channel_diffs"],
                         "manifest_delta": tested["candidate"]["manifest_delta"],
                         "workspace_diff": tested["candidate"].get("workspace_diff", []),
@@ -1861,6 +1907,7 @@ class MainAgentModule:
                 f"and the paired evidence is preserved: {failure_reason}"
             )
         decision = dict(decision_output)
+        decision["review_input_sha256"] = review_input_sha256
         decision["tested_candidate_version"] = candidate_version
         decision["rollout_output"] = str(Path(rollout_output).resolve())
         selected = str(decision["selected_version"])
@@ -2030,7 +2077,7 @@ def defer_failure_only_portfolio(
     preferred = [
         item
         for item in candidates
-        if str(item.get("side") or "") in {"revision", "incumbent"}
+        if str(item.get("side") or "") in {"revision", "incumbent", "diagnostic"}
         or str((item.get("evidence_profile") or {}).get("support_tier") or "")
         != "failure_only"
     ]

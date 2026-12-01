@@ -29,10 +29,13 @@ ExperienceModule.run_baseline
   └ checkpoint: experience_complete
 AnalyzerModule
   └ checkpoint: analyzer_complete
+DiagnosticModule          有界复查尚未形成候选的 TRAIN 疑点
+  └ checkpoint: diagnosis_complete
 MainAgentModule  ──┐
   ├ channel preflight
   ├ 配对 screen rollout
   ├ 配对 confirm rollout（视 evaluation_mode 而定）
+  ├ 兄弟候选挑战当前胜出版（需要时使用独立采样）
   └ 晋升判定 → 循环，直到预算耗尽或无可迭代候选
 submission/final.json + CURRENT_HEAD.txt
 ```
@@ -161,9 +164,12 @@ screen  → 低成本初筛，至少 MIN_STANDARD_ROLLOUT_TASKS = 5 个任务
 
 关键不变量，都由 `controller.py` 里的断言强制：
 
-- `assert_candidate_extends_champion`：候选必须以当前冠军为父版本，不能从旧分支冒出来。
+- `assert_candidate_extends_champion` 校验候选实际继承本批提案的固定父版。
 - `assert_confirmed_promotion`：没有 confirm 通过就不能晋升。
-- `advance_cumulative_version`：版本号只能沿冠军链累进。
+- 默认 `independent` 模式按顺序验证同一初始分析批次的兄弟候选。候选先通过相对提案父版的
+  初筛和独立确认，已有不同胜出版时，还需在新采样上与该版本配对比较。最终提交沿真实谱系
+  记录组件，兄弟版本各自的修改分别保存。
+- `cumulative` 模式保留 `advance_cumulative_version` 对应的逐轮累加行为。
 
 `HAI_CONFIRMATION_MODE=off` 可以关掉 confirm，但那样跑出来的结果只能当探索，
 不能当结论。
@@ -219,6 +225,54 @@ run ID。
   带加载预检结论。模型、评分、重复次数和采用门槛沿用冻结配置。
 
 改动分为恢复与代理、候选复核与证据两组提交。回退基线为 `487123b`。
+
+### 有界诊断与独立提案验证 · 2026-12-01
+
+这是通用进化流程变更，适用于所有适配器。变更前基线为 `77a471b`。源码回退可整体 revert
+本次提交，或从该基线创建独立运行。已启动实验继续使用各自冻结的源码与配置。
+
+诊断处理 Analyzer 中尚未形成候选的疑点，以及没有归入问题的失败经验。按受影响失败任务数、
+分析优先级排序，默认最多检查 3 个问题，总计最多 6 个 creation，每个问题最多两次尝试。
+优先复查同题成功与失败并存的证据，存在同类其他任务的成功轨迹时加入对照。
+开始诊断前保留一轮完整初筛与独立确认的预算。
+
+诊断只能读取本 run 的 TRAIN 记录。输入包含原有的可见工具结果与未截断会话，工具权限为
+`read`。按上下文容量保守估算，超限时整题移出并记录，单题过大时记录 `input_too_large`。
+它可以检查已记录取数、计算、终止与交付行为。数据字典或新的业务查询结果缺失时，结果为
+`blocked`，必须列出缺失证据。当前版本尚不执行额外 SQL 或业务工具探针。
+
+`ready` 表示形成了可检验假设，进入原有的准入、加载预检、配对初筛和确认。诊断候选与
+普通候选使用同样的晋升规则。结果保存在 `diagnostics/`，最终经验处置引用诊断状态与原记录。
+断点恢复读取内容摘要一致的诊断产物或已返回的模型输出。初始分析跨 run 复用时，沿用原有
+基线分析计费，诊断属于新 run 的独立、有上限的阶段。
+
+同一批提案绑定初始父版本，当前按顺序执行。A 被选中后，基于 v0 提出的 B 仍从 v0 编辑和
+验证。B 通过父版验证后，使用新采样与 A 直接配对，题集还包含 A 已改善的题。
+复核看到 A 到 B 的完整文件差异及移除 A 的影响。已改善题的分数或通过次数下降时保留 A，
+该规则也支持 `mean_reward`。切换比较产生的 revision/replan 不进入原父版候选池。
+预算规划包含这次比较，比较尚未完成时保留既有胜出版。此批次结束后提交选中的分支，
+自动在胜出版重新分析并生成下一代提案属于后续扩展。
+
+整轮候选共享控制器状态，当前仅将配对 rollout、经验分组和两路复核并行。
+同父 v0 初筛复用冻结基线，独立确认使用新采样。复核输入默认保留本次测试题涉及的基线
+经验与候选来源经验，以及全部本次比较和评分记录，减少重复读取无关基线经验的成本。
+各开关写入 `evolution_options.json`，恢复时必须匹配。
+
+复核缓存按实际决策、比较结果、两路分析、参照指标与评分契约的内容摘要匹配。
+等价内容重写或余额减少继续复用已完成决策，证据内容变化才重新复核。
+兄弟切换上下文同时记录文件与 manifest 的变化，涵盖 MCP 工具描述。
+胜出版保护题保留相对原父版确认的收益，以及相对上一胜出版的收益。
+
+| 环境变量 | 默认值 | 用途 |
+| --- | --- | --- |
+| `HAI_DIAGNOSTIC_CREATION_LIMIT` | `6` | 诊断 creation 总上限，`0` 关闭 |
+| `HAI_DIAGNOSTIC_PROBLEM_LIMIT` | `3` | 最多诊断问题数 |
+| `HAI_DIAGNOSTIC_TASK_LIMIT` | `3` | 单个诊断最多读取题数，含成功对照 |
+| `HAI_PROPOSAL_PARENT_MODE` | `independent` | `cumulative` 选择旧的逐轮累加方式 |
+| `HAI_POST_ANALYSIS_SCOPE` | `relevant` | `all` 选择整份基线经验输入 |
+
+新实验设置诊断上限 `0`、父版模式 `cumulative`、复核范围 `all` 可以对照变更前的流程设置。
+这些选项可写进服务器 runtime profile 的 `[environment]`，模型、工具与评分由原配置提供。
 
 ---
 

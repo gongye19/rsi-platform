@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import copy
 import os
 import shutil
 import fcntl
@@ -22,6 +23,8 @@ from harnesslens.harnesses.channel_preflight import (
     validate_channel_preflight,
 )
 from harnesslens.evolution.discovery import DiscoveryModule
+from harnesslens.evolution.diagnostics import DiagnosticModule
+from harnesslens.evolution.options import evolution_options
 from harnesslens.evolution.experience import ExperienceModule
 from harnesslens.evolution.incumbent import load_incumbent_candidate
 from harnesslens.evolution.main_agent import (
@@ -32,6 +35,7 @@ from harnesslens.evolution.main_agent import (
     MIN_STANDARD_ROLLOUT_TASKS,
     MainDecision,
     MainAgentModule,
+    _editor_workspace_delta,
     confirmation_mode,
     normalize_promotion_metric,
     paired_confirmation_creation_cost,
@@ -39,6 +43,7 @@ from harnesslens.evolution.main_agent import (
 )
 from harnesslens.evolution.rollout import PairedRolloutResult, RolloutModule
 from harnesslens.evaluation.rollout_bridge import CellHarnessRepository
+from harnesslens.harnesses.harness_workspace import diff_workspace, normalize_workspace_snapshot
 from harnesslens.benchmarks.task_data import BaselineDataset
 from harnesslens.core.train_protocol import TRAIN_ROLLOUT_REPEATS
 from harnesslens.core.workflow_fingerprint import (
@@ -127,6 +132,7 @@ class IterationController:
             repo_root=self.repo_root,
             run_root=self.run_root,
         )
+        self.options = evolution_options(self.run_root)
         workflow_sha256 = str(workflow["sha256"])
         try:
             baseline = ensure_baseline_event(
@@ -229,28 +235,61 @@ class IterationController:
             repository=repository,
             incumbent_candidates=incumbent_candidates,
         )
+        proposal_parent = current_version
+        self._checkpoint("diagnosis_started", {})
+        diagnostic_candidates = DiagnosticModule(
+            run_root=self.run_root, budget=self.budget, harness=self.harness,
+            options=self.options,
+        ).run(
+            baseline_event=baseline, parent_version=current_version,
+            rollout_reserve=(minimum_screen_start_creations(current_version)
+                             + confirmation_creation_cost(5, parent_version=current_version)),
+        )
+        revision_candidates.extend(diagnostic_candidates)
+        self._checkpoint("diagnosis_complete", {"candidate_count": len(diagnostic_candidates)})
         history: list[dict[str, Any]] = []
         iteration = 1
         while True:
             self._assert_workflow_source(workflow_sha256)
+            parent_version = (
+                proposal_parent if self.options["proposal_parent_mode"] == "independent"
+                else current_version
+            )
+            selection_required = parent_version != current_version
+            selection_controls = sibling_comparison_tasks(
+                candidate_tasks=(), history=history, champion=current_version,
+            ) if selection_required else ()
+            minimum_start = minimum_screen_start_creations(parent_version)
+            if selection_required:
+                minimum_start += confirmation_creation_cost(
+                    min(len(self.config.train_task_ids), MIN_STANDARD_ROLLOUT_TASKS + len(selection_controls)),
+                    parent_version=current_version,
+                )
+                if confirmation_mode() == "always":
+                    minimum_start += confirmation_creation_cost(MIN_STANDARD_ROLLOUT_TASKS, parent_version=parent_version)
             label = f"iteration-{iteration:02d}"
             resuming = (self.run_root / "main_agent" / f"{label}.json").exists()
             if not resuming and self.budget.status()[
                 "remaining"
-            ] < minimum_screen_start_creations(current_version):
+            ] < minimum_start:
                 break
             try:
                 decision = main.decide_and_materialize(
                     label=label,
                     candidate_label=f"candidate-{iteration:02d}",
                     analyzer_label="baseline",
-                    parent_version=current_version,
+                    parent_version=parent_version,
                     attempted_candidate_ids=attempted,
-                    accepted_candidates=[*champion_context, *accepted],
+                    accepted_candidates=[
+                        *champion_context,
+                        *[item for item in accepted if item["candidate_version"] in selected_version_lineage(parent_version, history)],
+                    ],
                     additional_candidates=[
                         *revision_candidates,
                     ],
                     iteration_history=history,
+                    require_selection_comparison=selection_required,
+                    selection_task_reserve=len(selection_controls),
                 )
             except CandidateMaterializationError as exc:
                 attempted.append(exc.candidate_id)
@@ -258,7 +297,7 @@ class IterationController:
                     "iteration": iteration,
                     "candidate_id": exc.candidate_id,
                     "origin_candidate_id": exc.candidate_id,
-                    "parent_version": current_version,
+                    "parent_version": parent_version,
                     "candidate_version": "",
                     "evaluation_mode": exc.stage,
                     "promotion_eligible": False,
@@ -292,7 +331,7 @@ class IterationController:
                     break
                 raise
             assert_candidate_extends_champion(
-                current_version=current_version,
+                current_version=parent_version,
                 decision=decision,
             )
             source_id = str(decision.output["candidate"]["source_candidate_ids"][0])
@@ -324,7 +363,7 @@ class IterationController:
                     "iteration": iteration,
                     "candidate_id": source_id,
                     "origin_candidate_id": source_id,
-                    "parent_version": current_version,
+                    "parent_version": parent_version,
                     "candidate_version": decision.harness_version,
                     "evaluation_mode": "channel_preflight",
                     "promotion_eligible": False,
@@ -384,7 +423,7 @@ class IterationController:
                 comparison_label=f"{label}-comparison",
                 label=post_label,
                 review_label=f"{label}-review",
-                base_version=current_version,
+                base_version=parent_version,
                 require_primary_metric_improvement=(
                     evaluation_mode == "terminal_screen"
                 ),
@@ -397,7 +436,7 @@ class IterationController:
             ):
                 review = defer_residual_candidate(
                     screen_review=screen_review,
-                    parent_version=current_version,
+                    parent_version=parent_version,
                     output_path=(
                         self.run_root / "main_agent" / f"{label}-residual-deferred.json"
                     ),
@@ -409,7 +448,7 @@ class IterationController:
                 task_count = len(rollout.output["requested_task_ids"])
                 required = (
                     confirmation_creation_cost(
-                        task_count, parent_version=current_version
+                        task_count, parent_version=parent_version
                     )
                     + ITERATION_RETRY_BUFFER_CREATIONS
                 )
@@ -417,7 +456,7 @@ class IterationController:
                 confirmation_cached = _paired_rollout_outputs_exist(
                     run_root=self.run_root,
                     label=confirmation_label,
-                    parent_version=current_version,
+                    parent_version=parent_version,
                 )
                 if confirmation_cached or self.budget.status()["remaining"] >= required:
                     confirmation_task_ids = select_confirmation_task_ids(
@@ -454,13 +493,13 @@ class IterationController:
                         comparison_label=f"{label}-confirmation-comparison",
                         label=post_label,
                         review_label=f"{label}-confirmation-review",
-                        base_version=current_version,
+                        base_version=parent_version,
                         require_primary_metric_improvement=True,
                     )
                 else:
                     review = reject_unconfirmed_candidate(
                         screen_review=screen_review,
-                        parent_version=current_version,
+                        parent_version=parent_version,
                         output_path=(
                             self.run_root
                             / "main_agent"
@@ -473,8 +512,57 @@ class IterationController:
                     review=review,
                     confirmation_pair=confirmation_pair,
                 )
+            parent_review = review
+            champion_pair = None
+            champion_before = current_version
+            if (
+                str(parent_review.harness_version) == str(decision.harness_version)
+                and parent_version != current_version
+            ):
+                # A sibling that beats its origin must also beat the current winner.
+                # This reference changes only the comparison, never the candidate files.
+                base_tasks = (confirmation_pair or rollout_pair).candidate.output["requested_task_ids"]
+                champion_tasks = sibling_comparison_tasks(
+                    candidate_tasks=base_tasks, history=history, champion=current_version,
+                )
+                champion_label = f"{label}-champion-comparison-{decision.harness_version}"
+                required = confirmation_creation_cost(len(champion_tasks), parent_version=current_version)
+                cached = _paired_rollout_outputs_exist(
+                    run_root=self.run_root, label=champion_label, parent_version=current_version,
+                )
+                if cached or self.budget.status()["remaining"] >= required + ITERATION_RETRY_BUFFER_CREATIONS:
+                    champion_pair = rollout_module.run_pair_from_main(
+                        main_decision=decision.output_path, label=champion_label,
+                        pairing_offset=TRAIN_ROLLOUT_REPEATS * 2,
+                        task_ids_override=champion_tasks, reference_version=current_version,
+                    )
+                    post_label = f"{label}-champion-post"
+                    review = self._review_pair(
+                        baseline_event=baseline, main=main, decision=decision,
+                        rollout_pair=champion_pair,
+                        comparison_label=f"{label}-champion-comparison",
+                        label=post_label, review_label=f"{label}-champion-review",
+                        base_version=current_version, require_primary_metric_improvement=True,
+                        reference_history=[record for record in history if record.get("candidate_version") in selected_version_lineage(current_version, history)],
+                    )
+                    review = preserve_champion_gains(
+                        review=review, pair=champion_pair,
+                        protected_tasks=selection_controls, champion=current_version,
+                        output_path=self.run_root / "main_agent" / f"{label}-champion-preservation.json",
+                        promotion_metric=self.promotion_metric,
+                    )
+                else:
+                    review = defer_sibling_selection(
+                        parent_review=parent_review, champion=current_version,
+                        output_path=self.run_root / "main_agent" / f"{label}-champion-unavailable.json",
+                    )
+            selected_version, advanced = select_iteration_winner(
+                champion=current_version, proposal_parent=parent_version,
+                candidate=decision.harness_version, review=review,
+            )
             effective_rollout = (
-                confirmation_pair.candidate if confirmation_pair else rollout
+                champion_pair.candidate if champion_pair
+                else confirmation_pair.candidate if confirmation_pair else rollout
             )
             record = {
                 "iteration": iteration,
@@ -482,7 +570,8 @@ class IterationController:
                 "origin_candidate_id": decision.output["candidate"].get(
                     "origin_candidate_id", source_id
                 ),
-                "parent_version": current_version,
+                "parent_version": parent_version,
+                "champion_before": champion_before,
                 "candidate_version": decision.harness_version,
                 "candidate_side": decision.output.get("selected_candidate_side"),
                 "evaluation_mode": evaluation_mode,
@@ -511,7 +600,7 @@ class IterationController:
                     or {}
                 ),
                 "review_decision": review.output["decision"],
-                "selected_version": review.harness_version,
+                "selected_version": selected_version,
                 "main_decision": decision.output_path,
                 "rollout_output": effective_rollout.output_path,
                 "post_label": post_label,
@@ -533,8 +622,12 @@ class IterationController:
                     else None
                 ),
                 "confirmation_review_decision": (
-                    review.output.get("decision") if confirmation_pair else None
+                    parent_review.output.get("decision") if confirmation_pair else None
                 ),
+                "champion_comparison_rollout": champion_pair.candidate.output_path if champion_pair else None,
+                "champion_comparison_review": review.output_path if champion_pair else None,
+                "parent_review_decision": parent_review.output.get("decision"),
+                "parent_review_evidence": parent_review.output.get("evidence"),
                 "revision_candidate_id": (
                     review.output.get("revision_candidate") or {}
                 ).get("id"),
@@ -543,10 +636,12 @@ class IterationController:
             if review.output.get("review_outcome"):
                 record["review_outcome"] = review.output["review_outcome"]
             history.append(record)
-            current_version, advanced = advance_cumulative_version(
-                current_version=current_version,
-                decision=decision,
-                review=review,
+            current_version = selected_version
+            update_selection_metadata(
+                run_root=self.run_root, cell=self.config.cell,
+                candidate_version=decision.harness_version, champion_before=champion_before,
+                selected_version=current_version, review_decision=review.output["decision"],
+                parent_review_decision=parent_review.output["decision"],
             )
             if advanced:
                 accepted.append(
@@ -560,8 +655,11 @@ class IterationController:
                         ),
                     }
                 )
-            if review.output.get("decision") == "revise_delta":
-                comparison_name = f"{label}-confirmation-comparison" if confirmation_pair else f"{label}-comparison"
+            if review.output.get("decision") == "revise_delta" and champion_pair is None:
+                comparison_name = (
+                    f"{label}-champion-comparison" if champion_pair
+                    else f"{label}-confirmation-comparison" if confirmation_pair else f"{label}-comparison"
+                )
                 comparison_index = json.loads(
                     (self.run_root / "experience" / f"{comparison_name}_source_index.json")
                     .read_text(encoding="utf-8")
@@ -579,17 +677,19 @@ class IterationController:
                         "manifest_delta": decision.output["candidate"].get("manifest_delta", {}),
                     }
                 revision_candidates.append(revision)
+                revision["_parent_version"] = parent_version
             post_adjustment = json.loads(
                 (
                     self.run_root / "analyzer" / f"{post_label}_adjustment.json"
                 ).read_text(encoding="utf-8")
             )
-            replan = replan_candidate_from_review(
+            replan = None if champion_pair else replan_candidate_from_review(
                 review.output,
                 adjustment=post_adjustment,
                 rollout_task_ids=effective_rollout.output["requested_task_ids"],
             )
             if replan is not None:
+                replan["_parent_version"] = parent_version
                 revision_candidates.append(replan)
                 record["replan_candidate_id"] = replan["id"]
             self._checkpoint(
@@ -600,16 +700,19 @@ class IterationController:
 
         self._assert_workflow_source(workflow_sha256)
         selected_version = current_version
+        selected_lineage = selected_version_lineage(selected_version, history)
         selected_candidate_ids = {
             str(candidate_id)
             for item in accepted
+            if item["candidate_version"] in selected_lineage
             for candidate_id in (
                 item["candidate_id"],
                 item.get("origin_candidate_id", item["candidate_id"]),
             )
         } | imported_champion_ids
         dispositions_path = self._finalize_dispositions(
-            selected_candidate_ids=selected_candidate_ids
+            selected_candidate_ids=selected_candidate_ids,
+            diagnostic_candidates=diagnostic_candidates,
         )
         final = main.publish_selected(
             selected_version=selected_version,
@@ -663,7 +766,23 @@ class IterationController:
         review_label: str,
         base_version: str,
         require_primary_metric_improvement: bool,
+        reference_history: Sequence[Mapping[str, Any]] = (),
     ) -> MainDecision:
+        if base_version != decision.output["candidate"]["parent_version"]:
+            repository = CellHarnessRepository(
+                cell=self.config.cell, repo_root=self.repo_root, run_id=self.run_root.name,
+                evidence_root=self.run_root / "rollout_evidence", harness=self.harness,
+            )
+            comparison_decision = reference_comparison_decision(
+                decision=decision.output, reference_version=base_version,
+                reference_workspace=repository.read_workspace_snapshot(base_version),
+                candidate_workspace=repository.read_workspace_snapshot(decision.harness_version),
+                reference_history=reference_history,
+                reference_manifest=repository.read_candidate_snapshot(base_version),
+                candidate_manifest=repository.read_candidate_snapshot(decision.harness_version),
+            )
+            path = write_json(self.run_root / "main_agent" / f"{review_label}-context.json", comparison_decision)
+            decision = MainDecision(comparison_decision, str(path), decision.harness_version)
         rollout = rollout_pair.candidate
         comparison = ExperienceModule(
             repo_root=self.repo_root,
@@ -689,6 +808,7 @@ class IterationController:
             main_decision=decision.output_path,
             rollout_output=rollout.output_path,
             label=label,
+            baseline_scope=self.options["post_analysis_scope"],
         )
         return main.finalize(
             tested_main_decision=decision.output_path,
@@ -703,16 +823,30 @@ class IterationController:
             publish=False,
         )
 
-    def _finalize_dispositions(self, *, selected_candidate_ids: set[str]) -> str:
+    def _finalize_dispositions(
+        self, *, selected_candidate_ids: set[str], diagnostic_candidates=(),
+    ) -> str:
         source = self.run_root / "analyzer" / "baseline_experience_dispositions.json"
         payload = json.loads(source.read_text(encoding="utf-8"))
+        diagnostic_refs: dict[str, list[str]] = {}
+        for candidate in diagnostic_candidates:
+            for plan in candidate["channel_plan"]:
+                for experience_id in plan["experience_ids"]:
+                    diagnostic_refs.setdefault(str(experience_id), []).append(candidate["id"])
+        diagnoses = {}
+        for path in (self.run_root / "diagnostics").glob("*.json"):
+            record = json.loads(path.read_text(encoding="utf-8"))
+            for experience_id in record.get("experience_ids") or []:
+                diagnoses[str(experience_id)] = {"status": record["result"]["status"], "record": str(path)}
         for item in payload["items"]:
-            candidates = {str(value) for value in item.get("candidate_ids") or []}
+            candidates = set(item.get("candidate_ids") or []) | set(diagnostic_refs.get(str(item["experience_id"]), []))
+            if str(item["experience_id"]) in diagnoses:
+                item["diagnosis"] = diagnoses[str(item["experience_id"])]
             selected = sorted(candidates & selected_candidate_ids)
             if selected:
                 item["status"] = "materialized"
                 item["candidate_ids"] = selected
-                item["reason"] = "Included in the accepted cumulative version chain."
+                item["reason"] = "Included in the final selected version lineage."
             else:
                 item["status"] = "deferred"
                 item["reason"] = (
@@ -1082,6 +1216,203 @@ def _paired_rollout_outputs_exist(
     return (root / f"{label}.json").is_file() and (
         root / f"{label}-parent-{parent_version}.json"
     ).is_file()
+
+
+def reference_comparison_decision(
+    *,
+    decision,
+    reference_version,
+    reference_workspace,
+    candidate_workspace,
+    reference_history,
+    reference_manifest=None,
+    candidate_manifest=None,
+):
+    result = copy.deepcopy(decision)
+    candidate = result["candidate"]
+    candidate["proposal_parent_version"] = candidate["parent_version"]
+    candidate["reference_version"] = reference_version
+    candidate["proposal_channel_diffs"] = candidate["channel_diffs"]
+    candidate["reference_removed_changes"] = [
+        {
+            "version": item["candidate_version"],
+            "channel_diffs": item.get("channel_diffs", []),
+            "workspace_delta": item.get("workspace_delta", {}),
+            "manifest_delta": item.get("manifest_delta", {}),
+        }
+        for item in reference_history
+    ]
+    channels: dict[str, set[str]] = {}
+    for record in [candidate, *reference_history]:
+        for plan in record.get("channel_diffs") or []:
+            channels.setdefault(str(plan["channel_id"]), set()).update(
+                plan.get("experience_ids") or []
+            )
+    candidate["channel_diffs"] = [
+        {"channel_id": channel, "experience_ids": sorted(refs)}
+        for channel, refs in sorted(channels.items())
+    ]
+    changes = diff_workspace(reference_workspace, candidate_workspace)
+    candidate["workspace_diff"] = changes
+    candidate["workspace_delta"] = _editor_workspace_delta(candidate_workspace, changes)
+    before = {
+        (item["scope"], item["path"]): item["content"]
+        for item in normalize_workspace_snapshot(reference_workspace)["files"]
+    }
+    after = {
+        (item["scope"], item["path"]): item["content"]
+        for item in normalize_workspace_snapshot(candidate_workspace)["files"]
+    }
+    candidate["comparison_file_contents"] = [
+        {
+            "scope": item["scope"],
+            "path": item["path"],
+            "reference": before.get((item["scope"], item["path"])),
+            "candidate": after.get((item["scope"], item["path"])),
+        }
+        for item in changes
+    ]
+    candidate["comparison_manifest_diff"] = {
+        "reference": reference_manifest or {},
+        "candidate": candidate_manifest or {},
+    }
+    return result
+
+
+def update_selection_metadata(
+    *,
+    run_root,
+    cell,
+    candidate_version,
+    champion_before,
+    selected_version,
+    review_decision,
+    parent_review_decision,
+):
+    root = Path(run_root) / "rollout_evidence" / Path(run_root).name / "versions_percell" / cell
+    for version in {candidate_version, champion_before} - {"v0"}:
+        path = root / version / "meta.json"
+        if not path.is_file():
+            continue
+        meta = json.loads(path.read_text(encoding="utf-8"))
+        if version == selected_version:
+            status = "accepted"
+        elif version == champion_before:
+            status = "superseded"
+        else:
+            status = "review_pending" if review_decision == "review_pending" else "rejected"
+        meta.update({"status": status, "temporary_candidate": True})
+        if version == candidate_version:
+            meta["selection_review"] = {
+                "decision": review_decision,
+                "parent_review_decision": parent_review_decision,
+                "selected_version": selected_version,
+            }
+        write_json(path, meta)
+
+
+def preserve_champion_gains(
+    *,
+    review,
+    pair,
+    protected_tasks,
+    champion,
+    output_path,
+    promotion_metric="pass_at_1",
+) -> MainDecision:
+    if review.output.get("decision") != "accept_delta":
+        return review
+    regressions, missing = [], []
+    for task in protected_tasks:
+        candidate = (pair.candidate.output.get("per_task") or {}).get(task, {}).get("rewards", [])
+        reference = (pair.parent.output.get("per_task") or {}).get(task, {}).get("rewards", [])
+        if len(candidate) != TRAIN_ROLLOUT_REPEATS or len(reference) != TRAIN_ROLLOUT_REPEATS:
+            missing.append(task)
+            continue
+        score = (
+            sum
+            if promotion_metric == "mean_reward"
+            else lambda values: sum(float(value) >= 1 for value in values)
+        )
+        if score(candidate) < score(reference):
+            regressions.append(task)
+    if not regressions and not missing:
+        return review
+    payload = dict(review.output)
+    payload.update(
+        {
+            "decision": "reject_delta" if regressions else "review_pending",
+            "selected_version": str(champion),
+            "rationale": "Fresh sibling comparison did not preserve the champion's demonstrated gains.",
+            "champion_preservation": {
+                "regressed_task_ids": regressions,
+                "missing_task_ids": missing,
+            },
+        }
+    )
+    payload.pop("revision_candidate", None)
+    for key in ("snapshot_path", "patch_digest", "workspace_digest", "harness_package"):
+        payload.pop(key, None)
+    path = write_json(output_path, payload)
+    return MainDecision(payload, str(path), str(champion))
+
+
+def sibling_comparison_tasks(*, candidate_tasks, history, champion) -> tuple[str, ...]:
+    tasks = list(dict.fromkeys(str(item) for item in candidate_tasks))
+    # Retain the champion's demonstrated gains in the challenger comparison.
+    lineage = selected_version_lineage(champion, history)
+    for record in history:
+        if record.get("candidate_version") in lineage:
+            for evidence in (record.get("review_evidence"), record.get("parent_review_evidence")):
+                for task in (evidence or {}).get("recovered_task_ids") or []:
+                    if task not in tasks:
+                        tasks.append(str(task))
+    return tuple(tasks)
+
+
+def selected_version_lineage(selected_version, history) -> set[str]:
+    parents = {
+        record["candidate_version"]: record["parent_version"]
+        for record in history
+        if record.get("candidate_version")
+    }
+    lineage = set()
+    current = str(selected_version)
+    while current in parents:
+        if current in lineage:
+            raise RuntimeError("cycle in selected candidate lineage")
+        lineage.add(current)
+        current = str(parents[current])
+    lineage.add(current)
+    return lineage
+
+
+def select_iteration_winner(*, champion, proposal_parent, candidate, review) -> tuple[str, bool]:
+    selected = str(review.harness_version)
+    if selected == str(candidate):
+        if review.output.get("decision") != "accept_delta":
+            raise RuntimeError("candidate selection requires an accepted comparison")
+        return str(candidate), True
+    if selected in {str(proposal_parent), str(champion)}:
+        return str(champion), False
+    raise RuntimeError("review selected an unrelated version")
+
+
+def defer_sibling_selection(*, parent_review, champion, output_path) -> MainDecision:
+    payload = dict(parent_review.output)
+    payload.update(
+        {
+            "decision": "review_pending",
+            "selected_version": str(champion),
+            "rationale": "Candidate passed against its proposal parent; budget cannot fund a fresh comparison against the current champion.",
+            "parent_review": parent_review.output_path,
+        }
+    )
+    payload.pop("revision_candidate", None)
+    for key in ("snapshot_path", "patch_digest", "workspace_digest", "harness_package"):
+        payload.pop(key, None)
+    written = write_json(output_path, payload)
+    return MainDecision(payload, str(written), str(champion))
 
 
 def advance_cumulative_version(

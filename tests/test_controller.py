@@ -33,6 +33,100 @@ def test_iteration_budget_includes_selection_rollout_comparison_and_review():
     assert TOTAL_CREATION_BUDGET == 200
 
 
+def test_budget_plan_reserves_the_champion_comparison_before_materializing_a_sibling():
+    from harnesslens.evolution.main_agent import build_rollout_budget_plan
+    kwargs = dict(parent_version="v0", unattempted_batch_count=2, max_task_count=30,
+                  require_selection_comparison=True, selection_task_reserve=1)
+    assert build_rollout_budget_plan(remaining_creations=80, **kwargs)["mode"] == "stop"
+    plan = build_rollout_budget_plan(remaining_creations=81, **kwargs)
+    assert plan["mode"] == "standard"
+    assert plan["selection_comparison_creation_reserve"] == 31
+
+
+def test_rejected_sibling_preserves_the_current_winner_and_final_lineage():
+    from harnesslens.evolution.controller import select_iteration_winner, selected_version_lineage
+
+    review = SimpleNamespace(harness_version="v0", output={"decision": "reject_delta"})
+    assert select_iteration_winner(champion="A", proposal_parent="v0", candidate="B", review=review) == ("A", False)
+    history = [
+        {"candidate_version": "A", "parent_version": "v0"},
+        {"candidate_version": "B", "parent_version": "v0"},
+    ]
+    assert selected_version_lineage("B", history) == {"v0", "B"}
+
+
+def test_unfunded_sibling_cannot_replace_a_verified_winner(tmp_path):
+    from harnesslens.evolution.controller import defer_sibling_selection, select_iteration_winner, sibling_comparison_tasks
+
+    review = SimpleNamespace(harness_version="B", output={"decision": "accept_delta", "selected_version": "B"}, output_path="original-review.json")
+    deferred = defer_sibling_selection(parent_review=review, champion="A", output_path=tmp_path / "pending.json")
+    assert deferred.output["decision"] == "review_pending"
+    assert select_iteration_winner(champion="A", proposal_parent="v0", candidate="B", review=deferred) == ("A", False)
+    tasks = sibling_comparison_tasks(
+        candidate_tasks=["target", "control"], champion="A", history=[
+            {"candidate_version": "A", "parent_version": "v0", "review_evidence": {"recovered_task_ids": ["prior-gain"]}},
+            {"candidate_version": "rejected", "parent_version": "v0", "review_evidence": {"recovered_task_ids": ["unrelated"]}},
+        ],
+    )
+    assert tasks == ("target", "control", "prior-gain")
+
+
+def test_sibling_switch_exposes_removed_reference_changes():
+    from harnesslens.evolution.controller import reference_comparison_decision
+    result = reference_comparison_decision(
+        decision={"candidate": {"parent_version": "v0", "channel_diffs": [{"channel_id": "instructions_rules", "experience_ids": ["B"]}]}},
+        reference_version="A", reference_workspace={"files": [{"scope": "project", "path": "AGENTS.md", "content": "A rule"}]},
+        candidate_workspace={"files": [{"scope": "project", "path": "AGENTS.md", "content": "B rule"}]},
+        reference_history=[{"candidate_version": "A", "channel_diffs": [{"channel_id": "skills", "experience_ids": ["A"]}]}],
+    )
+    candidate = result["candidate"]
+    assert candidate["parent_version"] == "v0"
+    assert candidate["reference_version"] == "A"
+    assert {plan["channel_id"] for plan in candidate["channel_diffs"]} == {"instructions_rules", "skills"}
+    assert candidate["comparison_file_contents"][0]["reference"] == "A rule"
+    assert candidate["comparison_file_contents"][0]["candidate"] == "B rule"
+
+
+def test_champion_protection_keeps_its_original_confirmed_gains_after_a_switch():
+    from harnesslens.evolution.controller import sibling_comparison_tasks
+    tasks = sibling_comparison_tasks(candidate_tasks=["C-target"], champion="B", history=[
+        {"candidate_version": "A", "parent_version": "v0", "review_evidence": {"recovered_task_ids": ["A-gain"]}},
+        {"candidate_version": "B", "parent_version": "v0",
+         "review_evidence": {"recovered_task_ids": ["B-vs-A"]},
+         "parent_review_evidence": {"recovered_task_ids": ["B-vs-v0"]}},
+    ])
+    assert set(tasks) == {"C-target", "B-vs-A", "B-vs-v0"}
+
+
+def test_sibling_comparison_includes_native_tool_description_changes():
+    from harnesslens.evolution.controller import reference_comparison_decision
+    manifest = {"tool_desc_patches": {"lookup": {"desc": "Require scoped values"}}}
+    result = reference_comparison_decision(
+        decision={"candidate": {"parent_version": "v0", "channel_diffs": []}}, reference_version="A",
+        reference_workspace={"files": []}, candidate_workspace={"files": []},
+        reference_manifest=manifest, candidate_manifest={},
+        reference_history=[{"candidate_version": "A", "manifest_delta": manifest}],
+    )
+    assert result["candidate"]["comparison_manifest_diff"]["reference"] == manifest
+    assert result["candidate"]["reference_removed_changes"][0]["manifest_delta"] == manifest
+
+
+@pytest.mark.parametrize("metric,rewards", [("pass_at_1", [0, 1]), ("mean_reward", [.4, .5])])
+def test_sibling_cannot_drop_an_observed_champion_gain_even_without_attribution(tmp_path, metric, rewards):
+    from harnesslens.evolution.controller import preserve_champion_gains
+    from harnesslens.evolution.rollout import PairedRolloutResult
+    review = SimpleNamespace(harness_version="B", output={"decision": "accept_delta", "selected_version": "B"})
+    pair = PairedRolloutResult(
+        candidate=SimpleNamespace(output={"per_task": {"protected": {"rewards": rewards}}}),
+        parent=SimpleNamespace(output={"per_task": {"protected": {"rewards": [1, 1]}}}),
+    )
+    result = preserve_champion_gains(review=review, pair=pair, protected_tasks=["protected"], champion="A",
+                                     output_path=tmp_path / "guard.json", promotion_metric=metric)
+    assert result.harness_version == "A"
+    assert result.output["decision"] == "reject_delta"
+    assert result.output["champion_preservation"]["regressed_task_ids"] == ["protected"]
+
+
 def test_total_creation_budget_can_be_overridden(monkeypatch):
     import harnesslens.evolution.controller as controller_module
 

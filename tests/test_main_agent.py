@@ -1876,6 +1876,28 @@ def test_unavailable_review_preserves_the_paired_evidence(tmp_path, monkeypatch)
     assert result.output["evidence"]["recovered_task_ids"] == ["0"]
     assert json.loads(meta.read_text())["status"] == "review_pending"
 
+    # Rewriting equivalent analysis and spending budget elsewhere must not buy a new review.
+    source = tmp_path / "analyzer/post_adjustment.json"
+    source.write_text(json.dumps(json.loads(source.read_text()), indent=2))
+    module.budget.status = lambda: {"remaining": 3}
+    resumed = module.finalize(
+        tested_main_decision=tested, rollout_output=rollout, post_label="post", label="review",
+        reference_rollout_metrics={"pass_at_1": 0}, publish=False,
+    )
+    assert len(attempts) == 2
+    assert resumed.output["review_input_sha256"] == result.output["review_input_sha256"]
+    assert resumed.output["budget_disposition"]["remaining_creations_after_this_decision"] == 3
+
+    changed = json.loads(rollout.read_text())
+    changed["metrics"]["pass_at_1"] = .5
+    rollout.write_text(json.dumps(changed))
+    refreshed = module.finalize(
+        tested_main_decision=tested, rollout_output=rollout, post_label="post", label="review",
+        reference_rollout_metrics={"pass_at_1": 0}, publish=False,
+    )
+    assert len(attempts) == 4
+    assert refreshed.output["review_input_sha256"] != result.output["review_input_sha256"]
+
 
 def test_budget_exhausted_review_rejects_refine_acceptance():
     output = {

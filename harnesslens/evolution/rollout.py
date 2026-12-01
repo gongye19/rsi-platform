@@ -115,6 +115,7 @@ class RolloutModule:
         label: str,
         pairing_offset: int = 0,
         task_ids_override: Sequence[str] | None = None,
+        reference_version: str | None = None,
     ) -> PairedRolloutResult:
         decision = json.loads(Path(main_decision).read_text(encoding="utf-8"))
         task_ids = tuple(
@@ -125,7 +126,7 @@ class RolloutModule:
                 else decision["rollout_request"]["task_ids"]
             )
         )
-        parent_version = str(decision["candidate"]["parent_version"])
+        parent_version = str(reference_version or decision["candidate"]["parent_version"])
         purpose = str(decision["rollout_request"]["rationale"])
         minimum_task_count = _decision_minimum_task_count(decision)
         if parent_version == "v0" and int(pairing_offset) == 0:

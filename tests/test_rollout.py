@@ -59,6 +59,35 @@ def test_rollout_pass_at_1_uses_all_independent_trials():
     assert metrics["pass_at_2"] == 0.5
 
 
+def test_sibling_comparison_uses_the_champion_without_rebasing_candidate(tmp_path, monkeypatch):
+    from harnesslens.core.artifacts import read_json, write_json
+    run_root = tmp_path / "run"
+    tasks = [str(index) for index in range(5)]
+    write_json(run_root / "experience" / "baseline_source_index.json", {"task_ids": tasks})
+    decision = write_json(run_root / "decision.json", {
+        "harness_version": "B", "candidate": {"parent_version": "v0"},
+        "rollout_request": {"task_ids": tasks, "rationale": "Compare sibling B with selected A"},
+    })
+    module = RolloutModule(repo_root=_fdabench_repo(tmp_path), run_root=run_root,
+                           budget=CreationBudget(run_root / "budget.json", total=100, baseline_used=0))
+    calls = []
+    def execute(**kwargs):
+        calls.append(kwargs)
+        return RolloutResult({
+            "harness_version": kwargs["harness_version"], "metrics": {"pass_at_1": 1},
+            "per_task": {task: {"trial_summaries": [
+                {"pairing_slot": kwargs["pairing_offset"] + trial, "termination": "completed", "error": ""}
+                for trial in range(2)
+            ]} for task in tasks},
+        }, str(run_root / f"{kwargs['label']}.json"))
+    monkeypatch.setattr(module, "run_version", execute)
+    pair = module.run_pair_from_main(main_decision=decision, label="champion-comparison", reference_version="A", pairing_offset=4)
+    assert {call["harness_version"] for call in calls} == {"A", "B"}
+    assert all(call["pairing_offset"] == 4 for call in calls)
+    assert pair.parent.output["harness_version"] == "A"
+    assert read_json(decision)["candidate"]["parent_version"] == "v0"
+
+
 def test_evaluator_error_after_interaction_is_not_an_infrastructure_failure():
     assert not _trial_is_infrastructure_failure(
         {

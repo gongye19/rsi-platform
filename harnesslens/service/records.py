@@ -97,5 +97,7 @@ def execution_phase(job, checkpoint, launcher, initial_ready):
         identity, label = 'evolution', 'Evolution'
     else:
         identity, label = {'baseline_ready': ('discovery','Discovery'), 'discovery_complete': ('experience','Experience'),
-            'experience_complete': ('analysis','Analysis'), 'analyzer_complete': ('evolution','Evolution')}.get(checkpoint_name, ('baseline','Baseline evaluation'))
+            'experience_complete': ('analysis','Analysis'), 'analyzer_complete': ('evolution','Evolution'),
+            'diagnosis_started': ('analysis','Diagnosing unresolved failures'),
+            'diagnosis_complete': ('evolution','Evolution')}.get(checkpoint_name, ('baseline','Baseline evaluation'))
     return {'id': identity, 'label': label, 'checkpoint': checkpoint_name, 'initial_ready': initial_ready}

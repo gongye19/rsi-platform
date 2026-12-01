@@ -1,0 +1,314 @@
+import copy
+from types import SimpleNamespace
+
+import pytest
+
+from harnesslens.core.artifacts import read_json, write_json
+from harnesslens.core.budget import CreationBudget
+from harnesslens.evolution import diagnostics
+from harnesslens.evolution.analyzer import CAUSAL_FIELDS, relevant_post_experiences
+from harnesslens.evolution.options import evolution_options
+
+
+def _candidate():
+    return {
+        "id": "proposed",
+        "objective": "Commit a supported result before optional exploration",
+        **{field: "Evidence-supported completion hypothesis" for field in CAUSAL_FIELDS},
+        "channel_plan": [
+            {
+                "channel_id": "instructions_rules",
+                "experience_ids": ["failure"],
+                "operation": "Checkpoint the supported result",
+                "rationale": "Required delivery was omitted",
+            }
+        ],
+        "validation": {
+            "trigger": "All requested operands are present but no answer has been committed",
+            "out_of_scope": "Required operands are missing",
+            "preservation_check": "Continue retrieving missing operands",
+            "local_behavior_checks": ["Answer write precedes optional exploration"],
+        },
+    }
+
+
+@pytest.fixture
+def diagnostic_run(tmp_path, monkeypatch):
+    refs = {"failure-task": ["failed-0", "failed-1"], "control-task": ["passed-0", "passed-1"]}
+    outcomes = {
+        ref: "fail" if ref.startswith("failed") else "pass"
+        for values in refs.values()
+        for ref in values
+    }
+    paths, evidence_by_path, bundles = {}, {}, []
+    for task, evidence_refs in refs.items():
+        paths[task] = []
+        for ref in evidence_refs:
+            path = write_json(
+                tmp_path / "retained" / f"{ref}.jsonl",
+                {
+                    "messages": [{"role": "tool", "content": "visible-data" * 1000}],
+                    "expected_answer": "hidden-label-must-stay-out",
+                },
+            )
+            paths[task].append(str(path))
+            evidence_by_path[str(path)] = ref
+        bundle = write_json(
+            tmp_path / "experience" / "baseline_task_bundles" / f"task_{task}.json",
+            {
+                "task_id": task,
+                "query": "Compare the recorded values",
+                "trials": [
+                    {"evidence_id": ref, "reward": 0 if outcomes[ref] == "fail" else 1}
+                    for ref in evidence_refs
+                ],
+            },
+        )
+        bundles.append(str(bundle))
+    write_json(
+        tmp_path / "experience" / "baseline_source_index.json",
+        {
+            "task_ids": list(refs),
+            "task_bundle_paths": bundles,
+            "evidence_by_task": refs,
+            "outcomes": outcomes,
+        },
+    )
+    write_json(
+        tmp_path / "experience" / "current.json",
+        {
+            "reusable": [],
+            "needs_adjustment": [
+                {
+                    "id": "failure",
+                    "text": "No answer was committed",
+                    "evidence_refs": refs["failure-task"],
+                }
+            ],
+        },
+    )
+    write_json(
+        tmp_path / "analyzer" / "baseline_adjustment.json",
+        {
+            "problems": [
+                {
+                    "id": "unresolved-completion",
+                    "candidate_id": "",
+                    "priority": 1,
+                    "experience_ids": ["failure"],
+                    "evidence_refs": refs["failure-task"],
+                }
+            ]
+        },
+    )
+    write_json(
+        tmp_path / "discovery" / "harness_query.json",
+        {
+            "modifiable_modules": [{"id": "instructions_rules", "status": "modifiable"}],
+        },
+    )
+    write_json(tmp_path / "discovery" / "task_explorer_input.json", {"environment": {}})
+    write_json(
+        tmp_path / "discovery" / "task_explorer.json", {"categories": [{"task_ids": list(refs)}]}
+    )
+    monkeypatch.setattr(
+        diagnostics.BaselineDataset,
+        "from_ingest_event",
+        lambda path: SimpleNamespace(
+            trajectories_by_task=paths,
+            evidence_by_path=evidence_by_path,
+        ),
+    )
+    budget = CreationBudget(tmp_path / "creation_budget.json", total=100, baseline_used=4)
+    options = {
+        "diagnostic_creation_limit": 2,
+        "diagnostic_problem_limit": 1,
+        "diagnostic_task_limit": 3,
+    }
+    calls = []
+
+    class Runner:
+        def __init__(self, **kwargs):
+            assert kwargs["allowed_builtin_tools"] == ("read",)
+
+        def run_json(self, *, job_id, input_payload, validator, **kwargs):
+            calls.append(input_payload)
+            for path in input_payload["task_bundle_paths"]:
+                bundle = read_json(path)
+                assert "hidden-label-must-stay-out" not in str(bundle)
+                assert len(next(iter(bundle["unabridged_messages"].values()))[0]["content"]) > 900
+            output = {
+                "status": "ready",
+                "coverage": {"evidence_refs": list(outcomes)},
+                "findings": [
+                    {
+                        "observation": "The failed branch omitted a required answer write",
+                        "evidence_refs": ["failed-0"],
+                    }
+                ],
+                "missing_evidence": [],
+                "candidate": _candidate(),
+            }
+            validator(output)
+            budget.reserve_job(job_id)
+            budget.mark_launched(job_id)
+            budget.settle_job(job_id, outcome="succeeded")
+            return SimpleNamespace(output=output)
+
+    monkeypatch.setattr(diagnostics, "IntelligentHarnessRunner", Runner)
+    module = diagnostics.DiagnosticModule(
+        run_root=tmp_path, budget=budget, harness="opencode", options=options
+    )
+    return module, calls
+
+
+def test_unresolved_problem_becomes_a_valid_candidate_and_resume_reuses_evidence(diagnostic_run):
+    module, calls = diagnostic_run
+    candidates = module.run(baseline_event="unused", parent_version="v0", rollout_reserve=50)
+    assert len(candidates) == len(calls) == 1
+    assert candidates[0]["_parent_version"] == "v0"
+    assert candidates[0]["_conversion_task_ids"] == ["failure-task"]
+    assert module.budget.status()["created"] == 1
+    resumed = module.run(baseline_event="unused", parent_version="v0", rollout_reserve=50)
+    assert resumed == candidates
+    assert len(calls) == 1
+    assert module.budget.status()["created"] == 1
+
+
+def test_diagnosis_preserves_a_complete_validation_reserve(diagnostic_run):
+    module, calls = diagnostic_run
+    assert module.run(baseline_event="unused", parent_version="v0", rollout_reserve=96) == []
+    assert not calls
+    queue = read_json(module.root / "queue.json")
+    assert queue["problems"][0]["status"] == "budget_deferred"
+
+
+def test_oversized_raw_trajectories_do_not_start_a_diagnostic_model(diagnostic_run):
+    module, calls = diagnostic_run
+    for path in (module.run_root / "retained").glob("failed-*.jsonl"):
+        path.write_text("oversized-unparsed" * 150000)
+    assert module.run(baseline_event="unused", parent_version="v0", rollout_reserve=50) == []
+    assert not calls
+    assert read_json(module.root / "queue.json")["problems"][0]["status"] == "input_too_large"
+
+
+def test_malformed_diagnosis_cannot_use_unknown_evidence_or_skip_an_evidence_gap():
+    kwargs = dict(
+        evidence_refs={"failure"},
+        experience_ids={"failure"},
+        harness_query={
+            "modifiable_modules": [{"id": "instructions_rules", "status": "modifiable"}]
+        },
+        harness="opencode",
+    )
+    blocked = {
+        "status": "blocked",
+        "coverage": {"evidence_refs": ["failure"]},
+        "findings": [
+            {"observation": "Selected scope needs a definition", "evidence_refs": ["failure"]}
+        ],
+        "missing_evidence": ["Metric definition"],
+        "candidate": None,
+    }
+    diagnostics.validate_diagnosis(blocked, **kwargs)
+    invalid = copy.deepcopy(blocked)
+    invalid["findings"][0]["evidence_refs"] = ["held-out-test"]
+    with pytest.raises(ValueError, match="TRAIN evidence"):
+        diagnostics.validate_diagnosis(invalid, **kwargs)
+    invalid = {**blocked, "status": "ready", "candidate": _candidate()}
+    with pytest.raises(ValueError, match="unresolved evidence"):
+        diagnostics.validate_diagnosis(invalid, **kwargs)
+
+
+def test_optional_diagnostic_tool_checks_use_the_existing_normalization():
+    candidate = _candidate()
+    candidate["validation"]["tool_checks"] = {"target": [{"tool": "write"}]}
+    output = {
+        "status": "ready",
+        "coverage": {"evidence_refs": ["failure"]},
+        "findings": [
+            {"observation": "Required result was not written", "evidence_refs": ["failure"]}
+        ],
+        "missing_evidence": [],
+        "candidate": candidate,
+    }
+    diagnostics.validate_diagnosis(
+        output,
+        evidence_refs={"failure"},
+        experience_ids={"failure"},
+        harness_query={
+            "modifiable_modules": [{"id": "instructions_rules", "status": "modifiable"}]
+        },
+        harness="opencode",
+    )
+
+
+def test_post_analysis_keeps_all_tested_task_experiences_and_source_hypotheses():
+    baseline = {
+        "reusable": [{"id": "source", "evidence_refs": ["other-ref"]}],
+        "needs_adjustment": [
+            {"id": "tested", "evidence_refs": ["tested-ref"]},
+            {"id": "unrelated", "evidence_refs": ["other-ref"]},
+        ],
+    }
+    selected = relevant_post_experiences(
+        baseline=baseline,
+        decision={"candidate": {"channel_diffs": [{"experience_ids": ["source"]}]}},
+        baseline_index={"evidence_by_task": {"tested-task": ["tested-ref"]}},
+        task_ids=["tested-task"],
+    )
+    assert selected["reusable"] == baseline["reusable"]
+    assert [item["id"] for item in selected["needs_adjustment"]] == ["tested"]
+
+
+def test_evolution_options_are_frozen_for_resume(tmp_path, monkeypatch):
+    options = evolution_options(tmp_path)
+    assert options["proposal_parent_mode"] == "independent"
+    monkeypatch.setenv("HAI_DIAGNOSTIC_CREATION_LIMIT", "0")
+    with pytest.raises(RuntimeError, match="frozen run"):
+        evolution_options(tmp_path)
+
+
+def test_diagnosis_recovers_unassigned_failures_and_prefers_mixed_trials():
+    index = {
+        "evidence_by_task": {"all-fail": ["f1"], "mixed": ["f2", "p2"]},
+        "outcomes": {"f1": "fail", "f2": "fail", "p2": "pass"},
+    }
+    problems = diagnostics.diagnostic_problems(
+        {"problems": [{"id": "missing-refs", "experience_ids": ["assigned"]}]},
+        {"f1": "all-fail", "f2": "mixed"},
+        index["outcomes"],
+        [{"id": "assigned", "evidence_refs": ["f1"]}, {"id": "orphan", "evidence_refs": ["f2"]}],
+    )
+    assert {problem["id"] for problem in problems} == {"missing-refs", "unassigned-orphan"}
+    assert diagnostics.diagnostic_tasks(
+        failed_tasks=["all-fail", "mixed"], categories=[], index=index, limit=1
+    ) == ["mixed"]
+
+
+def test_experience_already_used_by_a_candidate_is_not_diagnosed_as_an_orphan():
+    assert (
+        diagnostics.diagnostic_problems(
+            {"problems": [], "candidates": [{"channel_plan": [{"experience_ids": ["covered"]}]}]},
+            {"failed": "task"},
+            {"failed": "fail"},
+            [{"id": "covered", "evidence_refs": ["failed"]}],
+        )
+        == []
+    )
+
+
+def test_oversized_diagnostic_evidence_is_omitted_whole(tmp_path):
+    one = tmp_path / "one.json"
+    two = tmp_path / "two.json"
+    one.write_text("a" * 800)
+    two.write_text("b" * 800)
+    selected, omitted = diagnostics.bounded_diagnostic_inputs(
+        [str(one), str(two)],
+        payload={},
+        context_limit=3000,
+        output_limit=1000,
+    )
+    assert selected + omitted == [str(one), str(two)]
+    assert selected == [str(one)]
+    assert one.read_text() == "a" * 800

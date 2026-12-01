@@ -565,6 +565,7 @@ class AnalyzerModule:
         main_decision: str | Path,
         rollout_output: str | Path,
         label: str,
+        baseline_scope: str = "all",
     ) -> AnalyzerResult:
         reusable_path = self.root / f"{label}_reusable.json"
         adjustment_path = self.root / f"{label}_adjustment.json"
@@ -602,6 +603,17 @@ class AnalyzerModule:
             for key in ("graded_observations", "tool_observations"):
                 if key in comparison_index:
                     common[key] = comparison_index[key]
+        if baseline_scope == "relevant":
+            baseline = relevant_post_experiences(
+                baseline=baseline,
+                decision=decision,
+                baseline_index=json.loads(
+                    (self.run_root / "experience" / "baseline_source_index.json").read_text(encoding="utf-8")
+                ),
+                task_ids=[str(item["task_id"]) for item in comparison["task_comparisons"]],
+            )
+        elif baseline_scope != "all":
+            raise ValueError("unknown post-rollout baseline scope")
         with ThreadPoolExecutor(max_workers=analysis_workers(2)) as executor:
             reusable_future = executor.submit(
                 self._run_post_side,
@@ -1120,6 +1132,34 @@ def _namespace_skill_file(group_id: str, raw_file: Mapping[str, Any]) -> dict[st
         r"(?m)^name:\s*.*$", f"name: {slug}", str(item.get("content") or ""), count=1
     )
     return item
+
+
+def relevant_post_experiences(
+    *,
+    baseline: Mapping[str, Any],
+    decision: Mapping[str, Any],
+    baseline_index: Mapping[str, Any],
+    task_ids: Sequence[str],
+) -> dict[str, Any]:
+    """Keep source hypotheses and every baseline passage touching a tested task."""
+    refs = {
+        str(ref)
+        for task_id in task_ids
+        for ref in baseline_index["evidence_by_task"].get(task_id, [])
+    }
+    source_ids = {
+        str(item)
+        for plan in decision["candidate"]["channel_diffs"]
+        for item in plan.get("experience_ids") or []
+    }
+    return {
+        side: [
+            item
+            for item in baseline[side]
+            if str(item["id"]) in source_ids or refs.intersection(item.get("evidence_refs") or [])
+        ]
+        for side in ("reusable", "needs_adjustment")
+    }
 
 
 def validate_analyzer_output(
@@ -1861,6 +1901,11 @@ def _post_candidate_context(decision: Mapping[str, Any]) -> dict[str, Any]:
     candidate = decision["candidate"]
     rollout_request = decision.get("rollout_request") or {}
     return {
+        **{key: candidate[key] for key in (
+            "reference_version", "proposal_parent_version", "proposal_channel_diffs",
+            "reference_removed_changes", "comparison_file_contents",
+            "comparison_manifest_diff",
+        ) if key in candidate},
         "harness_version": decision["harness_version"],
         "parent_version": candidate["parent_version"],
         "selected_candidate_side": str(

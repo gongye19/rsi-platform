@@ -7,6 +7,8 @@ export function duration(seconds:number|null|undefined) {
   return n>=3600 ? `${Math.floor(n/3600)}h ${Math.floor(n%3600/60)}m` : n>=60 ? `${Math.floor(n/60)}m ${n%60}s` : `${n}s`;
 }
 export function jobLabel(id:string) {
+  if(id.startsWith('diagnostic-'))return 'Diagnosing unresolved failures';
+  if(id.includes('champion-comparison') || id.includes('champion-review'))return 'Comparing with current best';
   if(id.includes('channel-preflight'))return 'Checking component loading';
   if(id.includes('confirm'))return 'Confirming candidate';
   if(id.startsWith('rollout-'))return 'Evaluating candidate';
