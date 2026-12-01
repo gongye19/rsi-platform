@@ -5,6 +5,30 @@ from pathlib import Path
 from typing import Any, Mapping
 
 
+def execution_diagnostic(events, primary_session_id, stderr: str) -> dict[str, Any]:
+    """Summarize execution evidence without carrying request text or expected answers."""
+    summary = {"timed_out": "native OpenCode timeout" in stderr}
+    for event in reversed(events):
+        if event.get("session_id") != primary_session_id or event.get("agent_name") in {"title", "summary", "compaction"}:
+            continue
+        request = event.get("request")
+        if not isinstance(request, Mapping):
+            continue
+        for key in ("max_completion_tokens", "max_tokens", "max_output_tokens"):
+            if type(request.get(key)) is int:
+                summary["request_output_limit"] = request[key]
+                break
+        response = event.get("response")
+        if isinstance(response, Mapping):
+            choices = response.get("choices") or []
+            reason = next((choice["finish_reason"] for choice in choices
+                           if isinstance(choice, Mapping) and choice.get("finish_reason")), None)
+            if reason:
+                summary["finish_reason"] = reason
+        break
+    return summary
+
+
 def provider_trace_error(path: str | Path) -> str:
     """Return an infrastructure error when a model call did not complete."""
     trace = Path(path)

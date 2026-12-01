@@ -27,7 +27,7 @@ from harnesslens.harnesses.native_candidate_runtime import candidate_workspace
 from harnesslens.harnesses.candidate_config_runtime import deep_merge
 from harnesslens.harnesses.channel_preflight import build_runtime_load_report
 from harnesslens.harnesses.opencode_runtime import _start_proxy, _stop_process, validate_api_trace
-from harnesslens.evaluation.rollout_outcome import harness_execution_error
+from harnesslens.evaluation.rollout_outcome import execution_diagnostic, harness_execution_error
 from harnesslens.harnesses.opencode_components import protocol_manifest
 
 
@@ -343,6 +343,7 @@ def _trial(*, repo_root: Path, trial_root: Path, task_id: str, trial: int, pairi
                 row["candidate_execution_failed"] = True
             events = [json.loads(line) for line in trace.read_text().splitlines() if line.strip()] if trace.is_file() else []
             primary_session = next((e.get("session_id") for e in report.get("native_component_events", []) if e.get("kind") == "command_invoked"), None)
+            row["execution_diagnostic"] = execution_diagnostic(events, primary_session, stderr)
             messages = _messages(events, primary_session)
             sessions = {}
             for event in events:
@@ -372,6 +373,7 @@ def _trial(*, repo_root: Path, trial_root: Path, task_id: str, trial: int, pairi
             answer_file = workspace / "output/answer.txt"
             has_answer_file = answer_file.is_file()
             answer = answer_file.read_text() if has_answer_file else parse_opencode_text(stdout)
+            row["execution_diagnostic"]["has_answer"] = bool(answer.strip())
             (trial_root / "answer.txt").write_text(answer)
             result = grade(repo_root, task_id, answer)
             write_json(trial_root / "grading.json", result)
@@ -431,7 +433,7 @@ def run_crm_batch(*, repo_root, run_root, scope, harness, harness_version, harne
                         raise RuntimeError(f"CRM execution paused: {row.get('error')}; retained at {directory}")
             return {"task_id": tid, "harness_version": harness_version, "rewards": [row["reward"] for row in rows],
                     "trajectory_paths": paths, "worker_errors": [],
-                    "trial_summaries": [{k: row.get(k) for k in ("trial", "pairing_slot", "reward", "n_messages", "n_tool_calls", "termination", "usage")} for row in rows]}
+                    "trial_summaries": [{k: row.get(k) for k in ("trial", "pairing_slot", "reward", "n_messages", "n_tool_calls", "termination", "usage", "execution_diagnostic", "grader_diagnostic")} for row in rows]}
         with ThreadPoolExecutor(max_workers=crm_workers(max_concurrency, len(task_repeats))) as pool:
             records = list(pool.map(run_task, task_repeats))
     if signature != runtime_fingerprint(root):

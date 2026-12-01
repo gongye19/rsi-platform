@@ -490,6 +490,26 @@ def test_revision_inherits_the_tested_task_evidence():
     assert revision["_prior_train_evidence"]["recovered_task_ids"] == ["7"]
 
 
+def test_revision_carries_a_verified_regression_from_the_failed_child():
+    review = {
+        "decision": "revise_delta",
+        "revision_candidate": {"id": "repair"},
+        "evidence": {"attributable_regression_task_ids": ["target", "unpaired", "outside"]},
+    }
+    index = {
+        "baseline_by_task": {"target": ["parent-pass"], "unpaired": ["parent-fail"]},
+        "candidate_by_task": {"target": ["child-fail", "child-pass"], "unpaired": ["other-fail"]},
+        "outcomes": {"parent-pass": "pass", "parent-fail": "fail", "child-fail": "fail",
+                     "other-fail": "fail", "child-pass": "pass"},
+    }
+
+    revision = revision_candidate_from_review(
+        review, rollout_task_ids=["target", "unpaired"], comparison_index=index,
+    )
+
+    assert revision["_revision_failures"] == {"child-fail": "target"}
+
+
 def test_unconfirmed_screen_keeps_parent(tmp_path):
     screen = SimpleNamespace(
         output={

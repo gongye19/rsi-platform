@@ -9,6 +9,7 @@ from harnesslens.evolution.main_agent import (
     MAIN_AGENT_SYSTEM,
     MIN_CANDIDATE_ITERATION_CREATIONS,
     MIN_ROLLOUT_CREATIONS,
+    MainAgentModule,
     _snapshot_manifest_path,
     _snapshot_workspace_path,
     _canonicalize_revision_manifest_delta,
@@ -1824,6 +1825,56 @@ def test_deterministic_reject_keeps_parent_after_invalid_promotion():
     assert output["selected_version"] == "incumbent-00"
     assert output["evidence"]["recovered_task_ids"] == ["0"]
     assert output["budget_disposition"]["remaining_creations_after_this_decision"] == 12
+
+
+def test_unavailable_review_preserves_the_paired_evidence(tmp_path, monkeypatch):
+    from harnesslens.evolution import main_agent
+
+    def put(path, data):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data))
+        return path
+
+    module = MainAgentModule.__new__(MainAgentModule)
+    module.run_root = tmp_path
+    module.root = tmp_path / "main_agent"
+    module.harness = "opencode"
+    module.config = SimpleNamespace(cell="dataclaw", train_task_ids=tuple(str(n) for n in range(5)))
+    module.promotion_metric = "pass_at_1"
+    module.budget = SimpleNamespace(status=lambda: {"remaining": 50}, next_attempt_id=lambda name: name)
+    meta = put(tmp_path / "rollout_evidence" / tmp_path.name / "versions_percell/dataclaw/candidate-05/meta.json", {})
+    tested = put(module.root / "screen.json", {
+        "harness_version": "candidate-05", "candidate": {"channel_diffs": [], "manifest_delta": {}},
+    })
+    rollout = put(tmp_path / "rollout.json", {"requested_task_ids": ["0"], "metrics": {"pass_at_1": 1}})
+    put(tmp_path / "analyzer/post_reusable.json", {"preservation": {
+        "preserved_task_ids": [], "attributable_regressions": [],
+    }})
+    put(tmp_path / "analyzer/post_adjustment.json", {"primary_problem": {"task_assessments": [
+        {"task_id": "0", "status": "recovered", "relation": "attributed"},
+    ]}})
+    put(tmp_path / "discovery/harness_query.json", {})
+    attempts = []
+
+    def fail(**kwargs):
+        attempts.append(kwargs["job_id"])
+        return SimpleNamespace(output=None, outcome="incomplete_trace", validation_error="provider request timed out")
+
+    monkeypatch.setattr(main_agent, "power_profile", lambda *args, **kwargs: None)
+    monkeypatch.setattr(main_agent, "IntelligentHarnessRunner", lambda **kwargs: SimpleNamespace(run_json=fail))
+
+    result = module.finalize(
+        tested_main_decision=tested, rollout_output=rollout, post_label="post", label="review",
+        reference_rollout_metrics={"pass_at_1": 0}, publish=False,
+    )
+
+    assert len(attempts) == 2
+    assert result.harness_version == "v0"
+    assert result.output["decision"] == "review_pending"
+    assert result.output["review_outcome"] == "incomplete_trace"
+    assert result.output["rollout_output"] == str(rollout)
+    assert result.output["evidence"]["recovered_task_ids"] == ["0"]
+    assert json.loads(meta.read_text())["status"] == "review_pending"
 
 
 def test_budget_exhausted_review_rejects_refine_acceptance():

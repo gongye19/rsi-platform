@@ -11,6 +11,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from harnesslens.core.artifacts import write_json
+from harnesslens.evaluation.rollout_outcome import execution_diagnostic
 from harnesslens.benchmarks.adapters import sha
 from harnesslens.benchmarks.crm_eval import (
     prepare_harness,
@@ -326,6 +327,7 @@ def run_trial(
                 from harnesslens.core.model_trace import tool_call_count
 
                 row["primary_session_id"] = primary
+                row["execution_diagnostic"] = execution_diagnostic(events, primary, stderr)
                 row.update(
                     messages=messages,
                     n_messages=len(messages),
@@ -373,12 +375,13 @@ def run_trial(
                     if has_answer_file
                     else parse_opencode_text(stdout)
                 )
+                row["submission_source"] = "artifact" if has_answer_file else "response"
+                row["execution_diagnostic"]["has_answer"] = bool(answer.strip())
                 if not answer.strip():
                     raise ValueError("Empty generated report")
                 (root / "answer.txt").write_text(answer)
                 row.update(
                     answer=answer,
-                    submission_source="artifact" if has_answer_file else "response",
                     answer_sha256=sha(root / "answer.txt"),
                     api_trace_sha256=sha(trace),
                     usage={
@@ -526,6 +529,8 @@ def run_batch(
                             "n_tool_calls",
                             "termination",
                             "usage",
+                            "execution_diagnostic",
+                            "grader_diagnostic",
                         )
                     }
                     for r in rows

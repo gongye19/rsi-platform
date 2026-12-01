@@ -304,6 +304,8 @@ and the proposed action could address it. Use too_late, not_applicable, or unkno
 otherwise. Set control_state=preserved, at_risk, or unknown on the cited control, and
 use unavailable when there is no selected successful control trial. Explain the observed
 state and the proposed action in the reason.
+For a revision, revision_failures cites regressions in the previously tested candidate.
+Use prior_train_evidence to review those failures and still compare the revision against the current parent.
 Before choosing rollout task IDs, use the initial task categories and harness-query channel
 descriptions to reflect on the changed channel's blast radius. Treat system instructions, tool
 descriptions, tool parameter descriptions, MCP tool descriptions, and skill names/descriptions as
@@ -436,7 +438,7 @@ def materialize_selected_problem(
 ) -> tuple[str, dict[str, Any]]:
     base_problem = {
         key: selected_candidate[key]
-        for key in ("id", "objective", "channel_plan", "validation", *CAUSAL_FIELDS)
+        for key in ("id", "objective", "channel_plan", "validation", "revision_reference", *CAUSAL_FIELDS)
         if key in selected_candidate
     }
     base_workspace = repository.read_workspace_snapshot(parent_version)
@@ -1137,9 +1139,15 @@ class MainAgentModule:
                         "evidence_refs": evidence_refs,
                     }
                 )
+        evidence_outcomes = dict(experience_index.get("outcomes") or {})
         for raw_candidate in additional_candidates:
             candidate = dict(raw_candidate)
             side = str(candidate.pop("_portfolio_side", "revision"))
+            revision_reference = candidate.pop("_revision_reference", None)
+            if revision_reference:
+                if revision_reference["parent_version"] != parent_version:
+                    continue
+                candidate["revision_reference"] = revision_reference
             direct_task_ids = sorted(
                 {str(item) for item in candidate.pop("_direct_task_ids", ())}
             )
@@ -1149,6 +1157,11 @@ class MainAgentModule:
             prior_train_evidence = dict(
                 candidate.pop("_prior_train_evidence", {}) or {}
             )
+            revision_failures = dict(candidate.pop("_revision_failures", {}) or {})
+            for ref, task_id in revision_failures.items():
+                if task_id in train_task_ids:
+                    evidence_to_task[ref] = task_id
+                    evidence_outcomes[ref] = "fail"
             refs = sorted(
                 {
                     str(experience_id)
@@ -1162,7 +1175,7 @@ class MainAgentModule:
                     "candidate": candidate,
                     "experience_ids": refs,
                     "evidence_refs": sorted(
-                        {
+                        set(revision_failures) | {
                             str(ref)
                             for experience_id in refs
                             for ref in passage_by_id.get(experience_id, {}).get(
@@ -1173,13 +1186,13 @@ class MainAgentModule:
                     "direct_task_ids": direct_task_ids,
                     "declared_conversion_task_ids": declared_conversion_task_ids,
                     "prior_train_evidence": prior_train_evidence,
+                    "revision_failures": revision_failures,
                 }
             )
         candidate_ids = [str(item["candidate"]["id"]) for item in portfolio]
         if len(candidate_ids) != len(set(candidate_ids)):
             raise ValueError("Analyzer portfolio candidate IDs must be globally unique")
         portfolio = prioritize_incumbent_controls(portfolio)
-        evidence_outcomes = experience_index.get("outcomes") or {}
         baseline_task_outcomes = {
             str(task_id): (
                 "pass"
@@ -1476,6 +1489,13 @@ class MainAgentModule:
             for experience_id in selected_record["experience_ids"]
             if experience_id in passage_by_id
         ]
+        if selected_record.get("revision_failures"):
+            revision_evidence = selected_record["prior_train_evidence"]
+            selected_evidence.append({
+                "id": "prior-candidate-regressions",
+                "evidence_refs": sorted(selected_record["revision_failures"]),
+                "text": "\n".join(revision_evidence.get("unresolved_findings") or []),
+            })
         try:
             version, edit_metadata = materialize_selected_problem(
                 repository=repository,
@@ -1675,6 +1695,8 @@ class MainAgentModule:
         result = None
         for attempt in _final_review_attempts(decision_output):
             budget_status = self.budget.status()
+            if budget_status["remaining"] < 1:
+                break
             remaining_after_review = budget_status["remaining"] - 1
             next_iteration_budget_plans = {
                 "if_parent_kept": build_rollout_budget_plan(
@@ -1823,7 +1845,7 @@ class MainAgentModule:
             failure_reason = (
                 recovered_validation_error
                 or (result.validation_error if result is not None else "")
-                or (result.outcome if result is not None else "malformed output")
+                or (result.outcome if result is not None else "review budget exhausted")
             )
             decision_output = deterministic_reject_decision(
                 base_version=base_version,
@@ -1831,6 +1853,12 @@ class MainAgentModule:
                 adjustment=adjustment,
                 remaining=self.budget.status()["remaining"],
                 failure_reason=failure_reason,
+            )
+            decision_output["decision"] = "review_pending"
+            decision_output["review_outcome"] = result.outcome if result else "budget_unavailable"
+            decision_output["rationale"] = (
+                "Review did not produce an admissible decision. The parent is retained "
+                f"and the paired evidence is preserved: {failure_reason}"
             )
         decision = dict(decision_output)
         decision["tested_candidate_version"] = candidate_version
@@ -1889,7 +1917,9 @@ class MainAgentModule:
         else:
             meta_path = track_root / candidate_version / "meta.json"
             meta = json.loads(meta_path.read_text(encoding="utf-8"))
-            meta["status"] = "rejected"
+            meta["status"] = (
+                "review_pending" if decision["decision"] == "review_pending" else "rejected"
+            )
             meta["temporary_candidate"] = True
             write_json(meta_path, meta)
         if publish:

@@ -504,6 +504,7 @@ class IterationController:
                     "workspace_sha256", ""
                 ),
                 "editor_summary": decision.output["candidate"].get("editor_summary"),
+                "channel_preflight": preflight_report,
                 "rollout_task_ids": effective_rollout.output["requested_task_ids"],
                 "rollout_task_roles": dict(
                     (decision.output.get("rollout_request") or {}).get("task_roles")
@@ -539,6 +540,8 @@ class IterationController:
                 ).get("id"),
                 "replan_candidate_id": None,
             }
+            if review.output.get("review_outcome"):
+                record["review_outcome"] = review.output["review_outcome"]
             history.append(record)
             current_version, advanced = advance_cumulative_version(
                 current_version=current_version,
@@ -557,11 +560,24 @@ class IterationController:
                         ),
                     }
                 )
-            revision = revision_candidate_from_review(
-                review.output,
-                rollout_task_ids=effective_rollout.output["requested_task_ids"],
-            )
-            if revision is not None:
+            if review.output.get("decision") == "revise_delta":
+                comparison_name = f"{label}-confirmation-comparison" if confirmation_pair else f"{label}-comparison"
+                comparison_index = json.loads(
+                    (self.run_root / "experience" / f"{comparison_name}_source_index.json")
+                    .read_text(encoding="utf-8")
+                )
+                revision = revision_candidate_from_review(
+                    review.output,
+                    rollout_task_ids=effective_rollout.output["requested_task_ids"],
+                    comparison_index=comparison_index,
+                )
+                if revision.get("_revision_failures"):
+                    revision["_revision_reference"] = {
+                        "tested_version": decision.harness_version,
+                        "parent_version": decision.output["candidate"]["parent_version"],
+                        "workspace_delta": decision.output["candidate"].get("workspace_delta", {}),
+                        "manifest_delta": decision.output["candidate"].get("manifest_delta", {}),
+                    }
                 revision_candidates.append(revision)
             post_adjustment = json.loads(
                 (
@@ -1219,6 +1235,7 @@ def revision_candidate_from_review(
     review_output: Mapping[str, Any],
     *,
     rollout_task_ids: list[str] | tuple[str, ...] = (),
+    comparison_index: Mapping[str, Any] | None = None,
 ) -> dict[str, Any] | None:
     if str(review_output.get("decision") or "") != "revise_delta":
         return None
@@ -1229,6 +1246,19 @@ def revision_candidate_from_review(
     if rollout_task_ids:
         result["_direct_task_ids"] = sorted({str(item) for item in rollout_task_ids})
         result["_prior_train_evidence"] = dict(review_output.get("evidence") or {})
+    if comparison_index is not None:
+        evidence = result.get("_prior_train_evidence", {})
+        outcomes = comparison_index["outcomes"]
+        regressed = set(evidence.get("attributable_regression_task_ids") or ()) & set(rollout_task_ids)
+        failures = {
+            ref: task_id
+            for task_id in sorted(regressed)
+            if any(outcomes.get(ref) == "pass" for ref in comparison_index["baseline_by_task"].get(task_id, ()))
+            for ref in comparison_index["candidate_by_task"].get(task_id, ())
+            if outcomes.get(ref) == "fail"
+        }
+        if failures:
+            result["_revision_failures"] = failures
     return result
 
 

@@ -1080,6 +1080,7 @@ def _visible_trial_packet(
             "infrastructure_error": bool(raw.get("infrastructure_error")),
             "verifier_completed": bool(raw.get("verifier_completed")),
             "verifier_timed_out": bool(raw.get("verifier_timed_out")),
+            **(dict(raw["execution_diagnostic"]) if isinstance(raw.get("execution_diagnostic"), Mapping) else {}),
         },
         **(
             {"grader_diagnostic": dict(raw["grader_diagnostic"])}
