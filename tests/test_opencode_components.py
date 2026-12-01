@@ -52,6 +52,14 @@ def test_fields_have_one_semantic_owner(path, owner):
     assert config_component(path) == owner
 
 
+@pytest.mark.parametrize("reference", ["rules/local.md", "./rules/local.md", "./rules//local.md"])
+def test_equivalent_instruction_reference_is_not_a_reference_source(reference):
+    validate_bundle(
+        {"project": {"rules/local.md": "Use evidence."}},
+        {"instructions": [reference]}, {"instructions_rules"},
+    )
+
+
 @pytest.mark.parametrize("config", [
     {"model": "other/model"}, {"small_model": "other/model"}, {"provider": {"other": {}}},
     {"agent": {"build": {"steps": 999}}}, {"agent": {"build": {"model": "other/model"}}},

@@ -68,6 +68,14 @@ Harness Editor 在隔离沙箱里改文件，需要 `bwrap`。
 
 ## 迭代过程
 
+### `OpenCode instruction path is not captured in the candidate workspace`
+
+`opencode.json` 的 `instructions` 必须引用已捕获的项目文件。`rules.md`、
+`./rules.md` 等等价相对路径按同一文件校验，并归入 `instructions_rules`，
+避免将规则误判成 `reference_sources` 而额外消耗编辑修复调用。
+缺失文件、绝对路径、URL、包含 `..` 的路径仍会被拒绝；home 文件不能替代项目文件。
+这是路径兼容修复，不改变进化提示词、评分或候选晋升标准。
+
 ### `Analyzer portfolio has no unattempted candidate`
 
 组合里的候选都试过了。这是**正常收尾**，不是错误：本轮证据已经榨干。

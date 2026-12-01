@@ -22,6 +22,7 @@ from harnesslens.core.artifacts import content_digest, write_json, write_text
 from harnesslens.core.budget import CreationBudget
 from harnesslens.benchmarks.cell_config import benchmark_config
 from harnesslens.harnesses.channel_preflight import PREFLIGHT_CREATION_COST
+from harnesslens.harnesses.opencode_components import instruction_file_paths
 from harnesslens.evolution.harness_editor import HarnessEditor
 from harnesslens.harnesses.harness_workspace import (
     diff_workspace,
@@ -896,11 +897,7 @@ def _workspace_is_referenced_opencode_instruction(
     config = _parse_candidate_config("opencode.json", content)
     return bool(
         isinstance(config, Mapping)
-        and path in {
-            str(item)
-            for item in config.get("instructions") or []
-            if isinstance(item, str)
-        }
+        and Path(path).as_posix() in instruction_file_paths(config)
     )
 
 
@@ -940,7 +937,7 @@ def _validate_opencode_instruction_workspace(
             raise ValueError(
                 "OpenCode instruction paths must stay inside the project workspace"
             )
-        if path not in project_paths:
+        if candidate_path.as_posix() not in project_paths:
             raise ValueError(
                 f"OpenCode instruction path is not captured in the candidate workspace: {path}"
             )

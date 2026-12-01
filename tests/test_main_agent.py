@@ -16,6 +16,7 @@ from harnesslens.evolution.main_agent import (
     _compile_declared_config_channels,
     _final_review_attempts,
     _validate_mcp_tool_patches_against_query,
+    _validate_opencode_instruction_workspace,
     _max_rollout_tasks,
     _rollout_task_limit,
     actual_editor_channel_diffs,
@@ -48,6 +49,56 @@ def test_candidate_uses_at_most_one_global_instruction_channel():
         validate_candidate_channel_combination(
             {"developer_instructions", "project_instructions"}
         )
+
+
+@pytest.mark.parametrize("native", [False, True])
+@pytest.mark.parametrize(("reference", "path"), [
+    ("./rules.md", "rules.md"),
+    ("./rules//local.md", "rules/local.md"),
+])
+def test_equivalent_instruction_reference_keeps_declared_channel(native, reference, path):
+    snapshot = {"files": [
+        {"scope": "project", "path": "opencode.json",
+         "content": json.dumps({"instructions": [reference]})},
+        {"scope": "project", "path": path, "content": "Use evidence.\n"},
+    ]}
+    _validate_opencode_instruction_workspace(snapshot)
+    query = {"modifiable_modules": [{"id": "instructions_rules", "edit_contract": {
+        "scope": "project", "path": "opencode.json", "mechanism": "config",
+        "key": "instructions",
+    }}]}
+    if native:
+        query["harness"] = "opencode"
+    actual = actual_editor_channel_diffs(
+        harness_query=query,
+        selected_candidate={"channel_plan": [{"channel_id": "instructions_rules", "experience_ids": ["exp"]}]},
+        workspace_changes=[{"scope": "project", "path": p} for p in ("opencode.json", path)],
+        mcp_tool_patches={}, base_workspace={"files": []}, candidate_workspace=snapshot,
+    )
+    assert actual == [{"channel_id": "instructions_rules", "experience_ids": ["exp"]}]
+
+
+@pytest.mark.parametrize("reference", [
+    "../rules.md", "nested/../rules.md", "/rules.md",
+    "https://example.invalid/rules.md", "./missing.md",
+])
+def test_instruction_reference_still_requires_captured_project_file(reference):
+    snapshot = {"files": [
+        {"scope": "project", "path": "opencode.json",
+         "content": json.dumps({"instructions": [reference]})},
+        {"scope": "project", "path": "rules.md", "content": "Rule"},
+    ]}
+    with pytest.raises(ValueError, match="inside the project|not captured"):
+        _validate_opencode_instruction_workspace(snapshot)
+
+
+def test_home_file_cannot_satisfy_project_instruction_reference():
+    with pytest.raises(ValueError, match="not captured"):
+        _validate_opencode_instruction_workspace({"files": [
+            {"scope": "project", "path": "opencode.json",
+             "content": json.dumps({"instructions": ["./rules.md"]})},
+            {"scope": "home", "path": "rules.md", "content": "Rule"},
+        ]})
 
 
 def test_opencode_inline_instruction_is_compiled_to_referenced_project_file():

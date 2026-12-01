@@ -124,9 +124,21 @@ def validate_config(config: Mapping[str, Any], allowed: set[str] | frozenset[str
             raise ValueError(f"OpenCode candidate field {path!r} belongs to non-editable component {owner!r}")
 
 
+def instruction_file_paths(config: Mapping[str, Any] | None) -> frozenset[str]:
+    """Normalize lexical references; workspace containment is checked separately."""
+    entries = (config or {}).get("instructions", [])
+    if not isinstance(entries, list):
+        return frozenset()
+    return frozenset(
+        Path(value.strip()).as_posix()
+        for value in entries
+        if isinstance(value, str) and value.strip()
+    )
+
+
 def file_component(scope: str, path: str, config=None) -> str:
     parts = path.split("/")
-    if path == "AGENTS.md" or (scope == "project" and path in (config or {}).get("instructions", [])):
+    if path == "AGENTS.md" or (scope == "project" and Path(path).as_posix() in instruction_file_paths(config)):
         return "instructions_rules"
     if parts[0] == ".opencode" and len(parts) > 1:
         return {"skill": "skills", "skills": "skills", "agent": "agent_definitions", "agents": "agent_definitions",
