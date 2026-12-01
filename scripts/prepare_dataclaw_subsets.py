@@ -1,4 +1,4 @@
-"""Build public, balanced easy/medium subsets without reading reference answers."""
+"""Build public, English-only easy/medium subsets without reading reference answers."""
 from __future__ import annotations
 
 import argparse
@@ -14,7 +14,7 @@ SEED = 42
 INDUSTRY = "enterprise_industry_analysis"
 POLICY = "enterprise_industry_policy_analysis"
 QUOTAS = {
-    "easy": {"train": {INDUSTRY: 9, POLICY: 6}, "test": {INDUSTRY: 2, POLICY: 3}},
+    "easy": {"train": {INDUSTRY: 15}, "test": {INDUSTRY: 5}},
     "medium": {"train": {INDUSTRY: 8, POLICY: 7}, "test": {INDUSTRY: 2, POLICY: 3}},
 }
 
@@ -103,6 +103,7 @@ def build(repo_root: Path) -> dict[str, dict]:
             for category, count in categories.items():
                 pool = [tasks[task_id] for task_id in base[scope]
                         if tasks[task_id]["difficulty"] == difficulty
+                        and tasks[task_id]["question_language"] == "en"
                         and tasks[task_id]["source_category"] == category]
                 selected[scope].extend(choose(pool, count, scope=scope, difficulty=difficulty))
         manifest = {
@@ -110,9 +111,9 @@ def build(repo_root: Path) -> dict[str, dict]:
             "name": name, "seed": SEED, "difficulty": difficulty,
             "source_revision": split["source_revision"],
             "source_fingerprint": base["source_fingerprint"],
-            "sampling": "Preserve original TRAIN/TEST pools; balance source categories, then workflow/topic coverage, with SHA-256 seed-42 tie-breaking. Use public questions only.",
+            "sampling": "English questions only; preserve original TRAIN/TEST pools; balance available source categories, then workflow/topic coverage, with SHA-256 seed-42 tie-breaking. Use public questions only.",
             "balance_note": (
-                "All 9 eligible easy policy questions are included; the closest category balance is 11 enterprise-industry and 9 policy questions."
+                "All original easy policy questions are Chinese; select 20 English enterprise-industry questions, balancing workflow/topic coverage."
                 if difficulty == "easy" else "10 enterprise-industry and 10 policy questions."
             ),
             "prior_exposure": "Engineering subsets of the existing benchmark; earlier experiments may have exposed these questions.",

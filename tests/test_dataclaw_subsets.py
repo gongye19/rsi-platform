@@ -43,18 +43,19 @@ def test_saved_public_subsets_reproduce_and_cover_40_unique_tasks():
             assert all(set(row) == {"task_id", "question", "difficulty", "source_category",
                                     "question_language", "workflow", "topic"} for row in saved)
             assert all(row["difficulty"] == manifest["difficulty"] for row in saved)
+            assert all(row["question_language"] == "en" for row in saved)
+            assert all(not any("\u4e00" <= char <= "\u9fff" for char in row["question"]) for row in saved)
             rows.extend(saved)
         ids = {row["task_id"] for row in rows}
         assert len(ids) == 20 and not ids & seen
         seen.update(ids)
         category = Counter(row["source_category"] for row in rows)
         language = Counter(row["question_language"] for row in rows)
+        assert language == {"en": 20}
         if manifest["difficulty"] == "easy":
-            assert category == {INDUSTRY: 11, POLICY: 9}
-            assert language == {"en": 11, "zh": 9}
+            assert category == {INDUSTRY: 20}
         else:
             assert category == {INDUSTRY: 10, POLICY: 10}
-            assert language == {"en": 20}
     assert len(seen) == 40
 
 
