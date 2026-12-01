@@ -199,6 +199,14 @@ screen  → 低成本初筛，至少 MIN_STANDARD_ROLLOUT_TASKS = 5 个任务
 跨任务回放使用历史 TRAIN 轨迹。带源码指纹的旧运行使用其原始版本，复跑使用新
 run ID。
 
+### 候选入池补充 · 2026-12-01
+
+回退基线为 `e2f2b3d`。变更单独记录在 `Allow mixed TRAIN evidence in candidate selection`
+提交，可用 `git revert <变更提交>` 回退。
+
+候选引用的同一 TRAIN 任务有成功和失败轨迹时，该任务也可作为待改善任务进入准入。
+待改善的依据仍是该候选实际引用的失败轨迹。后续触发条件审查、配对验证及采用标准保持原样。
+
 ---
 
 ## 4. Creation budget（`budget.py`）

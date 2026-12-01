@@ -1053,6 +1053,33 @@ def test_promotion_portfolio_requires_failed_task_headroom():
     assert [item["candidate"]["id"] for item in available] == ["failed-target"]
 
 
+def test_adjustment_candidate_gets_headroom_from_a_cited_mixed_outcome():
+    evidence_to_task = {"failure": "target", "success": "target", "control": "control"}
+    outcomes = {"failure": "fail", "success": "pass", "control": "pass"}
+    portfolio = [
+        {
+            "side": "adjustment",
+            "candidate": {"id": "targeted-adjustment"},
+            "evidence_profile": _baseline_evidence_summary(
+                evidence_refs=("failure", "success", "control"),
+                evidence_to_task=evidence_to_task,
+                evidence_outcomes=outcomes,
+            ),
+        },
+    ]
+
+    available = promotion_headroom_portfolio(portfolio)
+
+    assert available[0]["conversion_task_ids"] == ["target"]
+    roles = assign_rollout_roles(
+        task_ids=("target", "control"),
+        conversion_task_ids=available[0]["conversion_task_ids"],
+        direct_task_ids=(),
+        baseline_task_outcomes={"target": "fail", "control": "pass"},
+    )
+    assert roles["preservation_canaries"] == ["control"]
+
+
 def test_reusable_candidate_gets_headroom_from_mixed_source_task():
     portfolio = [
         {

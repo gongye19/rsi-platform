@@ -2023,7 +2023,8 @@ def promotion_headroom_portfolio(
         conversion_tasks = sorted(
             {
                 str(task_id)
-                for task_id in profile.get("all_failed_task_ids") or []
+                for field in ("all_failed_task_ids", "mixed_task_ids")
+                for task_id in profile.get(field) or []
                 if str(task_id)
             }
             | {
