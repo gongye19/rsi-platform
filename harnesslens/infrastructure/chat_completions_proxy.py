@@ -540,6 +540,7 @@ class H(http.server.BaseHTTPRequestHandler):
             chunks = []
             read_error = ""
             stream_tail = b""
+            terminal_pending = False
             if is_stream:
                 try:
                     self.send_response(status)
@@ -565,16 +566,24 @@ class H(http.server.BaseHTTPRequestHandler):
                             pass  # Retain upstream response even after client cancellation.
                         tail = stream_tail + chunk
                         lines = tail.split(b"\n")
-                        done = any(_stream_terminal(line) for line in lines[:-1])
+                        done = False
+                        for line in lines[:-1]:
+                            if not line.rstrip(b"\r"):
+                                done = done or terminal_pending
+                                terminal_pending = False
+                            else:
+                                terminal_pending = terminal_pending or _stream_terminal(line)
                         stream_tail = lines[-1]
                         if done:
-                            break  # DONE ends SSE; do not wait for a delayed TCP EOF.
+                            break  # SSE dispatch needs the blank line, including across TCP chunks.
             except Exception as exc:
                 read_error = type(exc).__name__ + ": " + str(exc)
             finally:
                 resp.close()
             raw = b"".join(chunks)
             if is_stream:
+                if terminal_pending:
+                    read_error = read_error or "upstream SSE ended before terminal event delimiter"
                 resp_json, usage = _assemble_stream(raw.decode("utf-8", "replace"))
                 finished = any(item.get("finish_reason") for item in resp_json.get("choices", [])) or resp_json.get("status") == "completed"
                 if resp_json.get("object") == "response" and resp_json.get("status") != "completed":

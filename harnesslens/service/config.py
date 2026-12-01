@@ -18,7 +18,7 @@ def run_id(value):
 def load_profile(path):
     path = Path(path).resolve()
     raw = tomllib.loads(path.read_text())
-    if set(raw) - {"schema", "benchmark", "initial_harness", "agent_config", "env_file", "mode", "submission", "environment", "readiness", "components", "models", "full_evaluation", "dataset"} or raw.get("schema") != "harnesslens.experiment.v1":
+    if set(raw) - {"schema", "benchmark", "initial_harness", "baseline_event", "agent_config", "env_file", "mode", "submission", "environment", "readiness", "components", "models", "full_evaluation", "dataset"} or raw.get("schema") != "harnesslens.experiment.v1":
         raise ValueError("Unsupported experiment profile")
     if "full_evaluation" in raw and type(raw["full_evaluation"]) is not bool:
         raise ValueError("full_evaluation must be boolean")
@@ -47,7 +47,7 @@ def load_profile(path):
             raise ValueError("test_candidate loads its full Harness from submission, not initial_harness")
         from harnesslens.harnesses.initial_harness import load_initial_harness
         files["initial_harness"] = load_initial_harness(result["initial_harness"])["sha256"]
-    for key in ("agent_config", "env_file", "submission"):
+    for key in ("agent_config", "env_file", "submission", "baseline_event"):
         value = raw.get(key, "")
         if not isinstance(value, str):
             raise ValueError(f"{key} must be a path")
@@ -135,6 +135,8 @@ def invocation(profile, identity):
         argv += ["--agent-config", profile["agent_config"]]
     if profile.get("initial_harness"):
         argv += ["--initial-harness", profile["initial_harness"]]
+    if profile["mode"] == "train" and profile.get("baseline_event"):
+        argv += ["--baseline-event", profile["baseline_event"]]
     if profile["mode"] == "test_candidate":
         if not profile["submission"]:
             raise ValueError("test_candidate needs submission")

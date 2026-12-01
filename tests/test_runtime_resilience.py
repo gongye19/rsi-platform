@@ -8,7 +8,6 @@ import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
@@ -44,16 +43,25 @@ def upstream(monkeypatch):
                 elif case == "completed_stream":
                     status, content_type = 200, "text/event-stream"
                     data = b'data: {"choices":[{"delta":{"content":"OK"},"finish_reason":"stop"}],"usage":{"total_tokens":3}}\n\ndata: [DONE]\n\n'
+                elif case in {"split_responses_terminal", "missing_responses_delimiter"}:
+                    status, content_type = 200, "text/event-stream"
+                    response = {"object": "response", "status": "completed", "output": [],
+                                "usage": {"input_tokens": 2, "output_tokens": 1}}
+                    data = ("data: " + json.dumps({"type": "response.completed", "response": response}) + "\r\n\r").encode()
                 else:
                     status, content_type = 200, "application/json"
                     data = json.dumps({"choices": [{"message": {"role": "assistant", "content": "OK"}}],
                                        "usage": {"total_tokens": 3}}).encode()
                 self.send_response(status); self.send_header("Content-Type", content_type)
-                self.send_header("Content-Length", str(len(data) + (1 if case == "completed_stream" else 0)))
+                self.send_header("Content-Length", str(len(data) + (1 if case in {"completed_stream", "split_responses_terminal"} else 0)))
                 self.end_headers(); self.wfile.write(data); self.wfile.flush()
                 if case == "completed_stream":
                     time.sleep(.7)
                     try: self.wfile.write(b"\n")
+                    except OSError: pass
+                elif case == "split_responses_terminal":
+                    time.sleep(.2)
+                    try: self.wfile.write(b"\n"); self.wfile.flush()
                     except OSError: pass
             finally:
                 with self.lock: type(self).active -= 1
@@ -116,6 +124,19 @@ def test_sse_done_is_logged_without_waiting_for_tcp_eof(local_proxy, tmp_path):
     assert time.monotonic() - started < .5
     row = json.loads((tmp_path / "api_calls.jsonl").read_text().strip())
     assert row["response"] and row["usage"]["total_tokens"] == 3
+
+
+def test_responses_terminal_delimiter_survives_a_separate_tcp_chunk(local_proxy, tmp_path):
+    status, raw = post(local_proxy, "split_responses_terminal")
+    assert status == 200 and raw.endswith(b"\r\n\r\n")
+    row = json.loads((tmp_path / "api_calls.jsonl").read_text().strip())
+    assert row["response"]["status"] == "completed" and "error" not in row
+
+
+def test_missing_responses_dispatch_delimiter_is_not_a_completed_response(local_proxy, tmp_path):
+    assert post(local_proxy, "missing_responses_delimiter")[0] == 200
+    row = json.loads((tmp_path / "api_calls.jsonl").read_text().strip())
+    assert row["response"] is None and "terminal event delimiter" in row["error"]
 
 
 def test_crm_monitor_allows_retry_notices(local_proxy, upstream, tmp_path):

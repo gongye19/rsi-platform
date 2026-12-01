@@ -1,7 +1,6 @@
 import json
 import os
 from pathlib import Path
-import signal
 import subprocess
 import sys
 import threading
@@ -54,6 +53,26 @@ def test_transactional_queue_claim_and_fingerprint(tmp_path, profile):
     profile.write_text(profile.read_text() + "# changed")
     with pytest.raises(ValueError, match="changed"):
         store.transition("one", "resume")
+
+
+def test_explicit_baseline_reuse_is_forwarded_and_frozen(tmp_path, profile):
+    from harnesslens.service.settings import snapshot_profile
+
+    baseline = tmp_path / "bootstrap_event.json"
+    baseline.write_text('{"source":"retained-baseline"}\n')
+    profile.write_text('baseline_event="bootstrap_event.json"\nfull_evaluation=true\n' + profile.read_text())
+    frozen = snapshot_profile(profile, {}, tmp_path / "frozen", tmp_path)
+    loaded = load_profile(frozen)
+    assert loaded["baseline_event"] == str(baseline)
+    argv, _ = invocation({**loaded, "full_evaluation": False}, "recovery")
+    assert argv[argv.index("--baseline-event") + 1] == str(baseline)
+    full, _ = invocation(loaded, "recovery")
+    assert "harnesslens.service.experiment" in full
+    store = Store(tmp_path / "reuse-state")
+    store.create("recovery", frozen)
+    baseline.write_text('{"source":"changed"}\n')
+    with pytest.raises(ValueError, match="changed"):
+        store.transition("recovery", "start")
 
 
 def test_concurrent_status_polling_and_events_finish_without_sqlite_deadlock(tmp_path, profile):

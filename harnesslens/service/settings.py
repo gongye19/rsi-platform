@@ -230,7 +230,7 @@ def snapshot_profile(source, settings, directory, profiles):
         raise ValueError('Unknown task settings')
     loaded = load_profile(source)
     raw = tomllib.loads(Path(source).read_text())
-    for key in ('benchmark', 'initial_harness', 'agent_config', 'env_file', 'submission'):
+    for key in ('benchmark', 'initial_harness', 'baseline_event', 'agent_config', 'env_file', 'submission'):
         raw[key] = loaded[key]
     if 'benchmark' in settings:
         raw['benchmark'] = selected_benchmark(settings['benchmark'])
