@@ -1,0 +1,42 @@
+{
+  "coverage": {
+    "evidence_refs": [
+      "ev_348f3c99a79f9c975befaafac99279a6e68f029d698917fdc14d03830608bce1",
+      "ev_d73ee19419df1a21318be1797b6947c968db709f54eecefe0af607f8c7dd075b",
+      "ev_60776990e6c96eaf9906774358b6de7d26f82624ce8c4953e8d6613573091fce",
+      "ev_155d680fa1489fb9fb2a96984140bb457d1af814146268b8827f881707aa8e66"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy055",
+      "enterprise_industry_analysis/easy056"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_60776990e6c96eaf9906774358b6de7d26f82624ce8c4953e8d6613573091fce",
+        "ev_155d680fa1489fb9fb2a96984140bb457d1af814146268b8827f881707aa8e66"
+      ],
+      "id": "easy056-no-competition-conclusion-unresolved",
+      "text": "Unresolved failure pattern for enterprise_industry_analysis/easy056: both available trials failed authoritative evaluation after responding that the two companies showed no competitive relationship in technical capabilities. The observable trigger was the same 2022 question about Zhong Ke Sheng Ke Ji Shu Yan Jiu Yuan and Lian Ji Zhi Sheng Ji Xie in the same province. Both trajectories resolved the same entities—众科盛科技术研究院， bmCode 102755, and 连机智盛机械公司， bmCode 924598—and retrieved their 2022 `company_core` records. Both observed Jiangsu Province and contrasting source content: recombinant proteins, mRNA raw-material enzymes, diagnostics, and related biopharmaceutical platforms for 102755, versus gas/lithium-battery nail guns, fastening equipment, building-hardware development, molds, and stamping automation for 924598. Each treated those unrelated technical domains as sufficient for a negative answer, wrote that answer to `output/answer.txt`, and received the exact write result `Wrote file successfully.`; that file-write confirmation did not make either completed trajectory a pass. The routes differed. In ev_60776990e6c96eaf9906774358b6de7d26f82624ce8c4953e8d6613573091fce, `search '中科盛'` and `search '联济'` returned empty metric/policy matches, followed by broad SQL scans using `bmCompanyName LIKE '%研究院%' LIMIT 50` and `LIKE '%机械%' LIMIT 200`; the assistant later checked selected profile columns and ran another name-candidate query, then gave the negative answer in Chinese. In ev_155d680fa1489fb9fb2a96984140bb457d1af814146268b8827f881707aa8e66, Chinese `company` searches returned `[]`, but compact Pinyin searches `company 'zhongkesheng'` and `company 'lianjizhisheng'` returned the targets; it used `SELECT *` profile queries and gave the negative answer in English. The latter also queried `internal_metrics`, which returned generic metric definitions such as concentration, HHI, and margin formulas, while the former did not query that table. No `policy_resource` query appears in either recorded trajectory, and neither record shows an explicit source rule defining the requested technical-competition relationship. These are observed action and sourcing omissions, not a demonstrated failure cause or correction. With no passing comparison trial for this task, the records do not establish whether the negative conclusion, the evidence-selection process, an unmet output condition, or something else accounted for either failure, and no trajectory demonstrates a replacement answer or remedial action."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_348f3c99a79f9c975befaafac99279a6e68f029d698917fdc14d03830608bce1",
+        "ev_d73ee19419df1a21318be1797b6947c968db709f54eecefe0af607f8c7dd075b"
+      ],
+      "id": "easy055-cli-company-pinyin-success",
+      "text": "For enterprise_industry_analysis/easy055, the two passing trials used materially different entity-resolution routes; this passage preserves the CLI/pinyin route. The question asked whether Ya Wei Ze Zhi's 2022 core competitiveness, compared with Chuang Xin Yao Rui's, also emphasized technological innovation and high-quality customer resources. The assistant first ran `python source/dataclaw.py tables` to inspect the local schema. It then ran `python source/dataclaw.py company '耀瑞'` and `company '创芯'`: the former returned `[]`, while the latter returned several candidates including the exact target 创芯耀锐集成电路公司， bmCode 467893. Searches for `雅` produced unrelated companies and `亚威` returned `[]`, so the assistant branched to a distinctive Pinyin query, `python source/dataclaw.py company 'ya wei ze zhi'`, which returned exactly 亚玮泽智科技公司， bmCode 113342. It next queried `SELECT id, bmCode, year, bmCoreVieContent FROM company_core WHERE bmCode IN ('467893','113342') AND year = '2022'`. The returned 2022 records and subsequent extraction identified 研发创新优势 and 优质客户及品牌优势 for 467893, and 技术创新能力 and 优质的客户资源 for 113342. On that basis, the requested binary answer was Yes. The assistant ran `mkdir -p output && printf 'Yes' > output/answer.txt && cat output/answer.txt`; the observed confirmation was exactly `Yes`. Its final response briefly connected the two pairs of headings without changing the selected answer, and the trial passed authoritative evaluation."
+    },
+    {
+      "evidence_refs": [
+        "ev_348f3c99a79f9c975befaafac99279a6e68f029d698917fdc14d03830608bce1",
+        "ev_d73ee19419df1a21318be1797b6947c968db709f54eecefe0af607f8c7dd075b"
+      ],
+      "id": "easy055-sql-profile-fallback-success",
+      "text": "For enterprise_industry_analysis/easy055, this is the alternative passing route, distinct from the other trial's successful Pinyin lookup. After `python source/dataclaw.py tables`, the assistant tried `python source/dataclaw.py company '创新耀瑞'` and `company '亚威泽智'`; both returned `[]`. Rather than treating those misses as absence from the snapshot, it searched the enterprise ledger with SQL: `SELECT bmCode, bmCompanyName, year FROM company_profile WHERE bmCompanyName LIKE '%耀瑞%' OR bmCompanyName LIKE '%创芯%' OR bmCompanyName LIKE '%创新%'`. Among the returned candidates it selected the exact name match 创芯耀锐集成电路公司， bmCode 467893, year 2022. A parallel query using `LIKE '%泽智%' OR bmCompanyName LIKE '%亚威%' OR bmCompanyName LIKE '%雅威%'` returned 亚玮泽智科技公司， bmCode 113342, year 2022, among other candidates. It then ran `SELECT bmCode, year, bmCoreVieContent FROM company_core WHERE bmCode IN ('467893', '113342') AND year = '2022'`. The source rows supported the same paired comparison: 467893 included 研发创新优势 and 优质客户及品牌优势， while 113342 included 技术创新能力 and 优质的客户资源. The assistant therefore answered Yes and used the `write` tool with filePath ending in `output/answer.txt` and content exactly `Yes`; the observed result was `Wrote file successfully.` The final response explained the shared innovation and customer-resource emphases, and this trial also passed authoritative evaluation."
+    }
+  ]
+}

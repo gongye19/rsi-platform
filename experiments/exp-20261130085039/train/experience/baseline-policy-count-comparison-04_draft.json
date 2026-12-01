@@ -1,0 +1,75 @@
+{
+  "coverage": {
+    "evidence_refs": [
+      "ev_89d7cb10e107155571eb999b3cf680209ee68af96646f794c8bbbf443ccc6c52",
+      "ev_a3e5037b1a913e4f2cfdf8e1f1dcc080ff9edb609350e138226432333c19bb8c",
+      "ev_7f06e7ef3807ec091a6dab0163beb064b00c244c7a49e056ee5a7095fe19426b",
+      "ev_a3722144dc5ba5bba9f4c4d799c6159aacadf6936076c052240cc350cebf8172",
+      "ev_51fe77ad6fe1e1f8ccef4eb8077942829410dcece00f15a2de50d0e1575f0ad7",
+      "ev_0b048de63d83541ffc87b497bfe8b5eeeafe25725728a820cc9df4a8a97b716f",
+      "ev_fba9104b5ac8c2ccbea41d0c3185c74c6b19ed6946c90e9ed546b30ea4818dac",
+      "ev_c34dc709deee2045fdf91d3c0b5a3ab49c530bcd4e6f48225bcf8912130d0716",
+      "ev_e7e18f7ad4ebbd37018162e1ef38758538a97e949596fe1a09a903d080d7139b",
+      "ev_3aa9e95faa0265b437ac739591c3f891bd380d6de90df79435b3c31367006e46"
+    ],
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium028",
+      "enterprise_industry_policy_analysis/medium030",
+      "enterprise_industry_policy_analysis/medium031",
+      "enterprise_industry_policy_analysis/medium033",
+      "enterprise_industry_policy_analysis/medium034"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_89d7cb10e107155571eb999b3cf680209ee68af96646f794c8bbbf443ccc6c52",
+        "ev_a3e5037b1a913e4f2cfdf8e1f1dcc080ff9edb609350e138226432333c19bb8c"
+      ],
+      "id": "medium028-fourteen-unresolved",
+      "text": "Unresolved failure-only pattern for medium028: both trials failed after following equivalent count-and-difference routes. They ultimately identified 一海昌锦商务公司 as bmCode 742386 with industry 租赁和商务服务业 and 浪集慧软科技公司 as bmCode 440603 in 上海市 with industry 信息传输、软件和信息技术服务业. Company discovery differed: one route used broad company_profile LIKE queries for 商务 and Shanghai 科技 before exact company lookups, while the other used Pinyin prefixes such as yihai, langji, and langjihui before selecting profiles by bmCode; one langji invocation also returned a NotFound filesystem result and was retried successfully. Both routes obtained value '1' for 部委政策-中国物流与采购联合会政策数量 in industryId 20 and value '15' for 地方政策政策数量 in 信息传输、软件和信息技术服务业, 上海市, year 2022. Their policy_resource checks also returned count 1 for the logistics federation query and a single 地方政策 group with count 15 for the Shanghai information/software query. Each trajectory computed and wrote 14 to output/answer.txt, with the shell readback returning 14, and each final response reported 14. Nevertheless, both authoritative outcomes were fail. The second trial additionally inspected internal_metrics, but this did not change the selected values or result. No passing alternative, visible grader rationale, or demonstrated correction identifies what was wrong; the agreement between fact tables, source counts, file contents, and final responses must therefore not be presented as evidence that 14 was a successful task answer."
+    },
+    {
+      "evidence_refs": [
+        "ev_7f06e7ef3807ec091a6dab0163beb064b00c244c7a49e056ee5a7095fe19426b",
+        "ev_a3722144dc5ba5bba9f4c4d799c6159aacadf6936076c052240cc350cebf8172"
+      ],
+      "id": "medium030-incomplete-response",
+      "text": "In the first failed medium030 trajectory, the model performed the company and policy lookups but did not complete the explicitly requested answer. It identified 招业华昌房地产开发公司, bmCode 839742, industry 房地产业, industryId 4, and 华城盛源综合开发公司, bmCode 155509, industry 综合, industryId 24, both in 广东省. It observed 房地产业 rows with values 4 for 部委政策-住房和城乡建设部政策数量 and 1 for 部委政策-住房城乡建设部政策数量, and a 广东省/综合 政策数量 row with value 2. It also inspected policy_resource and internal_metrics. After the assistant observation 'Let', however, the final response was only 'Let'; no numerical difference or greater/less comparison was returned, and no tool interaction wrote output/answer.txt. This is an observed terminal omission, not an inferred reward cause. The companion trajectory did produce a complete answer and write 2, so the truncated ending was not shared by both runs, but that companion also failed and therefore does not demonstrate a successful correction."
+    },
+    {
+      "evidence_refs": [
+        "ev_a3722144dc5ba5bba9f4c4d799c6159aacadf6936076c052240cc350cebf8172",
+        "ev_7f06e7ef3807ec091a6dab0163beb064b00c244c7a49e056ee5a7095fe19426b"
+      ],
+      "id": "medium030-two-unresolved",
+      "text": "Unresolved for the completed medium030 branch: the second failed trial selected 4 from policy_release_status row 1538, 部委政策-住房和城乡建设部政策数量, for 房地产业, and 2 from the 政策数量 row for 综合 in 广东省. It calculated 4 − 2 = 2, wrote '2' to output/answer.txt with printf, observed '2' from cat, and returned a complete explanation. The same investigation also exposed the separate row 3538, 部委政策-住房城乡建设部政策数量, with value 1, and a policy_resource COUNT(*) query covering 房地产业, policyClassification='部委政策', and either ministry-name variant returned 5. The final response used the exact 住房和城乡建设部 metric of 4 without an explicit final reconciliation of that separate variant row or aggregate source count. These are observed selection and reporting facts, not a demonstrated explanation of the authoritative failure. By contrast, the other trial ended at 'Let' without writing an answer, so it supplies no passing alternative or correction. The visible record does not establish whether the completed branch's metric choice, arithmetic, file content, or any other aspect caused the failure."
+    },
+    {
+      "evidence_refs": [
+        "ev_fba9104b5ac8c2ccbea41d0c3185c74c6b19ed6946c90e9ed546b30ea4818dac",
+        "ev_c34dc709deee2045fdf91d3c0b5a3ab49c530bcd4e6f48225bcf8912130d0716"
+      ],
+      "id": "medium033-equal-counts-unresolved",
+      "text": "Unresolved failure-only pattern for medium033: both trials answered that the two requested counts were equal, and both failed. After unsuccessful guesses such as 华图, 华图在线, or 华图文教, the trials used broader company lookup or company_profile fragments including 在线教育 and 文教 to locate 花图文教在线教育公司, bmCode 805476, industry 教育. Queries for 地方政策-广西壮族自治区人民政府办公厅政策数量 in 教育 returned value '1' for year 2022, with both province null and province 广西壮族自治区 representations. Queries for 地方政策-贵州省住房和城乡建设厅政策数量 in 信息传输、软件和信息技术服务业 likewise returned value '1', with province null and province 贵州省 representations. Source checks returned count 1 for the Guangxi education query and one matching Guizhou information-industry document. One trajectory wrote 'They are equal (both are 1).' using bash and received that exact text back from cat; the other used the write tool with '两者相等\\n' and received 'Wrote file successfully.' Their final responses retained the same selected companies, issuers, industries, values, year, and equality result despite different English and Chinese wording. Both authoritative outcomes were fail. The wording difference is not itself evidence of an error because the selected items, parameters, and observed results were the same, and neither failed trajectory demonstrates an alternative answer or correction."
+    },
+    {
+      "evidence_refs": [
+        "ev_e7e18f7ad4ebbd37018162e1ef38758538a97e949596fe1a09a903d080d7139b",
+        "ev_3aa9e95faa0265b437ac739591c3f891bd380d6de90df79435b3c31367006e46"
+      ],
+      "id": "medium034-equal-counts-unresolved",
+      "text": "Unresolved failure-only pattern for medium034: both trials identified 花图文教在线教育公司, bmCode 805476, as 教育 and answered that the requested counts were equal at 1, yet both authoritative outcomes were fail. The shorter route queried 教育 and found 地方政策-云南省工业和信息化厅政策数量 with value '1': policy_release_status id 3213 had province null, and id 6518 had province 云南省. For 信息传输、软件和信息技术服务业, it found 地方政策-省政府办公厅政策数量 with value '1': id 2800 had province null, and id 4767 had province 江西省. It wrote 'Neither is greater; they are equal (both are 1).' and received 'Wrote file successfully.' The longer route performed substantially more disambiguation: an initial DISTINCT targetName extraction contained 200 rows with truncated=true, so it used ordered LIMIT 200 pagination and observed 970 unique target names. It also observed zero rows for the longer targetName 地方政策-省人民政府办公厅政策数量 before isolating the shorter 省政府办公厅 variant. Its policy_resource queries returned id 403, 关于印发《5G应用“扬帆”云南行动计划（2022-2024年）》的通知, for the Yunnan issuer and 教育 association, and id 283, 江西省人民政府办公厅关于印发江西省数字政府建设三年行动计划（2022-2024年）的通知, with issueAuthor 省政府办公厅 and the requested information industry. Separate COUNT(*) checks for those two source-selection conditions each returned 1. It then wrote 'They are equal (both are 1).' and received 'Wrote file successfully.' The extra enumeration and source-document verification distinguish the routes, but neither supplies a passing result or demonstrates what should be changed; no visible cause or correction can be established from these two failures."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_51fe77ad6fe1e1f8ccef4eb8077942829410dcece00f15a2de50d0e1575f0ad7",
+        "ev_0b048de63d83541ffc87b497bfe8b5eeeafe25725728a820cc9df4a8a97b716f"
+      ],
+      "id": "medium031-company-policy-count-difference",
+      "text": "For enterprise_industry_policy_analysis/medium031, both passing trials answered the requested difference between the Ministry of Culture and Tourism ministerial-policy count for Hui Jin Jin Rui Cai Fu Management's industry and the Chengdu Municipality Bureau of Economy and Information Technology local-policy count for Commercial Electrical Machinery and Equipment Manufacturing. They started with python source/dataclaw.py tables and inspected policy_release_status targetName values. When guessed company lookups returned empty results, they used company_profile SQL fallbacks rather than treating those lookups as proof of absence: the shorter route used bmCompanyName LIKE '%惠金%', while the longer route tried several Chinese and Pinyin fragments before broader财富管理 and 金融业 queries surfaced the target. Both resolved the company as 惠金锦瑞财富管理公司, bmCode 530531, industry 金融业, industryId 7, and re queried the profile by bmCode. An industry-targeted query, industryId='7' AND targetName LIKE '%文化和旅游%', returned policy_release_status row 2233, targetName 部委政策-文化和旅游部政策数量, value '1', year '2022', province null. TargetName exploration also distinguished 文化和旅游部发布政策数量 from the industry-specific 部委政策-文化和旅游部政策数量. For the second operand, the trials resolved 商业电气机械和器材制造业 to industryId 8 and queried targetName LIKE '%成都市经济和信息化局%'. The result contained row 2720 with province null and row 5782 with province 四川省; both had the requested targetName 地方政策-成都市经济和信息化局政策数量, value '1', year '2022'. The computation used the requested issuer-specific count of 1 rather than adding those two representations or substituting the industry's aggregate local- or ministerial-policy totals. The shorter pass ran mkdir -p output && printf '0' > output/answer.txt && cat output/answer.txt, and cat returned 0; the longer pass created output and used the write tool with content '0\\n', receiving 'Wrote file successfully.' Both final responses reported 1 − 1 = 0, and both recorded authoritative passes. In a variation confined to the longer pass, additional grouped policy_resource checks using exact industry equality returned empty row sets; the run then inspected distinct policy_resource industry values and retained the already observed fact-table operands rather than converting those empty check results into zero operands."
+    }
+  ]
+}

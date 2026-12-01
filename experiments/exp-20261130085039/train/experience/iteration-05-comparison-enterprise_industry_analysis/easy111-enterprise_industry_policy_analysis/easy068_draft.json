@@ -1,0 +1,99 @@
+{
+  "coverage": {
+    "baseline_refs": [
+      "ev_harnesslens_35840a9056fc7b1610c1ecce4ad40f407a9b7111c5e8f3e6ad6cb18b56cceeae",
+      "ev_harnesslens_a8f0bcfc9ff3b377c04c19762cc25d5e3b5f7622f4d3b730181bf5eeec059c1e",
+      "ev_harnesslens_34d6d64b3eea4e5ad537b71469d2a103cae4b44446d495e9d2728e0c984318b0",
+      "ev_harnesslens_e502e2fd75ac9d74298aa87899326e893eb25c97bcc3f6f0b6e35ce0614e65f5"
+    ],
+    "candidate_refs": [
+      "ev_harnesslens_fa1a91dff08078caea664c0fb209c7d28ae8f8b91d2b32745605d2c8b0f0c174",
+      "ev_harnesslens_807d22e566b3b9993d3aa3e4a97ea3fcefd119acaae8dc33e5b7f773fbc739b0",
+      "ev_harnesslens_ac423085812b173ac1f5eaf088186443edbe58c02aa688385dd57f92d702a46d",
+      "ev_harnesslens_6fdfec20867cf053f6b6aee167fef5ce1680e3c3c97ee9a61a435114efe98526"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_policy_analysis/easy068"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_ac423085812b173ac1f5eaf088186443edbe58c02aa688385dd57f92d702a46d",
+        "ev_harnesslens_34d6d64b3eea4e5ad537b71469d2a103cae4b44446d495e9d2728e0c984318b0",
+        "ev_harnesslens_e502e2fd75ac9d74298aa87899326e893eb25c97bcc3f6f0b6e35ce0614e65f5"
+      ],
+      "id": "easy068_candidate_ac423_short_judgment",
+      "text": "Bounded output-form correction: this candidate branch terminated normally but was authoritatively failed with reward 0.0 after saving `不会` to output/answer.txt and returning that wording. The passing candidate-02 reference instead saved `否` and led its final response with `否`, while the failed candidate-02 reference also used `不会`. Reproduce the passing branch's exact short judgment `否` in both output/answer.txt and the final response while retaining the local company/policy evidence checks. This is only the demonstrated visible contrast; the supplied record establishes no causal hidden-grader explanation or further substantive correction."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_6fdfec20867cf053f6b6aee167fef5ce1680e3c3c97ee9a61a435114efe98526",
+        "ev_harnesslens_34d6d64b3eea4e5ad537b71469d2a103cae4b44446d495e9d2728e0c984318b0",
+        "ev_harnesslens_e502e2fd75ac9d74298aa87899326e893eb25c97bcc3f6f0b6e35ce0614e65f5"
+      ],
+      "id": "easy068_candidate_6fdfec_short_judgment",
+      "text": "Bounded output-form correction: this candidate branch explicitly retrieved the company's 仪器仪表制造业 classification and policy 608's agricultural scope, but it saved `不会`, terminated `completed`, and was authoritatively failed with reward 0.0. The successful candidate-02 contrast used and saved `否`; the failed candidate-02 contrast used `不会`. Change both output/answer.txt and the final short judgment to the passing branch's exact `否` wording. The explicit industry and policy lookups alone did not produce a pass, and no additional correction or hidden evaluator rule is established by the bundle."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_35840a9056fc7b1610c1ecce4ad40f407a9b7111c5e8f3e6ad6cb18b56cceeae",
+        "ev_harnesslens_a8f0bcfc9ff3b377c04c19762cc25d5e3b5f7622f4d3b730181bf5eeec059c1e",
+        "ev_harnesslens_fa1a91dff08078caea664c0fb209c7d28ae8f8b91d2b32745605d2c8b0f0c174",
+        "ev_harnesslens_807d22e566b3b9993d3aa3e4a97ea3fcefd119acaae8dc33e5b7f773fbc739b0"
+      ],
+      "id": "easy111_company_profile_short_answer",
+      "text": "For this local company-registration judgment, resolve the entity in the local ledger and run `python source/dataclaw.py sql` against company_profile, selecting at least bmCode, bmCompanyName, province, and city. Use the returned exact Chinese name and location for the judgment. All four passing branches identified 花新泽昌新材料公司， bmCode 484603, in 广东省佛山市， saved exactly `No` to output/answer.txt with tool confirmation, and returned a negative answer. The shared procedure is the company_profile evidence lookup followed by the exact short-answer file write."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_34d6d64b3eea4e5ad537b71469d2a103cae4b44446d495e9d2728e0c984318b0"
+      ],
+      "id": "easy068_passing_reference_procedure",
+      "text": "The passing candidate-02 procedure for easy068 was to run `python source/dataclaw.py company '大花表仪医疗科技公司'` to obtain bmCode 503659; query company_profile using `bmCode='503659'` for industryId 32; query policy_release_status to map industryId 32 to 仪器仪表制造业； run `python source/dataclaw.py search '两强一增'` to locate policy 608; and query policy_resource for id 608's title, industry, location, summary, and content, which recorded 农、林、牧、渔业 and agricultural measures. It then saved exactly `否` to output/answer.txt and used `否` as the short judgment, passing with reward 1.0."
+    }
+  ],
+  "task_comparisons": [
+    {
+      "baseline_refs": [
+        "ev_harnesslens_35840a9056fc7b1610c1ecce4ad40f407a9b7111c5e8f3e6ad6cb18b56cceeae",
+        "ev_harnesslens_a8f0bcfc9ff3b377c04c19762cc25d5e3b5f7622f4d3b730181bf5eeec059c1e"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_fa1a91dff08078caea664c0fb209c7d28ae8f8b91d2b32745605d2c8b0f0c174",
+        "ev_harnesslens_807d22e566b3b9993d3aa3e4a97ea3fcefd119acaae8dc33e5b7f773fbc739b0"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/easy111",
+      "text": "The candidate-02 reference and candidate sets are both authoritative successes: all four trials terminated `completed`, had completed verifiers, recorded `passed: true`, and received reward 1.0, so pass_at_1 remained 1. In the candidate-02 branches, one recovered from empty Chinese-name/search results and broad `%新材料%` exploration to a `%花新泽昌%` company_profile row, while the other used `company 'Hua Xin Ze'`, recovered from an invalid `code` query and an empty `id` query, and then found the entity by `bmCompanyName`; both wrote `No`. The candidate branches likewise identified 花新泽昌新材料公司， bmCode 484603, in 广东省佛山市 and wrote `No` to output/answer.txt. One candidate used `company 'Hua Xin Ze Chang'` followed by a direct `bmCode` query; the other used `%泽昌新材料%` after empty lookups and also checked regional profile tables. Recorded tool-call counts were 10 and 7 in candidate-02 versus 8 and 5 in the candidate set. These procedural differences did not change completion, termination, or reward."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_34d6d64b3eea4e5ad537b71469d2a103cae4b44446d495e9d2728e0c984318b0",
+        "ev_harnesslens_e502e2fd75ac9d74298aa87899326e893eb25c97bcc3f6f0b6e35ce0614e65f5"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_ac423085812b173ac1f5eaf088186443edbe58c02aa688385dd57f92d702a46d",
+        "ev_harnesslens_6fdfec20867cf053f6b6aee167fef5ce1680e3c3c97ee9a61a435114efe98526"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 0,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 1,
+        "reference_trial_count": 2
+      },
+      "status": "regressed",
+      "task_id": "enterprise_industry_policy_analysis/easy068",
+      "text": "The candidate-02 reference was split: one branch passed with reward 1.0 and one failed with reward 0.0, while both terminated `completed` with completed verifiers. The passing branch resolved bmCode 503659, used `bmCode` after a `code` SQL error, mapped industryId 32 to 仪器仪表制造业 through policy_release_status, found policy 608 classified as 农、林、牧、渔业， wrote `否`, and passed. The failed candidate-02 branch gathered substantially similar company and policy evidence but wrote and returned `不会`. Both candidate branches also terminated `completed` but recorded `passed: false` and reward 0.0. One used company/search, corrected `code` to `bmCode`, fetched policy 608, and wrote `不会`; the other explicitly selected 仪器仪表制造业 and 四川省成都市龙泉驿区， inspected policy 608's agricultural industry classification and content, and wrote `不会`. Both candidates visibly gave the same substantive no-impact conclusion, but the authoritative outcomes leave no completed candidate branch. Because candidate-02 has a completed branch and the candidate set has none, the task regressed: pass_at_1 changed from 1 to 0 and set passes changed from 1/2 to 0/2. The visible passing/failing output-form contrast is `否` versus `不会`; no hidden grader rationale is inferred."
+    }
+  ]
+}

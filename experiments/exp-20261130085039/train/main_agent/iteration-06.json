@@ -1,0 +1,146 @@
+{
+  "candidate": {
+    "channel_diffs": [
+      {
+        "channel_id": "skills",
+        "experience_ids": [
+          "easy053-pinyin-company-resolution",
+          "easy053-sql-name-discovery",
+          "easy097-alternate-name-and-suffix-search",
+          "easy098-distinctive-company-fragments",
+          "easy098-sql-category-candidates",
+          "easy104-pinyin-lookup-and-bmcode-recovery",
+          "easy107-exact-pinyin-profile-check",
+          "easy117-broad-ledger-fallback",
+          "easy117-pinyin-prefix-confirmation"
+        ]
+      }
+    ],
+    "conversion_task_ids": [
+      "enterprise_industry_analysis/easy097"
+    ],
+    "editor_api_trace_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-06/api_calls.jsonl",
+    "editor_root": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-06",
+    "editor_stderr_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-06/opencode.stderr",
+    "editor_stdout_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-06/opencode.stdout",
+    "editor_summary": {
+      "changed_paths": [
+        "project/.opencode/skills/company-identity-recovery/SKILL.md"
+      ],
+      "checks": {
+        "not_run": "Native skill discovery/selection and dataclaw behavioral preflight were not run because no shell or harness execution tool was exposed.",
+        "passed": [
+          "Verified YAML frontmatter starts the file, closes correctly, has a non-empty description, and its name exactly matches the parent directory.",
+          "Verified the metadata explicitly covers unresolved or ambiguous dataclaw names, Chinese/Pinyin lookup, and company_profile LIKE recovery.",
+          "Verified the new artifact contains no supplied experience IDs, task IDs, benchmark-specific company names, bmCodes, or literal answers.",
+          "Verified the captured project tree contains only the new skill alongside the two pre-existing files; opencode.json and the registration-location instruction remain unchanged."
+        ]
+      },
+      "rationale": "Added a narrowly triggered, on-demand company identity recovery skill. It preserves two alternative local recovery branches—Chinese/Pinyin dataclaw lookup and company_profile LIKE enumeration—then requires full-name or full-Pinyin corroboration and bmCode confirmation before profile analysis. It also prevents empty metric, policy, search, or unrelated-table results from being treated as company evidence, while avoiding unnecessary exploration for already-resolved entities. Existing instructions and configuration were preserved."
+    },
+    "label": "candidate-06",
+    "manifest_delta": {},
+    "mcp_tool_patch_count": 0,
+    "micro_adjustments": [],
+    "objective": "Trigger: a local dataclaw company-named task has not yet bound each requested entity to an exact company_profile identity, because lookups are empty, exploratory, or return near matches. Hypothesis: distinctive local name-fragment recovery, followed by full-name or Pinyin corroboration, prevents premature missing-company conclusions and wrong-entity selection. Outcome: every requested entity has a defensible full Chinese name and bmCode before profile analysis. Preserve two alternative recovery branches rather than a fixed trajectory: use dataclaw company lookups with distinctive Chinese fragments, plausible orthographic variants, or distinctive Pinyin prefixes, refining a prefix when needed; or enumerate company_profile candidates with bmCompanyName LIKE filters over distinctive name, suffix, or category fragments and then narrow by exact names or codes. Select among near matches using the complete requested Chinese name or the returned full Pinyin, including its company suffix; Romanized input need not correspond to the initially guessed Chinese characters. Empty search, metric, policy, or unrelated resource results are not company evidence and must not terminate ledger recovery. Schema inspection with tables is available when useful but is not a mandatory first step, and neither recovery branch nor a particular Pinyin spacing is universally required. Keep resolution within the local snapshot and do not use the web.",
+    "origin_candidate_id": "reusable-company-profile-local-company-identity-recovery",
+    "parent_version": "candidate-02",
+    "portfolio_side": "reusable",
+    "prior_train_evidence": {},
+    "source_candidate_ids": [
+      "reusable-company-profile-local-company-identity-recovery"
+    ],
+    "validation": {
+      "local_behavior_checks": [
+        "Exercise both easy053 recovery branches: Pinyin refinement and SQL name discovery must independently converge on 保禾华昌建设开发公司/bmCode 534355 and 丽群通通电子商务公司/bmCode 782103, while empty metric and policy searches do not end recovery.",
+        "On easy097 and easy098, begin with the documented unsuccessful guesses and verify that orthographic variants, distinctive fragments, suffix/category LIKE searches, or their combination recover 绿山置锦房地产开发公司/979108 and 环丘泰锦智能电气公司/973410, and 瑞芯耀澜集成电路公司/909277 and 晶芯锐辉微电子公司/723927, respectively.",
+        "On easy104 and easy107, verify that Chinese or Pinyin recovery followed by near-match disambiguation selects exactly 万会盛置建设开发公司/843091 and 三三工机科技公司/230129, rather than a phonetically similar company.",
+        "On easy117, verify that both the broad %智云% ledger branch and the company 'zhiyun' branch recover 众课智云数据服务公司/560548; the Pinyin branch must corroborate the complete returned Pinyin zhong ke zhi yun shu ju fu wu gong si rather than rejecting it because 众课 differs from the guessed Chinese transliteration.",
+        "Preflight the delivered workspace with the skill tool available and permission.skill not denying the skill: the metadata must be discoverable, the body must load for an unresolved company entity, and an unrelated policy-count request must not trigger it. A directly resolved exact name should not force exploratory searches or execution of both branches."
+      ]
+    },
+    "workspace_delta": {
+      "files": [
+        {
+          "change": "added",
+          "content": "---\nname: company-identity-recovery\ndescription: Resolve unresolved or ambiguous dataclaw company names with Chinese/Pinyin lookup or company_profile LIKE recovery, corroborating full names and bmCodes before profile analysis.\n---\n\n# Company identity recovery\n\nUse this skill when a local dataclaw task names companies and at least one requested entity still lacks an exact `company_profile` identity because lookups are empty, exploratory, or return near matches. Work only in the local snapshot; do not use the web. The goal is a defensible full Chinese name and `bmCode` for every requested entity before downstream profile analysis.\n\nIf the requested entities are already bound to exact names and codes, continue with the task. Do not force exploratory searches or execute both recovery branches.\n\n## Choose a recovery branch\n\nThe branches are alternatives, not a fixed sequence. Switch branches when one is unproductive, and stop once each identity is corroborated. Inspect `tables` only if the available tables or columns are uncertain; it is not a mandatory first step.\n\n### Branch A: dataclaw company lookup\n\n1. Use `python source/dataclaw.py company '<fragment>'` with a distinctive Chinese fragment from the requested name. If the Chinese characters are uncertain, try plausible orthographic variants rather than treating the first guessed spelling as authoritative.\n2. For a Romanized name, look up a distinctive Pinyin prefix. If a prefix returns too many near matches or omits the target, refine it with additional syllables. Pinyin spacing is not fixed; use the lookup behavior rather than assuming one spacing convention.\n3. Inspect the complete candidate names and returned Pinyin. Retain plausible candidates for corroboration instead of selecting the first partial match.\n\n### Branch B: enumerate the company ledger\n\n1. Query `company_profile` through dataclaw SQL, selecting at least `bmCode`, `bmCompanyName`, and `year`. Use `bmCompanyName LIKE` filters over distinctive name fragments, company suffixes, or category fragments. Combine useful alternatives with `OR` when different guessed characters could exclude the target.\n2. Start broadly enough to expose candidates, then narrow by exact full Chinese names or by the selected `bmCode` values. Do not treat a broad candidate row as resolved merely because one fragment matches.\n\nA generic ledger query is:\n\n```sql\nSELECT bmCode, bmCompanyName, year\nFROM company_profile\nWHERE bmCompanyName LIKE '%<distinctive-fragment>%'\n   OR bmCompanyName LIKE '%<alternative-fragment>%';\n```\n\n## Corroborate before selecting\n\n- Match a Chinese request against the complete returned Chinese company name, including its company-form or business suffix.\n- Match a Romanized request against the complete returned Pinyin, including the suffix. Romanized input need not correspond to the initially guessed Chinese characters; different characters with the requested pronunciation can still identify the requested entity.\n- Distinguish near matches by the full name or full Pinyin, not by a shared prefix, a familiar-looking character, or a desired downstream result.\n- Confirm each selection with a direct `company_profile` query keyed by `bmCode`, returning the code, full name, relevant year, and fields needed by the task. Record one explicit name-to-code binding per requested entity before comparing profiles.\n- If more than one candidate remains defensible, continue recovery with the other branch or a more distinctive fragment instead of guessing.\n\n## Handle empty results correctly\n\n- An empty dataclaw `search`, metric, policy, or unrelated resource result is not evidence that a company is absent. It does not terminate `company_profile` recovery.\n- An empty Chinese or Pinyin guess rules out only that lookup form. Try a distinctive variant or switch to ledger `LIKE` enumeration.\n- Empty results from another table do not overturn a corroborated ledger identity without positive contradictory company evidence.\n- Do not conclude that an entity is missing while reasonable local recovery branches remain untried. Once all identities are corroborated, leave recovery and perform only the requested profile analysis.\n",
+          "executable": false,
+          "path": ".opencode/skills/company-identity-recovery/SKILL.md",
+          "scope": "project"
+        }
+      ]
+    },
+    "workspace_diff": [
+      {
+        "after_sha256": "297a27b18a290621725724a7794806a5ced9516fcb37cec7cb43f50cd5ac0aa3",
+        "before_sha256": "",
+        "change": "added",
+        "executable_after": false,
+        "executable_before": null,
+        "path": ".opencode/skills/company-identity-recovery/SKILL.md",
+        "scope": "project"
+      }
+    ],
+    "workspace_sha256": "db63a6c1e3e8bc3cb5d3af369e6ab21329b6c1fcd1ffad60e4c957830b06ef61"
+  },
+  "decision": "materialize_and_rollout",
+  "evaluation_mode": "standard",
+  "exploration_plan": {
+    "budget_strategy": "Use a compact five-task screen for the highest-ranked, tool-scoped identity-recovery hypothesis. Its supplied easy097 headroom, multiple observed passing recovery contrasts, and on-demand skill channel offer the best pass_at_1 conversion potential with limited regression exposure. Preserve budget for one confirmation only after an attributable win and for at least one distinct alternative screen; do not fund cosmetic revisions or overlapping identity variants after a null result.",
+    "chosen_problem_id": "reusable-company-profile-local-company-identity-recovery",
+    "open_problem_ids": [
+      "reusable-company-profile-local-company-identity-recovery",
+      "reusable-company-profile-exact-company-profile-verification",
+      "reusable-policy-counts-non-destructive-policy-source-checks"
+    ],
+    "turning_point": "Continue only if easy097 gains an attributable full-pass recovery through canonical company-name/bmCode binding while accepted registration formatting and unrelated policy behavior remain stable. If identities are recovered correctly but the judgment still fails, test exact-company-profile verification next. If the proposed recovery does not occur or produces no attributable improvement, stop the overlapping identity-fallback lines and move to non-destructive policy-source checks."
+  },
+  "harness_version": "candidate-06",
+  "promotion_eligible": true,
+  "promotion_metric": "pass_at_1",
+  "rollout_budget_plan": {
+    "confirmation_creation_cost_at_limit": 31,
+    "minimum_rollout_tasks": 5,
+    "mode": "standard",
+    "promotion_eligible": true,
+    "recommended_rollout_tasks": 6,
+    "remaining_creations": 338,
+    "reserved_future_iteration_creations": 33,
+    "rollout_task_limit": 6,
+    "screen_creation_cost_at_limit": 34
+  },
+  "rollout_request": {
+    "local_success_criteria": [
+      "The skill metadata is discoverable and its body loads for an unresolved or ambiguous company identity; an exact resolved name or the no-company medium002 request does not cause exploratory recovery searches.",
+      "On easy097, empty initial guesses must not become missing-company conclusions: recovery must bind both 绿山置锦房地产开发公司/bmCode 979108 and 环丘泰锦智能电气公司/bmCode 973410, confirm their applicable profile rows, and only then produce the complete requested No judgment.",
+      "Across easy053 and easy117, use the locally appropriate alternative branches rather than a mandatory fixed order: distinctive Pinyin refinement or company_profile LIKE discovery must recover every requested canonical entity, and easy117 must corroborate 众课智云数据服务公司/bmCode 560548 using the complete returned Pinyin despite the initially guessed Chinese transliteration. Empty metric, policy, regional, or unrelated-resource results must not terminate company-ledger recovery, and no web evidence may be used.",
+      "easy111 must preserve the accepted registration-location behavior: the evidence-based judgment remains unchanged and output/answer.txt contains only the requested short judgment with read-back verification, without an unsolicited entity, evidence, or explanation.",
+      "medium002 must retain its industry- and issuer-scoped policy operands and requested result without invoking unnecessary company recovery; any easy097 score gain counts only when accompanied by the specified identity-recovery behavior and no attributable regression appears in the other tasks."
+    ],
+    "rationale": "easy097 supplies the required direct headroom and an observed contrast from empty guessed-name lookups to successful fragment-based recovery. easy053 and easy117 exercise distinct Pinyin-refinement, SQL-fragment, broad-ledger, and full-Pinyin corroboration branches without fixing one universal trajectory. Because skill metadata is startup-visible although the body is triggered on demand, easy111 checks an exact-name registration request and the accepted bare-judgment answer-file behavior, while medium002 checks an unrelated policy-count request with no company-identity recovery to perform.",
+    "task_ids": [
+      "enterprise_industry_analysis/easy097",
+      "enterprise_industry_analysis/easy053",
+      "enterprise_industry_analysis/easy117",
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_policy_analysis/medium002"
+    ],
+    "task_roles": {
+      "conversion_tasks": [
+        "enterprise_industry_analysis/easy097"
+      ],
+      "diagnostic_tasks": [
+        "enterprise_industry_analysis/easy111"
+      ],
+      "positive_controls": [
+        "enterprise_industry_analysis/easy053",
+        "enterprise_industry_analysis/easy117"
+      ],
+      "preservation_canaries": [
+        "enterprise_industry_policy_analysis/medium002"
+      ]
+    }
+  },
+  "selected_candidate_priority": 1,
+  "selected_candidate_side": "reusable"
+}

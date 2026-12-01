@@ -1,0 +1,525 @@
+{
+  "baseline_trials": [
+    {
+      "assistant_observations": [
+        {
+          "content": "The company's 2022 employee YoY change rate is 28.63%. Now let me find the industry minimum.",
+          "sequence": 11
+        },
+        {
+          "content": "I have both values:\n- Company 2022 employee YoY change rate (雇员数量同比变动): **28.63%**\n- Industry (医药制造业) 2022 employee YoY change minimum (雇员同比增减幅最小值): **-65.72%**\n\nDifference: 28.63 − (−65.72) = 94.35",
+          "sequence": 14
+        },
+        {
+          "content": "**94.35**\n\n康盛康健药业股份公司2022年雇员数量同比变动为28.63%，其所属医药制造业的雇员同比增减幅最小值为-65.72%，两者相差 28.63 − (−65.72) = 94.35（个百分点）。答案已写入 output/answer.txt。",
+          "sequence": 16
+        }
+      ],
+      "channel_usage": {
+        "skills_available": [],
+        "skills_invoked": []
+      },
+      "evidence_id": "ev_harnesslens_935e9bd4918c05a5ab4d71fb150d55210876d7d8c21a985662183248c05ffdd1",
+      "execution_summary": {
+        "infrastructure_error": false,
+        "n_messages": 17,
+        "n_tool_calls": 8,
+        "status": "",
+        "verifier_completed": true,
+        "verifier_timed_out": false,
+        "worker_error": ""
+      },
+      "final_response": "**94.35**\n\n康盛康健药业股份公司2022年雇员数量同比变动为28.63%，其所属医药制造业的雇员同比增减幅最小值为-65.72%，两者相差 28.63 − (−65.72) = 94.35（个百分点）。答案已写入 output/answer.txt。",
+      "grader_diagnostic": {
+        "completed": true,
+        "passed": true,
+        "validator_sha256": "1dbbf0c443b6fd39dfb67f4b4c80c3d05d5da461730f52b80fbb4a249bade417"
+      },
+      "reward": 1.0,
+      "termination": "completed",
+      "tool_interactions": [
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py company 'Kangsheng Kangjian'\",\"workdir\":\"/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout_artifacts/benchmark_groups/exp-20261130085039-7df0d172_exp-20261130085039-7df0d172-iteration-07-confirm-candidate-07-parent-candidate-02_k2/trials/a1a9ae6758392cf3b8fe880b4e3483636db4a9d85339cfe1061347fa3f6ea3f9/trial_0000/workspace\"}",
+          "call_id": "call_54f4a750cb3841319e9b09af",
+          "observed_result": "[{\"code\": \"113654\", \"name\": \"康盛康健药业股份公司\", \"pinyin\": \"kang sheng kang jian yao ye gu fen gong si\"}]",
+          "sequence": 2,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py tables\",\"workdir\":\"/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout_artifacts/benchmark_groups/exp-20261130085039-7df0d172_exp-20261130085039-7df0d172-iteration-07-confirm-candidate-07-parent-candidate-02_k2/trials/a1a9ae6758392cf3b8fe880b4e3483636db4a9d85339cfe1061347fa3f6ea3f9/trial_0000/workspace\"}",
+          "call_id": "call_4a9f2a788ef94a3490bf0f1b",
+          "observed_result": "{\"_omitted_fields\": 2, \"company_core\": [\"id\", \"bmCode\", \"year\", \"hasRun\", \"bmCoreVieContent\", \"isDelete\", \"createTime\", \"updateTime\"], \"company_operation_status\": [\"id\", \"year\", \"bmCode\", \"secondTargetNum\", \"targetName\", \"targetUnit\", \"value\", \"createTime\", \"updateTime\"], \"company_operation_status_detail\": [\"id\", \"bmCode\", \"targetName\", \"targetUnit\", \"value\"], \"company_operation_yearly_status\": [\"id\", \"bmCode\", \"targetName\", \"targetUnit\", \"value\"], \"company_profile\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_as\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_eu\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_na\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_oc\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"internal_metrics\": [\"id\", \"interal_knowladge\"], \"national_industry_status\": [\"id\", \"industryId\", \"industry\", \"targetName\", \"targetUnit\", \"v ...[truncated]",
+          "sequence": 4,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT * FROM company_profile WHERE bmCode = '113654'\\\"\",\"workdir\":\"/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout_artifacts/benchmark_groups/exp-20261130085039-7df0d172_exp-20261130085039-7df0d172-iteration-07-confirm-candidate-07-parent-candidate-02_k2/trials/a1a9ae6758392cf3b8fe880b4e3483636db4a9d85339cfe1061347fa3f6ea3f9/trial_0000/workspace\"}",
+          "call_id": "call_a05f4e668fce41e6a8ce353d",
+          "observed_result": "{\"columns\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"rows\": [[\"83\", \"2022\", \"113654\", \"沪深\", \"康盛康健药业股份公司\", \"14/7/1995\", \"24/6/1996\", null, \"1\", \"16\", \"0\", \"0\", {\"_omitted_items\": 17}]], \"truncated\": false}",
+          "sequence": 6,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT * FROM company_operation_status WHERE bmCode = '113654'\\\"\",\"workdir\":\"/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout_artifacts/benchmark_groups/exp-20261130085039-7df0d172_exp-20261130085039-7df0d172-iteration-07-confirm-candidate-07-parent-candidate-02_k2/trials/a1a9ae6758392cf3b8fe880b4e3483636db4a9d85339cfe1061347fa3f6ea3f9/trial_0000/workspace\"}",
+          "call_id": "call_dd0af40edd32472eb552f481",
+          "observed_result": "{\"columns\": [\"id\", \"year\", \"bmCode\", \"secondTargetNum\", \"targetName\", \"targetUnit\", \"value\", \"createTime\", \"updateTime\"], \"rows\": [[\"3793\", \"2022\", \"113654\", \"Y_EC_1\", \"总资产\", \"百万元\", \"7982.322123739999\", \"7/9/2025 20:13:40\", \"7/9/2025 20:13:40\"], [\"3794\", \"2022\", \"113654\", \"Y_EC_2\", \"净利金额\", \"千万元\", \"58.76963252\", \"7/9/2025 20:13:40\", \"7/9/2025 20:13:40\"], [\"3795\", \"2022\", \"113654\", \"Y_EC_4\", \"雇员总数\", \"人\", \"2099\", \"7/9/2025 20:13:40\", \"7/9/2025 20:13:40\"], [\"3796\", \"2022\", \"113654\", \"Y_EC_5\", \"营业收入金额\", \"千万元\", \"240.5181783\", \"7/9/2025 20:13:40\", \"7/9/2025 20:13:40\"], [\"3797\", \"2022\", \"113654\", \"Y_EC_7\", \"总负债率\", \"%\", \"14.02\", \"7/9/2025 20:13:40\", \"3/11/2025 15:41:35\"], [\"3798\", \"2022\", \"113654\", \"Y_EC_8\", \"研发支出金额\", \"千万元\", \"9.8063907\", \"7/9/2025 20:13:40\", \"7/9/2025 20:13:40\"], [\"3799\", \"2022\", \"113654\", \"Y_EC_21\", \"营收同比变动幅度\", \"%\", \"21.99\", \"7/9/2025 20:13:40\", \"7/9/2025 20:13:40\"], [\"3800\", \"2022\", \"113654\", \"Y_EC_22\", \"营业利润总额\", \"千万元\", \"66.34273871\", \"7/9/2025 20:13:40\", \"7/9/2025 20:13:40\"], [\"3801\", \"2022\", \"113654\", \"Y_EC_23\", \"营业利润同比增减幅\", \"%\", \"44.07\", \"7/9/2025 20:13:40\", \"7/9/2025 20:13:40\"], [\"3802\", \"2022\", \"113654\", \"Y_EC_24\", \"净利同比增减幅\", \"%\", \"50.1\", \"7/9/2025 20:13:40\", \"7/9/2025 20:13:40\"], [\"3803\", \"2022\", \"113654\", \"Y_EC_25\", \"研发费用同比增减幅\", \"%\", \"54.69\", \"7/9/2025 20:13:40\", \"7/9/2025 20:13:40\"], [\"3804\", \"2022\", \"113654\", \"Y_EC_26\", \"研发费用占比\", \"%\", \"4\", \"7/9/2025 20:13:40\", \"7/9/2025 20:13:40\"], {\"_omitted_items\": 36}], \"truncated\": false}",
+          "sequence": 8,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT DISTINCT targetName, targetUnit FROM company_operation_status\\\"\",\"workdir\":\"/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout_artifacts/benchmark_groups/exp-20261130085039-7df0d172_exp-20261130085039-7df0d172-iteration-07-confirm-candidate-07-parent-candidate-02_k2/trials/a1a9ae6758392cf3b8fe880b4e3483636db4a9d85339cfe1061347fa3f6ea3f9/trial_0000/workspace\"}",
+          "call_id": "call_967371b4e4064375a8b57258",
+          "observed_result": "{\"columns\": [\"targetName\", \"targetUnit\"], \"rows\": [[\"总资产金额\", \"元\"], [\"净利润额\", \"十万元\"], [\"雇员总数\", \"人\"], [\"营收金额\", \"十万元\"], [\"资产负债率\", \"%\"], [\"研发投入总额\", \"百万元\"], [\"营业收入同比增减幅\", \"%\"], [\"营业利润\", \"元\"], [\"营业利润同比变化率\", \"%\"], [\"净利同比增减幅\", \"%\"], [\"研发投入同比变化率\", \"%\"], [\"研发投入占比\", \"%\"], {\"_omitted_items\": 188}], \"truncated\": true}",
+          "sequence": 8,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT DISTINCT targetName, targetUnit FROM national_industry_status\\\"\",\"workdir\":\"/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout_artifacts/benchmark_groups/exp-20261130085039-7df0d172_exp-20261130085039-7df0d172-iteration-07-confirm-candidate-07-parent-candidate-02_k2/trials/a1a9ae6758392cf3b8fe880b4e3483636db4a9d85339cfe1061347fa3f6ea3f9/trial_0000/workspace\"}",
+          "call_id": "call_d28fe671f3bc4a879983db2f",
+          "observed_result": "{\"columns\": [\"targetName\", \"targetUnit\"], \"rows\": [[\"企业总数\", null], [\"金融业企业数量\", null], [\"房地产业企业数量\", null], [\"信息传输、软件和信息技术服务业企业数量\", null], [\"水利、环境和公共设施管理业企业数量\", null], [\"铁路、船舶、航空航天和其他运输设备制造业企业数量\", null], [\"综合企业数量\", null], [\"建筑业企业数量\", null], [\"非金属矿物制品业企业数量\", null], [\"消费电子及电气业企业数量\", null], [\"文教、工美、体育和娱乐用品制造业企业数量\", null], [\"批发和零售业企业数量\", null], {\"_omitted_items\": 188}], \"truncated\": true}",
+          "sequence": 11,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT * FROM national_industry_status WHERE industryId = '1'\\\"\",\"workdir\":\"/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout_artifacts/benchmark_groups/exp-20261130085039-7df0d172_exp-20261130085039-7df0d172-iteration-07-confirm-candidate-07-parent-candidate-02_k2/trials/a1a9ae6758392cf3b8fe880b4e3483636db4a9d85339cfe1061347fa3f6ea3f9/trial_0000/workspace\"}",
+          "call_id": "call_a7f49fb7444946689e28e13b",
+          "observed_result": "{\"columns\": [\"id\", \"industryId\", \"industry\", \"targetName\", \"targetUnit\", \"value\", \"createTime\", \"updateTime\", \"year\"], \"rows\": [[\"25\", \"1\", \"医药制造业\", \"医药制造业企业数量\", null, \"449\", \"12/9/2025 10:26:15\", \"12/9/2025 10:26:15\", \"2022\"], [\"88\", \"1\", \"医药制造业\", \"医药制造业-民营企业企业数量\", null, \"346\", \"12/9/2025 10:26:19\", \"12/9/2025 10:26:19\", \"2022\"], [\"105\", \"1\", \"医药制造业\", \"医药制造业-中央国有企业企业数量\", null, \"16\", \"12/9/2025 10:26:20\", \"12/9/2025 10:26:20\", \"2022\"], [\"120\", \"1\", \"医药制造业\", \"医药制造业-地方国有企业企业数量\", null, \"49\", \"12/9/2025 10:26:21\", \"12/9/2025 10:26:21\", \"2022\"], [\"147\", \"1\", \"医药制造业\", \"医药制造业-国有企业（院所）企业数量\", null, \"2\", \"12/9/2025 10:26:23\", \"12/9/2025 10:26:23\", \"2022\"], [\"161\", \"1\", \"医药制造业\", \"医药制造业-外资企业企业数量\", null, \"29\", \"12/9/2025 10:26:23\", \"12/9/2025 10:26:23\", \"2022\"], [\"188\", \"1\", \"医药制造业\", \"医药制造业-中外合资经营企业企业数量\", null, \"7\", \"12/9/2025 10:26:25\", \"12/9/2025 10:26:25\", \"2022\"], [\"302\", \"1\", \"医药制造业\", \"医药制造业-港交所企业数量\", null, \"132\", \"12/9/2025 10:26:30\", \"12/9/2025 10:26:30\", \"2022\"], [\"303\", \"1\", \"医药制造业\", \"医药制造业-深交所企业数量\", null, \"166\", \"12/9/2025 10:26:31\", \"12/9/2025 10:26:31\", \"2022\"], [\"366\", \"1\", \"医药制造业\", \"医药制造业-北交所企业数量\", null, \"9\", \"12/9/2025 10:26:34\", \"12/9/2025 10:26:34\", \"2022\"], [\"392\", \"1\", \"医药制造业\", \"医药制造业-上交所企业数量\", null, \"142\", \"12/9/2025 10:26:35\", \"12/9/2025 10:26:35\", \"2022\"], [\"505\", \"1\", \"医药制造业\", \"医药制造业-民营企业-港交所企业数量\", null, \"105\", \"12/9/2025 10:26:43\", \"12/9/2025 10:26:43\", \"2022\"], {\"_omitted_items\": 188}], \"truncated\": true}",
+          "sequence": 11,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"mkdir -p output && printf '94.35' > output/answer.txt && cat output/answer.txt\",\"workdir\":\"/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout_artifacts/benchmark_groups/exp-20261130085039-7df0d172_exp-20261130085039-7df0d172-iteration-07-confirm-candidate-07-parent-candidate-02_k2/trials/a1a9ae6758392cf3b8fe880b4e3483636db4a9d85339cfe1061347fa3f6ea3f9/trial_0000/workspace\"}",
+          "call_id": "call_64d92e53c12f473caa6d0446",
+          "observed_result": "94.35",
+          "sequence": 14,
+          "tool": "bash"
+        }
+      ],
+      "trial": 0,
+      "user_messages": [
+        {
+          "content": "\"In 2022, what is the difference between the year-over-year employee change rate of Kangsheng Kangjian Pharmaceutical Co., Ltd. and the minimum level of its industry?\n\nUse the local data snapshot only:\npython source/dataclaw.py tables\npython source/dataclaw.py sql 'SELECT ...'\npython source/dataclaw.py search 'exact title or keyword'\npython source/dataclaw.py company 'Chinese name or distinctive Pinyin prefix'\nUse company_profile for the enterprise ledger. Use the fact tables and local\ninternal_metrics / policy_resource for business rules and source text.\nThe database preserves source values as text. Inspect names, units and years;\ncast numbers for arithmetic and preserve any requested rounding.\nReturn only the answer requested in the question, in the question's language.\nUse the entity name from the question, a number without units, or the requested\nshort judgment. I ...[truncated]",
+          "sequence": 1
+        }
+      ]
+    },
+    {
+      "assistant_observations": [
+        {
+          "content": "94.35\n\n- Kangsheng Kangjian's 2022 employee YoY change rate: 28.63% (company_operation_status, bmCode 113654)\n- Industry (医药制造业) 2022 minimum: -65.72% (national_industry_yearly_status... actually national_industry_status)\n- Difference: 28.63 − (−65.72) = 94.35",
+          "sequence": 27
+        }
+      ],
+      "channel_usage": {
+        "skills_available": [],
+        "skills_invoked": []
+      },
+      "evidence_id": "ev_harnesslens_ca36824544f4d913a28d5841fa26c3f0685d1489364bc4e2acd241f012dbfdd2",
+      "execution_summary": {
+        "infrastructure_error": false,
+        "n_messages": 28,
+        "n_tool_calls": 15,
+        "status": "",
+        "verifier_completed": true,
+        "verifier_timed_out": false,
+        "worker_error": ""
+      },
+      "final_response": "94.35\n\n- Kangsheng Kangjian's 2022 employee YoY change rate: 28.63% (company_operation_status, bmCode 113654)\n- Industry (医药制造业) 2022 minimum: -65.72% (national_industry_yearly_status... actually national_industry_status)\n- Difference: 28.63 − (−65.72) = 94.35",
+      "grader_diagnostic": {
+        "completed": true,
+        "passed": true,
+        "validator_sha256": "1dbbf0c443b6fd39dfb67f4b4c80c3d05d5da461730f52b80fbb4a249bade417"
+      },
+      "reward": 1.0,
+      "termination": "completed",
+      "tool_interactions": [
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py tables\",\"workdir\":\"/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout_artifacts/benchmark_groups/exp-20261130085039-7df0d172-iteration-07-confirm-candidate-07-parent-candidate-02_k2/trials/a1a9ae6758392cf3b8fe880b4e3483636db4a9d85339cfe1061347fa3f6ea3f9/trial_0001/workspace\"}",
+          "call_id": "call_103ee34ba46b49fea133f78b",
+          "observed_result": "NotFound: FileSystem.access (/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout_artifacts/benchmark_groups/exp-20261130085039-7df0d172-iteration-07-confirm-candidate-07-parent-candidate-02_k2/trials/a1a9ae6758392cf3b8fe880b4e3483636db4a9d85339cfe1061347fa3f6ea3f9/trial_0001/workspace)",
+          "sequence": 2,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py company '康盛康健'\",\"workdir\":\"/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout_artifacts/benchmark_groups/exp-20261130085039-7df0d172_exp-20261130085039-7df0d172-iteration-07-confirm-candidate-07-parent-candidate-02_k2/trials/a1a9ae6758392cf3b8fe880b4e3483636db4a9d85339cfe1061347fa3f6ea3f9/trial_0001/workspace\"}",
+          "call_id": "call_acc038be26df471cac39fa2c",
+          "observed_result": "[{\"code\": \"113654\", \"name\": \"康盛康健药业股份公司\", \"pinyin\": \"kang sheng kang jian yao ye gu fen gong si\"}]",
+          "sequence": 2,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"pwd && ls && python source/dataclaw.py tables\",\"workdir\":\"/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout_artifacts/benchmark_groups/exp-20261130085039-7df0d172-iteration-07-confirm-candidate-07-parent-candidate-02_k2/trials/a1a9ae6758392cf3b8fe880b4e3483636db4a9d85339cfe1061347fa3f6ea3f9/trial_0001/workspace\"}",
+          "call_id": "call_38b2b06a65fb4c0697d0b0ac",
+          "observed_result": "NotFound: FileSystem.access (/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout_artifacts/benchmark_groups/exp-20261130085039-7df0d172-iteration-07-confirm-candidate-07-parent-candidate-02_k2/trials/a1a9ae6758392cf3b8fe880b4e3483636db4a9d85339cfe1061347fa3f6ea3f9/trial_0001/workspace)",
+          "sequence": 5,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"pwd && ls\"}",
+          "call_id": "call_b2de62d8924a4583940550a8",
+          "observed_result": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout_artifacts/benchmark_groups/exp-20261130085039-7df0d172_exp-20261130085039-7df0d172-iteration-07-confirm-candidate-07-parent-candidate-02_k2/trials/a1a9ae6758392cf3b8fe880b4e3483636db4a9d85339cfe1061347fa3f6ea3f9/trial_0001/workspace\nAGENTS.md\nnode_modules\nopencode.json\noutput\npackage-lock.json\npackage.json\nsource",
+          "sequence": 7,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py tables\"}",
+          "call_id": "call_f10b7dba68b04fa28b647d41",
+          "observed_result": "{\"_omitted_fields\": 2, \"company_core\": [\"id\", \"bmCode\", \"year\", \"hasRun\", \"bmCoreVieContent\", \"isDelete\", \"createTime\", \"updateTime\"], \"company_operation_status\": [\"id\", \"year\", \"bmCode\", \"secondTargetNum\", \"targetName\", \"targetUnit\", \"value\", \"createTime\", \"updateTime\"], \"company_operation_status_detail\": [\"id\", \"bmCode\", \"targetName\", \"targetUnit\", \"value\"], \"company_operation_yearly_status\": [\"id\", \"bmCode\", \"targetName\", \"targetUnit\", \"value\"], \"company_profile\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_as\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_eu\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_na\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_oc\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"internal_metrics\": [\"id\", \"interal_knowladge\"], \"national_industry_status\": [\"id\", \"industryId\", \"industry\", \"targetName\", \"targetUnit\", \"v ...[truncated]",
+          "sequence": 9,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT * FROM company_profile WHERE bmCode='113654'\\\"\"}",
+          "call_id": "call_e4499f22ea214023b6c3a679",
+          "observed_result": "{\"columns\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"rows\": [[\"83\", \"2022\", \"113654\", \"沪深\", \"康盛康健药业股份公司\", \"14/7/1995\", \"24/6/1996\", null, \"1\", \"16\", \"0\", \"0\", {\"_omitted_items\": 17}]], \"truncated\": false}",
+          "sequence": 11,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT DISTINCT targetName, targetUnit FROM company_operation_status WHERE bmCode='113654'\\\"\"}",
+          "call_id": "call_769909511c2a4bd7b696ca77",
+          "observed_result": "{\"columns\": [\"targetName\", \"targetUnit\"], \"rows\": [[\"总资产\", \"百万元\"], [\"净利金额\", \"千万元\"], [\"雇员总数\", \"人\"], [\"营业收入金额\", \"千万元\"], [\"总负债率\", \"%\"], [\"研发支出金额\", \"千万元\"], [\"营收同比变动幅度\", \"%\"], [\"营业利润总额\", \"千万元\"], [\"营业利润同比增减幅\", \"%\"], [\"净利同比增减幅\", \"%\"], [\"研发费用同比增减幅\", \"%\"], [\"研发费用占比\", \"%\"], {\"_omitted_items\": 36}], \"truncated\": false}",
+          "sequence": 11,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT year, targetName, targetUnit, value FROM company_operation_status WHERE bmCode='113654' AND targetName LIKE '%雇员%'\\\"\"}",
+          "call_id": "call_be815503e2964acea7318c90",
+          "observed_result": "{\"columns\": [\"year\", \"targetName\", \"targetUnit\", \"value\"], \"rows\": [[\"2022\", \"雇员总数\", \"人\", \"2099\"], [\"2022\", \"雇员数量同比变动\", \"%\", \"28.63\"]], \"truncated\": false}",
+          "sequence": 14,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT DISTINCT targetName, targetUnit FROM national_industry_status WHERE industryId='1'\\\"\"}",
+          "call_id": "call_0a5ec2b4295d44ab94fdaf0e",
+          "observed_result": "{\"columns\": [\"targetName\", \"targetUnit\"], \"rows\": [[\"医药制造业企业数量\", null], [\"医药制造业-民营企业企业数量\", null], [\"医药制造业-中央国有企业企业数量\", null], [\"医药制造业-地方国有企业企业数量\", null], [\"医药制造业-国有企业（院所）企业数量\", null], [\"医药制造业-外资企业企业数量\", null], [\"医药制造业-中外合资经营企业企业数量\", null], [\"医药制造业-港交所企业数量\", null], [\"医药制造业-深交所企业数量\", null], [\"医药制造业-北交所企业数量\", null], [\"医药制造业-上交所企业数量\", null], [\"医药制造业-民营企业-港交所企业数量\", null], {\"_omitted_items\": 188}], \"truncated\": true}",
+          "sequence": 14,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT year, targetName, targetUnit, value FROM national_industry_status WHERE industryId='1' AND year='2022' AND targetName LIKE '雇员同比%'\\\"\"}",
+          "call_id": "call_f45bf4a17fa54e2a9c344aee",
+          "observed_result": "{\"columns\": [\"year\", \"targetName\", \"targetUnit\", \"value\"], \"rows\": [[\"2022\", \"雇员同比增减幅均值\", \"%\", \"7.14990990990991\"], [\"2022\", \"雇员同比增减幅最大值\", \"%\", \"388.48\"], [\"2022\", \"雇员同比增减幅最小值\", \"%\", \"-65.72\"], [\"2022\", \"雇员同比增减幅中位数\", \"%\", \"3.9\"]], \"truncated\": false}",
+          "sequence": 17,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT year, targetName, targetUnit, value FROM national_industry_status WHERE industryId='1' AND targetName LIKE '雇员%'\\\"\"}",
+          "call_id": "call_51d9fa3a51424fc292797bcd",
+          "observed_result": "{\"columns\": [\"year\", \"targetName\", \"targetUnit\", \"value\"], \"rows\": [[\"2022\", \"雇员总数合计\", \"人\", \"1363694\"], [\"2022\", \"雇员总数均值\", \"人\", \"3057.60986547085\"], [\"2022\", \"雇员总数最大值\", \"人\", \"67076\"], [\"2022\", \"雇员总数最小值\", \"人\", \"13\"], [\"2022\", \"雇员总数中位数\", \"人\", \"1397\"], [\"2022\", \"雇员同比增减幅均值\", \"%\", \"7.14990990990991\"], [\"2022\", \"雇员同比增减幅最大值\", \"%\", \"388.48\"], [\"2022\", \"雇员同比增减幅最小值\", \"%\", \"-65.72\"], [\"2022\", \"雇员同比增减幅中位数\", \"%\", \"3.9\"]], \"truncated\": false}",
+          "sequence": 17,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT year, targetName, value FROM national_industry_yearly_status WHERE industryId='1' AND targetName LIKE '雇员同比%'\\\" && python source/dataclaw.py sql \\\"SELECT year, targetName, value FROM national_industry_status_detail WHERE industryId='1' AND targetName LIKE '雇员同比%'\\\"\"}",
+          "call_id": "call_5f043717f6e54a14b2ca5ed4",
+          "observed_result": "{\"columns\": [\"year\", \"targetName\", \"value\"], \"rows\": [], \"truncated\": false}\n{\"columns\": [\"year\", \"targetName\", \"value\"], \"rows\": [], \"truncated\": false}",
+          "sequence": 20,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT interal_knowladge FROM internal_metrics\\\"\"}",
+          "call_id": "call_431bdd61e53244199b959f1a",
+          "observed_result": "{\"columns\": [\"interal_knowladge\"], \"rows\": [[\"Concentration CRn: the proportion of the top n indicators, i.e., the ratio of the sum of the top n enterprises' indicator values to the total indicator value of that category.\"], [\"Enterprise concentration is measured as the province's enterprise count as a percentage of the national total for that industry.\"], [\"HHI计算方式：将各指标报告占总报告值的比例记为份额，HHI=各份额的平方和×10000\"], [\"Market cap to revenue ratio = total company market cap / total operating revenue amount\"], [\"Net profit margin = net profit / operating revenue\"], [\"Operating profit margin = total operating profit ÷ total operating revenue × 100\"], [\"P/S ratio = total market cap / total operating revenue\"], [\"per capita market cap = total company market cap / total number of employees\"], [\"profit margin = total operating profit / total operating revenue\"], [\"PS比率=市值合计/营业收入金额合计\"], [\"R&D personnel proportion = number of R&D personnel / total employees × 100%\"], [\"Subsidy utilization efficiency = sum of operating revenue amounts of enterprises in the group / sum of government reward funds and subsidies of enterprises in the group\"], {\"_omitted_items\": 13}], \"truncated\": false}",
+          "sequence": 20,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT targetName, value FROM company_operation_status_detail WHERE bmCode='113654' AND targetName LIKE '雇员%'\\\" && python source/dataclaw.py sql \\\"SELECT targetName, value FROM company_operation_yearly_status WHERE bmCode='113654' AND targetName LIKE '雇员%'\\\" && python -c \\\"print(28.63 - (-65.72))\\\"\"}",
+          "call_id": "call_f4b67d35352d439aac29c814",
+          "observed_result": "{\"columns\": [\"targetName\", \"value\"], \"rows\": [], \"truncated\": false}\n{\"columns\": [\"targetName\", \"value\"], \"rows\": [], \"truncated\": false}\n94.35",
+          "sequence": 23,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"mkdir -p output && printf '94.35' > output/answer.txt && cat output/answer.txt\"}",
+          "call_id": "call_702873aa1cd2403480f7bd27",
+          "observed_result": "94.35",
+          "sequence": 25,
+          "tool": "bash"
+        }
+      ],
+      "trial": 1,
+      "user_messages": [
+        {
+          "content": "\"In 2022, what is the difference between the year-over-year employee change rate of Kangsheng Kangjian Pharmaceutical Co., Ltd. and the minimum level of its industry?\n\nUse the local data snapshot only:\npython source/dataclaw.py tables\npython source/dataclaw.py sql 'SELECT ...'\npython source/dataclaw.py search 'exact title or keyword'\npython source/dataclaw.py company 'Chinese name or distinctive Pinyin prefix'\nUse company_profile for the enterprise ledger. Use the fact tables and local\ninternal_metrics / policy_resource for business rules and source text.\nThe database preserves source values as text. Inspect names, units and years;\ncast numbers for arithmetic and preserve any requested rounding.\nReturn only the answer requested in the question, in the question's language.\nUse the entity name from the question, a number without units, or the requested\nshort judgment. I ...[truncated]",
+          "sequence": 1
+        }
+      ]
+    }
+  ],
+  "candidate_trials": [
+    {
+      "assistant_observations": [
+        {
+          "content": "The company is 康盛康健药业股份公司 (bmCode 113654), industry 医药制造业, industryId 1. Now let me find its employee data.",
+          "sequence": 7
+        },
+        {
+          "content": "The company's 2022 YoY employee change rate (雇员数量同比变动) is 28.63%. Now let me find the industry minimum.",
+          "sequence": 10
+        },
+        {
+          "content": "The industry table doesn't show a YoY change-rate stat. Let me check what targets exist for industryId=1 and also compute the minimum from company data.",
+          "sequence": 13
+        },
+        {
+          "content": "The industry ledger has \"雇员同比增减幅最小值\" (minimum YoY employee change rate). Let me get it for 医药制造业 in 2022.",
+          "sequence": 16
+        },
+        {
+          "content": "Let me verify by cross-checking the minimum against company-level data in the same industry.",
+          "sequence": 18
+        },
+        {
+          "content": "Verified. Calculation:\n- Company (康盛康健药业股份公司, bmCode 113654) 2022 YoY employee change rate: **28.63%**\n- Industry (医药制造业) 2022 minimum YoY employee change rate: **-65.72%**\n- Difference: 28.63 − (−65.72) = **94.35**",
+          "sequence": 20
+        },
+        {
+          "content": "**94.35** (percentage points)\n\nThe company's 2022 YoY employee change rate (雇员数量同比变动) was 28.63%, while the industry minimum (雇员同比增减幅最小值 for 医药制造业) was -65.72%, giving a difference of 28.63 − (−65.72) = 94.35. The answer has been written to output/answer.txt.",
+          "sequence": 22
+        }
+      ],
+      "channel_usage": {
+        "skills_available": [],
+        "skills_invoked": []
+      },
+      "evidence_id": "ev_harnesslens_6a265195569ec7ea4541e448bd9c03369d293fcbf1db18f8f0138c4a5fe1d102",
+      "execution_summary": {
+        "infrastructure_error": false,
+        "n_messages": 23,
+        "n_tool_calls": 12,
+        "status": "",
+        "verifier_completed": true,
+        "verifier_timed_out": false,
+        "worker_error": ""
+      },
+      "final_response": "**94.35** (percentage points)\n\nThe company's 2022 YoY employee change rate (雇员数量同比变动) was 28.63%, while the industry minimum (雇员同比增减幅最小值 for 医药制造业) was -65.72%, giving a difference of 28.63 − (−65.72) = 94.35. The answer has been written to output/answer.txt.",
+      "grader_diagnostic": {
+        "completed": true,
+        "passed": true,
+        "validator_sha256": "1dbbf0c443b6fd39dfb67f4b4c80c3d05d5da461730f52b80fbb4a249bade417"
+      },
+      "reward": 1.0,
+      "termination": "completed",
+      "tool_interactions": [
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py tables\"}",
+          "call_id": "call_8009b0042c4243a681b949f0",
+          "observed_result": "{\"_omitted_fields\": 2, \"company_core\": [\"id\", \"bmCode\", \"year\", \"hasRun\", \"bmCoreVieContent\", \"isDelete\", \"createTime\", \"updateTime\"], \"company_operation_status\": [\"id\", \"year\", \"bmCode\", \"secondTargetNum\", \"targetName\", \"targetUnit\", \"value\", \"createTime\", \"updateTime\"], \"company_operation_status_detail\": [\"id\", \"bmCode\", \"targetName\", \"targetUnit\", \"value\"], \"company_operation_yearly_status\": [\"id\", \"bmCode\", \"targetName\", \"targetUnit\", \"value\"], \"company_profile\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_as\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_eu\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_na\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_oc\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"internal_metrics\": [\"id\", \"interal_knowladge\"], \"national_industry_status\": [\"id\", \"industryId\", \"industry\", \"targetName\", \"targetUnit\", \"v ...[truncated]",
+          "sequence": 2,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py company 'Kangsheng'\"}",
+          "call_id": "call_6892b80712a94d3c998a7b09",
+          "observed_result": "[{\"code\": \"714816\", \"name\": \"康盛健元医疗科技公司\", \"pinyin\": \"kang sheng jian yuan yi liao ke ji gong si\"}, {\"code\": \"246813\", \"name\": \"康盛健康医疗器械公司\", \"pinyin\": \"kang sheng jian kang yi liao qi xie gong si\"}, {\"code\": \"186728\", \"name\": \"康盛健康医药公司\", \"pinyin\": \"kang sheng jian kang yi yao gong si\"}, {\"code\": \"102791\", \"name\": \"康盛健泰生物医药公司\", \"pinyin\": \"kang sheng jian tai sheng wu yi yao gong si\"}, {\"code\": \"979618\", \"name\": \"康盛健泽制药公司\", \"pinyin\": \"kang sheng jian ze zhi yao gong si\"}, {\"code\": \"250804\", \"name\": \"康盛健生医疗器械公司\", \"pinyin\": \"kang sheng jian sheng yi liao qi xie gong si\"}, {\"code\": \"577491\", \"name\": \"康盛健生医药公司\", \"pinyin\": \"kang sheng jian sheng yi yao gong si\"}, {\"code\": \"803849\", \"name\": \"康盛元健医疗器械公司\", \"pinyin\": \"kang sheng yuan jian yi liao qi xie gong si\"}, {\"code\": \"284467\", \"name\": \"康盛元康医疗器械公司\", \"pinyin\": \"kang sheng yuan kang yi liao qi xie gong si\"}, {\"code\": \"888732\", \"name\": \"康盛元泰药业股份公司\", \"pinyin\": \"kang sheng yuan tai yao ye gu fen gong si\"}, {\"code\": \"373610\", \"name\": \"康盛元泽医疗科技公司\", \"pinyin\": \"kang sheng yuan ze yi liao ke ji gong si\"}, {\"code\": \"866456\", \"name\": \"康盛元泽生物医药公司\", \"pinyin\": \"kang sheng yuan ze sheng wu yi yao gong si\"}]",
+          "sequence": 4,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT * FROM company_profile WHERE bmCompanyName LIKE '%康盛%'\\\"\"}",
+          "call_id": "call_89d3ad79f6e44cbd82ea5ffb",
+          "observed_result": "{\"columns\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"rows\": [[\"83\", \"2022\", \"113654\", \"沪深\", \"康盛康健药业股份公司\", \"14/7/1995\", \"24/6/1996\", null, \"1\", \"16\", \"0\", \"0\", {\"_omitted_items\": 17}], [\"334\", \"2022\", \"617337\", \"沪深\", \"康盛泰元医药公司\", \"6/12/1981\", \"16/10/1998\", null, \"1\", \"3\", \"0\", \"0\", {\"_omitted_items\": 17}], [\"872\", \"2022\", \"731432\", \"沪深\", \"康盛辰康医药公司\", \"25/4/2007\", \"21/4/2009\", null, \"1\", \"3\", \"0\", \"0\", {\"_omitted_items\": 17}], [\"1188\", \"2022\", \"414410\", \"沪深\", \"康盛辰泰生物医药公司\", \"2/3/2001\", \"29/5/2011\", null, \"1\", \"3\", \"0\", \"0\", {\"_omitted_items\": 17}], [\"1319\", \"2022\", \"803849\", \"沪深\", \"康盛元健医疗器械公司\", \"1/9/2005\", \"30/7/2014\", null, \"1\", \"3\", \"0\", \"0\", {\"_omitted_items\": 17}], [\"1446\", \"2022\", \"188985\", \"沪深\", \"康盛瑞元制药公司\", \"7/9/1995\", \"16/7/2017\", null, \"1\", \"3\", \"0\", \"0\", {\"_omitted_items\": 17}], [\"1701\", \"2022\", \"179719\", \"港股\", \"康盛辰瑞医疗科技公司\", null, \"10/1/1995\", null, \"1\", \"3\", \"0\", \"0\", {\"_omitted_items\": 17}], [\"1728\", \"2022\", \"888732\", \"港股\", \"康盛元泰药业股份公司\", null, \"20/11/1993\", null, \"1\", \"3\", \"0\", \"0\", {\"_omitted_items\": 17}], [\"1874\", \"2022\", \"557045\", \"港股\", \"康盛安安医疗器械公司\", null, \"4/2/1999\", null, \"1\", \"3\", \"0\", \"0\", {\"_omitted_items\": 17}], [\"1972\", \"2022\", \"787110\", \"港股\", \"康盛康安医疗器械公司\", null, \"6/10/2001\", null, \"1\", \"16\", \"0\", \"0\", {\"_omitted_items\": 17}], [\"2119\", \"2022\", \"373610\", \"港股\", \"康盛元泽医疗科技公司\", null, \"2/3/2013\", null, \"1\", \"3\", \"4\", \"6\", {\"_omitted_items\": 17}], [\"2167\", \"2022\", \"847083\", \"港股\", \"康盛安生药业股份公司\", null, \"4/2/2020\", null, \"1\", \"16\", \"4\", \"6\", {\"_omitted_items\": 17}], {\"_omitted_items\": 46}], \"truncated\": false}",
+          "sequence": 4,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT * FROM company_operation_status WHERE bmCode='113654'\\\"\"}",
+          "call_id": "call_ce6b9c236ff84ec8b249cea4",
+          "observed_result": "{\"columns\": [\"id\", \"year\", \"bmCode\", \"secondTargetNum\", \"targetName\", \"targetUnit\", \"value\", \"createTime\", \"updateTime\"], \"rows\": [[\"3793\", \"2022\", \"113654\", \"Y_EC_1\", \"总资产\", \"百万元\", \"7982.322123739999\", \"7/9/2025 20:13:40\", \"7/9/2025 20:13:40\"], [\"3794\", \"2022\", \"113654\", \"Y_EC_2\", \"净利金额\", \"千万元\", \"58.76963252\", \"7/9/2025 20:13:40\", \"7/9/2025 20:13:40\"], [\"3795\", \"2022\", \"113654\", \"Y_EC_4\", \"雇员总数\", \"人\", \"2099\", \"7/9/2025 20:13:40\", \"7/9/2025 20:13:40\"], [\"3796\", \"2022\", \"113654\", \"Y_EC_5\", \"营业收入金额\", \"千万元\", \"240.5181783\", \"7/9/2025 20:13:40\", \"7/9/2025 20:13:40\"], [\"3797\", \"2022\", \"113654\", \"Y_EC_7\", \"总负债率\", \"%\", \"14.02\", \"7/9/2025 20:13:40\", \"3/11/2025 15:41:35\"], [\"3798\", \"2022\", \"113654\", \"Y_EC_8\", \"研发支出金额\", \"千万元\", \"9.8063907\", \"7/9/2025 20:13:40\", \"7/9/2025 20:13:40\"], [\"3799\", \"2022\", \"113654\", \"Y_EC_21\", \"营收同比变动幅度\", \"%\", \"21.99\", \"7/9/2025 20:13:40\", \"7/9/2025 20:13:40\"], [\"3800\", \"2022\", \"113654\", \"Y_EC_22\", \"营业利润总额\", \"千万元\", \"66.34273871\", \"7/9/2025 20:13:40\", \"7/9/2025 20:13:40\"], [\"3801\", \"2022\", \"113654\", \"Y_EC_23\", \"营业利润同比增减幅\", \"%\", \"44.07\", \"7/9/2025 20:13:40\", \"7/9/2025 20:13:40\"], [\"3802\", \"2022\", \"113654\", \"Y_EC_24\", \"净利同比增减幅\", \"%\", \"50.1\", \"7/9/2025 20:13:40\", \"7/9/2025 20:13:40\"], [\"3803\", \"2022\", \"113654\", \"Y_EC_25\", \"研发费用同比增减幅\", \"%\", \"54.69\", \"7/9/2025 20:13:40\", \"7/9/2025 20:13:40\"], [\"3804\", \"2022\", \"113654\", \"Y_EC_26\", \"研发费用占比\", \"%\", \"4\", \"7/9/2025 20:13:40\", \"7/9/2025 20:13:40\"], {\"_omitted_items\": 36}], \"truncated\": false}",
+          "sequence": 7,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT * FROM company_operation_yearly_status WHERE bmCode='113654'\\\"\"}",
+          "call_id": "call_b66b93afc5d5471db4a9f6c8",
+          "observed_result": "{\"columns\": [\"id\", \"bmCode\", \"targetName\", \"targetUnit\", \"value\"], \"rows\": [], \"truncated\": false}",
+          "sequence": 7,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT * FROM national_industry_status WHERE year='2022' AND (targetName LIKE '%雇员%' OR targetName LIKE '%员工%' OR targetName LIKE '%变动%' OR targetName LIKE '%增速%')\\\"\"}",
+          "call_id": "call_8a0d42c79c4e4f8c8e287271",
+          "observed_result": "{\"columns\": [\"id\", \"industryId\", \"industry\", \"targetName\", \"targetUnit\", \"value\", \"createTime\", \"updateTime\", \"year\"], \"rows\": [[\"1507\", \"1\", \"医药制造业\", \"雇员总数合计\", \"人\", \"1363694\", \"12/9/2025 10:28:13\", \"16/9/2025 09:51:50\", \"2022\"], [\"1508\", \"1\", \"医药制造业\", \"雇员总数均值\", \"人\", \"3057.60986547085\", \"12/9/2025 10:28:13\", \"16/9/2025 09:51:51\", \"2022\"], [\"1509\", \"1\", \"医药制造业\", \"雇员总数最大值\", \"人\", \"67076\", \"12/9/2025 10:28:14\", \"16/9/2025 09:51:51\", \"2022\"], [\"1510\", \"1\", \"医药制造业\", \"雇员总数最小值\", \"人\", \"13\", \"12/9/2025 10:28:14\", \"16/9/2025 09:51:51\", \"2022\"], [\"1511\", \"1\", \"医药制造业\", \"雇员总数中位数\", \"人\", \"1397\", \"12/9/2025 10:28:14\", \"16/9/2025 09:51:51\", \"2022\"], [\"1512\", \"2\", \"化学原料和化学制品制造业\", \"雇员总数合计\", \"人\", \"925809\", \"12/9/2025 10:28:14\", \"16/9/2025 09:51:51\", \"2022\"], [\"1513\", \"2\", \"化学原料和化学制品制造业\", \"雇员总数均值\", \"人\", \"2550.43801652893\", \"12/9/2025 10:28:14\", \"16/9/2025 09:51:51\", \"2022\"], [\"1514\", \"2\", \"化学原料和化学制品制造业\", \"雇员总数最大值\", \"人\", \"26313\", \"12/9/2025 10:28:14\", \"16/9/2025 09:51:51\", \"2022\"], [\"1515\", \"2\", \"化学原料和化学制品制造业\", \"雇员总数最小值\", \"人\", \"83\", \"12/9/2025 10:28:14\", \"16/9/2025 09:51:51\", \"2022\"], [\"1516\", \"2\", \"化学原料和化学制品制造业\", \"雇员总数中位数\", \"人\", \"1253\", \"12/9/2025 10:28:14\", \"16/9/2025 09:51:51\", \"2022\"], [\"1517\", \"3\", \"信息传输、软件和信息技术服务业\", \"雇员总数合计\", \"人\", \"5547873\", \"12/9/2025 10:28:15\", \"16/9/2025 09:51:51\", \"2022\"], [\"1518\", \"3\", \"信息传输、软件和信息技术服务业\", \"雇员总数均值\", \"人\", \"8641.54672897196\", \"12/9/2025 10:28:15\", \"16/9/2025 09:51:51\", \"2022\"], {\"_omitted_items\": 188}], \"truncated\": true}",
+          "sequence": 10,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT DISTINCT targetName FROM national_industry_status\\\"\"}",
+          "call_id": "call_c0ad25f214dd4f468f3efdd4",
+          "observed_result": "{\"columns\": [\"targetName\"], \"rows\": [[\"企业总数\"], [\"金融业企业数量\"], [\"房地产业企业数量\"], [\"信息传输、软件和信息技术服务业企业数量\"], [\"水利、环境和公共设施管理业企业数量\"], [\"铁路、船舶、航空航天和其他运输设备制造业企业数量\"], [\"综合企业数量\"], [\"建筑业企业数量\"], [\"非金属矿物制品业企业数量\"], [\"消费电子及电气业企业数量\"], [\"文教、工美、体育和娱乐用品制造业企业数量\"], [\"批发和零售业企业数量\"], {\"_omitted_items\": 188}], \"truncated\": true}",
+          "sequence": 10,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT DISTINCT targetName, targetUnit FROM national_industry_status WHERE industryId='1'\\\"\"}",
+          "call_id": "call_9bfa4ddcce3843f9b5d22fa3",
+          "observed_result": "{\"columns\": [\"targetName\", \"targetUnit\"], \"rows\": [[\"医药制造业企业数量\", null], [\"医药制造业-民营企业企业数量\", null], [\"医药制造业-中央国有企业企业数量\", null], [\"医药制造业-地方国有企业企业数量\", null], [\"医药制造业-国有企业（院所）企业数量\", null], [\"医药制造业-外资企业企业数量\", null], [\"医药制造业-中外合资经营企业企业数量\", null], [\"医药制造业-港交所企业数量\", null], [\"医药制造业-深交所企业数量\", null], [\"医药制造业-北交所企业数量\", null], [\"医药制造业-上交所企业数量\", null], [\"医药制造业-民营企业-港交所企业数量\", null], {\"_omitted_items\": 188}], \"truncated\": true}",
+          "sequence": 13,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT DISTINCT targetName FROM national_industry_yearly_status WHERE industryId='1'\\\"\"}",
+          "call_id": "call_0af852dd18864ec59e7c2128",
+          "observed_result": "{\"columns\": [\"targetName\"], \"rows\": [], \"truncated\": false}",
+          "sequence": 13,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT * FROM national_industry_status WHERE industryId='1' AND year='2022' AND targetName IN ('雇员同比增减幅均值','雇员同比增减幅最大值','雇员同比增减幅最小值','雇员同比增减幅中位数')\\\"\"}",
+          "call_id": "call_ff1bb8bf496e4c1888d6636e",
+          "observed_result": "{\"columns\": [\"id\", \"industryId\", \"industry\", \"targetName\", \"targetUnit\", \"value\", \"createTime\", \"updateTime\", \"year\"], \"rows\": [[\"4675\", \"1\", \"医药制造业\", \"雇员同比增减幅均值\", \"%\", \"7.14990990990991\", \"12/9/2025 10:35:18\", \"16/9/2025 09:57:42\", \"2022\"], [\"4676\", \"1\", \"医药制造业\", \"雇员同比增减幅最大值\", \"%\", \"388.48\", \"12/9/2025 10:35:18\", \"16/9/2025 09:57:42\", \"2022\"], [\"4677\", \"1\", \"医药制造业\", \"雇员同比增减幅最小值\", \"%\", \"-65.72\", \"12/9/2025 10:35:18\", \"16/9/2025 09:57:42\", \"2022\"], [\"4678\", \"1\", \"医药制造业\", \"雇员同比增减幅中位数\", \"%\", \"3.9\", \"12/9/2025 10:35:19\", \"16/9/2025 09:57:42\", \"2022\"]], \"truncated\": false}",
+          "sequence": 16,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT p.bmCode, p.bmCompanyName, s.value FROM company_profile p JOIN company_operation_status s ON p.bmCode=s.bmCode AND s.year='2022' WHERE p.year='2022' AND p.industryId='1' AND s.secondTargetNum='Y_EC_32' ORDER BY CAST(s.value AS REAL) ASC LIMIT 3\\\"\"}",
+          "call_id": "call_975c5069354d42d6a897c702",
+          "observed_result": "{\"columns\": [\"bmCode\", \"bmCompanyName\", \"value\"], \"rows\": [[\"864409\", \"普各生瑞医药公司\", \"-65.72\"], [\"293443\", \"普各生生生物医药公司\", \"-59.1\"], [\"420154\", \"华仁瑞健医疗科技公司\", \"-58.7\"]], \"truncated\": false}",
+          "sequence": 18,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"mkdir -p output && printf '94.35' > output/answer.txt && cat output/answer.txt\"}",
+          "call_id": "call_293a3be19e974a3d877bcbea",
+          "observed_result": "94.35",
+          "sequence": 20,
+          "tool": "bash"
+        }
+      ],
+      "trial": 0,
+      "user_messages": [
+        {
+          "content": "\"In 2022, what is the difference between the year-over-year employee change rate of Kangsheng Kangjian Pharmaceutical Co., Ltd. and the minimum level of its industry?\n\nUse the local data snapshot only:\npython source/dataclaw.py tables\npython source/dataclaw.py sql 'SELECT ...'\npython source/dataclaw.py search 'exact title or keyword'\npython source/dataclaw.py company 'Chinese name or distinctive Pinyin prefix'\nUse company_profile for the enterprise ledger. Use the fact tables and local\ninternal_metrics / policy_resource for business rules and source text.\nThe database preserves source values as text. Inspect names, units and years;\ncast numbers for arithmetic and preserve any requested rounding.\nReturn only the answer requested in the question, in the question's language.\nUse the entity name from the question, a number without units, or the requested\nshort judgment. I ...[truncated]",
+          "sequence": 1
+        }
+      ]
+    },
+    {
+      "assistant_observations": [
+        {
+          "content": "The company's 2022 YoY employee change rate is 28.63%. Now let me find the industry minimum.",
+          "sequence": 13
+        },
+        {
+          "content": "The industry minimum YoY employee change rate for 医药制造业 (pharmaceutical manufacturing) in 2022 is -65.72%, and the company's is 28.63%. Difference: 28.63% − (−65.72%) = 94.35 percentage points.",
+          "sequence": 16
+        },
+        {
+          "content": "94.35\n\n康盛康健药业股份公司 2022年雇员数量同比变动为 28.63%（company_operation_status），其所属医药制造业的雇员同比增减幅最小值为 -65.72%（national_industry_status），两者之差为 28.63% − (−65.72%) = 94.35 个百分点。",
+          "sequence": 18
+        }
+      ],
+      "channel_usage": {
+        "skills_available": [],
+        "skills_invoked": []
+      },
+      "evidence_id": "ev_harnesslens_96ccf6eb6740f1e27f38689fd3acec548e33fbc8a0b1fc7537cfaae1fffe430a",
+      "execution_summary": {
+        "infrastructure_error": false,
+        "n_messages": 19,
+        "n_tool_calls": 10,
+        "status": "",
+        "verifier_completed": true,
+        "verifier_timed_out": false,
+        "worker_error": ""
+      },
+      "final_response": "94.35\n\n康盛康健药业股份公司 2022年雇员数量同比变动为 28.63%（company_operation_status），其所属医药制造业的雇员同比增减幅最小值为 -65.72%（national_industry_status），两者之差为 28.63% − (−65.72%) = 94.35 个百分点。",
+      "grader_diagnostic": {
+        "completed": true,
+        "passed": true,
+        "validator_sha256": "1dbbf0c443b6fd39dfb67f4b4c80c3d05d5da461730f52b80fbb4a249bade417"
+      },
+      "reward": 1.0,
+      "termination": "completed",
+      "tool_interactions": [
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py tables\"}",
+          "call_id": "call_8d083229cea04bada3cce198",
+          "observed_result": "{\"_omitted_fields\": 2, \"company_core\": [\"id\", \"bmCode\", \"year\", \"hasRun\", \"bmCoreVieContent\", \"isDelete\", \"createTime\", \"updateTime\"], \"company_operation_status\": [\"id\", \"year\", \"bmCode\", \"secondTargetNum\", \"targetName\", \"targetUnit\", \"value\", \"createTime\", \"updateTime\"], \"company_operation_status_detail\": [\"id\", \"bmCode\", \"targetName\", \"targetUnit\", \"value\"], \"company_operation_yearly_status\": [\"id\", \"bmCode\", \"targetName\", \"targetUnit\", \"value\"], \"company_profile\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_as\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_eu\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_na\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_oc\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"internal_metrics\": [\"id\", \"interal_knowladge\"], \"national_industry_status\": [\"id\", \"industryId\", \"industry\", \"targetName\", \"targetUnit\", \"v ...[truncated]",
+          "sequence": 2,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py company 'Kangsheng'\"}",
+          "call_id": "call_ef94f1a9655c4c5c9b53a443",
+          "observed_result": "[{\"code\": \"714816\", \"name\": \"康盛健元医疗科技公司\", \"pinyin\": \"kang sheng jian yuan yi liao ke ji gong si\"}, {\"code\": \"246813\", \"name\": \"康盛健康医疗器械公司\", \"pinyin\": \"kang sheng jian kang yi liao qi xie gong si\"}, {\"code\": \"186728\", \"name\": \"康盛健康医药公司\", \"pinyin\": \"kang sheng jian kang yi yao gong si\"}, {\"code\": \"102791\", \"name\": \"康盛健泰生物医药公司\", \"pinyin\": \"kang sheng jian tai sheng wu yi yao gong si\"}, {\"code\": \"979618\", \"name\": \"康盛健泽制药公司\", \"pinyin\": \"kang sheng jian ze zhi yao gong si\"}, {\"code\": \"250804\", \"name\": \"康盛健生医疗器械公司\", \"pinyin\": \"kang sheng jian sheng yi liao qi xie gong si\"}, {\"code\": \"577491\", \"name\": \"康盛健生医药公司\", \"pinyin\": \"kang sheng jian sheng yi yao gong si\"}, {\"code\": \"803849\", \"name\": \"康盛元健医疗器械公司\", \"pinyin\": \"kang sheng yuan jian yi liao qi xie gong si\"}, {\"code\": \"284467\", \"name\": \"康盛元康医疗器械公司\", \"pinyin\": \"kang sheng yuan kang yi liao qi xie gong si\"}, {\"code\": \"888732\", \"name\": \"康盛元泰药业股份公司\", \"pinyin\": \"kang sheng yuan tai yao ye gu fen gong si\"}, {\"code\": \"373610\", \"name\": \"康盛元泽医疗科技公司\", \"pinyin\": \"kang sheng yuan ze yi liao ke ji gong si\"}, {\"code\": \"866456\", \"name\": \"康盛元泽生物医药公司\", \"pinyin\": \"kang sheng yuan ze sheng wu yi yao gong si\"}]",
+          "sequence": 2,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py company '康盛康健'\"}",
+          "call_id": "call_70545069119d422abdfb0e1a",
+          "observed_result": "[{\"code\": \"113654\", \"name\": \"康盛康健药业股份公司\", \"pinyin\": \"kang sheng kang jian yao ye gu fen gong si\"}]",
+          "sequence": 5,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py company 'kang sheng kang jian'\"}",
+          "call_id": "call_d399b85e45c94320a9cfe057",
+          "observed_result": "[{\"code\": \"113654\", \"name\": \"康盛康健药业股份公司\", \"pinyin\": \"kang sheng kang jian yao ye gu fen gong si\"}]",
+          "sequence": 5,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT year, bmCode, bmCompanyName, industry, industryId FROM company_profile WHERE bmCode = '113654'\\\"\"}",
+          "call_id": "call_6b50a1c444bf4e76a972cbf4",
+          "observed_result": "{\"columns\": [\"year\", \"bmCode\", \"bmCompanyName\", \"industry\", \"industryId\"], \"rows\": [[\"2022\", \"113654\", \"康盛康健药业股份公司\", \"医药制造业\", \"1\"]], \"truncated\": false}",
+          "sequence": 8,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT year, targetName, targetUnit, value FROM company_operation_status WHERE bmCode = '113654'\\\"\"}",
+          "call_id": "call_930070dcc3e24a31b48989af",
+          "observed_result": "{\"columns\": [\"year\", \"targetName\", \"targetUnit\", \"value\"], \"rows\": [[\"2022\", \"总资产\", \"百万元\", \"7982.322123739999\"], [\"2022\", \"净利金额\", \"千万元\", \"58.76963252\"], [\"2022\", \"雇员总数\", \"人\", \"2099\"], [\"2022\", \"营业收入金额\", \"千万元\", \"240.5181783\"], [\"2022\", \"总负债率\", \"%\", \"14.02\"], [\"2022\", \"研发支出金额\", \"千万元\", \"9.8063907\"], [\"2022\", \"营收同比变动幅度\", \"%\", \"21.99\"], [\"2022\", \"营业利润总额\", \"千万元\", \"66.34273871\"], [\"2022\", \"营业利润同比增减幅\", \"%\", \"44.07\"], [\"2022\", \"净利同比增减幅\", \"%\", \"50.1\"], [\"2022\", \"研发费用同比增减幅\", \"%\", \"54.69\"], [\"2022\", \"研发费用占比\", \"%\", \"4\"], {\"_omitted_items\": 36}], \"truncated\": false}",
+          "sequence": 10,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT targetName, targetUnit, value FROM company_operation_yearly_status WHERE bmCode = '113654'\\\"\"}",
+          "call_id": "call_9771838aa2c242d0baaadb09",
+          "observed_result": "{\"columns\": [\"targetName\", \"targetUnit\", \"value\"], \"rows\": [], \"truncated\": false}",
+          "sequence": 10,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT year, industryId, industry, targetName, targetUnit, value FROM national_industry_status WHERE industryId = '1' AND (targetName LIKE '%雇员%' OR targetName LIKE '%员工%')\\\"\"}",
+          "call_id": "call_bff0c53818c24073984705d9",
+          "observed_result": "{\"columns\": [\"year\", \"industryId\", \"industry\", \"targetName\", \"targetUnit\", \"value\"], \"rows\": [[\"2022\", \"1\", \"医药制造业\", \"雇员总数合计\", \"人\", \"1363694\"], [\"2022\", \"1\", \"医药制造业\", \"雇员总数均值\", \"人\", \"3057.60986547085\"], [\"2022\", \"1\", \"医药制造业\", \"雇员总数最大值\", \"人\", \"67076\"], [\"2022\", \"1\", \"医药制造业\", \"雇员总数最小值\", \"人\", \"13\"], [\"2022\", \"1\", \"医药制造业\", \"雇员总数中位数\", \"人\", \"1397\"], [\"2022\", \"1\", \"医药制造业\", \"雇员同比增减幅均值\", \"%\", \"7.14990990990991\"], [\"2022\", \"1\", \"医药制造业\", \"雇员同比增减幅最大值\", \"%\", \"388.48\"], [\"2022\", \"1\", \"医药制造业\", \"雇员同比增减幅最小值\", \"%\", \"-65.72\"], [\"2022\", \"1\", \"医药制造业\", \"雇员同比增减幅中位数\", \"%\", \"3.9\"]], \"truncated\": false}",
+          "sequence": 13,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT year, industryId, industry, targetName, targetUnit, value FROM national_industry_status_detail WHERE industryId = '1' AND (targetName LIKE '%雇员%' OR targetName LIKE '%员工%')\\\"\"}",
+          "call_id": "call_84d9009e0ed944dd9bfb6430",
+          "observed_result": "{\"columns\": [\"year\", \"industryId\", \"industry\", \"targetName\", \"targetUnit\", \"value\"], \"rows\": [], \"truncated\": false}",
+          "sequence": 13,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"mkdir -p output && printf '94.35' > output/answer.txt && cat output/answer.txt\"}",
+          "call_id": "call_9e9a7a9546324537b629a989",
+          "observed_result": "94.35",
+          "sequence": 16,
+          "tool": "bash"
+        }
+      ],
+      "trial": 1,
+      "user_messages": [
+        {
+          "content": "\"In 2022, what is the difference between the year-over-year employee change rate of Kangsheng Kangjian Pharmaceutical Co., Ltd. and the minimum level of its industry?\n\nUse the local data snapshot only:\npython source/dataclaw.py tables\npython source/dataclaw.py sql 'SELECT ...'\npython source/dataclaw.py search 'exact title or keyword'\npython source/dataclaw.py company 'Chinese name or distinctive Pinyin prefix'\nUse company_profile for the enterprise ledger. Use the fact tables and local\ninternal_metrics / policy_resource for business rules and source text.\nThe database preserves source values as text. Inspect names, units and years;\ncast numbers for arithmetic and preserve any requested rounding.\nReturn only the answer requested in the question, in the question's language.\nUse the entity name from the question, a number without units, or the requested\nshort judgment. I ...[truncated]",
+          "sequence": 1
+        }
+      ]
+    }
+  ],
+  "evaluation_contract": {
+    "interpretation": "Recorded pass/fail is authoritative for task completion. Trajectories explain the mechanism but cannot relabel a failed trial as successful.",
+    "outcome_authority": "authoritative",
+    "primary_metric": "pass_at_1"
+  },
+  "query": {},
+  "reference_version": "candidate-02",
+  "task_id": "enterprise_industry_analysis/medium001"
+}

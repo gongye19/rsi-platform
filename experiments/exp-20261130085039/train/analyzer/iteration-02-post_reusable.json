@@ -1,0 +1,72 @@
+{
+  "coverage": {
+    "baseline_experience_ids": [
+      "easy008-exact-pct-metric-signed-difference",
+      "easy009-employee-synonyms-and-confirmed-identities",
+      "easy010-pinyin-entity-resolution-patent-comparison",
+      "easy015-annual-patent-label-alignment",
+      "easy016-asymmetric-patent-metrics-join-check",
+      "easy017-compare-progress-awards-with-metric-variants",
+      "easy021-compare-total-patent-citations",
+      "easy022-select-annual-chinese-patent-applications",
+      "easy026-compare-employee-count-name-variants",
+      "easy027-compare-cumulative-invalid-invention-patents",
+      "easy055-cli-company-pinyin-success",
+      "easy055-sql-profile-fallback-success",
+      "easy053-pinyin-company-resolution",
+      "easy053-sql-name-discovery",
+      "easy097-alternate-name-and-suffix-search",
+      "easy098-distinctive-company-fragments",
+      "easy098-sql-category-candidates",
+      "easy104-pinyin-lookup-and-bmcode-recovery",
+      "easy107-exact-pinyin-profile-check",
+      "easy117-broad-ledger-fallback",
+      "easy117-pinyin-prefix-confirmation",
+      "employee-yoy-industry-minimum-difference",
+      "jilin-comprehensive-employee-share-status-tables",
+      "company-industry-rd-minimum-precomputed",
+      "company-industry-rd-minimum-ledger-check",
+      "company-industry-patent-citation-median-precomputed",
+      "company-industry-patent-citation-median-canonical-code",
+      "medium068-directed-regional-national-difference",
+      "medium089-national-core-patent-minimum-difference",
+      "local-industry-pct-difference-with-readback",
+      "medium001-company-policy-gap",
+      "medium002-industry-policy-difference",
+      "medium005-drc-shenzhen-policy-comparison",
+      "medium007-policy-difference-confirmed-counts",
+      "medium019-signed-policy-count-difference",
+      "medium025-anhui-guangdong-local-policy-difference",
+      "medium031-company-policy-count-difference",
+      "medium035-company-industry-policy-difference",
+      "medium040-scoped-local-policy-difference",
+      "medium058-industry-scoped-province-policy-gap"
+    ],
+    "channel_usage_reviewed": true,
+    "comparison_experience_ids": [
+      "direct-pinyin-registration-check",
+      "easy111-fragment-discovery-branch",
+      "easy069-v0-employee-share-procedure",
+      "medium019-shared-signed-policy-difference"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_analysis/easy117",
+      "enterprise_industry_analysis/easy108",
+      "enterprise_industry_analysis/easy069",
+      "enterprise_industry_policy_analysis/medium019"
+    ]
+  },
+  "preservation": {
+    "attributable_regressions": [],
+    "candidate_recommendation": "uncertain",
+    "preserved_task_ids": [
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_analysis/easy117",
+      "enterprise_industry_analysis/easy108",
+      "enterprise_industry_analysis/easy069",
+      "enterprise_industry_policy_analysis/medium019"
+    ],
+    "rationale": "The rollout shows substantial successful behavior but not clean preservation across the screen: trial_success_rate=0.8 (trial_success_count=8, trial_count=10), mean_reward=0.8, pass_at_1=0.8, pass_at_2=0.8, infrastructure_failure_count=0, and worker_error_count=0. The added opencode.json and instruction file materialize the startup-visible instructions_rules channel, so the empty channel_usage does not establish non-exposure. On easy111 and easy108, passes moved from 0/2 to 2/2 while entity resolution and location judgments remained correct and both candidate answer files contained only No; final-chat explanations remained, as the instruction permits. This is consistent behavioral support for the formatting hypothesis. easy117 preserved 2/2 success with bmCode 560548, Guangdong evidence, and bare Yes files. medium019 also remained stable_success, with both candidates preserving the ordered calculation 1 − 2 = -1 and passing 2/2 versus 1/2 in v0; neither its improvement nor easy117's reduced tool activity is credited to the unrelated registration rule. easy069 nevertheless regressed at task-set level from 1/2 to 0/2: both candidates reached the same 0 and 439485 facts but saved 0%, while the passing v0 branch saved bare 0. This supplies the rollout's candidate-side failures, but the 0% failure mode is shared with the other v0 branch rather than being a demonstrated candidate-only mechanism. easy069 is outside the registration-location Yes/No rule's explicit scope, and no visible behavior connects the changed instruction to percent-sign selection; therefore this is not an attributable changed-channel regression, and easy069 remains in preserved_task_ids under the requested definition. Promotion is uncertain rather than accept because the preservation screen lost its only passing easy069 branch and that outcome remains unresolved; reject is not warranted because the intended recoveries are consistent, overall success metrics are not low, and no changed-channel regression is grounded."
+  }
+}

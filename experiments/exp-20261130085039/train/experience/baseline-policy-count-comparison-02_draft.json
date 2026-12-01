@@ -1,0 +1,67 @@
+{
+  "coverage": {
+    "evidence_refs": [
+      "ev_973bece1e1248bcd5f5315a20b120f0174dc5a0908463813ed0c14dcc02fdc86",
+      "ev_c1eaf538af4a1cc30eceaa64c1cd0e7bb4f10c675f5e36262f62d9144a30a1a1",
+      "ev_554fd5d0d0420345fed386d3417ea3e617098acacfb59de4b1197d087a926e39",
+      "ev_d3d0080dca800338dd21fb098c4e181f576772b43abc986019eaee72db419c18",
+      "ev_ea95881385cf56df8bcc0cf7f54bb560ddc6b15e63b5ef9e5e4cabaef53610d1",
+      "ev_cb7d4e12e37eea6cc1e81c5f72e6d23d4a5b84394d448c0d404e71e04ea8e6d0",
+      "ev_e705f673a97a8e67011b595e4b52ca768a25e94e3cb92f6564cf4d71b9b86f93",
+      "ev_22113bbf04b80ae9b78d0b98e2b3538c3e6fbd894a3424ccbd1ef001e90aba75",
+      "ev_d69964afc44c96b00f833a48dab90e6614a624fa0a14c3a1695b9fe55c6a4bcb",
+      "ev_d0b5ea1265c75e213323b85a4e945887119b2991e1a4ffe851660392ab940964"
+    ],
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium007",
+      "enterprise_industry_policy_analysis/medium008",
+      "enterprise_industry_policy_analysis/medium009",
+      "enterprise_industry_policy_analysis/medium014",
+      "enterprise_industry_policy_analysis/medium015"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_554fd5d0d0420345fed386d3417ea3e617098acacfb59de4b1197d087a926e39",
+        "ev_d3d0080dca800338dd21fb098c4e181f576772b43abc986019eaee72db419c18"
+      ],
+      "id": "unresolved-medium008-local-vs-state-council-comparison",
+      "text": "Unresolved: both trials of enterprise_industry_policy_analysis/medium008 asked which was greater—the local-policy count for Yi Hai Chang Jin Shang Wu's industry or the General Office of the State Council count within State Council policies for Jian Fan Ning Ze Yang Lao Fu Wu's industry—and both are recorded as failed. Both identified bmCodes 742386 and 789318 and the 2022 industries 租赁和商务服务业 (industryId 20) and 卫生和社会工作 (industryId 35). Their queries returned `地方政策政策数量`=12 for industryId 20, a `policy_resource` grouping of 12 地方政策 rows, and one 国务院办公厅-associated 国务院政策 source record, 《乡村建设行动实施方案》; both concluded that the first count was greater, 12 versus 1. The second trial additionally showed that exact `industry = '卫生和社会工作'` source filtering returned no State Council row, whereas `industry LIKE '%卫生和社会工作%'` returned id 320, reflecting the multi-valued source field. Output differed: the first answer file contained the complete sentence ending `is greater.` without the numeric parenthetical later shown in chat, while the second answer file contained `The number of local policies for the industry of Yi Hai Chang Jin Shang Wu Co., Ltd. (12 vs 1)` and omitted the final chat's words `is greater`. Both file writes were accepted, and neither trajectory subsequently revised the data selection or output. These wording and verification differences are observed differences, not diagnosed errors; no visible user correction, alternative result, or demonstrated corrected trajectory establishes the failure cause."
+    },
+    {
+      "evidence_refs": [
+        "ev_ea95881385cf56df8bcc0cf7f54bb560ddc6b15e63b5ef9e5e4cabaef53610d1",
+        "ev_cb7d4e12e37eea6cc1e81c5f72e6d23d4a5b84394d448c0d404e71e04ea8e6d0"
+      ],
+      "id": "unresolved-medium009-equal-policy-count-comparison",
+      "text": "Unresolved: both trials of enterprise_industry_policy_analysis/medium009 responded to the greater-than comparison between the Guangdong Province General Office local-policy count for Zhang Qiao Jin Chuang Technology's industry and the National Cryptography Administration ministerial-policy count for Heng Li Ke Zhi Ruan Jian's industry, and both are recorded as failed. After initial guessed Chinese lookups returned empty results, both identified 长桥锦创科技公司 (bmCode 676536, industryId 6, 消费电子及电气业） and 恒丽科智软件公司 (bmCode 645577, industryId 3, 信息传输、软件和信息技术服务业）. Fact queries returned `地方政策-广东省人民政府办公厅政策数量`=1 and `部委政策-国家密码管理局政策数量`=1, both for 2022. Source queries returned policy id 15, the Guangdong industrial-economy measures, and id 188, 《网络安全审查办法》; the broader second-trial issuer query also returned id 710 with a null industry while the stated industry-specific count remained 1. Both concluded equality. The first saved `Neither is greater — both are 1 (equal).` and appended explanatory bullets to its final chat; the second saved and returned only `两者相等（均为1）`. Neither revised the answer after writing it. The language and level-of-detail differences are recorded only as differences, not as causes, and no alternative count, corrected comparison, or successful correction is visible."
+    },
+    {
+      "evidence_refs": [
+        "ev_e705f673a97a8e67011b595e4b52ca768a25e94e3cb92f6564cf4d71b9b86f93",
+        "ev_22113bbf04b80ae9b78d0b98e2b3538c3e6fbd894a3424ccbd1ef001e90aba75"
+      ],
+      "id": "unresolved-medium014-agriculture-vs-shanghai-health-comparison",
+      "text": "Unresolved: both trials of enterprise_industry_policy_analysis/medium014 addressed whether the Ministry of Agriculture and Rural Affairs ministerial-policy count for Bei Kong Ze Jing Water's industry was higher than the Shanghai Municipality Health Commission local-policy count for Health and Social Work in Shanghai, and both are recorded as failed. They identified 北控泽净水务公司 (bmCode 558779, industryId 28, 水利、环境和公共设施管理业） and 健帆宁泽养老服务公司 (bmCode 789318, industryId 35, 卫生和社会工作， 上海市）. The first trial used broad `policy_release_status` queries and reported 2 versus 1; the second added targeted queries that returned `部委政策-农业农村部政策数量`=2 for industryId 28 and multiple Shanghai Health Commission rows with value 1, including industryId 35/province 上海市. Its `policy_resource` checks returned two Agriculture-associated ministerial titles and one Shanghai local policy, 《上海市促进细胞治疗科技创新与产业发展行动方案（2022—2024年）》. Both concluded that the Ministry count was higher. The first answer file named only the Ministry count as `(2)`, whereas its final chat said `(2 vs. 1)`; the second answer file included `(2 vs 1)`. The second trial's additional source checks therefore distinguish the routes but did not change the recorded outcome. No corrected answer or later revision is shown, and the packets do not establish a cause or a demonstrated fix."
+    },
+    {
+      "evidence_refs": [
+        "ev_d69964afc44c96b00f833a48dab90e6614a624fa0a14c3a1695b9fe55c6a4bcb",
+        "ev_d0b5ea1265c75e213323b85a4e945887119b2991e1a4ffe851660392ab940964"
+      ],
+      "id": "unresolved-medium015-safe-vs-guangdong-local-comparison",
+      "text": "Unresolved: both trials of enterprise_industry_policy_analysis/medium015 compared the State Administration of Foreign Exchange ministerial-policy count for Wu Li Hui Da Lian Suo's industry with Guangdong local policies for the Water Conservancy, Environment and Public Facilities Management industry, and both are recorded as failed. They identified 物丽汇达连锁公司 (bmCode 721426, industryId 9, 批发和零售业） and 北控泽净水务公司 (bmCode 558779, industryId 28, located in 广东省）. Their fact and source queries returned `部委政策-外汇局政策数量`=1 for industryId 9, with source policy id 290, and `地方政策政策数量`=1 for industryId 28/province 广东省， with source policy id 153; the second trial explicitly located fact rows 2872 and 5044. Both therefore stated that the counts were equal. The second trial also observed that grouping with exact `industry='批发和零售业'` returned only two exact-value local rows, then inspected the multi-valued source field and used `LIKE '%批发和零售业%'` to retrieve id 290. The first saved `They are equal (both are 1).`; the second saved `两者相等，均为1` while giving an English explanatory final response. Neither subsequently revised the equality answer. These lookup and wording differences are not established as errors, and no visible correction or alternative observed result explains the failures."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_973bece1e1248bcd5f5315a20b120f0174dc5a0908463813ed0c14dcc02fdc86",
+        "ev_c1eaf538af4a1cc30eceaa64c1cd0e7bb4f10c675f5e36262f62d9144a30a1a1"
+      ],
+      "id": "medium007-policy-difference-confirmed-counts",
+      "text": "For enterprise_industry_policy_analysis/medium007, both passing trials used the local `python source/dataclaw.py` interface, beginning with `tables` and then resolving the Romanized company names rather than trusting literal Chinese guesses, which returned `[]`. One route used `company 'Yi Hai'`/`'yihai'` and `company 'jian fan'`/`'JianFan'`; the other broadened `company_profile` SQL searches with name fragments such as `%商务%`, `%养老服务%`, and `%海昌%`. Both ultimately confirmed bmCode 742386 as 一海昌锦商务公司， industryId 20, industry 租赁和商务服务业， and bmCode 789318 as 健帆宁泽养老服务公司， industryId 35, industry 卫生和社会工作， with year 2022. They inspected `policy_release_status.targetName` instead of assuming its label format: one trial's `targetName LIKE '工业和信息化部发布政策数量%'` returned no rows, after which listing the industry's rows exposed the actual label `部委政策-工业和信息化部政策数量`, value 2. Targeted industryId/targetName queries likewise returned `地方政策-广东省人民政府政策数量`, value 1, for industryId 35; both a province-null row and a 广东省 row had value 1, while the similarly named 中共广东省委 metric was not the requested issuer. The numeric difference was therefore calculated as 2 − 1 = 1. As an additional confirmation branch, one trial queried `policy_resource` with `industry LIKE '%租赁和商务服务业%'`, `policyClassification = '部委政策'`, and `issueAuthor LIKE '%工业和信息化部%'`, observing COUNT(*)=2, then found one 广东省人民政府 local-policy source row for 卫生和社会工作； the other passing trial inspected the full fact rows and confirmed that 2022 was the only fact-table year without performing that source cross-check. Both wrote exactly `1` with `mkdir -p output && printf '1' > output/answer.txt && cat output/answer.txt`, observed `1`, and are recorded as passed."
+    }
+  ]
+}

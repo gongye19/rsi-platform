@@ -1,0 +1,90 @@
+{
+  "coverage": {
+    "baseline_refs": [
+      "ev_harnesslens_37eca814e15a1648955a8cbe8afefae40264d11620cf8ef0065b6222dc51e8ce",
+      "ev_harnesslens_ea2f17e3752d32bdeb3a1efa20947a2a33274c380c4e12d4f35b53cf34d0b687",
+      "ev_harnesslens_47ca98e6e3eb52a4d696e90997da995a3fd75cc46e8912edb8f05b240f967648",
+      "ev_harnesslens_6c31b21405ca94517abb45ebe335926c0bdb3da1065aa031961ddfefc5a3cf35"
+    ],
+    "candidate_refs": [
+      "ev_harnesslens_6f24a109492263ee3046fad56231b3245399fee4516017b9b72a41c36d0afe3d",
+      "ev_harnesslens_2eac85090da5c841c85e604f738f629943872640b49eadae8d64a6a5fbcd40c3",
+      "ev_harnesslens_2236d32333b1373f3c9aca16dcae546c59a0fdcfa4a6b5a5306a421b65730e97",
+      "ev_harnesslens_005c6210df21fa97c5d1b4fe5f9073a4d4d770b67a86f0f27beb38aee1874ef7"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_analysis/easy069"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_47ca98e6e3eb52a4d696e90997da995a3fd75cc46e8912edb8f05b240f967648",
+        "ev_harnesslens_6c31b21405ca94517abb45ebe335926c0bdb3da1065aa031961ddfefc5a3cf35",
+        "ev_harnesslens_2236d32333b1373f3c9aca16dcae546c59a0fdcfa4a6b5a5306a421b65730e97",
+        "ev_harnesslens_005c6210df21fa97c5d1b4fe5f9073a4d4d770b67a86f0f27beb38aee1874ef7"
+      ],
+      "id": "easy069_use_bare_numeric_answer",
+      "text": "Bounded correction for this task: the failed candidate-02 branch and both candidate branches computed the same zero ratio but wrote `0%` to output/answer.txt, then recorded passed=false and reward 0.0. The successful candidate-02 contrast reported the same 0/439485 calculation, wrote `0` without a percent sign, and recorded passed=true with reward 1.0. For this task, preserve bare `0` in the answer file rather than `0%`; no change to the underlying data lookups or arithmetic is demonstrated as necessary."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_ea2f17e3752d32bdeb3a1efa20947a2a33274c380c4e12d4f35b53cf34d0b687",
+        "ev_harnesslens_6f24a109492263ee3046fad56231b3245399fee4516017b9b72a41c36d0afe3d",
+        "ev_harnesslens_2eac85090da5c841c85e604f738f629943872640b49eadae8d64a6a5fbcd40c3"
+      ],
+      "id": "easy111_pinyin_profile_resolution",
+      "text": "For an English/Pinyin company-registration question, run `python source/dataclaw.py company` with a distinctive Pinyin prefix to resolve the Chinese company name and bmCode, query company_profile by that returned bmCode to inspect its registration fields, then write and verify only the requested short judgment in output/answer.txt. In the supporting successful branches, this resolved Hua Xin Ze Chang Xin Cai Liao to 花新泽昌新材料公司 (484603), and the resulting judgment was `No` because the reported registration was in Guangdong/Foshan rather than Hebei."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_6c31b21405ca94517abb45ebe335926c0bdb3da1065aa031961ddfefc5a3cf35"
+      ],
+      "id": "easy069_matching_industry_status_tables",
+      "text": "For a regional-versus-national industry employee share, inspect the industry mapping, query regional_industry_status and national_industry_status for the same industry and year, inspect the `雇员总数合计` values and units, and compute regional total ÷ national total × 100. The successful candidate-02 branch used 综合/industryId 24 for 2022, reported Jilin=0人 and nationwide=439485人, and wrote the resulting bare numeric answer `0` to output/answer.txt."
+    }
+  ],
+  "task_comparisons": [
+    {
+      "baseline_refs": [
+        "ev_harnesslens_37eca814e15a1648955a8cbe8afefae40264d11620cf8ef0065b6222dc51e8ce",
+        "ev_harnesslens_ea2f17e3752d32bdeb3a1efa20947a2a33274c380c4e12d4f35b53cf34d0b687"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_6f24a109492263ee3046fad56231b3245399fee4516017b9b72a41c36d0afe3d",
+        "ev_harnesslens_2eac85090da5c841c85e604f738f629943872640b49eadae8d64a6a5fbcd40c3"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/easy111",
+      "text": "Reference candidate-02 completed and passed both branches, each with reward 1.0; the candidate set also completed and passed both branches with reward 1.0. All four verifiers completed and no infrastructure errors were recorded. Every branch resolved the company to 花新泽昌新材料公司 (bmCode 484603), reported registration in Guangdong/Foshan rather than Hebei, and wrote `No` to output/answer.txt. The reference used two different successful routes: one branch went through table and keyword searches, empty partial-name lookups, broad new-material and variant SQL, and overseas-profile checks before confirming the bmCode; the other used a Pinyin company lookup followed by targeted profile queries. Both candidate branches instead began with a direct Pinyin company lookup (`Hua Xin Ze Chang` or `Hua Xin Ze`) and then queried company_profile, with one explicitly returning Guangdong/Foshan/Nanhai and the other reporting Guangdong/Foshan. Candidate tool-call totals were 6 and 7, compared with 10 and 8 across the reference set. One candidate's initial shell write returned NotFound for the workspace path, but its subsequent write tool call succeeded and readback showed `No`; that visible recovery still ended in a recorded pass."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_47ca98e6e3eb52a4d696e90997da995a3fd75cc46e8912edb8f05b240f967648",
+        "ev_harnesslens_6c31b21405ca94517abb45ebe335926c0bdb3da1065aa031961ddfefc5a3cf35"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_2236d32333b1373f3c9aca16dcae546c59a0fdcfa4a6b5a5306a421b65730e97",
+        "ev_harnesslens_005c6210df21fa97c5d1b4fe5f9073a4d4d770b67a86f0f27beb38aee1874ef7"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 0,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 1,
+        "reference_trial_count": 2
+      },
+      "status": "regressed",
+      "task_id": "enterprise_industry_analysis/easy069",
+      "text": "Reference candidate-02 was split: one branch recorded passed=false and reward 0.0 after writing `0%`, while the other recorded passed=true and reward 1.0 after writing bare `0`. Both candidate branches recorded passed=false and reward 0.0 after writing `0%`; thus the reference had one completed branch while the candidate had none. All four executions terminated as completed with completed verifiers and no infrastructure errors. The data behavior was substantially the same across branches: they identified 综合 as industryId 24, found Jilin's 2022 `雇员总数合计` as 0人 in regional_industry_status, reported the national value as 439485人 in national_industry_status, checked for an absence of Jilin comprehensive-industry companies, and calculated 0/439485×100=0. The candidates added or repeated target-name/unit inspections, empty yearly/detail-table checks, and ledger corroboration, but these did not change the recorded outcome. The visible successful contrast is the answer-file representation—bare `0` in the passing reference branch versus `0%` in the failed reference and both failed candidates—not a different numerator, denominator, or arithmetic result."
+    }
+  ]
+}

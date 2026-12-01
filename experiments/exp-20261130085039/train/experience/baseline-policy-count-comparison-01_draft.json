@@ -1,0 +1,67 @@
+{
+  "coverage": {
+    "evidence_refs": [
+      "ev_8deed6d5e1c26a87bbef2d0aaa87f30301dd2b7b052c9c94cdcf82b9cf946d98",
+      "ev_ae1af1c69451052a7f7bdad3e6880ca203db84ab4526efd2e3b9a7d304ab2f8a",
+      "ev_1034ca8eb537f8808031902ec566fc15fc7ea9c85303ade01e5716c38fff23fc",
+      "ev_9ef65cc69059defa2861e3ab0c3375f9a361f07a73f05b5b7aa342cfe043f711",
+      "ev_2394b0d46bd91c090068b331819bdb5a8f1551c8339944ed8f31dfb5aaf55464",
+      "ev_e59b546a4b5f5d82fc73ec5cd7eb23b4fdb3351faf3cba255e294b53ae843edf",
+      "ev_e3ec2eb67b7baee3530d25163f5c6996652aa8712cd74c5d6ba67039a5b9d453",
+      "ev_b4fa900a302898ef690e9c03e710c86a6bf6db5962093e24dd69d4278ee1fd68",
+      "ev_30edc6afdfec79bceccb852408f78cbe3be50d827c60f193ccef394f779497fb",
+      "ev_a226c6cd09d926733c7e663f7a60499982d1dab4ab0a45c4505505c141e41d6e"
+    ],
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium001",
+      "enterprise_industry_policy_analysis/medium002",
+      "enterprise_industry_policy_analysis/medium003",
+      "enterprise_industry_policy_analysis/medium005",
+      "enterprise_industry_policy_analysis/medium006"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_2394b0d46bd91c090068b331819bdb5a8f1551c8339944ed8f31dfb5aaf55464",
+        "ev_e59b546a4b5f5d82fc73ec5cd7eb23b4fdb3351faf3cba255e294b53ae843edf"
+      ],
+      "id": "medium003-equal-counts-unresolved",
+      "text": "Unresolved failure-only pattern: both trials of the Customs-versus-State-Council-General-Office comparison selected the same companies and metrics, visibly concluded equality, and nevertheless have authoritative failed outcomes. The user asked which was greater for Hua Ying Tai Sheng Cai Fu Management's industry and Bei Kong Ze Jing Water's industry. The trials resolved 花盈泰盛财富管理公司, code 707889, to 金融业, industryId 7, and 北控泽净水务公司, code 558779, to 水利、环境和公共设施管理业, industryId 28. Both queried policy_release_status and obtained '部委政策-海关总署政策数量' = 1 and '国务院政策-国务院办公厅政策数量' = 1, both year 2022, then wrote and returned 'Neither is greater' or 'They are equal'. Their source checks differed: the first trial's exact issueAuthor and exact industry predicates returned zero for both counts, after which a broader Customs issuer grouping showed multi-author and multi-industry records but was not converted into a final alternative count; the second used policyClassification plus issueAuthor LIKE and industry LIKE and obtained one source record for each side. Thus the additional LIKE-based source confirmation in the second trial did not change either the equal final response or the failed outcome. Both answer-file writes were accepted, and no visible user follow-up requested another action. The packets provide no passing comparison and no demonstrated correction, so they do not establish whether the failure relates to metric interpretation, source reconciliation, response content, or another unobserved condition. In particular, neither an alternative count nor a different response form can be promoted to a reusable fix from these trajectories."
+    },
+    {
+      "evidence_refs": [
+        "ev_30edc6afdfec79bceccb852408f78cbe3be50d827c60f193ccef394f779497fb",
+        "ev_a226c6cd09d926733c7e663f7a60499982d1dab4ab0a45c4505505c141e41d6e"
+      ],
+      "id": "medium006-drc-aliases-unresolved",
+      "text": "Unresolved failure-only pattern: in both trials comparing Yunnan Communications Administration local policies with Development and Reform Commission ministerial policies, the model resolved 众课智云数据服务公司, code 560548, to industryId 3 and 一海昌锦商务公司, code 742386, to industryId 20. It consistently observed '地方政策-云南省通信管理局政策数量' = 1 for industryId 3 and confirmed one local source policy, id 403, 关于印发《5G应用“扬帆”云南行动计划（2022-2024年）》的通知. For industryId 20, policy_release_status separately returned '部委政策-国家发展改革委政策数量' = 1 and '部委政策-发展改革委政策数量' = 1. More importantly, policy_resource queries scoped to 部委政策, industry LIKE '%租赁和商务服务业%', and DRC issuer variants returned two distinct records: id 219, 国家发展改革委 商务部关于深圳建设中国特色社会主义先行示范区放宽市场准入若干特别措施的意见, and id 290, 商务部等14部门关于开展内外贸一体化试点的通知. The first final response said the DRC value was 1 under either name variant; the second explicitly acknowledged the two separate variants and source ids but still used 1 as the comparison count. Both therefore answered 'They are equal (both are 1)', successfully wrote that text to output/answer.txt, and both authoritative outcomes are fail. The repeated observable behavior is the move from two distinct DRC-related source records to a final count of one without a visible reconciliation of the two issuer-name variants. No passing trajectory demonstrates whether those rows should be combined, whether one exact variant is intended, or whether some other issue caused failure; summing them or selecting a different answer would therefore be speculation, not a demonstrated correction. No additional visible user request or file-writing step was left unmet."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_8deed6d5e1c26a87bbef2d0aaa87f30301dd2b7b052c9c94cdcf82b9cf946d98",
+        "ev_ae1af1c69451052a7f7bdad3e6880ca203db84ab4526efd2e3b9a7d304ab2f8a"
+      ],
+      "id": "medium001-company-policy-gap",
+      "text": "For the gap between Ministry of Commerce ministerial policies for Wu Li Hui Da Lian Suo and Hainan Department of Industry and Information Technology local policies for Xing Ku Wen Gong Yi Mei Shu Pin, both passing trials began with python source/dataclaw.py tables and resolved the companies before querying policy counts. One trial used company with the full spaced Pinyin prefixes 'Wu Li Hui Da Lian Suo' and 'Xing Ku Wen Gong Yi Mei Shu Pin', immediately obtaining 物丽汇达连锁公司, code 721426, and 星酷文工艺美术品公司, code 486823. The other trial's guessed Chinese spellings returned [], so it switched to distinctive compact Pinyin: 'wulihui' returned six candidates including code 721426, and 'xingku', retried after one incorrect-workdir NotFound, returned four candidates including code 486823. It then confirmed the selected Chinese names in company_profile rather than choosing solely by similarity. Company-profile SQL showed 2022 industry 批发和零售业, industryId 9, for 721426 and 文教、工美、体育和娱乐用品制造业, industryId 41, for 486823; the companies' own Zhejiang and Guangdong locations were not substituted for the requested Hainan issuer. In policy_release_status, the trials inspected targetName values and scoped rows by industry or industryId. The targeted results were '部委政策-商务部政策数量' = 3 for industryId 9 and '地方政策-海南省工业和信息化厅政策数量' = 1 for industryId 41, both year 2022. A Hainan search using the abbreviated pattern '%海南%工信%' returned no rows, whereas querying the full industry rows or '%海南%' exposed the full issuer name. The Hainan metric appeared with province null and province 海南省 with the same value, so those representations were not added together. One passing route went directly from these fact rows to 3 − 1 = 2. The other additionally checked policy_resource with industry LIKE '%批发和零售%' and issueAuthor LIKE '%商务部%' plus isDelete = '0', returning exactly three titles, and with industry LIKE '%工美%' and issueAuthor LIKE '%海南%工业和信息化厅%', returning one Hainan policy. This avoided the zero counts produced by exact equality against policy_resource.industry, whose values can contain semicolon-separated industry lists. Both trials created output/answer.txt containing 2; the shell route used mkdir -p output && printf '2' > output/answer.txt && cat output/answer.txt and observed 2. A bare final 2 and an explained final response both passed."
+    },
+    {
+      "evidence_refs": [
+        "ev_1034ca8eb537f8808031902ec566fc15fc7ea9c85303ade01e5716c38fff23fc",
+        "ev_9ef65cc69059defa2861e3ab0c3375f9a361f07a73f05b5b7aa342cfe043f711"
+      ],
+      "id": "medium002-industry-policy-difference",
+      "text": "For the difference between Gansu Province General Office local policies in 批发和零售业 and Ministry of Transport ministerial policies in 文教、工美、体育和娱乐用品制造业, both passing trials queried policy_release_status with the industry and the policy-class/issuer prefix retained in targetName. After python source/dataclaw.py tables, they inspected available policy classifications or target names; policy_resource.policyClassification contained 部委政策, 国务院政策, and 地方政策. The decisive combined query used (industryId = '9' AND targetName LIKE '%甘肃省人民政府办公厅%') OR (industryId = '41' AND targetName LIKE '%交通运输部%'). It returned '地方政策-甘肃省人民政府办公厅政策数量' = 1 for industryId 9 and '部委政策-交通运输部政策数量' = 1 for industryId 41, all in 2022. The Gansu industry metric occurred with province null and province 甘肃省, both value 1; these were matching representations, not two policies to sum. This industry-specific selection avoided confusing the requested count with the unprefixed aggregate '甘肃省人民政府办公厅发布政策数量' = 2, which appeared at overall or province scope without the requested industry. One passing trial read the two full industry row sets and then computed 1 − 1 = 0. The other cross-checked policy_resource using issueAuthor LIKE '%甘肃省人民政府办公厅%' with industry LIKE '%批发和零售%', returning one local cold-chain logistics policy, and issueAuthor LIKE '%交通运输部%' with industry LIKE '%文教%', returning one ministerial multi-author '减污降碳协同增效实施方案' policy. Exact industry equality had previously exposed only single-industry rows and missed these multi-industry source records, so the successful source check used LIKE. Queries selecting targetUnit from policy_release_status produced a traceback, and the trials recovered by selecting the available targetName, value, year, province, industry, and industryId fields instead. Both created output/answer.txt with content '0\\n', received 'Wrote file successfully.', and answered 0; adding the two metric names and arithmetic to the final response did not change the successful result."
+    },
+    {
+      "evidence_refs": [
+        "ev_e3ec2eb67b7baee3530d25163f5c6996652aa8712cd74c5d6ba67039a5b9d453",
+        "ev_b4fa900a302898ef690e9c03e710c86a6bf6db5962093e24dd69d4278ee1fd68"
+      ],
+      "id": "medium005-drc-shenzhen-policy-comparison",
+      "text": "For whether Development and Reform Commission ministerial policies for Zhong Ke Zhi Yun Shu Ju Fu Wu outnumber Shenzhen Municipality Bureau of Commerce local policies for Yi Hai Chang Jin Shang Wu, both passing trials first recovered from unsuccessful guessed Chinese company searches. Queries such as '中科智云' and '益海长金' returned []. One trial inspected source/dataclaw.py and companies.json to confirm the Pinyin matching behavior, then used company 'zhongkezhiyunshujufuwu', which returned 众课智云数据服务公司, code 560548, and separately confirmed 一海昌锦商务公司, code 742386. The other used broad company_profile LIKE searches to identify candidates and then exact bmCompanyName queries for those two names. Company_profile confirmed 2022 industry 信息传输、软件和信息技术服务业, industryId 3, for 560548 and 租赁和商务服务业, industryId 20, for 742386. The trials then queried policy_release_status separately for each industry and issuer. For industryId 3, restricting targetName to ministerial rows exposed '部委政策-发展改革委政策数量' = 2 and the separate '部委政策-国家发展改革委政策数量' = 5, alongside other long-form and office-name variants; provincial local DRC rows were excluded from the requested ministerial measure. For industryId 20, '地方政策-深圳市商务局政策数量' = 1 appeared with province null and 广东省, again with the same value rather than additive counts. Both passing responses used the exact 发展改革委 row's 2 for the comparison, and one explicitly noted that the separate 国家发展改革委 row was 5; because either observed value exceeds 1, the requested Yes/No decision was unchanged without merging aliases into an unsupported total. Source confirmation used policyClassification = '地方政策', industry LIKE '%租赁和商务服务业%', and issueAuthor LIKE '%深圳市商务局%', which returned only 深圳市数字贸易高质量发展三年行动计划（2022-2024年）. Removing the industry condition returned three Shenzhen commerce records, including industry '无', a null-industry 2023 record, and the relevant multi-industry 2022 record, demonstrating why the source check retained the industry predicate. The final operation wrote Yes to output/answer.txt; one trial used write and received success, while the other used mkdir -p output && printf 'Yes' > output/answer.txt && cat output/answer.txt and observed Yes."
+    }
+  ]
+}

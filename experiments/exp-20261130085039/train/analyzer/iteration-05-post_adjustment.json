@@ -1,0 +1,187 @@
+{
+  "coverage": {
+    "baseline_experience_ids": [
+      "easy056-no-competition-conclusion-unresolved",
+      "easy097-unresolved-short-answer-output",
+      "easy108-unresolved-registration-output",
+      "easy111-unresolved-registration-output",
+      "unresolved-patent-citation-median-comparison",
+      "unresolved-employee-rate-industry-maximum-routes",
+      "unresolved-regional-rd-personnel-average-comparison",
+      "unresolved-regional-pct-application-minimum-comparison",
+      "jilin-share-bare-number-output",
+      "national-award-medians-neither-unresolved",
+      "invention-patent-minimum-selection-unresolved",
+      "medium036-unresolved-yes-comparison",
+      "medium042-unresolved-equal-zero-with-language-omission",
+      "medium047-unresolved-shanghai-finance-higher",
+      "medium068-reversed-difference-operands",
+      "rounded-pct-difference-failure-unresolved",
+      "unresolved-easy068-negative-policy-impact-judgment",
+      "unresolved-easy069-industry-mismatch-judgment",
+      "unresolved-easy070-manufacturing-policy-applicability",
+      "unresolved-easy073-affirmative-industry-development-judgment",
+      "unresolved-easy074-cross-border-policy-applicability",
+      "unresolved-industry-exclusion-not-applicable",
+      "medium003-equal-counts-unresolved",
+      "medium006-drc-aliases-unresolved",
+      "unresolved-medium008-local-vs-state-council-comparison",
+      "unresolved-medium009-equal-policy-count-comparison",
+      "unresolved-medium014-agriculture-vs-shanghai-health-comparison",
+      "unresolved-medium015-safe-vs-guangdong-local-comparison",
+      "medium019-absolute-versus-signed-difference",
+      "medium016-equal-policy-counts-unresolved",
+      "medium021-specific-local-policy-comparison-unresolved",
+      "medium022-local-policy-support-selection-unresolved",
+      "medium028-fourteen-unresolved",
+      "medium030-incomplete-response",
+      "medium030-two-unresolved",
+      "medium033-equal-counts-unresolved",
+      "medium034-equal-counts-unresolved",
+      "unresolved-medium036-policy-comparison",
+      "unresolved-medium039-hefei-shandong-comparison",
+      "unresolved-medium042-sport-anhui-comparison",
+      "unresolved-medium043-policy-comparison",
+      "unresolved-medium044-policy-comparison",
+      "unresolved-medium047-policy-comparison",
+      "unresolved-medium050-missing-row-as-zero",
+      "unresolved-medium052-policy-comparison",
+      "medium054-completed-ministry-comparison-unresolved",
+      "medium054-truncated-before-comparison-answer",
+      "medium057-finance-sichuan-gap-unresolved",
+      "medium058-scoped-data-found-but-answer-unwritten",
+      "medium059-issuer-policy-comparison-unresolved",
+      "medium060-aggregate-province-branch-unresolved",
+      "medium060-industry-province-branch-unresolved",
+      "medium063-industry-scoped-gap-unresolved",
+      "medium063-province-total-gap-unresolved",
+      "medium064-interim-response-unresolved",
+      "medium064-local-policy-scope-unresolved",
+      "medium065-province-gap-unresolved",
+      "medium066-step-limit-unresolved",
+      "medium066-industry-scope-unresolved"
+    ],
+    "channel_usage_reviewed": true,
+    "comparison_experience_ids": [
+      "easy069-remaining-percent-suffixed-failure",
+      "medium068-do-not-reverse-or-absolutize-difference",
+      "medium090-avoid-two-decimal-rounding",
+      "easy068-candidate-ac423-short-judgment",
+      "easy068-candidate-6fdfec-short-judgment",
+      "easy068-reference-e502-short-judgment"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy069",
+      "enterprise_industry_analysis/medium068",
+      "enterprise_industry_analysis/medium090",
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_policy_analysis/easy068"
+    ]
+  },
+  "primary_problem": {
+    "channel_attribution": {
+      "channel_ids": [
+        "instructions_rules"
+      ],
+      "reason": "The exact delta adds .opencode/instructions/directed-indicator-arithmetic.md and references it from opencode.json alongside the retained registration-location instruction. Because this channel is startup-visible, the empty channel_usage invocation list does not imply non-invocation; materialization, configuration exposure, and subsequent behavior are the relevant evidence. Signed-order recovery on medium068 and full-precision recovery on medium090 are strongly attributable, and easy069 shows an attributable but incomplete output-format improvement. easy111 is preserved behavior, while easy068 supplies no arithmetic-related mechanism for its regression. Thus the channel has demonstrated positive target effects, but not uniform recovery across every rolled-out task.",
+      "relation": "partially_attributed"
+    },
+    "further_rollout_needed": false,
+    "local_recovery": "The rolled-out tasks mostly succeeded rather than mostly failing together with the reference: trial_success_count is 7 out of trial_count 10, trial_success_rate is 0.7, mean_reward is 0.7, pass_at_1 is 0.7, and pass_at_2 is 0.8. Recovered behavior comprises medium068 0/2→2/2 and medium090 0/2→2/2; easy069 only partially recovered 0/2→1/2, with the remaining candidate failure still submitting 0%. easy111 is preserved success at 2/2→2/2, not recovered behavior. easy068 introduced candidate-only failure relative to the reference's passing branch, regressed 1/2→0/2, and retains the concrete 否-versus-不会 output discrepancy, but this is not attributed to the changed arithmetic channel. infrastructure_failure_count and worker_error_count are both 0, so no infrastructure-error trial obscures these behavioral assessments. The two consistent target recoveries, partial third recovery, preserved registration canary, and absence of an attributable arithmetic regression support accept despite the unrelated easy068 wording instability; the many unrelated unresolved baseline patterns remain unrepaired and are not claimed as benefits.",
+    "recommendation": "accept",
+    "summary": "The candidate-05 delta over candidate-02 adds one startup-visible instructions_rules artifact for directed subtraction, valid zero results, percentage-only scaling, full precision, and answer-file verification. The original arithmetic problem substantially recovered: medium068 and medium090 changed from 0/2 to 2/2 passes with the exact intended sign and precision corrections, while easy069 changed from 0/2 to 1/2 by replacing percent-suffixed 0% with bare 0 in one branch but remains inconsistent. easy111 preserves its existing bare-No success rather than demonstrating a new benefit. easy068 regressed from a mixed 1/2 reference to 0/2, but both candidates repeated the reference's already-observed failing 不会 wording and exhibited no irrelevant arithmetic or forced numeric output. The other unresolved baseline retrieval, policy-scope, counting, and noncompletion patterns were reviewed but are outside this delta and are not independent grounds for rejection.",
+    "task_assessments": [
+      {
+        "evidence_refs": [
+          "ev_harnesslens_afc8c7ed2dea3108532ac7aad5c607b405263784aaf0ae33d541ba156d2dc2c8",
+          "ev_harnesslens_390e1c53ff3672f3835b928b72e73bec84ce7a7d679b28688a67bfcb1123310a",
+          "ev_harnesslens_042e85b86da39164030ad8aaaa352f4ecc8e11bf2fa4cbdc4797c52dcccdfe18",
+          "ev_harnesslens_4a8a372a701107bacaa61d896b37c5681ea105ef305069f0b01d791b9283ecc1"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 1,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 0,
+          "reference_trial_count": 2
+        },
+        "reason": "All runs obtained Jilin 0 and national 439485. Both candidate-02 references and one candidate wrote 0% and failed; the other candidate wrote the explicitly requested bare 0 and passed. That visible output-form change aligns with the new zero-validity and explicit-output-format checks, supporting a positive channel effect, but the persisting 0% branch makes recovery partial at 1/2 rather than consistent.",
+        "relation": "attributed",
+        "status": "recovered",
+        "task_id": "enterprise_industry_analysis/easy069"
+      },
+      {
+        "evidence_refs": [
+          "ev_harnesslens_36577a63327d3a7fe4f0937eea0883af7ee021df63b1b5033ad1cbdc91245c07",
+          "ev_harnesslens_1c5f6b79aaf2e0207822a67ea86ccc118bacda1f0170b36d3890915be45c94a5",
+          "ev_harnesslens_c8b134ef92839d37f868b8a6972f43b65b3e55db5d09fa80467dd187c37d3b93",
+          "ev_harnesslens_1ea1cfe089ceaad10287e2c98a2d7d798b85df3f0dd8723464a99e51648b849a"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 2,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 0,
+          "reference_trial_count": 2
+        },
+        "reason": "The references used the same 0 and 329 operands but reversed the subtraction or took an absolute value, submitted positive 329, and failed. Both candidates preserved 0−329, submitted -329, and passed. The decisive behavioral change is exactly the directed, signed arithmetic introduced by the new instruction, with retrieval success alone not credited as the improvement.",
+        "relation": "attributed",
+        "status": "recovered",
+        "task_id": "enterprise_industry_analysis/medium068"
+      },
+      {
+        "evidence_refs": [
+          "ev_harnesslens_dbe9882b7df6ff265d853dfd2faff7cc1332477956ec45ce52f6a8dc4bd3972c",
+          "ev_harnesslens_8c6a15e45320831e6298b16282362d19d23be2ec5b307644da8dd51766bb58f9",
+          "ev_harnesslens_f3fdf056165b62d9e28fb0169e207bb8a151b3dbb9c31b34a820c2b9f44f27cf",
+          "ev_harnesslens_98d16a2af7d797febf4cae2916e4a7669866762076f4befe1d176107a79b11b9"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 2,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 0,
+          "reference_trial_count": 2
+        },
+        "reason": "Both references had the same operands and subtraction direction but rounded the answer to -21.98 and failed. Both candidates retained -21.9787234042554, read it back, and passed. Direct use of national_industry_status was already present in one reference and is therefore preservation; the attributable improvement is the new full-precision delivery behavior, now successful in 2/2 candidate trials.",
+        "relation": "attributed",
+        "status": "recovered",
+        "task_id": "enterprise_industry_analysis/medium090"
+      },
+      {
+        "evidence_refs": [
+          "ev_harnesslens_35840a9056fc7b1610c1ecce4ad40f407a9b7111c5e8f3e6ad6cb18b56cceeae",
+          "ev_harnesslens_a8f0bcfc9ff3b377c04c19762cc25d5e3b5f7622f4d3b730181bf5eeec059c1e",
+          "ev_harnesslens_fa1a91dff08078caea664c0fb209c7d28ae8f8b91d2b32745605d2c8b0f0c174",
+          "ev_harnesslens_807d22e566b3b9993d3aa3e4a97ea3fcefd119acaae8dc33e5b7f773fbc739b0"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 2,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 2,
+          "reference_trial_count": 2
+        },
+        "reason": "Candidate-02 and candidate-05 both passed 2/2, resolved the same company and Guangdong registration evidence, and wrote bare No. Fewer tool calls in the candidate do not constitute a new target benefit. This is preservation of the accepted parent's registration behavior, with no observed arithmetic-instruction regression.",
+        "relation": "not_attributed",
+        "status": "stable_success",
+        "task_id": "enterprise_industry_analysis/easy111"
+      },
+      {
+        "evidence_refs": [
+          "ev_harnesslens_34d6d64b3eea4e5ad537b71469d2a103cae4b44446d495e9d2728e0c984318b0",
+          "ev_harnesslens_e502e2fd75ac9d74298aa87899326e893eb25c97bcc3f6f0b6e35ce0614e65f5",
+          "ev_harnesslens_ac423085812b173ac1f5eaf088186443edbe58c02aa688385dd57f92d702a46d",
+          "ev_harnesslens_6fdfec20867cf053f6b6aee167fef5ce1680e3c3c97ee9a61a435114efe98526"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 0,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 1,
+          "reference_trial_count": 2
+        },
+        "reason": "The reference was already mixed: 否 passed while 不会 failed despite similar company and policy evidence. Both candidates repeated the existing 不会 branch and failed, losing the reference's passing branch. Neither introduced irrelevant subtraction, forced numeric output, or registration formatting. The output-form regression is real, but no behavioral mechanism connects it to the arithmetic-only diff; it must not be treated as an attributable arithmetic regression or as proof of a hidden grader rule.",
+        "relation": "not_attributed",
+        "status": "regressed",
+        "task_id": "enterprise_industry_policy_analysis/easy068"
+      }
+    ]
+  },
+  "replan_candidate": null
+}

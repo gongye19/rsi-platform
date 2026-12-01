@@ -1,0 +1,73 @@
+{
+  "coverage": {
+    "baseline_experience_ids": [
+      "easy008-exact-pct-metric-signed-difference",
+      "easy009-employee-synonyms-and-confirmed-identities",
+      "easy010-pinyin-entity-resolution-patent-comparison",
+      "easy015-annual-patent-label-alignment",
+      "easy016-asymmetric-patent-metrics-join-check",
+      "easy017-compare-progress-awards-with-metric-variants",
+      "easy021-compare-total-patent-citations",
+      "easy022-select-annual-chinese-patent-applications",
+      "easy026-compare-employee-count-name-variants",
+      "easy027-compare-cumulative-invalid-invention-patents",
+      "easy055-cli-company-pinyin-success",
+      "easy055-sql-profile-fallback-success",
+      "easy053-pinyin-company-resolution",
+      "easy053-sql-name-discovery",
+      "easy097-alternate-name-and-suffix-search",
+      "easy098-distinctive-company-fragments",
+      "easy098-sql-category-candidates",
+      "easy104-pinyin-lookup-and-bmcode-recovery",
+      "easy107-exact-pinyin-profile-check",
+      "easy117-broad-ledger-fallback",
+      "easy117-pinyin-prefix-confirmation",
+      "employee-yoy-industry-minimum-difference",
+      "jilin-comprehensive-employee-share-status-tables",
+      "company-industry-rd-minimum-precomputed",
+      "company-industry-rd-minimum-ledger-check",
+      "company-industry-patent-citation-median-precomputed",
+      "company-industry-patent-citation-median-canonical-code",
+      "medium068-directed-regional-national-difference",
+      "medium089-national-core-patent-minimum-difference",
+      "local-industry-pct-difference-with-readback",
+      "medium001-company-policy-gap",
+      "medium002-industry-policy-difference",
+      "medium005-drc-shenzhen-policy-comparison",
+      "medium007-policy-difference-confirmed-counts",
+      "medium019-signed-policy-count-difference",
+      "medium025-anhui-guangdong-local-policy-difference",
+      "medium031-company-policy-count-difference",
+      "medium035-company-industry-policy-difference",
+      "medium040-scoped-local-policy-difference",
+      "medium058-industry-scoped-province-policy-gap"
+    ],
+    "channel_usage_reviewed": true,
+    "comparison_experience_ids": [
+      "easy069-verified-bare-numeric-share",
+      "medium068-signed-patent-difference",
+      "medium090-direct-national-mean-full-precision",
+      "easy111-company-profile-short-answer",
+      "easy068-passing-reference-procedure"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy069",
+      "enterprise_industry_analysis/medium068",
+      "enterprise_industry_analysis/medium090",
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_policy_analysis/easy068"
+    ]
+  },
+  "preservation": {
+    "attributable_regressions": [],
+    "candidate_recommendation": "uncertain",
+    "preserved_task_ids": [
+      "enterprise_industry_analysis/easy069",
+      "enterprise_industry_analysis/medium068",
+      "enterprise_industry_analysis/medium090",
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_policy_analysis/easy068"
+    ],
+    "rationale": "The only changed channel is instructions_rules: the added arithmetic instruction is materialized and referenced by opencode.json alongside the retained registration-location instruction, so the empty channel_usage does not establish non-exposure for this startup-visible artifact. The rollout shows successful intended behavior: easy069 gained a passing bare-0 branch but remains mixed at 1/2; medium068 recovered to 2/2 with directed 0−329=-329; medium090 recovered to 2/2 with the full-precision -21.9787234042554; and easy111 preserved its 2/2 bare-No success. Shared baseline/candidate failures remain: easy069's incorrect 0% occurred in both candidate-02 and one candidate branch, and easy068's failing 不会 wording occurred in one candidate-02 branch as well as both candidate branches. easy068 is nevertheless a task-level outcome regression against direct parent candidate-02, from 1/2 to 0/2 with trial-0 pass_at_1 changing from 1 to 0, leaving candidate-only failed outcomes relative to the parent's passing 否 branch. It is not an attributable changed-channel regression because the visible failing action already existed in the parent and the added arithmetic text supplies no grounded mechanism for choosing 不会 rather than 否; failure to follow or benefit from the new instruction is not itself causation. rollout_metrics report trial_success_rate=0.7, trial_success_count=7 of trial_count=10, pass_at_1=0.7, pass_at_2=0.8, mean_reward=0.7, and infrastructure_failure_count=0, with completed behavioral evidence rather than infrastructure uncertainty. The concrete arithmetic gains support continued consideration, but the unresolved easy068 task-level regression and easy069's remaining shared failure make promotion as the next parent premature; the empty attributable_regressions list alone is not acceptance evidence."
+  }
+}

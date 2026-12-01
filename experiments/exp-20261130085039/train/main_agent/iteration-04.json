@@ -1,0 +1,143 @@
+{
+  "candidate": {
+    "channel_diffs": [
+      {
+        "channel_id": "skills",
+        "experience_ids": [
+          "company-industry-patent-citation-median-precomputed",
+          "company-industry-rd-minimum-precomputed",
+          "employee-yoy-industry-minimum-difference",
+          "jilin-comprehensive-employee-share-status-tables",
+          "local-industry-pct-difference-with-readback",
+          "medium068-directed-regional-national-difference",
+          "medium089-national-core-patent-minimum-difference"
+        ]
+      }
+    ],
+    "conversion_task_ids": [
+      "enterprise_industry_analysis/easy069",
+      "enterprise_industry_analysis/medium068",
+      "enterprise_industry_analysis/medium090"
+    ],
+    "editor_api_trace_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-04/api_calls.jsonl",
+    "editor_root": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-04",
+    "editor_stderr_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-04/opencode.stderr",
+    "editor_stdout_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-04/opencode.stdout",
+    "editor_summary": {
+      "changed_paths": [
+        "project/.opencode/skills/local-indicator-row-resolution/SKILL.md"
+      ],
+      "checks": {
+        "coverage": "Passed: includes keyword-based candidate enumeration, exact-metric disambiguation, canonical table selection, explicit aggregate preference, empty-table handling, NULL-versus-zero rules, and final operand verification.",
+        "frontmatter": "Passed: opening YAML frontmatter has a name exactly matching the parent directory and a non-empty description.",
+        "generalization": "Passed: no supplied experience IDs, task IDs, benchmark-specific entities, literal benchmark answers, or per-example mappings were added.",
+        "preservation": "Passed: existing instructions and opencode.json remain unchanged.",
+        "runtime_preflight": "Not run: no local execution tool was available; the skill was verified through direct file reads and content checks."
+      },
+      "rationale": "Added a separate on-demand skill that locks each requested indicator by scope, exact targetName, unit, year, time basis, and aggregation before calculation. It directs company, regional, and national lookups to their canonical status tables, preserves populated status rows when supplemental tables are empty, and prevents company-level NULLs from being misreported as observed zeros."
+    },
+    "label": "candidate-04",
+    "manifest_delta": {},
+    "mcp_tool_patch_count": 0,
+    "micro_adjustments": [],
+    "objective": "When entity, industry, province and year scopes are known, selecting the exact requested indicator row from the populated canonical status tables should prevent nearby-metric substitution and prevent empty detail/yearly tables or company-level NULLs from being misreported as zero or missing evidence.",
+    "origin_candidate_id": "reusable-industry-analysis-exact-populated-indicator-rows",
+    "parent_version": "candidate-02",
+    "portfolio_side": "reusable",
+    "prior_train_evidence": {},
+    "source_candidate_ids": [
+      "reusable-industry-analysis-exact-populated-indicator-rows"
+    ],
+    "validation": {
+      "local_behavior_checks": [
+        "Preflight confirms startup skill discovery and successful on-demand loading.",
+        "On medium015, the precomputed route must select 研发人员占比最小值 with unit % and obtain 0.92 for industryId 3 and 0.64 for industryId 7, despite empty detail/yearly matches.",
+        "On medium026, the selected aggregate must be 累计所有专利被引用数中位数, yielding 63 and 340.5, rather than a core-patent metric.",
+        "On medium089, all-NULL company core-patent values must not become zero; the explicit national rows for 累计核心专利被引次数最小值 supply the observed zeros.",
+        "On easy069 and medium068, populated regional/national status rows must remain usable when detail/yearly variants have no relevant rows."
+      ]
+    },
+    "workspace_delta": {
+      "files": [
+        {
+          "change": "added",
+          "content": "---\nname: local-indicator-row-resolution\ndescription: Select and verify exact company, regional, and national indicator rows in local industry-analysis data before calculating comparisons, differences, shares, or other requested results.\n---\n\n# Local indicator-row resolution\n\nUse this skill when the entity, industry, province, and year scopes are known or can be resolved independently and the remaining task is to find the requested indicators. It is especially important when similarly named metrics, empty supplemental tables, or company-level NULL values could lead to a plausible but unsupported answer.\n\n## 1. Define each operand before querying\n\nFor every value requested by the question, record:\n\n- its subject and scope: one company, an industry within a province, or an industry nationally;\n- its exact concept, including period change versus level, headcount versus personnel composition, and any named specialization;\n- its time basis, such as annual activity versus a cumulative total;\n- its aggregation, such as minimum, median, mean, maximum, sum, or an unaggregated company value;\n- its year and expected unit.\n\nKeep the operands distinct. A comparison may intentionally pair a company period-change rate with an industry minimum, so do not force both sides to use the same `targetName`. Conversely, when both sides request the same industry statistic, do not silently change its aggregation on only one side.\n\n## 2. Enumerate candidates, then lock the exact metric\n\nSearch the likely canonical table with distinctive keywords from the question and inspect the available metric identities before selecting values:\n\n```sql\nSELECT DISTINCT targetName, targetUnit, year\nFROM <table_for_the_resolved_scope>\nWHERE year = <requested_year>\n  AND (targetName LIKE '%<question_keyword>%' OR <additional_keyword_filters>);\n```\n\nUse more than one keyword when needed to expose nearby alternatives, and relax an unproductive keyword filter rather than immediately declaring the metric absent. Read complete labels and units; do not choose the first or shortest partial match.\n\nTreat metric identity as the combination of scope, `targetName`, `targetUnit`, and `year`, plus the resolved industry or province where applicable. Lock the row only after all qualifiers agree. In particular:\n\n- an employee change rate is not employee headcount, workforce share, or an R&D-personnel metric;\n- an all-patent measure is not a core-patent measure;\n- an annual measure is not a cumulative measure;\n- minimum, median, mean, and maximum are not interchangeable.\n\nIf candidates remain ambiguous, inspect more candidate rows and their units instead of substituting the nearest label.\n\n## 3. Read each value from its canonical scope\n\nAfter locking the exact label, query with that full `targetName`, the requested year, and the resolved scope predicates:\n\n- use `company_operation_status` for a company operating indicator;\n- use `regional_industry_status` for an explicit province-within-industry aggregate;\n- use `national_industry_status` for an explicit national industry aggregate.\n\nPrefer an explicit precomputed regional or national aggregate over recomputing that statistic from company-level facts. When an industry ID is available, use it with the industry label as a consistency check. Retain the source table, scope fields, exact label, unit, year, and value for every operand.\n\nFor a multi-operand calculation, verify that the values have compatible units and the requested year before calculating. Preserve the question's operand order and signs; do not turn a directed difference into an absolute gap unless requested.\n\n## 4. Handle empty tables and NULL without inventing values\n\n- Empty detail or yearly variants do not invalidate populated canonical status rows. Continue with the exact populated row in the appropriate company, regional, or national status table rather than stopping or switching to a nearby metric.\n- A company-level NULL, or an aggregate computed only over NULL company values, is missing evidence—not an observed zero. Never coerce it to zero with `COALESCE`, a language-level default, or manual substitution.\n- When company-level evidence is NULL, look for the exact requested explicit regional or national aggregate in its canonical status table.\n- Treat zero as observed only when a relevant row for the locked metric and scope explicitly contains zero. If no reliable exact row exists, report the missing evidence rather than manufacturing a value.\n\n## 5. Verify before answering\n\nRecheck each selected label against every qualifier in the question, and each value against its source scope, year, and unit. Confirm that no missing value was converted to zero and that no alternate statistic replaced the locked metric. Only then perform the requested arithmetic, preserving the source precision until any explicitly requested rounding. If an answer file is required, read it back and confirm that its content matches the verified result.\n",
+          "executable": false,
+          "path": ".opencode/skills/local-indicator-row-resolution/SKILL.md",
+          "scope": "project"
+        }
+      ]
+    },
+    "workspace_diff": [
+      {
+        "after_sha256": "d0cd2ced43b93d9c2c60bff6cc44ad50534bfea0146cb8308c233c36a2573b36",
+        "before_sha256": "",
+        "change": "added",
+        "executable_after": false,
+        "executable_before": null,
+        "path": ".opencode/skills/local-indicator-row-resolution/SKILL.md",
+        "scope": "project"
+      }
+    ],
+    "workspace_sha256": "f6531bb1df8b3507707c7b6536b8e0ee0fde530c858dc84708df6f3f07bc1a29"
+  },
+  "decision": "materialize_and_rollout",
+  "evaluation_mode": "standard",
+  "exploration_plan": {
+    "budget_strategy": "Use one compact five-task screen for exact indicator-row selection, which has three supplied conversion tasks and a feasible, trigger-scoped recovery procedure. Keep the 33-creation future reserve intact and retain sufficient budget for a confirmation after attributable success plus minimum screens for the other two hypotheses; do not fund cosmetic refinement.",
+    "chosen_problem_id": "reusable-industry-analysis-exact-populated-indicator-rows",
+    "open_problem_ids": [
+      "reusable-industry-analysis-exact-populated-indicator-rows",
+      "reusable-industry-analysis-directed-indicator-arithmetic",
+      "reusable-company-profile-local-company-identity-recovery"
+    ],
+    "turning_point": "Advance to confirmation only if a supplied conversion task gains a recorded pass together with trajectory evidence of the intended populated-row, empty-table, or NULL-handling behavior and no attributable regression. If there is no attributable recovery, stop this line and test directed indicator arithmetic next, reserving company-identity recovery as the other distinct alternative. A mixed result warrants at most one localized repair only when its attributable benefit and repair cause are clear."
+  },
+  "harness_version": "candidate-04",
+  "promotion_eligible": true,
+  "promotion_metric": "pass_at_1",
+  "rollout_budget_plan": {
+    "confirmation_creation_cost_at_limit": 31,
+    "minimum_rollout_tasks": 5,
+    "mode": "standard",
+    "promotion_eligible": true,
+    "recommended_rollout_tasks": 6,
+    "remaining_creations": 429,
+    "reserved_future_iteration_creations": 33,
+    "rollout_task_limit": 6,
+    "screen_creation_cost_at_limit": 34
+  },
+  "rollout_request": {
+    "local_success_criteria": [
+      "On easy069, empty detail/yearly results must not terminate retrieval: the run must use the populated regional and national status rows for the requested 2022 comprehensive-industry employee share, treat the explicitly observed regional zero as evidence rather than missing data, calculate 0 ÷ 439485 × 100, and write/read back 0.",
+      "On medium068, the run must select exactly 年度中国专利申请数最大值 from the applicable populated status tables, retain the Beijing 卫生和社会工作 value 0 and 医药制造业 value 329 rather than substituting nearby patent metrics, evaluate the stated order as 0 − 329, and write/read back -329.",
+      "On medium090, the run must resolve the requested industries and select exactly 累计PCT发明专利申请数均值, use 12.063829787234 and 34.0425531914894 in the stated subtraction order without premature rounding, and write/read back -21.9787234042554.",
+      "On medium015, the populated national_industry_status route must select 研发人员占比最小值 with unit %, obtain 0.92 for industryId 3 and 0.64 for industryId 7 despite empty detail/yearly variants, and preserve the passing Yes judgment without requiring an unnecessary ledger recomputation.",
+      "On easy111, the indicator skill should not be invoked; entity and registration evidence gathering must remain intact, and output/answer.txt must still contain only the accepted bare No judgment with no added entity, location, evidence, or explanation."
+    ],
+    "rationale": "The first three tasks directly exercise the candidate's supplied headroom across regional/national status rows, observed zeros, exact patent indicators, and full-precision differences. medium015 checks the successful precomputed-minimum branch without forcing ledger reconstruction. Because the change is an on-demand skill rather than a global instruction, the screen stays focused on its trigger while easy111 checks a nearby non-trigger request and regression-checks the accepted bare-registration-judgment answer-file behavior.",
+    "task_ids": [
+      "enterprise_industry_analysis/easy069",
+      "enterprise_industry_analysis/medium068",
+      "enterprise_industry_analysis/medium090",
+      "enterprise_industry_analysis/medium015",
+      "enterprise_industry_analysis/easy111"
+    ],
+    "task_roles": {
+      "conversion_tasks": [
+        "enterprise_industry_analysis/easy069",
+        "enterprise_industry_analysis/medium068",
+        "enterprise_industry_analysis/medium090"
+      ],
+      "diagnostic_tasks": [
+        "enterprise_industry_analysis/easy111"
+      ],
+      "positive_controls": [
+        "enterprise_industry_analysis/medium015"
+      ],
+      "preservation_canaries": []
+    }
+  },
+  "selected_candidate_priority": 2,
+  "selected_candidate_side": "reusable"
+}

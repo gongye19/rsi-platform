@@ -1,0 +1,415 @@
+{
+  "evaluation_contract": {
+    "interpretation": "Recorded pass/fail is authoritative for task completion. Trajectories explain the mechanism but cannot relabel a failed trial as successful.",
+    "outcome_authority": "authoritative",
+    "primary_metric": "pass_at_1"
+  },
+  "query": {},
+  "task_id": "enterprise_industry_analysis/medium015",
+  "trials": [
+    {
+      "assistant_observations": [
+        {
+          "content": "Found the companies. \"惠金锦瑞财富管理公司\" (Huijin Jinrui Wealth Management) and \"众课智云数据服务公司\" (Zhongke Zhiyun Data Services). Now let me find the R&D personnel ratio data for their industries.",
+          "sequence": 13
+        },
+        {
+          "content": "Yes. Huijin Jinrui Wealth Management's industry (金融业, Finance) has a minimum R&D personnel ratio of 0.64%, which is lower than the 0.92% for Zhongke Zhiyun Data Services' industry (信息传输、软件和信息技术服务业, IT services) — both from the 2022 national industry status data.",
+          "sequence": 34
+        }
+      ],
+      "channel_usage": {
+        "skills_available": [],
+        "skills_invoked": []
+      },
+      "evidence_id": "ev_3196288a9ebdda59439cf79e289b13a6a12a517487502c022050b49c824503d8",
+      "execution_summary": {
+        "infrastructure_error": false,
+        "n_messages": 35,
+        "n_tool_calls": 20,
+        "status": "",
+        "verifier_completed": true,
+        "verifier_timed_out": false,
+        "worker_error": ""
+      },
+      "final_response": "Yes. Huijin Jinrui Wealth Management's industry (金融业, Finance) has a minimum R&D personnel ratio of 0.64%, which is lower than the 0.92% for Zhongke Zhiyun Data Services' industry (信息传输、软件和信息技术服务业, IT services) — both from the 2022 national industry status data.",
+      "grader_diagnostic": {
+        "completed": true,
+        "passed": true,
+        "validator_sha256": "1dbbf0c443b6fd39dfb67f4b4c80c3d05d5da461730f52b80fbb4a249bade417"
+      },
+      "reward": 1.0,
+      "termination": "completed",
+      "tool_interactions": [
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py company '汇金金瑞'\",\"timeout\":30000}",
+          "call_id": "call_24311888e2c14f979a110cbe",
+          "observed_result": "[]",
+          "sequence": 2,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py company '中科智云'\",\"timeout\":30000}",
+          "call_id": "call_9d6c4657dd5f46118cce598b",
+          "observed_result": "[]",
+          "sequence": 2,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py tables\",\"timeout\":30000}",
+          "call_id": "call_b3345949dae14768b46b4047",
+          "observed_result": "{\"_omitted_fields\": 2, \"company_core\": [\"id\", \"bmCode\", \"year\", \"hasRun\", \"bmCoreVieContent\", \"isDelete\", \"createTime\", \"updateTime\"], \"company_operation_status\": [\"id\", \"year\", \"bmCode\", \"secondTargetNum\", \"targetName\", \"targetUnit\", \"value\", \"createTime\", \"updateTime\"], \"company_operation_status_detail\": [\"id\", \"bmCode\", \"targetName\", \"targetUnit\", \"value\"], \"company_operation_yearly_status\": [\"id\", \"bmCode\", \"targetName\", \"targetUnit\", \"value\"], \"company_profile\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_as\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_eu\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_na\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_oc\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"internal_metrics\": [\"id\", \"interal_knowladge\"], \"national_industry_status\": [\"id\", \"industryId\", \"industry\", \"targetName\", \"targetUnit\", \"v ...[truncated]",
+          "sequence": 5,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT bmCode, bmCompanyName, industry, secondIndustry, year FROM company_profile WHERE bmCompanyName LIKE '%汇金%'\\\"\",\"timeout\":30000}",
+          "call_id": "call_452f1a194129496abae67093",
+          "observed_result": "{\"columns\": [\"bmCode\", \"bmCompanyName\", \"industry\", \"secondIndustry\", \"year\"], \"rows\": [], \"truncated\": false}",
+          "sequence": 7,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT bmCode, bmCompanyName, industry, secondIndustry, year FROM company_profile WHERE bmCompanyName LIKE '%智云%'\\\"\",\"timeout\":30000}",
+          "call_id": "call_b224261e6048447ba2f172cc",
+          "observed_result": "{\"columns\": [\"bmCode\", \"bmCompanyName\", \"industry\", \"secondIndustry\", \"year\"], \"rows\": [[\"560548\", \"众课智云数据服务公司\", \"信息传输、软件和信息技术服务业\", \"软件和信息技术服务\", \"2022\"], [\"223560\", \"金飞智云软件公司\", \"信息传输、软件和信息技术服务业\", \"软件和信息技术服务\", \"2022\"], [\"764671\", \"润会智云系统公司\", \"信息传输、软件和信息技术服务业\", \"软件和信息技术服务\", \"2022\"], [\"218753\", \"用丰智云科技公司\", \"信息传输、软件和信息技术服务业\", \"软件和信息技术服务\", \"2022\"], [\"470717\", \"宝新智云信息技术公司\", \"信息传输、软件和信息技术服务业\", \"软件和信息技术服务\", \"2022\"], [\"183351\", \"金飞智云科技公司\", \"信息传输、软件和信息技术服务业\", \"互联网和相关服务\", \"2022\"], [\"661533\", \"金飞智云信息技术公司\", \"信息传输、软件和信息技术服务业\", \"软件和信息技术服务\", \"2022\"], [\"700458\", \"金飞智云数据服务公司\", \"信息传输、软件和信息技术服务业\", \"软件和信息技术服务\", \"2022\"], [\"770846\", \"广达智云系统公司\", \"信息传输、软件和信息技术服务业\", \"互联网和相关服务\", \"2022\"], [\"950323\", \"金飞智云网络公司\", \"信息传输、软件和信息技术服务业\", \"互联网和相关服务\", \"2022\"], [\"948686\", \"浪集智云软件公司\", \"信息传输、软件和信息技术服务业\", \"互联网和相关服务\", \"2022\"]], \"truncated\": false}",
+          "sequence": 7,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT bmCode, bmCompanyName, industry, secondIndustry, year FROM company_profile WHERE bmCompanyName LIKE '%中科%'\\\"\",\"timeout\":30000}",
+          "call_id": "call_db52000b63514ccebaca179e",
+          "observed_result": "{\"columns\": [\"bmCode\", \"bmCompanyName\", \"industry\", \"secondIndustry\", \"year\"], \"rows\": [], \"truncated\": false}",
+          "sequence": 10,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT bmCode, bmCompanyName, industry, secondIndustry, year FROM company_profile WHERE bmCompanyName LIKE '%金瑞%' OR bmCompanyName LIKE '%财富管理%'\\\"\",\"timeout\":30000}",
+          "call_id": "call_a7305e1dae7349eb868271ee",
+          "observed_result": "{\"columns\": [\"bmCode\", \"bmCompanyName\", \"industry\", \"secondIndustry\", \"year\"], \"rows\": [[\"707889\", \"花盈泰盛财富管理公司\", \"金融业\", \"银行\", \"2022\"], [\"530531\", \"惠金锦瑞财富管理公司\", \"金融业\", \"证券\", \"2022\"], [\"822634\", \"惠金鸿恒财富管理公司\", \"金融业\", \"证券\", \"2022\"], [\"706025\", \"衡信恒鸿财富管理公司\", \"金融业\", \"银行\", \"2022\"], [\"789467\", \"花盈鸿鸿财富管理公司\", \"金融业\", \"多元金融\", \"2022\"], [\"334979\", \"衡信泰锦财富管理公司\", \"金融业\", \"多元金融\", \"2022\"], [\"571827\", \"惠金富瑞财富管理公司\", \"金融业\", \"证券\", \"2022\"], [\"178287\", \"金泰昌锦财富管理公司\", \"金融业\", \"多元金融\", \"2022\"], [\"516475\", \"铜通富恒财富管理公司\", \"金融业\", \"多元金融\", \"2022\"], [\"942448\", \"花盈盛瑞财富管理公司\", \"金融业\", \"银行\", \"2022\"], [\"485874\", \"融心泰泽财富管理公司\", \"金融业\", \"保险\", \"2022\"], [\"153566\", \"金制富泰财富管理公司\", \"金融业\", \"银行\", \"2022\"], {\"_omitted_items\": 56}], \"truncated\": false}",
+          "sequence": 10,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT DISTINCT targetName, targetUnit FROM national_industry_status\\\"\",\"timeout\":30000}",
+          "call_id": "call_d6c8140d668a4526a6be6cbb",
+          "observed_result": "{\"columns\": [\"targetName\", \"targetUnit\"], \"rows\": [[\"企业总数\", null], [\"金融业企业数量\", null], [\"房地产业企业数量\", null], [\"信息传输、软件和信息技术服务业企业数量\", null], [\"水利、环境和公共设施管理业企业数量\", null], [\"铁路、船舶、航空航天和其他运输设备制造业企业数量\", null], [\"综合企业数量\", null], [\"建筑业企业数量\", null], [\"非金属矿物制品业企业数量\", null], [\"消费电子及电气业企业数量\", null], [\"文教、工美、体育和娱乐用品制造业企业数量\", null], [\"批发和零售业企业数量\", null], {\"_omitted_items\": 188}], \"truncated\": true}",
+          "sequence": 13,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT interal_knowladge FROM internal_metrics\\\"\",\"timeout\":30000}",
+          "call_id": "call_30dd6be80eef463685e18343",
+          "observed_result": "{\"columns\": [\"interal_knowladge\"], \"rows\": [[\"Concentration CRn: the proportion of the top n indicators, i.e., the ratio of the sum of the top n enterprises' indicator values to the total indicator value of that category.\"], [\"Enterprise concentration is measured as the province's enterprise count as a percentage of the national total for that industry.\"], [\"HHI计算方式：将各指标报告占总报告值的比例记为份额，HHI=各份额的平方和×10000\"], [\"Market cap to revenue ratio = total company market cap / total operating revenue amount\"], [\"Net profit margin = net profit / operating revenue\"], [\"Operating profit margin = total operating profit ÷ total operating revenue × 100\"], [\"P/S ratio = total market cap / total operating revenue\"], [\"per capita market cap = total company market cap / total number of employees\"], [\"profit margin = total operating profit / total operating revenue\"], [\"PS比率=市值合计/营业收入金额合计\"], [\"R&D personnel proportion = number of R&D personnel / total employees × 100%\"], [\"Subsidy utilization efficiency = sum of operating revenue amounts of enterprises in the group / sum of government reward funds and subsidies of enterprises in the group\"], {\"_omitted_items\": 13}], \"truncated\": false}",
+          "sequence": 13,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT DISTINCT targetName, targetUnit FROM national_industry_status_detail WHERE targetName LIKE '%研发%'\\\"\",\"timeout\":30000}",
+          "call_id": "call_a24e058c70b643589925bc34",
+          "observed_result": "{\"columns\": [\"targetName\", \"targetUnit\"], \"rows\": [], \"truncated\": false}",
+          "sequence": 16,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT DISTINCT targetName, targetUnit FROM national_industry_yearly_status WHERE targetName LIKE '%研发%'\\\"\",\"timeout\":30000}",
+          "call_id": "call_7dbb124c929d4d629ca350f1",
+          "observed_result": "{\"columns\": [\"targetName\", \"targetUnit\"], \"rows\": [], \"truncated\": false}",
+          "sequence": 16,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT DISTINCT targetName, targetUnit FROM regional_industry_status WHERE targetName LIKE '%研发%'\\\"\",\"timeout\":30000}",
+          "call_id": "call_c64dad6c2bbe4f418928495a",
+          "observed_result": "{\"columns\": [\"targetName\", \"targetUnit\"], \"rows\": [[\"研发投入总额合计\", \"十万元\"], [\"研发投入金额均值\", \"元\"], [\"研发投入总额最大值\", \"千万元\"], [\"研发投入总额最小值\", \"万元\"], [\"研发支出金额中位数\", \"元\"], [\"研发投入总额合计\", \"万元\"], [\"研发投入金额均值\", \"千万元\"], [\"研发费用金额最大值\", \"万元\"], [\"研发投入总额最小值\", \"元\"], [\"研发投入金额中位数\", \"千万元\"], [\"研发费用金额合计\", \"千万元\"], [\"研发投入金额均值\", \"百万元\"], {\"_omitted_items\": 167}], \"truncated\": false}",
+          "sequence": 16,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT DISTINCT targetName, targetUnit FROM national_industry_status WHERE targetName LIKE '%人员%'\\\"\",\"timeout\":30000}",
+          "call_id": "call_bed8d46982484fb98397c21a",
+          "observed_result": "{\"columns\": [\"targetName\", \"targetUnit\"], \"rows\": [[\"研发人员数量合计\", \"人\"], [\"研发人员数量均值\", \"人\"], [\"研发人员数量最大值\", \"人\"], [\"研发人员数量最小值\", \"人\"], [\"研发人员数量中位数\", \"人\"], [\"研发人员同比增减幅均值\", \"%\"], [\"研发人员同比增减幅最大值\", \"%\"], [\"研发人员同比增减幅最小值\", \"%\"], [\"研发人员同比增减幅中位数\", \"%\"], [\"研发人员占比均值\", \"%\"], [\"研发人员占比最大值\", \"%\"], [\"研发人员占比最小值\", \"%\"], {\"_omitted_items\": 1}], \"truncated\": false}",
+          "sequence": 20,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT DISTINCT targetName, targetUnit FROM national_industry_yearly_status WHERE targetName LIKE '%人员%' LIMIT 50\\\"\",\"timeout\":30000}",
+          "call_id": "call_e0a01f4eaf0b4db48256df68",
+          "observed_result": "{\"columns\": [\"targetName\", \"targetUnit\"], \"rows\": [], \"truncated\": false}",
+          "sequence": 20,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT DISTINCT industryId, industry FROM national_industry_status WHERE targetName = '研发人员占比最小值'\\\"\",\"timeout\":30000}",
+          "call_id": "call_25892d6430b84d1daf94605e",
+          "observed_result": "{\"columns\": [\"industryId\", \"industry\"], \"rows\": [[\"1\", \"医药制造业\"], [\"2\", \"化学原料和化学制品制造业\"], [\"3\", \"信息传输、软件和信息技术服务业\"], [\"4\", \"房地产业\"], [\"5\", \"专用设备制造业\"], [\"6\", \"消费电子及电气业\"], [\"7\", \"金融业\"], [\"8\", \"商业电气机械和器材制造业\"], [\"9\", \"批发和零售业\"], [\"10\", \"食品饮料业\"], [\"12\", \"汽车制造业\"], [\"13\", \"电力、热力、燃气及水生产和供应业\"], {\"_omitted_items\": 33}], \"truncated\": false}",
+          "sequence": 23,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT bmCode, bmCompanyName, industryId, industry, secondIndustryId, secondIndustry, year FROM company_profile WHERE bmCode IN ('530531', '560548')\\\"\",\"timeout\":30000}",
+          "call_id": "call_e044b6af9d81455faea0507f",
+          "observed_result": "{\"columns\": [\"bmCode\", \"bmCompanyName\", \"industryId\", \"industry\", \"secondIndustryId\", \"secondIndustry\", \"year\"], \"rows\": [[\"560548\", \"众课智云数据服务公司\", \"3\", \"信息传输、软件和信息技术服务业\", \"1\", \"软件和信息技术服务\", \"2022\"], [\"530531\", \"惠金锦瑞财富管理公司\", \"7\", \"金融业\", \"32\", \"证券\", \"2022\"]], \"truncated\": false}",
+          "sequence": 25,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT industryId, industry, year, targetName, targetUnit, value FROM national_industry_status WHERE targetName = '研发人员占比最小值' AND industryId IN ('3', '7') ORDER BY industryId, year\\\"\",\"timeout\":30000}",
+          "call_id": "call_6aef2cf882d74032b05d1879",
+          "observed_result": "{\"columns\": [\"industryId\", \"industry\", \"year\", \"targetName\", \"targetUnit\", \"value\"], \"rows\": [[\"3\", \"信息传输、软件和信息技术服务业\", \"2022\", \"研发人员占比最小值\", \"%\", \"0.92\"], [\"7\", \"金融业\", \"2022\", \"研发人员占比最小值\", \"%\", \"0.64\"]], \"truncated\": false}",
+          "sequence": 27,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT industryId, industry, year, targetName, targetUnit, value FROM national_industry_status_detail WHERE targetName LIKE '%研发人员占比%' AND industryId IN ('3','7')\\\"\",\"timeout\":30000}",
+          "call_id": "call_9ff089a1d3aa47dcaa1eee67",
+          "observed_result": "{\"columns\": [\"industryId\", \"industry\", \"year\", \"targetName\", \"targetUnit\", \"value\"], \"rows\": [], \"truncated\": false}",
+          "sequence": 29,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT industryId, industry, year, targetName, targetUnit, value FROM national_industry_yearly_status WHERE targetName LIKE '%研发人员占比%' AND industryId IN ('3','7')\\\"\",\"timeout\":30000}",
+          "call_id": "call_e5bd6f2d4ca84ecf86915d85",
+          "observed_result": "{\"columns\": [\"industryId\", \"industry\", \"year\", \"targetName\", \"targetUnit\", \"value\"], \"rows\": [], \"truncated\": false}",
+          "sequence": 29,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"mkdir -p output && echo -n \\\"Yes\\\" > output/answer.txt && cat output/answer.txt\",\"timeout\":30000}",
+          "call_id": "call_3db63eb051ce4e598f392bd3",
+          "observed_result": "Yes",
+          "sequence": 32,
+          "tool": "bash"
+        }
+      ],
+      "trial": 0,
+      "user_messages": [
+        {
+          "content": "\"Is the minimum R&D personnel ratio in the industry of Huijin Jinrui Wealth Management Co., Ltd. lower than the minimum R&D personnel ratio in the industry of Zhongke Zhiyun Data Services Co., Ltd.?\n\nUse the local data snapshot only:\npython source/dataclaw.py tables\npython source/dataclaw.py sql 'SELECT ...'\npython source/dataclaw.py search 'exact title or keyword'\npython source/dataclaw.py company 'Chinese name or distinctive Pinyin prefix'\nUse company_profile for the enterprise ledger. Use the fact tables and local\ninternal_metrics / policy_resource for business rules and source text.\nThe database preserves source values as text. Inspect names, units and years;\ncast numbers for arithmetic and preserve any requested rounding.\nReturn only the answer requested in the question, in the question's language.\nUse the entity name from the question, a number without units, or ...[truncated]",
+          "sequence": 1
+        }
+      ]
+    },
+    {
+      "assistant_observations": [
+        {
+          "content": "Yes.\n\nEvidence: Huijin Jinrui Wealth Management (惠金锦瑞财富管理公司, bmCode 530531) is in 金融业, whose minimum reported R&D personnel ratio is 0.64% (铜通富泽金融控股公司). Zhongke Zhiyun Data Services (众课智云数据服务公司, bmCode 560548) is in 信息传输、软件和信息技术服务业, whose minimum is 0.92% (浪集科慧网络公司). Since 0.64% < 0.92%, the minimum R&D personnel ratio in Huijin Jinrui's industry is lower.",
+          "sequence": 44
+        }
+      ],
+      "channel_usage": {
+        "skills_available": [],
+        "skills_invoked": []
+      },
+      "evidence_id": "ev_183b694edd989455c9c5b15747721e0570166b7f04cea9bc63137ba437ce59af",
+      "execution_summary": {
+        "infrastructure_error": false,
+        "n_messages": 45,
+        "n_tool_calls": 26,
+        "status": "",
+        "verifier_completed": true,
+        "verifier_timed_out": false,
+        "worker_error": ""
+      },
+      "final_response": "Yes.\n\nEvidence: Huijin Jinrui Wealth Management (惠金锦瑞财富管理公司, bmCode 530531) is in 金融业, whose minimum reported R&D personnel ratio is 0.64% (铜通富泽金融控股公司). Zhongke Zhiyun Data Services (众课智云数据服务公司, bmCode 560548) is in 信息传输、软件和信息技术服务业, whose minimum is 0.92% (浪集科慧网络公司). Since 0.64% < 0.92%, the minimum R&D personnel ratio in Huijin Jinrui's industry is lower.",
+      "grader_diagnostic": {
+        "completed": true,
+        "passed": true,
+        "validator_sha256": "1dbbf0c443b6fd39dfb67f4b4c80c3d05d5da461730f52b80fbb4a249bade417"
+      },
+      "reward": 1.0,
+      "termination": "completed",
+      "tool_interactions": [
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py tables\"}",
+          "call_id": "call_1e8176456ecf4d70a9b26191",
+          "observed_result": "{\"_omitted_fields\": 2, \"company_core\": [\"id\", \"bmCode\", \"year\", \"hasRun\", \"bmCoreVieContent\", \"isDelete\", \"createTime\", \"updateTime\"], \"company_operation_status\": [\"id\", \"year\", \"bmCode\", \"secondTargetNum\", \"targetName\", \"targetUnit\", \"value\", \"createTime\", \"updateTime\"], \"company_operation_status_detail\": [\"id\", \"bmCode\", \"targetName\", \"targetUnit\", \"value\"], \"company_operation_yearly_status\": [\"id\", \"bmCode\", \"targetName\", \"targetUnit\", \"value\"], \"company_profile\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_as\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_eu\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_na\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_oc\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"internal_metrics\": [\"id\", \"interal_knowladge\"], \"national_industry_status\": [\"id\", \"industryId\", \"industry\", \"targetName\", \"targetUnit\", \"v ...[truncated]",
+          "sequence": 2,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py company '汇金鑫瑞' && python source/dataclaw.py company '中科智云'\"}",
+          "call_id": "call_c552c38ffbfe47c58f6feb9f",
+          "observed_result": "[]\n[]",
+          "sequence": 2,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT bmCode, bmCompanyName, industry, secondIndustry, year FROM company_profile WHERE bmCompanyName LIKE '%汇金%' OR bmCompanyName LIKE '%中科%'\\\"\"}",
+          "call_id": "call_4c1948a2ab66454ea2bedac5",
+          "observed_result": "{\"columns\": [\"bmCode\", \"bmCompanyName\", \"industry\", \"secondIndustry\", \"year\"], \"rows\": [], \"truncated\": false}",
+          "sequence": 5,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT bmCode, bmCompanyName FROM company_profile LIMIT 5\\\" && python source/dataclaw.py sql \\\"SELECT count(*) FROM company_profile\\\"\"}",
+          "call_id": "call_2c39257fd4e44daa8902b531",
+          "observed_result": "{\"columns\": [\"bmCode\", \"bmCompanyName\"], \"rows\": [[\"707889\", \"花盈泰盛财富管理公司\"], [\"593565\", \"万会锦盛房地产开发公司\"], [\"122887\", \"众课科数软件公司\"], [\"558779\", \"北控泽净水务公司\"], [\"358112\", \"碧园置泽城市发展公司\"]], \"truncated\": false}\n{\"columns\": [\"count_star()\"], \"rows\": [[7295]], \"truncated\": false}",
+          "sequence": 7,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py search '汇金' ; python source/dataclaw.py search '中科智云'\"}",
+          "call_id": "call_ff023024c21e4aebb5e2a620",
+          "observed_result": "{\"metric_rules\": [], \"policy_matches_id_title_excerpt\": []}\n{\"metric_rules\": [], \"policy_matches_id_title_excerpt\": []}",
+          "sequence": 7,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT bmCode, bmCompanyName, industry, secondIndustry FROM company_profile WHERE bmCompanyName LIKE '%财富管理%'\\\"\"}",
+          "call_id": "call_6ab8c42e34474a0296e766a9",
+          "observed_result": "{\"columns\": [\"bmCode\", \"bmCompanyName\", \"industry\", \"secondIndustry\"], \"rows\": [[\"707889\", \"花盈泰盛财富管理公司\", \"金融业\", \"银行\"], [\"530531\", \"惠金锦瑞财富管理公司\", \"金融业\", \"证券\"], [\"822634\", \"惠金鸿恒财富管理公司\", \"金融业\", \"证券\"], [\"706025\", \"衡信恒鸿财富管理公司\", \"金融业\", \"银行\"], [\"789467\", \"花盈鸿鸿财富管理公司\", \"金融业\", \"多元金融\"], [\"334979\", \"衡信泰锦财富管理公司\", \"金融业\", \"多元金融\"], [\"571827\", \"惠金富瑞财富管理公司\", \"金融业\", \"证券\"], [\"178287\", \"金泰昌锦财富管理公司\", \"金融业\", \"多元金融\"], [\"516475\", \"铜通富恒财富管理公司\", \"金融业\", \"多元金融\"], [\"942448\", \"花盈盛瑞财富管理公司\", \"金融业\", \"银行\"], [\"485874\", \"融心泰泽财富管理公司\", \"金融业\", \"保险\"], [\"153566\", \"金制富泰财富管理公司\", \"金融业\", \"银行\"], {\"_omitted_items\": 54}], \"truncated\": false}",
+          "sequence": 10,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT bmCode, bmCompanyName, industry, secondIndustry FROM company_profile WHERE bmCompanyName LIKE '%数据服务%'\\\"\"}",
+          "call_id": "call_d9f6534fecf342c88bcc3262",
+          "observed_result": "{\"columns\": [\"bmCode\", \"bmCompanyName\", \"industry\", \"secondIndustry\"], \"rows\": [[\"560548\", \"众课智云数据服务公司\", \"信息传输、软件和信息技术服务业\", \"软件和信息技术服务\"], [\"641118\", \"恒丽信智数据服务公司\", \"信息传输、软件和信息技术服务业\", \"软件和信息技术服务\"], [\"635018\", \"用丰智软数据服务公司\", \"信息传输、软件和信息技术服务业\", \"互联网和相关服务\"], [\"751615\", \"众课信联数据服务公司\", \"信息传输、软件和信息技术服务业\", \"软件和信息技术服务\"], [\"586576\", \"恒丽联智数据服务公司\", \"信息传输、软件和信息技术服务业\", \"软件和信息技术服务\"], [\"320930\", \"用丰软信数据服务公司\", \"信息传输、软件和信息技术服务业\", \"软件和信息技术服务\"], [\"401449\", \"东车信科数据服务公司\", \"信息传输、软件和信息技术服务业\", \"软件和信息技术服务\"], [\"959891\", \"广达云慧数据服务公司\", \"信息传输、软件和信息技术服务业\", \"互联网和相关服务\"], [\"628098\", \"东车信云数据服务公司\", \"信息传输、软件和信息技术服务业\", \"软件和信息技术服务\"], [\"688534\", \"用丰云慧数据服务公司\", \"信息传输、软件和信息技术服务业\", \"互联网和相关服务\"], [\"231466\", \"众课科科数据服务公司\", \"信息传输、软件和信息技术服务业\", \"互联网和相关服务\"], [\"669325\", \"广达智信数据服务公司\", \"信息传输、软件和信息技术服务业\", \"互联网和相关服务\"], {\"_omitted_items\": 109}], \"truncated\": false}",
+          "sequence": 10,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT id, interal_knowladge FROM internal_metrics LIMIT 20\\\"\"}",
+          "call_id": "call_01836909276545e5a929b917",
+          "observed_result": "{\"columns\": [\"id\", \"interal_knowladge\"], \"rows\": [[\"1\", \"Concentration CRn: the proportion of the top n indicators, i.e., the ratio of the sum of the top n enterprises' indicator values to the total indicator value of that category.\"], [\"2\", \"Enterprise concentration is measured as the province's enterprise count as a percentage of the national total for that industry.\"], [\"3\", \"HHI计算方式：将各指标报告占总报告值的比例记为份额，HHI=各份额的平方和×10000\"], [\"4\", \"Market cap to revenue ratio = total company market cap / total operating revenue amount\"], [\"5\", \"Net profit margin = net profit / operating revenue\"], [\"6\", \"Operating profit margin = total operating profit ÷ total operating revenue × 100\"], [\"7\", \"P/S ratio = total market cap / total operating revenue\"], [\"8\", \"per capita market cap = total company market cap / total number of employees\"], [\"9\", \"profit margin = total operating profit / total operating revenue\"], [\"10\", \"PS比率=市值合计/营业收入金额合计\"], [\"11\", \"R&D personnel proportion = number of R&D personnel / total employees × 100%\"], [\"12\", \"Subsidy utilization efficiency = sum of operating revenue amounts of enterprises in the group / sum of government reward funds and subsidies of enterprises in the group\"], {\"_omitted_items\": 8}], \"truncated\": false}",
+          "sequence": 13,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT DISTINCT targetName, targetUnit FROM national_industry_status\\\" && python source/dataclaw.py sql \\\"SELECT DISTINCT targetName, targetUnit FROM national_industry_status_detail\\\" && python source/dataclaw.py sql \\\"SELECT DISTINCT targetName, targetUnit FROM national_industry_yearly_status\\\"\"}",
+          "call_id": "call_cac1cd51f84b4bc39ef6f5bf",
+          "observed_result": "{\"columns\": [\"targetName\", \"targetUnit\"], \"rows\": [[\"企业总数\", null], [\"金融业企业数量\", null], [\"房地产业企业数量\", null], [\"信息传输、软件和信息技术服务业企业数量\", null], [\"水利、环境和公共设施管理业企业数量\", null], [\"铁路、船舶、航空航天和其他运输设备制造业企业数量\", null], [\"综合企业数量\", null], [\"建筑业企业数量\", null], [\"非金属矿物制品业企业数量\", null], [\"消费电子及电气业企业数量\", null], [\"文教、工美、体育和娱乐用品制造业企业数量\", null], [\"批发和零售业企业数量\", null], [\"半导体业企业数量\", null], [\"电力、热力、燃气及水生产和供应业企业数量\", null], [\"汽车制造业企业数量\", null], [\"金属制品业企业数量\", null], [\"食品饮料业企业数量\", null], [\"商业电气机械和器材制造业企业数量\", null], [\"租赁和商务服务业企业数量\", null], [\"石油加工、炼焦和核燃料加工业企业数量\", null], [\"金属冶炼和压延加工业企业数量\", null], [\"通信传输设备业企业数量\", null], [\"科学研究和技术服务业企业数量\", null], [\"交通运输、仓储和邮政业企业数量\", null], [\"医药制造业企业数量\", null], [\"文化、体育和娱乐业企业数量\", null], [\"专用设备制造业企业数量\", null], [\"化学纤维制造业企业数量\", null], [\"通用设备制造业企业数量\", null], [\"化学原料和化学制品制造业企业数量\", null], [\"采矿业企业数量\", null], [\"住宿和餐饮业企业数量\", null], [\"纺织鞋服业企业数量\", null], [\"造纸和纸制品业企业数量\", null], [\"卫生和社会工作企业数量\", null], [\"教育企业数量\", null], [\"农、林、牧、渔业企业数量\", null], [\"橡胶和塑料制品业企业数量\", null], [\"家具制造业企业数量\", null], [\"印刷和记录媒介复制业企业数量\", null], [\"废弃资源综合利用业企业数量\", null], [\"木材加工和木、竹、藤、棕、草制品业企业数量\", null], [\"仪器仪表制造业企业数量\", null], [\"其他制造业企业数量\", null], [\"居民服务、修理和其他服务业企业数量\", null], [\"深交所企业数量\", null], [\"港交所企业数量\", null], [\"北交所企业 ...[truncated]",
+          "sequence": 15,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT DISTINCT targetName, targetUnit FROM company_operation_status\\\"\"}",
+          "call_id": "call_5202cf32061443d7a5f71b29",
+          "observed_result": "{\"columns\": [\"targetName\", \"targetUnit\"], \"rows\": [[\"总资产金额\", \"元\"], [\"净利润额\", \"十万元\"], [\"雇员总数\", \"人\"], [\"营收金额\", \"十万元\"], [\"资产负债率\", \"%\"], [\"研发投入总额\", \"百万元\"], [\"营业收入同比增减幅\", \"%\"], [\"营业利润\", \"元\"], [\"营业利润同比变化率\", \"%\"], [\"净利同比增减幅\", \"%\"], [\"研发投入同比变化率\", \"%\"], [\"研发投入占比\", \"%\"], {\"_omitted_items\": 188}], \"truncated\": true}",
+          "sequence": 17,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT DISTINCT targetName, targetUnit FROM regional_industry_status\\\"\"}",
+          "call_id": "call_f88593c4f2374a978b4034d5",
+          "observed_result": "{\"columns\": [\"targetName\", \"targetUnit\"], \"rows\": [[\"企业总数\", null], [\"深交所企业数量\", null], [\"港交所企业数量\", null], [\"上交所企业数量\", null], [\"北交所企业数量\", null], [\"医药制造业-民营企业企业数量\", null], [\"医药制造业-中央国有企业企业数量\", null], [\"医药制造业-地方国有企业企业数量\", null], [\"医药制造业-中外合资经营企业企业数量\", null], [\"医药制造业-外资企业企业数量\", null], [\"医药制造业-深交所企业数量\", null], [\"医药制造业-港交所企业数量\", null], {\"_omitted_items\": 188}], \"truncated\": true}",
+          "sequence": 17,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT * FROM company_profile WHERE bmCode IN ('530531','560548')\\\"\"}",
+          "call_id": "call_ba6c6ce5b2314200beaa7097",
+          "observed_result": "{\"columns\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"rows\": [[\"26\", \"2022\", \"560548\", \"沪深\", \"众课智云数据服务公司\", \"18/8/1993\", \"2/12/1993\", null, \"3\", \"1\", \"0\", \"0\", {\"_omitted_items\": 17}], [\"263\", \"2022\", \"530531\", \"沪深\", \"惠金锦瑞财富管理公司\", \"23/7/1997\", \"26/2/1997\", null, \"7\", \"32\", \"0\", \"0\", {\"_omitted_items\": 17}]], \"truncated\": false}",
+          "sequence": 20,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT DISTINCT year FROM company_operation_status\\\"\"}",
+          "call_id": "call_9a84110da39749cc8d3f5068",
+          "observed_result": "{\"columns\": [\"year\"], \"rows\": [[\"2022\"]], \"truncated\": false}",
+          "sequence": 20,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT bmCode, targetName, targetUnit, value FROM company_operation_status WHERE bmCode IN ('530531','560548')\\\"\"}",
+          "call_id": "call_5de3c089f64447f28720a615",
+          "observed_result": "{\"columns\": [\"bmCode\", \"targetName\", \"targetUnit\", \"value\"], \"rows\": [[\"560548\", \"总资产\", \"万元\", \"5284434.894808999\"], [\"560548\", \"净利润额\", \"元\", \"717679803.7\"], [\"560548\", \"雇员总数\", \"人\", \"24154\"], [\"560548\", \"营业收入金额\", \"千万元\", \"5105.193987062999\"], [\"560548\", \"总负债率\", \"%\", \"80.8\"], [\"560548\", \"研发费用金额\", \"百万元\", \"1535.5677941600002\"], [\"560548\", \"营收同比增减幅\", \"%\", \"19.59\"], [\"560548\", \"营业利润金额\", \"百万元\", \"1183.670459\"], [\"560548\", \"营业利润同比增减幅\", \"%\", \"-24.74\"], [\"560548\", \"净利润同比增减幅\", \"%\", \"-35.24\"], [\"560548\", \"研发投入同比增减幅\", \"%\", \"51.84\"], [\"560548\", \"研发投入占比\", \"%\", \"3.04\"], {\"_omitted_items\": 84}], \"truncated\": false}",
+          "sequence": 23,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT targetName, count(*) FROM company_operation_status WHERE targetName LIKE '%研发人员%' GROUP BY targetName\\\"\"}",
+          "call_id": "call_03178bcc12fb4c62bcd73aee",
+          "observed_result": "{\"columns\": [\"targetName\", \"count_star()\"], \"rows\": [[\"研发人员数量\", 2717], [\"研发人员数量同比增减幅\", 2036], [\"研发人员比例\", 1359], [\"研发人员总数\", 1405], [\"研发人员占员工比\", 1342], [\"研发人员同比变化率\", 2079], [\"研发人员占比\", 2821], [\"研发人员数\", 1398], [\"研发人员同比增减幅\", 2780], [\"研发人员比重\", 1373], [\"研发人员规模\", 1375]], \"truncated\": false}",
+          "sequence": 23,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT industry, count(*) FROM company_profile GROUP BY industry\\\" \"}",
+          "call_id": "call_8fc90912cd14421aaa3572af",
+          "observed_result": "{\"columns\": [\"industry\", \"count_star()\"], \"rows\": [[\"金融业\", 305], [\"房地产业\", 308], [\"信息传输、软件和信息技术服务业\", 671], [\"水利、环境和公共设施管理业\", 109], [\"铁路、船舶、航空航天和其他运输设备制造业\", 106], [\"综合\", 34], [\"建筑业\", 164], [\"非金属矿物制品业\", 139], [\"消费电子及电气业\", 374], [\"文教、工美、体育和娱乐用品制造业\", 40], [\"批发和零售业\", 288], [\"半导体业\", 179], {\"_omitted_items\": 33}], \"truncated\": false}",
+          "sequence": 26,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"\\nSELECT p.industry, count(DISTINCT p.bmCode) as companies, count(o.value) as ratio_values, min(CAST(o.value AS REAL)) as min_ratio, max(CAST(o.value AS REAL)) as max_ratio\\nFROM company_profile p\\nJOIN company_operation_status o ON o.bmCode = p.bmCode\\nWHERE o.targetName IN ('研发人员比例','研发人员占比','研发人员占员工比','研发人员比重')\\nAND p.industry IN ('金融业','信息传输、软件和信息技术服务业')\\nGROUP BY p.industry\\n\\\"\"}",
+          "call_id": "call_e42a69726df140eca20c8fb9",
+          "observed_result": "{\"columns\": [\"industry\", \"companies\", \"ratio_values\", \"min_ratio\", \"max_ratio\"], \"rows\": [[\"金融业\", 297, 54, 0.6399999856948853, 64.25], [\"信息传输、软件和信息技术服务业\", 644, 520, 0.9200000166893005, 93.68000030517578]], \"truncated\": false}",
+          "sequence": 28,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"\\nSELECT p.secondIndustry, count(DISTINCT p.bmCode) as companies, count(o.value) as ratio_values, min(CAST(o.value AS REAL)) as min_ratio, max(CAST(o.value AS REAL)) as max_ratio\\nFROM company_profile p\\nJOIN company_operation_status o ON o.bmCode = p.bmCode\\nWHERE o.targetName IN ('研发人员比例','研发人员占比','研发人员占员工比','研发人员比重')\\nAND p.secondIndustry IN ('证券','软件和信息技术服务')\\nGROUP BY p.secondIndustry\\n\\\"\"}",
+          "call_id": "call_64720e9c3cb94776b10da917",
+          "observed_result": "{\"columns\": [\"secondIndustry\", \"companies\", \"ratio_values\", \"min_ratio\", \"max_ratio\"], \"rows\": [[\"软件和信息技术服务\", 455, 389, 2.069999933242798, 93.68000030517578], [\"证券\", 82, 27, 0.800000011920929, 42.869998931884766]], \"truncated\": false}",
+          "sequence": 30,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"\\nSELECT p.industry,\\n  count(*) as rd_count_companies,\\n  sum(CASE WHEN CAST(r.value AS REAL) IS NOT NULL THEN 1 ELSE 0 END) as with_rd_count,\\n  min(CASE WHEN r.targetName IS NOT NULL AND CAST(r.value AS REAL) > 0 THEN CAST(r.value AS REAL) END) as min_rd_count,\\n  min(CASE WHEN r.targetName IS NOT NULL THEN CAST(r.value AS REAL) END) as min_rd_count_any\\nFROM company_profile p\\nJOIN company_operation_status r ON r.bmCode = p.bmCode AND r.targetName IN ('研发人员数量','研发人员总数','研发人员数','研发人员规模')\\nWHERE p.industry IN ('金融业','信息传输、软件和信息技 ...[truncated]",
+          "call_id": "call_348a90a75de5478c905437b8",
+          "observed_result": "{\"columns\": [\"industry\", \"rd_count_companies\", \"with_rd_count\", \"min_rd_count\", \"min_rd_count_any\"], \"rows\": [[\"金融业\", 297, 54, 5.0, 5.0], [\"信息传输、软件和信息技术服务业\", 644, 520, 5.0, 5.0]], \"truncated\": false}",
+          "sequence": 30,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"\\nSELECT p.industry, o.targetName, count(*) as n, sum(CASE WHEN o.value IS NULL THEN 1 ELSE 0 END) as nulls\\nFROM company_profile p\\nJOIN company_operation_status o ON o.bmCode = p.bmCode\\nWHERE o.targetName IN ('研发人员比例','研发人员占比','研发人员占员工比','研发人员比重')\\nAND p.industry IN ('金融业','信息传输、软件和信息技术服务业')\\nGROUP BY p.industry, o.targetName\\n\\\"\"}",
+          "call_id": "call_fafe3b8da1644407b702ecf4",
+          "observed_result": "{\"columns\": [\"industry\", \"targetName\", \"n\", \"nulls\"], \"rows\": [[\"金融业\", \"研发人员比例\", 57, 46], [\"信息传输、软件和信息技术服务业\", \"研发人员占比\", 282, 66], [\"信息传输、软件和信息技术服务业\", \"研发人员比例\", 136, 21], [\"金融业\", \"研发人员占比\", 108, 92], [\"金融业\", \"研发人员占员工比\", 67, 54], [\"信息传输、软件和信息技术服务业\", \"研发人员比重\", 114, 20], [\"金融业\", \"研发人员比重\", 65, 51], [\"信息传输、软件和信息技术服务业\", \"研发人员占员工比\", 112, 17]], \"truncated\": false}",
+          "sequence": 33,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"\\nSELECT p.industry, min(CAST(r.value AS REAL)*100.0/CAST(e.value AS REAL)) as computed_min_ratio, count(*) as n\\nFROM company_profile p\\nJOIN company_operation_status r ON r.bmCode = p.bmCode AND r.targetName IN ('研发人员数量','研发人员总数','研发人员数','研发人员规模')\\nJOIN company_operation_status e ON e.bmCode = p.bmCode AND e.targetName IN ('雇员总数','雇员人数','员工总数','在职员工数','职工总数')\\nWHERE p.industry IN ('金融业','信息传输、软件和信息技术服务业')\\nGROUP BY p.industry\\n\\\"\"}",
+          "call_id": "call_310934f432064b77bbe5aff8",
+          "observed_result": "{\"columns\": [\"industry\", \"computed_min_ratio\", \"n\"], \"rows\": [[\"金融业\", 0.6031363010406494, 297], [\"信息传输、软件和信息技术服务业\", 0.9429439306259155, 644]], \"truncated\": false}",
+          "sequence": 33,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py search '研发人员'\"}",
+          "call_id": "call_f2dd115d169241abb57720b7",
+          "observed_result": "{\"metric_rules\": [[\"22\", \"研发人员占比=研发人员数量/雇员总数×100%\"]], \"policy_matches_id_title_excerpt\": [[\"107\", \"浙江省科学技术厅关于印发《浙江省国际科技合作载体体系建设方案》的通知\", \"各市、县（市、区）科技局，省属及中央部属在浙高校、科研院所，各有关单位：\\n\\n为认真贯彻落实省委、省政府决策部署，推进科技惠企政策扎实落地，加快构建我省国际科技合作载体体系，不断加强科技创新领域开放合作，我厅研究制定了《浙江省国际科技合作载体体系建设方案》。现印发给你们，请抓好贯彻落实。\\n\\n经联合发文单位同意，《浙江省海外创新孵化中心建设与管理办法（试行）》（浙科发外〔2018〕63号）废止。《浙江省国际科技合作基地管理办法》（浙科发外〔2017〕187号）、《浙江省国际科技合作基地绩效奖励评价办法（试行）》（浙科发外〔2014〕10号）同时废止。\\n\\n浙江省科学技术厅\\n\\n2022年6月24日\\n\\n浙江省国际科技合作载体体系建设方案\\n\\n国际科技合作载体是我省深入推进全球科技精准合作，参与国际创新协同治理的重要平台，对加快融入全球创新网络，在开放合作中提升科技创新能力具有重要作用。为认真贯彻落实省委、省政府决策部署，加强科技创新能力开放合作，现就构建我省国际科技合作载体体系，提出如下方案。\\n\\n一、指导思想\\n\\n以习近平新时代中国特色社会主义思想为指导，聚焦“互联网＋”、生命健康、新材料三大科创高地和碳达峰碳中和技术制高点、海洋科技、农业科技等重点领域，坚持开放、合作、创新、共赢为原则，以全球视野着力打造科技创新领域对外开放合作平台，推动全球创新资源对接与集聚，为我省率先打造国内大循环的战略支\"], [\"124\", \"关于印发《人才赋能专精特新中小企业高质量发展十条支持措施》的通知\", \"各市州人力资源和社会保障局、工业和信息化局：\\n\\n????现将《人才赋能专精特新中小企业高质量发展十条支持措施》印发给你们，请结合实际，认真抓好贯彻落实。\\n\\n?湖南省人力资源和社会保障厅????湖南省工业和信息化厅\\n\\n???????????????????? 2022年6月16日?????????????\\n\\n????（此件主动公开）\\n\\n人才赋能专精特新中小企业高质量发展\\n\\n十条支持措施\\n\\n????为深入贯彻习近平总书记关于做好新时代人才工作的重要思想，全面落实“三高四新”战略定位和使命任务，深入实施新时代人才强省战略，大力推动人才链、产业链、创新链深度融合，赋能专精特新中小企业高质量发展，特制定以下十条支持措施。\\n\\n????一、加强专精特新中小企业专业技术人才知识更新。依托“湘才创新能力提升工程”，设立专精特新中小企业卓越工程师培养专项，细分专业开设高级研修班，定向调训专精特新中小企业专业技术人员，积极推荐参加国家级高级研修项目。实施数字技术工程师特色培育项目，在工业互联网、大数据、人工智能、物联网、区块链等新一代信息技术领域开设专精特新中小企业培训，每年定向培养600名左右数字技术工程师。\\n\\n????二、实施专精特新中小企业经营管理人员专项扶持计划。“新湖南贡献奖”中小企业先进个人重点从专精特新中小企业主要负责人中遴选。获评“全国优秀企业家”“湖南省优秀企业家”的，获评后两年内所在\"], [\"201\", \"上海市人民政府关于印发新时期促进上海市集成电路产业和软件产业高质量发展若干政策的通知\", \"各区人民政府，市政府各委、办、局：\\n\\n??现将《新时期促进上海市集成电路产业和软件产业高质量发展的若干政策》印发给你们，请认真按照执行。\\n\\n??上海市人民政府\\n\\n??2021年12月21日\\n\\n新时期促进上海市集成电路产业和软件产业高质量发展的若干政策\\n\\n??第一章　总则\\n\\n??第一条　为贯彻落实《国务院关于印发新时期促进集成电路产业和软件产业高质量发展若干政策的通知》（国发〔2020〕8号），促进新时期上海集成电路产业和软件产业高质量发展，制定本若干政策。\\n\\n??第二条　本若干政策适用于符合有关条件的本市集成电路生产、装备、材料、设计（含IP、EDA，下同）、先进封装 ...[truncated]",
+          "sequence": 36,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT count(*) FROM policy_resource WHERE content LIKE '%研发人员%' OR title LIKE '%研发人员%'\\\"\"}",
+          "call_id": "call_444af10380864a439c1c6148",
+          "observed_result": "{\"columns\": [\"count_star()\"], \"rows\": [[19]], \"truncated\": false}",
+          "sequence": 36,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"\\nSELECT p.bmCode, p.bmCompanyName, p.industry, p.secondIndustry, o.targetName, o.value\\nFROM company_profile p\\nJOIN company_operation_status o ON o.bmCode = p.bmCode\\nWHERE o.targetName IN ('研发人员比例','研发人员占比','研发人员占员工比','研发人员比重')\\nAND o.value IS NOT NULL\\nAND p.industry = '金融业'\\nORDER BY CAST(o.value AS REAL) ASC\\nLIMIT 3\\n\\\"\"}",
+          "call_id": "call_9b925907bfa444be97eafd05",
+          "observed_result": "{\"columns\": [\"bmCode\", \"bmCompanyName\", \"industry\", \"secondIndustry\", \"targetName\", \"value\"], \"rows\": [[\"769423\", \"铜通富泽金融控股公司\", \"金融业\", \"多元金融\", \"研发人员占比\", \"0.64\"], [\"836528\", \"果融瑞富资产管理公司\", \"金融业\", \"多元金融\", \"研发人员比例\", \"0.74\"], [\"904926\", \"瑞富泰瑞财富管理公司\", \"金融业\", \"证券\", \"研发人员占员工比\", \"0.8\"]], \"truncated\": false}",
+          "sequence": 39,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"\\nSELECT p.bmCode, p.bmCompanyName, p.industry, p.secondIndustry, o.targetName, o.value\\nFROM company_profile p\\nJOIN company_operation_status o ON o.bmCode = p.bmCode\\nWHERE o.targetName IN ('研发人员比例','研发人员占比','研发人员占员工比','研发人员比重')\\nAND o.value IS NOT NULL\\nAND p.industry = '信息传输、软件和信息技术服务业'\\nORDER BY CAST(o.value AS REAL) ASC\\nLIMIT 3\\n\\\"\"}",
+          "call_id": "call_4228a7666bdc48dea9e98707",
+          "observed_result": "{\"columns\": [\"bmCode\", \"bmCompanyName\", \"industry\", \"secondIndustry\", \"targetName\", \"value\"], \"rows\": [[\"401504\", \"浪集科慧网络公司\", \"信息传输、软件和信息技术服务业\", \"电信、广播电视和卫星传输服务\", \"研发人员占比\", \"0.92\"], [\"420421\", \"众课创科系统公司\", \"信息传输、软件和信息技术服务业\", \"电信、广播电视和卫星传输服务\", \"研发人员占比\", \"1.55\"], [\"207412\", \"广达联创网络公司\", \"信息传输、软件和信息技术服务业\", \"互联网和相关服务\", \"研发人员占比\", \"1.6\"]], \"truncated\": false}",
+          "sequence": 39,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"mkdir -p output && printf 'Yes' > output/answer.txt && cat output/answer.txt\"}",
+          "call_id": "call_770b54d7ddd04e9a9a40a8da",
+          "observed_result": "Yes",
+          "sequence": 42,
+          "tool": "bash"
+        }
+      ],
+      "trial": 1,
+      "user_messages": [
+        {
+          "content": "\"Is the minimum R&D personnel ratio in the industry of Huijin Jinrui Wealth Management Co., Ltd. lower than the minimum R&D personnel ratio in the industry of Zhongke Zhiyun Data Services Co., Ltd.?\n\nUse the local data snapshot only:\npython source/dataclaw.py tables\npython source/dataclaw.py sql 'SELECT ...'\npython source/dataclaw.py search 'exact title or keyword'\npython source/dataclaw.py company 'Chinese name or distinctive Pinyin prefix'\nUse company_profile for the enterprise ledger. Use the fact tables and local\ninternal_metrics / policy_resource for business rules and source text.\nThe database preserves source values as text. Inspect names, units and years;\ncast numbers for arithmetic and preserve any requested rounding.\nReturn only the answer requested in the question, in the question's language.\nUse the entity name from the question, a number without units, or ...[truncated]",
+          "sequence": 1
+        }
+      ]
+    }
+  ]
+}

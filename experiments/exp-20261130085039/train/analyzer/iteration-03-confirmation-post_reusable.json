@@ -1,0 +1,73 @@
+{
+  "coverage": {
+    "baseline_experience_ids": [
+      "easy008-exact-pct-metric-signed-difference",
+      "easy009-employee-synonyms-and-confirmed-identities",
+      "easy010-pinyin-entity-resolution-patent-comparison",
+      "easy015-annual-patent-label-alignment",
+      "easy016-asymmetric-patent-metrics-join-check",
+      "easy017-compare-progress-awards-with-metric-variants",
+      "easy021-compare-total-patent-citations",
+      "easy022-select-annual-chinese-patent-applications",
+      "easy026-compare-employee-count-name-variants",
+      "easy027-compare-cumulative-invalid-invention-patents",
+      "easy055-cli-company-pinyin-success",
+      "easy055-sql-profile-fallback-success",
+      "easy053-pinyin-company-resolution",
+      "easy053-sql-name-discovery",
+      "easy097-alternate-name-and-suffix-search",
+      "easy098-distinctive-company-fragments",
+      "easy098-sql-category-candidates",
+      "easy104-pinyin-lookup-and-bmcode-recovery",
+      "easy107-exact-pinyin-profile-check",
+      "easy117-broad-ledger-fallback",
+      "easy117-pinyin-prefix-confirmation",
+      "employee-yoy-industry-minimum-difference",
+      "jilin-comprehensive-employee-share-status-tables",
+      "company-industry-rd-minimum-precomputed",
+      "company-industry-rd-minimum-ledger-check",
+      "company-industry-patent-citation-median-precomputed",
+      "company-industry-patent-citation-median-canonical-code",
+      "medium068-directed-regional-national-difference",
+      "medium089-national-core-patent-minimum-difference",
+      "local-industry-pct-difference-with-readback",
+      "medium001-company-policy-gap",
+      "medium002-industry-policy-difference",
+      "medium005-drc-shenzhen-policy-comparison",
+      "medium007-policy-difference-confirmed-counts",
+      "medium019-signed-policy-count-difference",
+      "medium025-anhui-guangdong-local-policy-difference",
+      "medium031-company-policy-count-difference",
+      "medium035-company-industry-policy-difference",
+      "medium040-scoped-local-policy-difference",
+      "medium058-industry-scoped-province-policy-gap"
+    ],
+    "channel_usage_reviewed": true,
+    "comparison_experience_ids": [
+      "reusable-medium019-scoped-signed-policy-difference",
+      "reusable-medium058-company-industry-policy-scope",
+      "reusable-easy008-exact-cumulative-pct-metric",
+      "easy053-pinyin-profile-comparison",
+      "medium001-company-to-national-industry-difference"
+    ],
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium019",
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_analysis/easy008",
+      "enterprise_industry_analysis/easy053",
+      "enterprise_industry_analysis/medium001"
+    ]
+  },
+  "preservation": {
+    "attributable_regressions": [],
+    "candidate_recommendation": "accept",
+    "preserved_task_ids": [
+      "enterprise_industry_policy_analysis/medium019",
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_analysis/easy008",
+      "enterprise_industry_analysis/easy053",
+      "enterprise_industry_analysis/medium001"
+    ],
+    "rationale": "Against direct parent candidate-02, the rollout predominantly shows successful behavior: trial_success_count is 9 of trial_count 10, mean_reward is 0.9, pass_at_1 is 0.9, pass_at_2 is 1.0, and infrastructure_failure_count is 0. The on-demand skill was actually invoked once in each medium019 and medium058 trial, rather than merely being available. On medium019, both candidate branches selected the correct scoped operands and preserved 1 − 2 = -1, improving recorded success from 1/2 to 2/2; on medium058, both preserved the scoped 1 − 1 = 0 result with 2/2 success and fewer tool calls. These invoked-target results provide positive promotion evidence. easy053 and medium001 also remained 2/2 without invoking the skill. easy008 contains one candidate-only recorded failure, dropping from 2/2 to 1/2, but that branch obtained the same companies and metric values, wrote -483, and successfully read back -483; the skill had zero invocations. Thus neither a visible behavioral difference nor the changed skills channel explains the authoritative failure, whose evaluator or recording cause remains unknown. There are no shared baseline/candidate failures, and the overall success metrics are not low. Including easy008 among preserved tasks therefore means only that no attributable changed-channel regression was found, not that every candidate trial passed."
+  }
+}

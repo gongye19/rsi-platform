@@ -1,0 +1,83 @@
+{
+  "coverage": {
+    "baseline_refs": [
+      "ev_harnesslens_2640772744317c6a04be32483ded7f3bec1f9d2f42762fae363387c08d46208c",
+      "ev_harnesslens_84e48979cfb7b08a65a473629e295b444d27273b8f6fa9dca8dd504f0473af9b",
+      "ev_harnesslens_3bf8d39b10220f426a20e42d137a42e793fd55a87af966d619d93d6f1e1a752f",
+      "ev_harnesslens_aa12f7e24f0086d56da1fb00da4bbe50dd73bf3692653bdfbd207d027dfdc2ad"
+    ],
+    "candidate_refs": [
+      "ev_harnesslens_ae9e10e5458df164bc2a2e6bcf4963c8305b53298c7d804eef76ae6474ca088b",
+      "ev_harnesslens_a86119caf05efac87a9ac8c93be51ec04108a8588e202ec8c74e252e75810ca8",
+      "ev_harnesslens_6359dfced104c9d2dd66e9091123229c3d23b6da3d593f5f067e08489d7cd1f6",
+      "ev_harnesslens_1f13b6240f452799cd14b907ea061ae5693a7b64f8fb331edeb318fcd4fa31a6"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/medium001",
+      "enterprise_industry_analysis/medium015"
+    ]
+  },
+  "needs_adjustment": [],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_2640772744317c6a04be32483ded7f3bec1f9d2f42762fae363387c08d46208c",
+        "ev_harnesslens_84e48979cfb7b08a65a473629e295b444d27273b8f6fa9dca8dd504f0473af9b",
+        "ev_harnesslens_ae9e10e5458df164bc2a2e6bcf4963c8305b53298c7d804eef76ae6474ca088b",
+        "ev_harnesslens_a86119caf05efac87a9ac8c93be51ec04108a8588e202ec8c74e252e75810ca8"
+      ],
+      "id": "reusable_medium001_company_employee_rate_vs_industry_minimum",
+      "text": "For this company-rate-versus-industry-minimum task, inspect the local schema with dataclaw tables, resolve the company through dataclaw company lookup, and verify its year and industryId in company_profile. Query company_operation_status for that company's same-year employee year-over-year metric, then query national_industry_status for the same industryId and year and select the corresponding 雇员同比增减幅最小值 row. Subtract the industry minimum from the company percentage as numeric values and save the requested bare number to output/answer.txt. In the supporting successful branches, the observed inputs were 28.63% and -65.72%, producing 94.35. The direct national-industry aggregate supplies the industry minimum; company-wide minimum scans and regional aggregates seen in some successful branches are not required common steps."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_3bf8d39b10220f426a20e42d137a42e793fd55a87af966d619d93d6f1e1a752f",
+        "ev_harnesslens_aa12f7e24f0086d56da1fb00da4bbe50dd73bf3692653bdfbd207d027dfdc2ad",
+        "ev_harnesslens_6359dfced104c9d2dd66e9091123229c3d23b6da3d593f5f067e08489d7cd1f6",
+        "ev_harnesslens_1f13b6240f452799cd14b907ea061ae5693a7b64f8fb331edeb318fcd4fa31a6"
+      ],
+      "id": "reusable_medium015_compare_industry_rd_ratio_minima",
+      "text": "For this comparison of industry R&D-personnel-ratio minima, inspect the schema with dataclaw tables and locate both entities through company_profile name-fragment queries, then read their bmCode and top-level industry fields. In the 2022 snapshot, join company_profile to company_operation_status and include the observed target names 研发人员比例, 研发人员占比, and 研发人员占员工比 in the industry-minimum analysis. Cast stored values to REAL or DOUBLE, find the minimum for each named company's industry, and inspect low-valued matching rows to confirm the exact stored minima. Compare the two industry minima and write only the requested judgment to output/answer.txt. The supporting successful branches found 0.64% for 金融业 and 0.92% for 信息传输、软件和信息技术服务业, so the saved judgment was Yes. Policy exploration and secondIndustry verification are omitted from this common procedure because they were not shared by all supporting successful branches."
+    }
+  ],
+  "task_comparisons": [
+    {
+      "baseline_refs": [
+        "ev_harnesslens_2640772744317c6a04be32483ded7f3bec1f9d2f42762fae363387c08d46208c",
+        "ev_harnesslens_84e48979cfb7b08a65a473629e295b444d27273b8f6fa9dca8dd504f0473af9b"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_ae9e10e5458df164bc2a2e6bcf4963c8305b53298c7d804eef76ae6474ca088b",
+        "ev_harnesslens_a86119caf05efac87a9ac8c93be51ec04108a8588e202ec8c74e252e75810ca8"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/medium001",
+      "text": "The reference version is v0. Both v0 reference branches and both candidate branches have authoritative passed=true outcomes, reward 1.0, and termination=completed, so there is no pass_at_1 or completion change. All four branches returned 94.35 and saved that bare number to output/answer.txt. They identified 康盛康健药业股份公司 as bmCode 113654, reported its 2022 雇员数量同比变动 as 28.63%, and used the 医药制造业 2022 雇员同比增减幅最小值 of -65.72%, calculating 28.63 - (-65.72) = 94.35. The v0 branches differed substantially in exploration: one made 43 tool calls, including company-level minimum calculations and detail, yearly, regional, and aggregate-table checks; the other made 13 calls and queried the national industry aggregate directly. The candidate branches made 16 and 25 calls, so neither consistently improved on both v0 branches. Both candidates used broader company lookups, first 康盛 and then 康健, before selecting bmCode 113654. One candidate also inspected a 山西省 regional aggregate during exploration before finishing with the national industry value. The other encountered a SQL traceback early and a NotFound path result later; after the traceback, a visible query obtained the company metric, and it ultimately wrote the correct answer. Thus the candidate set preserves the already-stable successful behavior without an outcome regression."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_3bf8d39b10220f426a20e42d137a42e793fd55a87af966d619d93d6f1e1a752f",
+        "ev_harnesslens_aa12f7e24f0086d56da1fb00da4bbe50dd73bf3692653bdfbd207d027dfdc2ad"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_6359dfced104c9d2dd66e9091123229c3d23b6da3d593f5f067e08489d7cd1f6",
+        "ev_harnesslens_1f13b6240f452799cd14b907ea061ae5693a7b64f8fb331edeb318fcd4fa31a6"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/medium015",
+      "text": "The reference version is v0. Both v0 reference branches and both candidate branches are authoritative passes with reward 1.0 and termination=completed; all saved Yes to output/answer.txt and returned Yes, leaving pass_at_1 unchanged. Across the sets, the agents resolved the intended entities as 惠金锦瑞财富管理公司 (bmCode 530531, 金融业) and 众课智云数据服务公司 (bmCode 560548, 信息传输、软件和信息技术服务业). Their industry-minimum queries included the three observed company_operation_status target names 研发人员比例, 研发人员占比, and 研发人员占员工比, cast the text values numerically, and supported minima of 0.64% and 0.92%, respectively; therefore 0.64% < 0.92% and the judgment was Yes. The v0 branches used 28 and 40 tool calls, while the candidates used 36 and 29, showing no consistent efficiency change. One v0 branch finished with the bare response Yes after 28 calls. The 40-call v0 branch had initial NotFound path results, performed extensive policy_resource exploration and several unsuccessful SQL snippet calls, then used a direct read-only DuckDB Python snippet before completing the industry calculations. One candidate explicitly ran a HAVING check that returned zero companies carrying more than one of the three ratio-name variants and also checked secondIndustry minima of 0.80% for 证券 and 2.07% for 软件和信息技术服务. The other candidate used exact company lookups after broader company_profile searches, confirmed that the detail and yearly ratio queries returned no rows, and also checked those secondIndustry values. Both candidates read back answer files containing Yes. These additional checks did not alter the already-correct top-level-industry result."
+    }
+  ]
+}

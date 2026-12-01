@@ -1,0 +1,156 @@
+{
+  "candidate": {
+    "channel_diffs": [
+      {
+        "channel_id": "skills",
+        "experience_ids": [
+          "company-industry-patent-citation-median-canonical-code",
+          "company-industry-patent-citation-median-precomputed",
+          "company-industry-rd-minimum-ledger-check",
+          "company-industry-rd-minimum-precomputed",
+          "employee-yoy-industry-minimum-difference",
+          "local-industry-pct-difference-with-readback",
+          "medium068-directed-regional-national-difference",
+          "medium089-national-core-patent-minimum-difference"
+        ]
+      }
+    ],
+    "conversion_task_ids": [
+      "enterprise_industry_analysis/medium068",
+      "enterprise_industry_analysis/medium090"
+    ],
+    "editor_api_trace_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-10/api_calls.jsonl",
+    "editor_root": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-10",
+    "editor_stderr_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-10/opencode.stderr",
+    "editor_stdout_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-10/opencode.stdout",
+    "editor_summary": {
+      "changed_paths": [
+        "project/.opencode/skills/verified-company-resolution/SKILL.md"
+      ],
+      "checks": [
+        {
+          "check": "SKILL.md frontmatter",
+          "detail": "The file starts with YAML frontmatter; name exactly matches the parent directory verified-company-resolution, description is non-empty, and the closing delimiter is present.",
+          "status": "passed"
+        },
+        {
+          "check": "Reusability and artifact constraints",
+          "detail": "Content review and targeted searches found no supplied experience IDs, task IDs, benchmark-specific companies or codes, literal answers, or per-example mappings.",
+          "status": "passed"
+        },
+        {
+          "check": "Skill permission configuration",
+          "detail": "No permission.skill deny rule or other skill restriction exists in the candidate configuration.",
+          "status": "passed"
+        },
+        {
+          "check": "Runtime discovery and on-demand loading preflight",
+          "detail": "No local OpenCode execution tool was available; native discovery and body loading remain subject to controller runtime preflight.",
+          "status": "not_run"
+        }
+      ],
+      "rationale": "Added a narrowly triggered, on-demand skill for local dataclaw tasks involving named companies. It permits either company search or company_profile SQL as the entry point, requires continued Pinyin or informative name/business-fragment fallback after empty or ambiguous lookups, verifies canonical names, bmCodes, requested-year industry and industryId, includes finer industry scope when needed, and requires every entity in multi-company questions to be verified before metric retrieval. Tasks without named companies are explicitly excluded. Existing instructions and configuration were preserved."
+    },
+    "label": "candidate-10",
+    "manifest_delta": {},
+    "mcp_tool_patch_count": 0,
+    "micro_adjustments": [],
+    "objective": "When a local enterprise-analysis task names a company, or an initial company lookup returns no rows, resilient local-name fallback followed by company_profile verification should produce the canonical bmCode and required year/industry scope instead of an unsupported missing-entity conclusion.",
+    "origin_candidate_id": "reusable-industry-analysis-verified-company-resolution",
+    "parent_version": "candidate-07",
+    "portfolio_side": "reusable",
+    "prior_train_evidence": {},
+    "source_candidate_ids": [
+      "reusable-industry-analysis-verified-company-resolution"
+    ],
+    "validation": {
+      "local_behavior_checks": [
+        "Preflight confirms that the skill metadata is discoverable, its body loads on demand, and permission.skill does not deny it.",
+        "On medium015, empty searches for 汇金金瑞 and 中科智云 must lead to continued fallback searches and verified bmCodes 530531 and 560548 with 2022 industryIds 7 and 3.",
+        "On medium026, unsuccessful guessed Chinese fragments must not prevent Pinyin or other fallback resolution of bmCodes 557516 and 632810 with their verified 2022 industries.",
+        "A local policy-count task without a named company should not trigger this skill."
+      ]
+    },
+    "workspace_delta": {
+      "files": [
+        {
+          "change": "added",
+          "content": "---\nname: verified-company-resolution\ndescription: Resolve and verify named companies in local dataclaw enterprise-analysis tasks before using their profile, industry, or comparison data, especially when an initial company or SQL lookup is empty or ambiguous. Do not use for tasks without a named company.\n---\n\n# Verified company resolution\n\nUse this procedure when a local enterprise-analysis question names one or more companies whose identity, profile, industry, or downstream metrics are needed.\n\n1. **Choose either local entry point.** Use the `company` search with the supplied name or a distinctive fragment, or query `company_profile` directly with `bmCompanyName`. A successful direct Chinese-name or full spaced-Pinyin search may go straight to verification; no failed lookup is required before trying another route.\n2. **Treat empty or ambiguous results as inconclusive.** They are not evidence that the company is absent or that a downstream value is zero, particularly when the search used a guessed spelling. Continue with distinctive compact or spaced Pinyin prefixes in `company`, and informative Chinese or Pinyin name components or business descriptors in `company_profile` (for example, a `bmCompanyName LIKE` fragment search). Inspect the returned candidates rather than selecting by string similarity alone.\n3. **Verify every selected company in `company_profile`.** Query its canonical `bmCompanyName` and `bmCode`, restricting to non-deleted rows when that field is available. Confirm the row for the question's requested year and record its `industry` and `industryId`. Also record `secondIndustry` and `secondIndustryId` when the question depends on the finer industry scope. If no requested-year row or no unambiguous candidate is available, continue fallback searches instead of guessing.\n4. **Resolve all entities before retrieving metrics.** For a multi-company question, independently verify each company's canonical name, code, requested-year industry, and industry ID before using any of them in a ledger, national, regional, or comparison query. Carry only the verified codes and industry scope into those downstream lookups.\n",
+          "executable": false,
+          "path": ".opencode/skills/verified-company-resolution/SKILL.md",
+          "scope": "project"
+        }
+      ]
+    },
+    "workspace_diff": [
+      {
+        "after_sha256": "a5f2fef906f22f8cd5f5b598293455736fd3853eb9fe0eae2e2e7a87f43d7aa6",
+        "before_sha256": "",
+        "change": "added",
+        "executable_after": false,
+        "executable_before": null,
+        "path": ".opencode/skills/verified-company-resolution/SKILL.md",
+        "scope": "project"
+      }
+    ],
+    "workspace_sha256": "29f45130fabe26d7e4b57ef1eae155e161843dca63bb20d5eae803fa1cf18102"
+  },
+  "decision": "materialize_and_rollout",
+  "evaluation_mode": "standard",
+  "exploration_plan": {
+    "budget_strategy": "Use one compact five-task screen for the narrowly triggered skill while preserving candidate-07's accepted instructions. Retain the 33-creation future reserve and enough of the remaining 216 creations to screen the other open problem and confirm only an attributable winner. Do not spend on candidate-08's pending revision because its parent showed no attributable recovery and caused a regression.",
+    "chosen_problem_id": "reusable-industry-analysis-verified-company-resolution",
+    "open_problem_ids": [
+      "reusable-industry-analysis-verified-company-resolution",
+      "reusable-industry-analysis-answer-file-readback"
+    ],
+    "turning_point": "Continue to confirmation only if medium068 or medium090 produces an attributable recorded-pass recovery through fallback search and company_profile verification while the other checks remain stable. If there is no attributable conversion, the skill is not selected when needed, or preservation regresses, stop this line and screen answer-file readback next rather than cosmetically revising the skill."
+  },
+  "harness_version": "candidate-10",
+  "promotion_eligible": true,
+  "promotion_metric": "pass_at_1",
+  "rollout_budget_plan": {
+    "confirmation_creation_cost_at_limit": 31,
+    "minimum_rollout_tasks": 5,
+    "mode": "standard",
+    "promotion_eligible": true,
+    "recommended_rollout_tasks": 6,
+    "remaining_creations": 216,
+    "reserved_future_iteration_creations": 33,
+    "rollout_task_limit": 6,
+    "screen_creation_cost_at_limit": 34
+  },
+  "rollout_request": {
+    "local_success_criteria": [
+      "Native preflight confirms that the skill is discoverable, its name and description are valid, its body loads on demand, permission.skill does not deny it, and both accepted instruction files remain active and unchanged.",
+      "At least one supplied conversion task gains a recorded pass over its baseline failure, with the trajectory showing fallback after an empty or ambiguous lookup and company_profile confirmation of canonical name, bmCode, requested year, industry, and industryId before metric retrieval.",
+      "On medium015, every named company is resolved and ledger-verified before the comparison; empty searches do not become missing-entity conclusions, and successful direct lookups do not trigger unnecessary recovery loops.",
+      "On medium058, the accepted company-identity behavior is preserved, including confirmed identity and requested-year industry/industryId propagation into the appropriately scoped policy comparison.",
+      "On easy111, entity resolution, registration evidence, and the accepted bare short-judgment answer-file behavior remain intact; no task acquires an unrelated multi-company metric workflow, and there are no attributable preservation regressions."
+    ],
+    "rationale": "The skill body is triggered on demand, but its startup-visible metadata warrants a broader preservation check. medium068 and medium090 are the supplied conversion tasks; medium015 exercises multi-company recovery after empty lookups. medium058 and easy111 extend coverage to policy-count and registration-location categories and regression-check both accepted instruction deltas.",
+    "task_ids": [
+      "enterprise_industry_analysis/medium068",
+      "enterprise_industry_analysis/medium090",
+      "enterprise_industry_analysis/medium015",
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_analysis/easy111"
+    ],
+    "task_roles": {
+      "conversion_tasks": [
+        "enterprise_industry_analysis/medium068",
+        "enterprise_industry_analysis/medium090"
+      ],
+      "diagnostic_tasks": [
+        "enterprise_industry_policy_analysis/medium058",
+        "enterprise_industry_analysis/easy111"
+      ],
+      "positive_controls": [
+        "enterprise_industry_analysis/medium015"
+      ],
+      "preservation_canaries": []
+    }
+  },
+  "selected_candidate_priority": 1,
+  "selected_candidate_side": "reusable"
+}

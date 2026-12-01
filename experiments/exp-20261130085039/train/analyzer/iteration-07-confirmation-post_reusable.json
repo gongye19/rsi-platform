@@ -1,0 +1,73 @@
+{
+  "coverage": {
+    "baseline_experience_ids": [
+      "easy008-exact-pct-metric-signed-difference",
+      "easy009-employee-synonyms-and-confirmed-identities",
+      "easy010-pinyin-entity-resolution-patent-comparison",
+      "easy015-annual-patent-label-alignment",
+      "easy016-asymmetric-patent-metrics-join-check",
+      "easy017-compare-progress-awards-with-metric-variants",
+      "easy021-compare-total-patent-citations",
+      "easy022-select-annual-chinese-patent-applications",
+      "easy026-compare-employee-count-name-variants",
+      "easy027-compare-cumulative-invalid-invention-patents",
+      "easy055-cli-company-pinyin-success",
+      "easy055-sql-profile-fallback-success",
+      "easy053-pinyin-company-resolution",
+      "easy053-sql-name-discovery",
+      "easy097-alternate-name-and-suffix-search",
+      "easy098-distinctive-company-fragments",
+      "easy098-sql-category-candidates",
+      "easy104-pinyin-lookup-and-bmcode-recovery",
+      "easy107-exact-pinyin-profile-check",
+      "easy117-broad-ledger-fallback",
+      "easy117-pinyin-prefix-confirmation",
+      "employee-yoy-industry-minimum-difference",
+      "jilin-comprehensive-employee-share-status-tables",
+      "company-industry-rd-minimum-precomputed",
+      "company-industry-rd-minimum-ledger-check",
+      "company-industry-patent-citation-median-precomputed",
+      "company-industry-patent-citation-median-canonical-code",
+      "medium068-directed-regional-national-difference",
+      "medium089-national-core-patent-minimum-difference",
+      "local-industry-pct-difference-with-readback",
+      "medium001-company-policy-gap",
+      "medium002-industry-policy-difference",
+      "medium005-drc-shenzhen-policy-comparison",
+      "medium007-policy-difference-confirmed-counts",
+      "medium019-signed-policy-count-difference",
+      "medium025-anhui-guangdong-local-policy-difference",
+      "medium031-company-policy-count-difference",
+      "medium035-company-industry-policy-difference",
+      "medium040-scoped-local-policy-difference",
+      "medium058-industry-scoped-province-policy-gap"
+    ],
+    "channel_usage_reviewed": true,
+    "comparison_experience_ids": [
+      "reuse-medium058-industry-scoped-policy-count",
+      "reuse-medium019-ordered-policy-difference",
+      "reuse-easy008-exact-pct-metric",
+      "easy053-direct-secondary-industry-comparison",
+      "medium001-company-to-industry-employee-difference"
+    ],
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_policy_analysis/medium019",
+      "enterprise_industry_analysis/easy008",
+      "enterprise_industry_analysis/easy053",
+      "enterprise_industry_analysis/medium001"
+    ]
+  },
+  "preservation": {
+    "attributable_regressions": [],
+    "candidate_recommendation": "accept",
+    "preserved_task_ids": [
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_policy_analysis/medium019",
+      "enterprise_industry_analysis/easy008",
+      "enterprise_industry_analysis/easy053",
+      "enterprise_industry_analysis/medium001"
+    ],
+    "rationale": "All five comparisons use the direct parent candidate-02. The only changed channel is instructions_rules: the new company-identity-recovery instruction was statically materialized and referenced by opencode.json alongside the incumbent instruction. The empty channel_usage does not establish non-invocation for this startup-visible channel; behavioral evidence is therefore used for effect. The rollout shows substantial successful behavior and preservation, though not uniform success. easy008, easy053, and medium001 each remained stable_success at 2/2 candidate passes versus 2/2 reference passes, preserving respectively the exact 7−490=-483 PCT calculation, the confirmed secondary-industry comparison and No answer, and the confirmed company/industry metrics with 28.63-(-65.72)=94.35. medium058 partially recovered from 0/2 to 1/2: its passing branch carried industryId 6 into the scoped policy lookups and computed 1−1=0, consistent with the changed instruction's industry-propagation requirement, while its failing branch repeated both reference branches' province-wide 59−7=52 error, making that a shared baseline/candidate failure rather than a regression. medium019 remained mixed at 1/2 in both sets. Its candidate-only reversed-subtraction branch computed 2−1=1, whereas the reference failing branch used |1−2|=1; however, every branch correctly resolved both companies, industries, and operands 1 and 2, and the changed identity-recovery instruction does not govern subtraction order. That visible failure therefore lacks a changed-channel mechanism and is not an attributable regression. Overall, trial_success_count=8 out of trial_count=10, trial_success_rate=0.8, mean_reward=0.8, pass_at_1=0.8, and pass_at_2=1.0; these are solid but imperfect metrics, not low-overall-success evidence, and infrastructure_failure_count=0. Acceptance is supported by the three fully preserved stable-success tasks plus the new successful medium058 branch and net improvement over the direct parent, not merely by the empty regression list; residual inconsistency on medium058 and medium019 remains explicit."
+  }
+}

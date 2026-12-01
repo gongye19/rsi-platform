@@ -1,0 +1,473 @@
+{
+  "base_profile": {
+    "role_isolation": "Assign one owner to each shared config or AGENTS.md file and keep role-specific agent, skill, command, tool, plugin, and reference assets isolated by path. Isolate executable, visibility, permission, compaction, and experimental changes for preflight. The controller alone retains harness identity, safety constraints, and exact MCP bindings.",
+    "shared_rules": [
+      "Submit only UTF-8 files captured under home/ or project/; prefer project-native opencode.json and .opencode paths.",
+      "Never use config_patch or tool_desc_patches manifest fields as submitted artifacts; config modules above use native project/opencode.json keys instead.",
+      "Model, provider, small_model, reasoning/inference budget, task inputs, host grading, fixed task authority, and experimental safety constraints are immutable.",
+      "Only instructions_rules, skills, and system_prompt have request observations; other native surfaces are materialized or documented and need live preflight before reliance.",
+      "Do not create or assess MCP editable points; the controller attaches exact bindings separately.",
+      "Keep native agent prompts in agent.<name>.prompt and avoid duplicate AGENTS.md/instructions loading."
+    ]
+  },
+  "harness": "opencode",
+  "harness_version": "1.18.32",
+  "mcp_editable_points": [],
+  "modifiable_modules": [
+    {
+      "edit_contract": {
+        "key": "instructions",
+        "mechanism": "config",
+        "path": "opencode.json",
+        "scope": "project"
+      },
+      "evidence_level": "runtime_observed",
+      "evidence_refs": [
+        "runtime:probe:opencode-startup",
+        "runtime:channel:instructions_rules",
+        "runtime:candidate-workspace-loader",
+        "docs:opencode:config",
+        "docs:opencode:rules"
+      ],
+      "execution_lane": "direct",
+      "id": "instructions_rules",
+      "risks": "Broad or duplicated wording affects unrelated tasks and consumes every request's context.",
+      "runtime_constraints": [
+        "Use instructions entries whose relative paths or globs resolve to captured UTF-8 project files; capture every referenced file.",
+        "The receiving service must load the delivered versioned project config; each new candidate requires channel preflight."
+      ],
+      "status": "modifiable",
+      "use": "Set instructions in project opencode.json to concise captured instruction files for universal or narrowly guarded behavior.",
+      "verification_required": "runtime_load_and_channel_preflight",
+      "visibility": "startup/always-visible"
+    },
+    {
+      "edit_contract": {
+        "key": "agent.build.prompt",
+        "mechanism": "config",
+        "path": "opencode.json",
+        "scope": "project"
+      },
+      "evidence_level": "runtime_observed",
+      "evidence_refs": [
+        "runtime:probe:opencode-startup",
+        "runtime:channel:system_prompt",
+        "runtime:candidate-workspace-loader",
+        "docs:opencode:agents",
+        "docs:opencode:config"
+      ],
+      "execution_lane": "direct",
+      "id": "system_prompt",
+      "risks": "Replacing the provider prompt segment can remove native framing or cause regressions across unrelated requests.",
+      "runtime_constraints": [
+        "Use agent.build.prompt in the delivered project config, with any prompt file captured and referenced relative to that config.",
+        "Do not rely on the config_patch manifest field or experimental.chat.system.transform; the latter is not an admitted experimental field.",
+        "Model, provider, reasoning, and inference settings remain fixed."
+      ],
+      "status": "modifiable",
+      "use": "Set agent.build.prompt natively when framing cannot safely be additive; native environment and instruction context still compose with it.",
+      "verification_required": "runtime_load_and_channel_preflight",
+      "visibility": "highest-salience startup frame for the selected agent"
+    },
+    {
+      "edit_contract": {
+        "mechanism": "file",
+        "path": ".opencode/skills/<slug>/SKILL.md",
+        "scope": "project"
+      },
+      "evidence_level": "runtime_observed",
+      "evidence_refs": [
+        "runtime:probe:opencode-startup",
+        "runtime:channel:skills",
+        "runtime:candidate-workspace-loader",
+        "docs:opencode:skills",
+        "docs:opencode:tools"
+      ],
+      "execution_lane": "direct",
+      "id": "skills",
+      "risks": "A vague trigger is not selected; an overly broad trigger primes unrelated tasks.",
+      "runtime_constraints": [
+        "YAML frontmatter requires a description and a name matching <slug>; the name must follow OpenCode's lowercase hyphenated naming rules.",
+        "The delivered workspace must be loaded, the skill tool must remain available, and permission.skill must not deny the skill.",
+        "Body loading remains on demand and requires model selection of the skill."
+      ],
+      "status": "modifiable",
+      "use": "Provide detailed conditional procedures in a native skill without placing the full body in every prompt.",
+      "verification_required": "runtime_load_and_channel_preflight",
+      "visibility": "skill tool and metadata are discoverable at startup; the selected body loads on demand"
+    },
+    {
+      "edit_contract": {
+        "mechanism": "file",
+        "path": ".opencode/agents/<name>.md",
+        "scope": "project"
+      },
+      "evidence_level": "materialized",
+      "evidence_refs": [
+        "runtime:channel:agent_definitions",
+        "runtime:candidate-workspace-loader",
+        "docs:opencode:agents",
+        "docs:opencode:config",
+        "probe:agents"
+      ],
+      "execution_lane": "isolated_declarative",
+      "id": "agent_definitions",
+      "risks": "The role may not be selected, may lose parent context, or may conflict with an existing agent name.",
+      "runtime_constraints": [
+        "The markdown filename becomes the agent name; provide valid frontmatter, including a description and an appropriate mode.",
+        "Do not set model, provider, small_model, reasoning, inference, or other fixed model options.",
+        "Requires successful file-channel/native preflight; catalog materialization does not guarantee selection or invocation."
+      ],
+      "status": "modifiable",
+      "use": "Define a specialized prompt-only primary agent or subagent with a clear description and mode.",
+      "verification_required": "runtime_load_and_channel_preflight",
+      "visibility": "native agent catalog and selected-agent prompt"
+    },
+    {
+      "edit_contract": {
+        "key": "subagent_depth",
+        "mechanism": "config",
+        "path": "opencode.json",
+        "scope": "project"
+      },
+      "evidence_level": "materialized",
+      "evidence_refs": [
+        "runtime:channel:execution_policy",
+        "runtime:candidate-workspace-loader",
+        "docs:opencode:config",
+        "docs:opencode:agents"
+      ],
+      "execution_lane": "direct",
+      "id": "execution_policy",
+      "risks": "Restricting depth can prevent needed delegation, while increasing it can spend the fixed budget less predictably.",
+      "runtime_constraints": [
+        "Use the exact native subagent_depth key supported by the materializer selector.",
+        "A depth of 0 prevents subagent launches; positive values only permit nesting and cannot raise fixed step, reasoning, or inference budgets.",
+        "Requires config-channel/native preflight; no request-level effect has been observed."
+      ],
+      "status": "modifiable",
+      "use": "Set native subagent_depth to control nesting within the fixed experiment budget.",
+      "verification_required": "runtime_load_and_channel_preflight",
+      "visibility": "session execution and delegation"
+    },
+    {
+      "edit_contract": {
+        "key_prefix": "tools.",
+        "mechanism": "config",
+        "path": "opencode.json",
+        "scope": "project"
+      },
+      "evidence_level": "materialized",
+      "evidence_refs": [
+        "runtime:channel:tool_availability",
+        "runtime:candidate-workspace-loader",
+        "runtime:baseline-tool-catalog",
+        "docs:opencode:config",
+        "docs:opencode:agents",
+        "docs:opencode:permissions"
+      ],
+      "execution_lane": "direct",
+      "id": "tool_availability",
+      "risks": "Hiding a tool can make tasks infeasible; exposing one does not override outer permission or safety enforcement.",
+      "runtime_constraints": [
+        "The deprecated native tools boolean syntax remains supported and is normalized into permissions; legacy manifest aliases are not submission mechanisms.",
+        "Cannot grant capabilities denied by fixed task authority or experimental safety constraints and must not target controller-owned MCP tools.",
+        "Requires config-channel/native preflight; the baseline catalog is evidence of existing tools, not of a successful candidate edit."
+      ],
+      "status": "modifiable",
+      "use": "Adjust visibility of existing OpenCode built-ins through native tools.<name> entries where fixed task authority already permits the operation.",
+      "verification_required": "runtime_load_and_channel_preflight",
+      "visibility": "startup native tool catalog"
+    },
+    {
+      "edit_contract": {
+        "key_prefix": "permission.",
+        "mechanism": "config",
+        "path": "opencode.json",
+        "scope": "project"
+      },
+      "evidence_level": "materialized",
+      "evidence_refs": [
+        "runtime:channel:permissions",
+        "runtime:candidate-workspace-loader",
+        "docs:opencode:permissions",
+        "docs:opencode:agents",
+        "docs:opencode:skills"
+      ],
+      "execution_lane": "direct",
+      "id": "permissions",
+      "risks": "Over-restriction causes omissions, while over-permission increases blast radius within the remaining envelope.",
+      "runtime_constraints": [
+        "Use supported native permission keys and remember that the last matching pattern wins.",
+        "Fixed host authority and safety rules still apply; an allow rule cannot expand them, and ask can stall a non-interactive rollout.",
+        "Requires config-channel/native preflight; no candidate permission change is request-observed."
+      ],
+      "status": "modifiable",
+      "use": "Set native permission.<key> rules, including permission.skill, to restrict or explicitly allow operations already inside the fixed authority envelope.",
+      "verification_required": "runtime_load_and_channel_preflight",
+      "visibility": "tool-time native permission enforcement"
+    },
+    {
+      "edit_contract": {
+        "mechanism": "file",
+        "path": ".opencode/commands/<name>.md",
+        "scope": "project"
+      },
+      "evidence_level": "materialized",
+      "evidence_refs": [
+        "runtime:channel:commands",
+        "runtime:candidate-workspace-loader",
+        "docs:opencode:commands",
+        "docs:opencode:config",
+        "probe:debug-config"
+      ],
+      "execution_lane": "direct",
+      "id": "commands",
+      "risks": "Commands can execute side effects, override a same-named built-in, or remain unused.",
+      "runtime_constraints": [
+        "The filename becomes the command name and the markdown body becomes its template.",
+        "Execution requires an explicit command invocation; merely delivering the file does not establish that the rollout will invoke it.",
+        "Do not set command model overrides or exceed fixed tool authority; shell-output and file-reference expansions require preflight."
+      ],
+      "status": "modifiable",
+      "use": "Define a reusable bounded command template for an explicitly invoked native operation.",
+      "verification_required": "runtime_load_and_channel_preflight",
+      "visibility": "native command catalog and explicit command invocation"
+    },
+    {
+      "edit_contract": {
+        "mechanism": "file",
+        "path": "<relative-path>",
+        "scope": "project"
+      },
+      "evidence_level": "materialized",
+      "evidence_refs": [
+        "runtime:channel:reference_sources",
+        "runtime:candidate-workspace-loader",
+        "runtime:baseline-tool-catalog",
+        "docs:opencode:rules"
+      ],
+      "execution_lane": "direct",
+      "id": "reference_sources",
+      "risks": "The model may never retrieve the reference, and stale or ambiguous material can mislead it.",
+      "runtime_constraints": [
+        "The file alone is not automatically injected; a delivered AGENTS.md or instruction file must explicitly link this exact path for need-based Read loading.",
+        "All linked content must be captured under the submitted workspace and use portable relative paths.",
+        "Requires file-channel preflight and verification of the instruction-linked loading path; retrieval is not request-observed."
+      ],
+      "status": "modifiable",
+      "use": "Capture stable reference material separately so it need not occupy every prompt.",
+      "verification_required": "runtime_load_and_channel_preflight",
+      "visibility": "on demand through an instruction-linked native file read"
+    },
+    {
+      "edit_contract": {
+        "key_prefix": "compaction.",
+        "mechanism": "config",
+        "path": "opencode.json",
+        "scope": "project"
+      },
+      "evidence_level": "materialized",
+      "evidence_refs": [
+        "runtime:channel:context_management",
+        "runtime:candidate-workspace-loader",
+        "docs:opencode:config"
+      ],
+      "execution_lane": "direct",
+      "id": "context_management",
+      "risks": "Pruning or changed compaction reserves can remove evidence needed later or alter when compaction occurs.",
+      "runtime_constraints": [
+        "Only compaction.* has an exact materializer selector in this contract; do not claim tool_output or attachment-processing edits through this surface.",
+        "Original task inputs remain fixed, and file attachments are a separate forbidden surface.",
+        "Requires isolated config-channel/native preflight; no compaction outcome is request-observed."
+      ],
+      "status": "modifiable",
+      "use": "Control native compaction.auto, compaction.prune, or compaction.reserved for bounded context-retention experiments.",
+      "verification_required": "runtime_load_and_channel_preflight",
+      "visibility": "session compaction and retained context lifecycle"
+    },
+    {
+      "edit_contract": {
+        "mechanism": "file",
+        "path": ".opencode/tools/<name>.ts",
+        "scope": "project"
+      },
+      "evidence_level": "materialized",
+      "evidence_refs": [
+        "runtime:channel:custom_tools",
+        "runtime:candidate-workspace-loader",
+        "docs:opencode:custom-tools",
+        "docs:opencode:tools"
+      ],
+      "execution_lane": "direct",
+      "id": "custom_tools",
+      "risks": "Adds executable behavior and side effects; a same-named custom tool can replace a built-in.",
+      "runtime_constraints": [
+        "Use a valid local JavaScript/TypeScript tool definition; capture any helper files and do not assume uncaptured dependencies, credentials, or environment changes.",
+        "Requires isolated executable-channel/native preflight and compliance with fixed task authority and permissions.",
+        "Materialization does not establish request-level availability or invocation; avoid built-in name collisions unless replacement is explicitly intended and permitted."
+      ],
+      "status": "modifiable",
+      "use": "Add a narrowly scoped native tool only within the approved capability and safety envelope.",
+      "verification_required": "runtime_load_and_channel_preflight",
+      "visibility": "native startup tool catalog and subsequent tool invocation"
+    },
+    {
+      "edit_contract": {
+        "mechanism": "file",
+        "path": ".opencode/plugins/<name>.ts",
+        "scope": "project"
+      },
+      "evidence_level": "materialized",
+      "evidence_refs": [
+        "runtime:channel:plugin_tool_system",
+        "runtime:candidate-workspace-loader",
+        "docs:opencode:plugins",
+        "docs:opencode:config",
+        "probe:debug-config"
+      ],
+      "execution_lane": "direct",
+      "id": "plugin_tool_system",
+      "risks": "Arbitrary startup code can cause side effects, change evidence handling, or make execution nondeterministic.",
+      "runtime_constraints": [
+        "Local project plugin files are loaded at startup; capture required local dependencies and do not rely on unselected npm packages, network access, credentials, or environment edits.",
+        "Requires isolated executable-channel/native preflight and compliance with fixed authority and safety constraints.",
+        "Hooks affecting compaction, permissions, or tools must remain attributed to their owning semantic surface."
+      ],
+      "status": "modifiable",
+      "use": "Implement a local native plugin for hooks without another semantic owner or for explicitly approved plugin integrations.",
+      "verification_required": "runtime_load_and_channel_preflight",
+      "visibility": "native startup hooks and plugin-provided tools"
+    },
+    {
+      "edit_contract": {
+        "key_prefix": "experimental.",
+        "mechanism": "config",
+        "path": "opencode.json",
+        "scope": "project"
+      },
+      "evidence_level": "materialized",
+      "evidence_refs": [
+        "runtime:channel:experimental_policies",
+        "runtime:candidate-workspace-loader",
+        "docs:opencode:config",
+        "probe:version"
+      ],
+      "execution_lane": "direct",
+      "id": "experimental_policies",
+      "risks": "Experimental behavior is unstable, version-sensitive, and may be ignored or rejected without a successful native preflight.",
+      "runtime_constraints": [
+        "The admitted field set is limited to batch_tool, continue_loop_on_deny, disable_paste_summary, mcp_timeout, and primary_tools.",
+        "Do not use experimental.chat.system.transform, experimental.policies, or unrelated experimental keys; model/provider and safety overrides remain fixed.",
+        "Requires isolated candidate preflight against the pinned runtime because admission and materialization do not verify native semantics."
+      ],
+      "status": "modifiable",
+      "use": "Set only an explicitly admitted experimental.<field> for a pinned OpenCode 1.18.32 experiment.",
+      "verification_required": "runtime_load_and_channel_preflight",
+      "visibility": "version-dependent native startup behavior"
+    }
+  ],
+  "native_summary": "opencode 1.18.32: 13 native modifiable surfaces, 8 native unavailable surfaces; controller attached 0 MCP editable points.",
+  "summary": "opencode 1.18.32: 13 native modifiable surfaces, 8 native unavailable surfaces; controller attached 0 MCP editable points.",
+  "unavailable_modules": [
+    {
+      "evidence_refs": [
+        "runtime:channel:tool_description",
+        "runtime:candidate-workspace-loader",
+        "runtime:baseline-tool-catalog"
+      ],
+      "id": "tool_description",
+      "reason": "The only exact materializer is the tool_desc_patches manifest field targeting a tool description. No corresponding captured home/project workspace mechanism is documented, and the retained baseline tool catalog proves target existence rather than candidate writability.",
+      "runtime_constraints": [
+        "Would require a separately evidenced captured-workspace-native mechanism; a manifest-only schema patch is not a valid submission file edit."
+      ],
+      "status": "unsupported"
+    },
+    {
+      "evidence_refs": [
+        "runtime:channel:tool_parameter_description",
+        "runtime:candidate-workspace-loader",
+        "runtime:baseline-tool-catalog"
+      ],
+      "id": "tool_parameter_description",
+      "reason": "The only exact materializer is the tool_desc_patches manifest field targeting a parameter description. No native captured-file mechanism for this patch is supplied, so the baseline parameter schemas cannot be treated as editable workspace surfaces.",
+      "runtime_constraints": [
+        "Would require a separately evidenced captured-workspace-native mechanism; schema guidance alone would not enforce parameter values."
+      ],
+      "status": "unsupported"
+    },
+    {
+      "evidence_refs": [
+        "runtime:channel:mcp_servers",
+        "runtime:candidate-workspace-loader"
+      ],
+      "id": "mcp_servers",
+      "reason": "No candidate-owned MCP editable point is returned. Exact MCP server/tool/parameter bindings are controller-managed, the supplied controller state reports connected=false, and the native mcp configuration lead alone does not establish a current workspace edit contract.",
+      "runtime_constraints": [
+        "The controller must attach exact bindings after this query; any later integration would require separate admission and native preflight."
+      ],
+      "status": "conditional"
+    },
+    {
+      "evidence_refs": [
+        "probe:version",
+        "runtime:candidate-workspace-loader"
+      ],
+      "id": "diagnostic",
+      "reason": "Proposal-only component; automatic editing is disabled.",
+      "runtime_constraints": [
+        "Declarative infrastructure recommendations, if requested elsewhere, must never be edited or materialized by the candidate."
+      ],
+      "status": "forbidden"
+    },
+    {
+      "evidence_refs": [
+        "probe:version",
+        "runtime:candidate-workspace-loader"
+      ],
+      "id": "file_attachments",
+      "reason": "Proposal-only component; automatic editing is disabled.",
+      "runtime_constraints": [
+        "Requires a different natively capable runtime track; no candidate file edit is permitted in this experiment."
+      ],
+      "status": "forbidden"
+    },
+    {
+      "evidence_refs": [
+        "probe:version",
+        "runtime:candidate-workspace-loader",
+        "docs:opencode:config"
+      ],
+      "id": "model_provider",
+      "reason": "Proposal-only component; automatic editing is disabled.",
+      "runtime_constraints": [
+        "Only a separate experiment track outside this candidate could compare model or provider systems."
+      ],
+      "status": "forbidden"
+    },
+    {
+      "evidence_refs": [
+        "probe:version",
+        "runtime:candidate-workspace-loader"
+      ],
+      "id": "runtime_env",
+      "reason": "Proposal-only component; automatic editing is disabled.",
+      "runtime_constraints": [
+        "Requires an isolated infrastructure track outside candidate workspace submission."
+      ],
+      "status": "forbidden"
+    },
+    {
+      "evidence_refs": [
+        "probe:version",
+        "runtime:candidate-workspace-loader"
+      ],
+      "id": "tool_return",
+      "reason": "Proposal-only component; automatic editing is disabled.",
+      "runtime_constraints": [
+        "Changing the owning tool runtime requires a separate experiment and is not permitted here."
+      ],
+      "status": "forbidden"
+    }
+  ]
+}

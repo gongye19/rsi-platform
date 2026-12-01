@@ -1,0 +1,96 @@
+{
+  "coverage": {
+    "baseline_refs": [
+      "ev_harnesslens_e918f54479fbc2e3654f27a7a6b070bd657dc8e6d17f511ca87a59d2b3e40dd0",
+      "ev_harnesslens_663c5aa90c3f9eed754f25b44b87d599f1a76bf1333fcaf9a9c14424cb913cde",
+      "ev_harnesslens_7cda11a67f83314ca858ede977f0b7be29ae001fa54a086ca31dcb846e1f576a",
+      "ev_harnesslens_db350528902458f1fed8e45df3c05b04c319b6efc75a2787b5f0cf5e21c7a499"
+    ],
+    "candidate_refs": [
+      "ev_harnesslens_14d8570c1f40b58a52db0a3df119848b3316038631e9b024867950ae128d6504",
+      "ev_harnesslens_d4f87f03f5711383245c51b7bee3c6a666624f710650f49fa322cf1508c01a8f",
+      "ev_harnesslens_6672a984a57f7181f438731378e243187208332bf08c51ddb8c2163305647bb2",
+      "ev_harnesslens_de5aabf86a6fbdbd210851a8f82c7d81dab0ea16cc85b28305ea97f7957fce15"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy053",
+      "enterprise_industry_analysis/medium001"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_6672a984a57f7181f438731378e243187208332bf08c51ddb8c2163305647bb2",
+        "ev_harnesslens_db350528902458f1fed8e45df3c05b04c319b6efc75a2787b5f0cf5e21c7a499",
+        "ev_harnesslens_de5aabf86a6fbdbd210851a8f82c7d81dab0ea16cc85b28305ea97f7957fce15"
+      ],
+      "id": "medium001_unresolved_recorded_failure",
+      "text": "Unresolved: candidate ev_harnesslens_6672a984a57f7181f438731378e243187208332bf08c51ddb8c2163305647bb2 recorded passed=false and reward 0.0 despite completed termination, a visible 94.35 final response, and a successful write/read of output/answer.txt containing 94.35. It recovered from two explicit-workdir NotFound results, but successful candidate-02 reference ev_harnesslens_db350528902458f1fed8e45df3c05b04c319b6efc75a2787b5f0cf5e21c7a499 also recovered from similar NotFound results. Successful candidate ev_harnesslens_de5aabf86a6fbdbd210851a8f82c7d81dab0ea16cc85b28305ea97f7957fce15 used the same numeric answer after a longer company-cohort derivation, but no visible result establishes that derivation, the additional checks, the response format, or any other action as the correction. Retain the recorded failure and leave its cause and fix unresolved rather than inferring hidden grader logic."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_14d8570c1f40b58a52db0a3df119848b3316038631e9b024867950ae128d6504",
+        "ev_harnesslens_d4f87f03f5711383245c51b7bee3c6a666624f710650f49fa322cf1508c01a8f"
+      ],
+      "id": "easy053_profile_comparison",
+      "text": "For this two-company secondary-industry comparison, inspect the available tables, resolve each company with dataclaw company using its distinctive English/Pinyin prefix, and use the returned bmCodes to query company_profile for the requested year, selecting industry, industryId, secondIndustry, and secondIndustryId. Compare the recorded secondary-industry labels and IDs, then write only the requested short judgment to output/answer.txt. In both successful candidate branches this yielded 534355 with 2022 住宅 (7) under 房地产业 and 782103 with 零售业 (9) under 批发和零售业, so the answer was No. Empty policy/metric searches and unrelated fact-table exploration are not part of this shared procedure."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_7cda11a67f83314ca858ede977f0b7be29ae001fa54a086ca31dcb846e1f576a",
+        "ev_harnesslens_db350528902458f1fed8e45df3c05b04c319b6efc75a2787b5f0cf5e21c7a499"
+      ],
+      "id": "medium001_precomputed_industry_minimum",
+      "text": "One successful candidate-02 procedure for this company-versus-industry difference is to resolve the company with dataclaw company, query company_profile for its bmCode, year, and industryId, and query company_operation_status for that company's requested employee-change metric. Then query national_industry_status for the same industryId and year with the specific minimum metric 雇员同比增减幅最小值. The visible values are company 雇员数量同比变动 = 28.63% for bmCode 113654 and industryId 1 minimum = -65.72%; subtract the signed values, 28.63 - (-65.72), and write the unitless result 94.35 to output/answer.txt. Incidental searches, empty alternate-table checks, and internal_metrics reads are omitted because they are not shared necessities of the successful route."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_de5aabf86a6fbdbd210851a8f82c7d81dab0ea16cc85b28305ea97f7957fce15"
+      ],
+      "id": "medium001_company_cohort_minimum",
+      "text": "A distinct successful candidate branch derived the industry minimum from company rows rather than using the precomputed national_industry_status value. It resolved bmCode 113654 and industryId 1 through company and company_profile, retrieved the company's 2022 雇员数量同比变动 = 28.63 from company_operation_status, and joined company_profile to company_operation_status for industryId='1'. It filtered to the four observed year-over-year employee target names 雇员同比增减幅, 员工同比增减幅, 职工同比变化率, and 雇员数量同比变动, ordered CAST(value AS REAL) ascending, and subsequently confirmed MIN(CAST(value AS REAL)) over 449 rows. The lowest row was -65.72 for bmCode 864409, 普各生瑞医药公司. It then computed 94.35 and wrote that value to output/answer.txt. The earlier regional, yearly, and schema exploration is not included because the final ordered join and aggregate check establish the result without showing those calls were necessary."
+    }
+  ],
+  "task_comparisons": [
+    {
+      "baseline_refs": [
+        "ev_harnesslens_e918f54479fbc2e3654f27a7a6b070bd657dc8e6d17f511ca87a59d2b3e40dd0",
+        "ev_harnesslens_663c5aa90c3f9eed754f25b44b87d599f1a76bf1333fcaf9a9c14424cb913cde"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_14d8570c1f40b58a52db0a3df119848b3316038631e9b024867950ae128d6504",
+        "ev_harnesslens_d4f87f03f5711383245c51b7bee3c6a666624f710650f49fa322cf1508c01a8f"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/easy053",
+      "text": "Reference candidate-02 completed and passed both trials with reward 1.0, and the candidate set also completed and passed both trials with reward 1.0; recorded pass count therefore remained 2/2. All four trajectories resolved 保禾华昌建设开发公司 as bmCode 534355 and 丽群通通电子商务公司 as bmCode 782103, queried company_profile, and obtained the same 2022 values: 住宅 (secondIndustryId 7) under 房地产业 (industryId 4) versus 零售业 (secondIndustryId 9) under 批发和零售业 (industryId 9). Each wrote the short judgment No to output/answer.txt and terminated completed. The candidate branches were more direct, using six tool calls each: tables, the two company lookups, two profile queries, and the answer write. Reference ev_harnesslens_e918f54479fbc2e3654f27a7a6b070bd657dc8e6d17f511ca87a59d2b3e40dd0 used ten calls, including empty lookups for 宝和华昌 and 立群通通, broader Pinyin searches, and a SQL traceback before later queries succeeded. Reference ev_harnesslens_663c5aa90c3f9eed754f25b44b87d599f1a76bf1333fcaf9a9c14424cb913cde used thirteen calls, including empty policy/metric searches and additional national-industry, internal-metrics, operating-status, regional-profile, and secondary-industry listing queries that the successful candidates skipped. One candidate final response included an explanation while the other returned only No; both recorded passes, so the visible outcome does not distinguish those response formats. No skills were invoked in either set."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_7cda11a67f83314ca858ede977f0b7be29ae001fa54a086ca31dcb846e1f576a",
+        "ev_harnesslens_db350528902458f1fed8e45df3c05b04c319b6efc75a2787b5f0cf5e21c7a499"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_6672a984a57f7181f438731378e243187208332bf08c51ddb8c2163305647bb2",
+        "ev_harnesslens_de5aabf86a6fbdbd210851a8f82c7d81dab0ea16cc85b28305ea97f7957fce15"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 1,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "mixed",
+      "task_id": "enterprise_industry_analysis/medium001",
+      "text": "Reference candidate-02 completed and passed both trials with reward 1.0. The candidate set split: ev_harnesslens_6672a984a57f7181f438731378e243187208332bf08c51ddb8c2163305647bb2 terminated completed but recorded passed=false and reward 0.0, while ev_harnesslens_de5aabf86a6fbdbd210851a8f82c7d81dab0ea16cc85b28305ea97f7957fce15 passed with reward 1.0. Thus the reference passed 2/2 and the candidate passed 1/2. Visibly, all four identified 康盛康健药业股份公司 as bmCode 113654 in 医药制造业 (industryId 1), reported its 2022 雇员数量同比变动 as 28.63%, used an industry minimum of -65.72%, calculated 28.63 - (-65.72) = 94.35, and wrote 94.35 to output/answer.txt. The failed candidate even read the file back as 94.35, but the authoritative fail cannot be relabeled as a success. Both reference branches used national_industry_status for the precomputed 雇员同比增减幅最小值; the second reference did so with a targeted query after broader exploration. The failed candidate likewise queried national_industry_status and cross-checked company-level values before writing and reading the same result. The passing candidate instead used 36 calls: after reporting that industry-level tables contained only enterprise counts, it explored company metric-name variants and company-cohort joins, checked regional and yearly tables and internal_metrics, and used a final 449-row aggregate plus ordered row checks to confirm -65.72 for 普各生瑞医药公司 before writing 94.35. Explicit-workdir NotFound results appeared in both the second reference and the failed candidate; both continued using the default working directory. Because the reference with similar errors passed and the failed candidate's visible answer matches passing answers, no supplied result identifies the cause of its recorded failure."
+    }
+  ]
+}

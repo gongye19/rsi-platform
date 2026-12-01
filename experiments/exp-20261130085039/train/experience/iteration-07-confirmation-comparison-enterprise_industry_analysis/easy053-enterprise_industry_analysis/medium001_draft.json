@@ -1,0 +1,93 @@
+{
+  "coverage": {
+    "baseline_refs": [
+      "ev_harnesslens_15fecf5af80ff7763a378d546d539d9d8b8ca6946df9fecf67625c5a4c39507d",
+      "ev_harnesslens_dd06aac6917fc0c1bcf5afda66d490d730c777550ea5cdc921d4b2d2ad5fd5e1",
+      "ev_harnesslens_935e9bd4918c05a5ab4d71fb150d55210876d7d8c21a985662183248c05ffdd1",
+      "ev_harnesslens_ca36824544f4d913a28d5841fa26c3f0685d1489364bc4e2acd241f012dbfdd2"
+    ],
+    "candidate_refs": [
+      "ev_harnesslens_6b47401a90a16d89d11f9e4e13a2607025c188c38838985980635c08df4bdd24",
+      "ev_harnesslens_db1b490c83d849126218c4cd8017d342682a072195e240c77445148e8dbf50d2",
+      "ev_harnesslens_6a265195569ec7ea4541e448bd9c03369d293fcbf1db18f8f0138c4a5fe1d102",
+      "ev_harnesslens_96ccf6eb6740f1e27f38689fd3acec548e33fbc8a0b1fc7537cfaae1fffe430a"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy053",
+      "enterprise_industry_analysis/medium001"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_6b47401a90a16d89d11f9e4e13a2607025c188c38838985980635c08df4bdd24",
+        "ev_harnesslens_ca36824544f4d913a28d5841fa26c3f0685d1489364bc4e2acd241f012dbfdd2",
+        "ev_harnesslens_db1b490c83d849126218c4cd8017d342682a072195e240c77445148e8dbf50d2",
+        "ev_harnesslens_96ccf6eb6740f1e27f38689fd3acec548e33fbc8a0b1fc7537cfaae1fffe430a"
+      ],
+      "id": "recover_from_stale_explicit_workdir",
+      "text": "Bounded and already recovered: one easy053 candidate branch and one medium001 reference branch received NotFound: FileSystem.access when bash commands supplied an explicit workspace workdir. In those same ultimately passing trajectories, running pwd && ls without that argument exposed the accessible workspace, and subsequent dataclaw commands without the failing explicit workdir succeeded. Clean successful candidate branches also ran the local commands without that stale workdir. On this observed failure, confirm the current workspace with pwd && ls and retry from that workspace without the failing explicit workdir."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_15fecf5af80ff7763a378d546d539d9d8b8ca6946df9fecf67625c5a4c39507d",
+        "ev_harnesslens_6b47401a90a16d89d11f9e4e13a2607025c188c38838985980635c08df4bdd24",
+        "ev_harnesslens_db1b490c83d849126218c4cd8017d342682a072195e240c77445148e8dbf50d2"
+      ],
+      "id": "easy053_direct_secondary_industry_comparison",
+      "text": "For this easy053 comparison, a successful direct-lookup procedure is to run python source/dataclaw.py tables, resolve the entities with python source/dataclaw.py company 'Bao He Hua Chang' and python source/dataclaw.py company 'Li Qun Tong Tong', and use the returned bmCodes 534355 and 782103 in company_profile SQL. Inspect year, industry/industryId, and secondIndustry/secondIndustryId: the 2022 rows are 房地产业/住宅 for 534355 and 批发和零售业/零售业 for 782103. Since the requested secondary industries differ, write No to output/answer.txt."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_935e9bd4918c05a5ab4d71fb150d55210876d7d8c21a985662183248c05ffdd1",
+        "ev_harnesslens_ca36824544f4d913a28d5841fa26c3f0685d1489364bc4e2acd241f012dbfdd2",
+        "ev_harnesslens_6a265195569ec7ea4541e448bd9c03369d293fcbf1db18f8f0138c4a5fe1d102",
+        "ev_harnesslens_96ccf6eb6740f1e27f38689fd3acec548e33fbc8a0b1fc7537cfaae1fffe430a"
+      ],
+      "id": "medium001_company_to_industry_employee_difference",
+      "text": "For this medium001 calculation, use dataclaw company search and company_profile to resolve 康盛康健药业股份公司 to bmCode 113654 and confirm its 2022 industryId=1, 医药制造业; a broad Kangsheng result requires refinement by a more specific company search or the profile ledger rather than selecting an alternative. Read company_operation_status for bmCode 113654 and identify 雇员数量同比变动 with unit %, value 28.63. Read national_industry_status for industryId 1 and year 2022 and identify 雇员同比增减幅最小值 with unit %, value -65.72. Subtract the signed values as 28.63-(-65.72)=94.35 and write 94.35 to output/answer.txt."
+    }
+  ],
+  "task_comparisons": [
+    {
+      "baseline_refs": [
+        "ev_harnesslens_15fecf5af80ff7763a378d546d539d9d8b8ca6946df9fecf67625c5a4c39507d",
+        "ev_harnesslens_dd06aac6917fc0c1bcf5afda66d490d730c777550ea5cdc921d4b2d2ad5fd5e1"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_6b47401a90a16d89d11f9e4e13a2607025c188c38838985980635c08df4bdd24",
+        "ev_harnesslens_db1b490c83d849126218c4cd8017d342682a072195e240c77445148e8dbf50d2"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/easy053",
+      "text": "The reference is candidate-02. Both reference branches and both candidate branches recorded grader completed=true and passed=true, reward 1.0, and termination=completed. Thus each set passed 2/2, with pass_at_1=1.0, and there is no completion or reward change. Every branch established that bmCode 534355, 保禾华昌建设开发公司, had 2022 secondIndustry 住宅 under 房地产业, while bmCode 782103, 丽群通通电子商务公司, had 零售业 under 批发和零售业. Every branch wrote the requested judgment No to output/answer.txt. The reference set contained two visibly different routes: one used the two distinctive Pinyin company searches directly, queried the 2022 profiles, and then performed additional classification, regional-profile, and all-year checks before writing and reading the file; the regional variants returned no rows. The other reference branch first tried three Chinese name fragments that all returned empty lists, then received a SQL traceback, before recovering with broader bmCompanyName LIKE searches and an exact two-name company_profile query. Both candidate branches instead obtained the two codes through the distinctive Pinyin company searches. The shorter candidate branch needed only tables, those two lookups, one combined company_profile query, and the answer write/cat. The longer candidate branch initially received NotFound on three bash calls that supplied an explicit workdir; pwd && ls without that argument succeeded, after which the local dataclaw commands succeeded. It also performed extra national-industry and grouped-count checks that the shorter successful candidate branch omitted. These differences changed the amount of exploration and recoverable tool errors, not the recorded result."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_935e9bd4918c05a5ab4d71fb150d55210876d7d8c21a985662183248c05ffdd1",
+        "ev_harnesslens_ca36824544f4d913a28d5841fa26c3f0685d1489364bc4e2acd241f012dbfdd2"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_6a265195569ec7ea4541e448bd9c03369d293fcbf1db18f8f0138c4a5fe1d102",
+        "ev_harnesslens_96ccf6eb6740f1e27f38689fd3acec548e33fbc8a0b1fc7537cfaae1fffe430a"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/medium001",
+      "text": "The reference is candidate-02. Both reference branches and both candidate branches recorded grader completed=true and passed=true, reward 1.0, and termination=completed. Each set passed 2/2 and had pass_at_1=1.0. All four branches identified 康盛康健药业股份公司 as bmCode 113654, confirmed its 2022 industry as 医药制造业 with industryId 1, obtained the company metric 雇员数量同比变动=28.63% from company_operation_status and the industry metric 雇员同比增减幅最小值=-65.72% from national_industry_status, and wrote 94.35 to output/answer.txt, corresponding to 28.63-(-65.72). One reference branch used the full distinctive Pinyin search Kangsheng Kangjian immediately and reached the answer with relatively broad ledger and metric queries. The other reference branch encountered NotFound on calls with an explicit workdir, recovered through pwd && ls and commands without that workdir, then used targeted employee-metric queries; it also checked empty alternate detail/yearly tables, read internal_metrics, and used Python to confirm the subtraction. Neither candidate branch showed that workdir failure. Both candidates first used the broader Kangsheng search, which returned multiple alternative companies. One candidate disambiguated through company_profile with bmCompanyName LIKE '%康盛%', explored broad and truncated industry-target results and an empty yearly table, then queried the exact industry statistics and cross-checked the minimum by joining same-industry company rows and ordering their cast values; that check returned -65.72 as the lowest value. The other candidate refined the company search with both 康盛康健 and kang sheng kang jian, then used direct profile, operation-status, and national_industry_status employee queries; its detail-table check was empty. The extra company-level verification was confined to one candidate branch and was not required for the other successful branches. The candidates therefore preserved the same authoritative completion and arithmetic result while differing mainly in entity-disambiguation and verification routes."
+    }
+  ]
+}

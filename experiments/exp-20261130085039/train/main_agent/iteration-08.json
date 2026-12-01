@@ -1,0 +1,142 @@
+{
+  "candidate": {
+    "channel_diffs": [
+      {
+        "channel_id": "skills",
+        "experience_ids": [
+          "easy053-pinyin-company-resolution",
+          "easy053-sql-name-discovery",
+          "easy097-alternate-name-and-suffix-search",
+          "easy098-distinctive-company-fragments",
+          "easy098-sql-category-candidates",
+          "easy104-pinyin-lookup-and-bmcode-recovery",
+          "easy107-exact-pinyin-profile-check",
+          "easy117-broad-ledger-fallback",
+          "easy117-pinyin-prefix-confirmation"
+        ]
+      }
+    ],
+    "conversion_task_ids": [
+      "enterprise_industry_analysis/easy097"
+    ],
+    "editor_api_trace_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-08/api_calls.jsonl",
+    "editor_root": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-08",
+    "editor_stderr_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-08/opencode.stderr",
+    "editor_stdout_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-08/opencode.stdout",
+    "editor_summary": {
+      "changed_paths": [
+        "project/.opencode/skills/company-profile-verification/SKILL.md"
+      ],
+      "checks": [
+        "Read back the new SKILL.md and verified YAML frontmatter starts at the first line, has name company-profile-verification matching its parent directory, has a non-empty description, and closes with ---.",
+        "Verified the skill contains reusable procedures without supplied experience IDs, task IDs, benchmark-specific entities, fixed example years, or literal answer mappings.",
+        "Verified the skill explicitly excludes unrelated aggregate-only analysis and does not impose a fixed SQL layout, shell quoting style, or answer-file readback.",
+        "Confirmed opencode.json and the existing instruction files were not modified. Native runtime preflight was not available through the supplied tools."
+      ],
+      "rationale": "Added a separate, on-demand company-profile verification skill for industry-membership, shared-industry, and registration-location judgments. It preserves exact-full-name and bmCode confirmation routes, conditional Traceback recovery from code to bmCode, applicable-year and row-completeness checks, question-specific field selection and comparison, and the limited evidentiary weight of empty supplemental lookups. Existing identity-recovery, answer-file, and configuration behavior was preserved."
+    },
+    "label": "candidate-08",
+    "manifest_delta": {},
+    "mcp_tool_patch_count": 0,
+    "micro_adjustments": [],
+    "objective": "Trigger: company candidates have been identified and a question requires an industry-membership, shared-industry, or registration-location judgment. Hypothesis: grounding the judgment in exact company_profile rows and checking only the requested comparison dimensions prevents schema-driven failures and unsupported conclusions. Outcome: a requested judgment supported by the correct entity names, applicable year, and profile fields. Preserve two successful query forms: an exact-full-Chinese-name SQL query may directly return the required profile rows and bmCodes, while a code-based confirmation must predicate on bmCode, not code; if a code predicate raises a Traceback, retry with bmCode without changing the selected entity. Retain bmCode, bmCompanyName, and year alongside the fields needed for the question: the relevant primary or secondary industry and any needed classification or industry IDs, or the requested registration geography and status/type fields. For multiple entities, verify that every expected target row is present for the applicable year before comparing. Compare the industry level actually requested rather than requiring every industry field to match. Empty supplemental regional or company_profile_as results do not by themselves overturn an exact confirmed company_profile row. Do not hard-code 2022, SELECT *, ORDER BY, a single-query layout, shell quoting, or an answer-file readback as universal requirements.",
+    "origin_candidate_id": "reusable-company-profile-exact-company-profile-verification",
+    "parent_version": "candidate-07",
+    "portfolio_side": "reusable",
+    "prior_train_evidence": {},
+    "source_candidate_ids": [
+      "reusable-company-profile-exact-company-profile-verification"
+    ],
+    "validation": {
+      "local_behavior_checks": [
+        "Run easy053 through both the bmCode confirmation route and the exact-full-name SQL route. Both must establish the two 2022 rows and their industries/secondary industries—房地产业/住宅 and 批发和零售业/零售业—and support No because the requested secondary industries differ, without forcing the exact-name route to add a redundant code query.",
+        "On easy097 and easy098, confirm that all expected bmCode rows are returned before judgment: easy097 supports No from 房地产业/住宅 versus 商业电气机械和器材制造业/光纤电缆制造业, while easy098 supports Yes from matching 2022 半导体业 profiles with industryId 19 and secondIndustryId 12.",
+        "Reproduce the easy104 and easy107 failing code predicates and verify recovery with bmCode. The recovered exact 2022 rows must support Yes for 万会盛置建设开发公司's 房地产业 reading and No for 三三工机科技公司's membership in Non-metallic Mineral Products based on 专用设备制造业/其他专用设备制造业; the easy107 regional union returning rows: [] must not replace the ledger evidence.",
+        "On easy117, confirm bmCode 560548 against company_profile and base the registration judgment on 广东省/深圳市/南山区, producing Yes; an empty company_profile_as lookup must not negate that exact row.",
+        "Preflight this skill independently of the identity-recovery skill: its metadata must load for a company-profile verification request even when no name recovery is needed, must not trigger for unrelated aggregate-only analysis, and must leave the applicable year and query shape driven by the question rather than fixed examples."
+      ]
+    },
+    "workspace_delta": {
+      "files": [
+        {
+          "change": "added",
+          "content": "---\nname: company-profile-verification\ndescription: Verify exact company_profile rows for industry-membership, shared-industry, and registration-location judgments after company candidates are identified, including safe bmCode query recovery and question-specific field comparisons.\n---\n\n# Company profile verification\n\nUse this skill when an enterprise question requires an industry-membership, shared-industry, or registration-location judgment grounded in `company_profile`. It is a verification procedure, not a replacement for company identity recovery: if the entity or its candidates are still unresolved, use the separate identity-recovery guidance first. Do not invoke this procedure for aggregate-only analysis that does not require verifying a company's profile.\n\n## Establish the authoritative rows\n\n1. Determine the applicable year and the comparison requested by the question. Keep the year question-driven; do not assume a fixed year or add an ordering requirement.\n2. Choose either supported route, as appropriate:\n   - **Exact-name route:** query `company_profile` with an exact `bmCompanyName` predicate for the resolved full Chinese company names (for example, `bmCompanyName IN (...)`) and select each row's `bmCode`, `bmCompanyName`, `year`, and the fields needed for the question. A complete exact-name result can establish both the identities and the profile values; do not require a redundant code lookup afterward.\n   - **Code-confirmation route:** query `company_profile` by the confirmed `bmCode` values and select `bmCode`, `bmCompanyName`, `year`, and the question-relevant fields. Predicate on `bmCode`, not an assumed `code` column. If an attempted `code` predicate produces a Traceback, treat it as a query/schema error and retry the same confirmation with `bmCode`, without changing the selected entity or silently concluding that no row exists.\n3. Match returned names and codes to the intended entities rather than relying on string similarity alone. Use the applicable year's rows and check that the result is complete and not truncated before drawing a conclusion. For multiple entities, every expected target must have its corresponding row; if one is missing, resolve or query it rather than comparing an incomplete set.\n\n## Select and compare only relevant evidence\n\n- For an industry question, retain `industry` and/or `secondIndustry` at the level actually asked about, plus `firstClassification`, `secondClassification`, `industryId`, or `secondIndustryId` when they are needed to make that comparison. Compare the requested level; do not require unrelated industry fields to agree.\n- For a registration-location question, retain the requested geography (such as `province`, `city`, or `area`) and any status or type fields needed to interpret the registration, such as `companyStatusType` or `companyType`. Base the judgment on the confirmed profile's geography, not on a name fragment or an unrelated policy/search result.\n- An empty supplemental regional-table or `company_profile_as` lookup does not by itself overturn an exact, confirmed `company_profile` row. Treat such a lookup as supplemental evidence, and investigate a genuine contradiction rather than converting an empty result into a negative finding.\n- Once the required rows and fields are verified, make only the requested comparison and follow the question's output instructions. This skill does not impose a particular SQL layout, shell quoting style, or answer-file readback requirement.\n",
+          "executable": false,
+          "path": ".opencode/skills/company-profile-verification/SKILL.md",
+          "scope": "project"
+        }
+      ]
+    },
+    "workspace_diff": [
+      {
+        "after_sha256": "057d285fdbf6d9993664b2b7821f602deffa96e980dd3c955ad6eb60886a7e4a",
+        "before_sha256": "",
+        "change": "added",
+        "executable_after": false,
+        "executable_before": null,
+        "path": ".opencode/skills/company-profile-verification/SKILL.md",
+        "scope": "project"
+      }
+    ],
+    "workspace_sha256": "3da0e97fd086736a869055cb3a0411a2f354d6c6b19504844e96b33788171b7a"
+  },
+  "decision": "materialize_and_rollout",
+  "evaluation_mode": "standard",
+  "exploration_plan": {
+    "budget_strategy": "Use one compact five-task screen from the 250 remaining creations while preserving the 33-creation future reserve and enough budget for another independent problem. The triggered skill offers a narrower blast radius than another global instruction and complements, rather than duplicates, candidate-07's identity-recovery rule; the separate verified-company-resolution hypothesis is therefore not funded now.",
+    "chosen_problem_id": "reusable-company-profile-exact-company-profile-verification",
+    "open_problem_ids": [
+      "reusable-company-profile-exact-company-profile-verification",
+      "reusable-policy-counts-non-destructive-policy-source-checks",
+      "reusable-industry-analysis-answer-file-readback"
+    ],
+    "turning_point": "Proceed to one confirmation only if easy097 gains an attributable recorded pass through exact-profile verification while accepted registration and scoped-policy behaviors remain stable. If there is no attributable recovery, or the skill causes an attributable regression, reject this line without cosmetic revision and switch to the strongest remaining independent problem."
+  },
+  "harness_version": "candidate-08",
+  "promotion_eligible": true,
+  "promotion_metric": "pass_at_1",
+  "rollout_budget_plan": {
+    "confirmation_creation_cost_at_limit": 31,
+    "minimum_rollout_tasks": 5,
+    "mode": "standard",
+    "promotion_eligible": true,
+    "recommended_rollout_tasks": 6,
+    "remaining_creations": 250,
+    "reserved_future_iteration_creations": 33,
+    "rollout_task_limit": 6,
+    "screen_creation_cost_at_limit": 34
+  },
+  "rollout_request": {
+    "local_success_criteria": [
+      "On easy097, empty guessed-name lookups must not end the investigation; both requested companies must be confirmed in applicable-year company_profile rows, with every expected target row present before the requested secondary-industry comparison supports the final No judgment.",
+      "On easy053, either the exact-full-Chinese-name route or bmCode confirmation must establish both target profiles and compare only the requested secondary-industry dimension; the exact-name route must not be forced into a redundant code query.",
+      "On easy104, an invalid code predicate or Traceback must lead to a bmCode query for the same selected entity, not an absence conclusion or entity switch, and the recovered applicable-year profile must support the industry-membership judgment.",
+      "On easy111, the registration judgment must remain grounded in the confirmed profile evidence, and output/answer.txt must contain only the requested short judgment without evidence, reasoning, entity, or location text.",
+      "On medium058, the profile-verification skill must not create an unrelated detour; the confirmed company identity and requested-year industryId must still reach the downstream policy queries, with correctly scoped policy operands rather than unscoped province totals."
+    ],
+    "rationale": "easy097 supplies the required baseline-headroom check. easy053 and easy104 exercise the skill's distinct exact-row comparison and bmCode recovery procedures, while easy111 covers registration-profile verification and preserves the accepted bare-judgment answer-file behavior. medium058 is a nearby policy-count task where this skill should not trigger, checking preservation of candidate-07's confirmed identity, requested-year industryId propagation, and scoped policy operands.",
+    "task_ids": [
+      "enterprise_industry_analysis/easy097",
+      "enterprise_industry_analysis/easy053",
+      "enterprise_industry_analysis/easy104",
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_policy_analysis/medium058"
+    ],
+    "task_roles": {
+      "conversion_tasks": [
+        "enterprise_industry_analysis/easy097"
+      ],
+      "diagnostic_tasks": [
+        "enterprise_industry_analysis/easy111",
+        "enterprise_industry_policy_analysis/medium058"
+      ],
+      "positive_controls": [
+        "enterprise_industry_analysis/easy053",
+        "enterprise_industry_analysis/easy104"
+      ],
+      "preservation_canaries": []
+    }
+  },
+  "selected_candidate_priority": 2,
+  "selected_candidate_side": "reusable"
+}

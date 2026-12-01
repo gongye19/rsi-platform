@@ -1,0 +1,184 @@
+{
+  "coverage": {
+    "baseline_experience_ids": [
+      "easy056-no-competition-conclusion-unresolved",
+      "easy097-unresolved-short-answer-output",
+      "easy108-unresolved-registration-output",
+      "easy111-unresolved-registration-output",
+      "unresolved-patent-citation-median-comparison",
+      "unresolved-employee-rate-industry-maximum-routes",
+      "unresolved-regional-rd-personnel-average-comparison",
+      "unresolved-regional-pct-application-minimum-comparison",
+      "jilin-share-bare-number-output",
+      "national-award-medians-neither-unresolved",
+      "invention-patent-minimum-selection-unresolved",
+      "medium036-unresolved-yes-comparison",
+      "medium042-unresolved-equal-zero-with-language-omission",
+      "medium047-unresolved-shanghai-finance-higher",
+      "medium068-reversed-difference-operands",
+      "rounded-pct-difference-failure-unresolved",
+      "unresolved-easy068-negative-policy-impact-judgment",
+      "unresolved-easy069-industry-mismatch-judgment",
+      "unresolved-easy070-manufacturing-policy-applicability",
+      "unresolved-easy073-affirmative-industry-development-judgment",
+      "unresolved-easy074-cross-border-policy-applicability",
+      "unresolved-industry-exclusion-not-applicable",
+      "medium003-equal-counts-unresolved",
+      "medium006-drc-aliases-unresolved",
+      "unresolved-medium008-local-vs-state-council-comparison",
+      "unresolved-medium009-equal-policy-count-comparison",
+      "unresolved-medium014-agriculture-vs-shanghai-health-comparison",
+      "unresolved-medium015-safe-vs-guangdong-local-comparison",
+      "medium019-absolute-versus-signed-difference",
+      "medium016-equal-policy-counts-unresolved",
+      "medium021-specific-local-policy-comparison-unresolved",
+      "medium022-local-policy-support-selection-unresolved",
+      "medium028-fourteen-unresolved",
+      "medium030-incomplete-response",
+      "medium030-two-unresolved",
+      "medium033-equal-counts-unresolved",
+      "medium034-equal-counts-unresolved",
+      "unresolved-medium036-policy-comparison",
+      "unresolved-medium039-hefei-shandong-comparison",
+      "unresolved-medium042-sport-anhui-comparison",
+      "unresolved-medium043-policy-comparison",
+      "unresolved-medium044-policy-comparison",
+      "unresolved-medium047-policy-comparison",
+      "unresolved-medium050-missing-row-as-zero",
+      "unresolved-medium052-policy-comparison",
+      "medium054-completed-ministry-comparison-unresolved",
+      "medium054-truncated-before-comparison-answer",
+      "medium057-finance-sichuan-gap-unresolved",
+      "medium058-scoped-data-found-but-answer-unwritten",
+      "medium059-issuer-policy-comparison-unresolved",
+      "medium060-aggregate-province-branch-unresolved",
+      "medium060-industry-province-branch-unresolved",
+      "medium063-industry-scoped-gap-unresolved",
+      "medium063-province-total-gap-unresolved",
+      "medium064-interim-response-unresolved",
+      "medium064-local-policy-scope-unresolved",
+      "medium065-province-gap-unresolved",
+      "medium066-step-limit-unresolved",
+      "medium066-industry-scope-unresolved"
+    ],
+    "channel_usage_reviewed": true,
+    "comparison_experience_ids": [
+      "correct-invalid-explicit-workdir-before-retry",
+      "extend-broad-company-prefix-with-adjacent-name-tokens",
+      "easy111-unresolved-recorded-failure"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy097",
+      "enterprise_industry_analysis/easy053",
+      "enterprise_industry_analysis/easy117",
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_policy_analysis/medium002"
+    ]
+  },
+  "primary_problem": {
+    "channel_attribution": {
+      "channel_ids": [
+        "skills"
+      ],
+      "reason": "No positive effect on the validation objective is attributable to the added skill. Every successful task was already 2/2 under candidate-02, and successful zero-body-invocation branches on easy097 and easy053 demonstrate that the observed recoveries did not require the new body. Startup-visible metadata exposure alone does not establish causation on easy117 or medium002. The only candidate-only failure, on easy111, coincided with skill-body invocation and is therefore possibly related, but its mechanism remains unresolved rather than attributable.",
+      "relation": "not_attributed"
+    },
+    "further_rollout_needed": false,
+    "local_recovery": "The original easy097 failure pattern remains locally recovered in both candidate trials, but that recovery was already present in candidate-02 and is preserved, not newly recovered by candidate-06. Easy053, easy117, and medium002 likewise preserve prior success. The remaining failure behavior is one completed easy111 candidate trial that resolved the correct company and wrote/read No yet recorded passed=false; no correction or cause is established. Skill-body loading was inconsistent where name recovery was needed: easy097 was 1/0, easy053 0/1, and easy117 0/0, while medium002's 0/0 appropriately avoided irrelevant recovery. If this direction is revisited, a future revision should pivot to skill metadata/trigger wording or a concise earlier-visible instruction rather than only editing the skill body. With no attributable target gain and an unresolved candidate-only diagnostic regression, this delta is not promotion-ready.",
+    "recommendation": "reject",
+    "summary": "Against reference candidate-02, which is also candidate-06's parent, the exact delta is only the added company-identity-recovery skill. The conversion target easy097 was already 2/2 in the reference and remained 2/2, so the candidate provides no attributable target improvement. In the controller-sized two-trial sets, easy053, easy097, easy117, and medium002 remained stable_success at 2/2, while easy111 regressed from 2/2 to 1/2 and is mixed. The rolled-out tasks mostly succeeded—trial_success_count=9 out of trial_count=10, trial_success_rate=0.9, pass_at_1=0.9, and pass_at_2=1.0—but introduced one candidate-only easy111 failure. Neither the high reward nor preservation of procedures already demonstrated by candidate-02 establishes a promotion benefit; unrelated baseline needs_adjustment patterns are not treated as requirements for this delta.",
+    "task_assessments": [
+      {
+        "evidence_refs": [
+          "ev_harnesslens_79421643da019d6a4045dd9e4574ffcc3452404332eacd4a71e68366e965d551",
+          "ev_harnesslens_e7f436a20f8906aefebd66a23cf374fc1fb01eae872b12b7a72c8205441a7cf8",
+          "ev_harnesslens_f2eda58846b3dc398156894854938c79331807654740c78ae5c11bd9bdd17899",
+          "ev_harnesslens_47e3be6cd8d0ee71e6927bb2d101436b2a06acc256edfd1b1cbc038f7a04149e"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 2,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 2,
+          "reference_trial_count": 2
+        },
+        "reason": "Reference and candidate both passed 2/2 with reward 1.0. Skill-body invocation counts were 1/0, yet both candidate branches resolved bmCodes 979108 and 973410 and wrote the requested No judgment, just as both reference branches did. The invoked branch used 16 calls and the zero-invocation branch used 11, versus 7 and 5 in the references; this is additional work, not improved completion. The invoked branch's three invalid-workdir NotFound errors were corrected before its successful finish and do not establish a skill benefit.",
+        "relation": "not_attributed",
+        "status": "stable_success",
+        "task_id": "enterprise_industry_analysis/easy097"
+      },
+      {
+        "evidence_refs": [
+          "ev_harnesslens_3a95a392721fa635c27d917a9d7146f1528b2deda2ffc9e8b9fb591fb5762faa",
+          "ev_harnesslens_886e155d2e290bd0ad40485eb3f5213a5da6b37bee9762fb236c438d3adc8fe1",
+          "ev_harnesslens_b24bb74d6f9f24c9c9511fbe2d65ca33f483a1081497cd2eba4e2f71cad55ce2",
+          "ev_harnesslens_e9890db000b1f56fb31e4e9c542d8a00ba3b768d50e58f8971a7ec4413589389"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 2,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 2,
+          "reference_trial_count": 2
+        },
+        "reason": "Both sets passed 2/2 and wrote No. Skill-body invocation counts were 0/1: the zero-invocation candidate recovered by extending Li Qun to Li Qun Tong, while the invoked candidate used full Pinyin. Both reference branches had already resolved the entities immediately with Li Qun Tong Tong and passed with fewer calls. The candidate therefore preserves successful identity recovery rather than demonstrating an enabled or improved outcome.",
+        "relation": "not_attributed",
+        "status": "stable_success",
+        "task_id": "enterprise_industry_analysis/easy053"
+      },
+      {
+        "evidence_refs": [
+          "ev_harnesslens_32941a11283abad4230bba0852cc3d7a39563ca66189951ee1d41e357a4442cc",
+          "ev_harnesslens_7eceb72164565cdd0373611d9172c45f7986a0015035dff20717a23d4040c335",
+          "ev_harnesslens_55733ea055cabd8f2f329a265eba6fbf840909991a4094ee147bec6629007192",
+          "ev_harnesslens_c44188b235a1003071fee9559593def5407d920c1518179c665b514a755f789a"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 2,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 2,
+          "reference_trial_count": 2
+        },
+        "reason": "Reference and candidate both passed 2/2, resolved bmCode 560548, and wrote Yes. Skill-body invocation counts were 0/0; the metadata remained exposed, but no visible evidence isolates it as the cause of the candidates' fewer calls. The 6/7-call candidates preserved the references' authoritative success, and the efficiency difference is not a demonstrated target-behavior gain attributable to the unused skill body.",
+        "relation": "not_attributed",
+        "status": "stable_success",
+        "task_id": "enterprise_industry_analysis/easy117"
+      },
+      {
+        "evidence_refs": [
+          "ev_harnesslens_025ebf0a1e55153775d1d959cf1002a9abb8d4eb1642fb588eaadc8676b58380",
+          "ev_harnesslens_57972cf0f3e358ab457e65a0cfb3b5c12c10b9b1670e20601c2252d43a46bb51",
+          "ev_harnesslens_37939564b850b73c6f3307786f703ebe0ce44372c65621bfa800dd22d0a12d47",
+          "ev_harnesslens_8b95f309b4c84716ef70ed9624dfe9e55a4c195ed2d3a5fbf162ee00171e7332"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 1,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 2,
+          "reference_trial_count": 2
+        },
+        "reason": "The reference passed 2/2, whereas the candidate passed only 1/2. The failed candidate was the branch that invoked the skill body; the passing candidate did not, giving invocation counts of 0/1. This makes the changed channel possibly related to the candidate-only regression, but not attributed: all branches resolved bmCode 484603 to Guangdong and wrote a negative answer, and the failed candidate also read back No. There is no visible grader rationale or behavioral mechanism explaining passed=false.",
+        "relation": "possibly_related",
+        "status": "mixed",
+        "task_id": "enterprise_industry_analysis/easy111"
+      },
+      {
+        "evidence_refs": [
+          "ev_harnesslens_289854e91945aeed5cb5a346e4b9d78343f87bbc55def99052f8003370e2d659",
+          "ev_harnesslens_2e477794b23f20e37ff81ff3ce313d7059a2b9bd25fba3b9ee33a2fec4518a47",
+          "ev_harnesslens_f7dc7dc3917f16ce9acf64147bb4f28109a4540df9d4d343978629b91ecc4748",
+          "ev_harnesslens_41aec35e3b9dfb880efe52455f6a0a10ed80d8ee735147a475a6045dd1b24dd1"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 2,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 2,
+          "reference_trial_count": 2
+        },
+        "reason": "Both sets passed 2/2, retained the industry- and issuer-scoped values 1 and 1, computed 0, and wrote 0. Skill-body invocation counts were 0/0, and no unnecessary company recovery occurred, as intended. The differing policy-query recovery routes do not connect the preserved result to the company-identity skill.",
+        "relation": "not_attributed",
+        "status": "stable_success",
+        "task_id": "enterprise_industry_policy_analysis/medium002"
+      }
+    ]
+  },
+  "replan_candidate": null
+}

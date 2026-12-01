@@ -1,0 +1,184 @@
+{
+  "coverage": {
+    "baseline_experience_ids": [
+      "easy056-no-competition-conclusion-unresolved",
+      "easy097-unresolved-short-answer-output",
+      "easy108-unresolved-registration-output",
+      "easy111-unresolved-registration-output",
+      "unresolved-patent-citation-median-comparison",
+      "unresolved-employee-rate-industry-maximum-routes",
+      "unresolved-regional-rd-personnel-average-comparison",
+      "unresolved-regional-pct-application-minimum-comparison",
+      "jilin-share-bare-number-output",
+      "national-award-medians-neither-unresolved",
+      "invention-patent-minimum-selection-unresolved",
+      "medium036-unresolved-yes-comparison",
+      "medium042-unresolved-equal-zero-with-language-omission",
+      "medium047-unresolved-shanghai-finance-higher",
+      "medium068-reversed-difference-operands",
+      "rounded-pct-difference-failure-unresolved",
+      "unresolved-easy068-negative-policy-impact-judgment",
+      "unresolved-easy069-industry-mismatch-judgment",
+      "unresolved-easy070-manufacturing-policy-applicability",
+      "unresolved-easy073-affirmative-industry-development-judgment",
+      "unresolved-easy074-cross-border-policy-applicability",
+      "unresolved-industry-exclusion-not-applicable",
+      "medium003-equal-counts-unresolved",
+      "medium006-drc-aliases-unresolved",
+      "unresolved-medium008-local-vs-state-council-comparison",
+      "unresolved-medium009-equal-policy-count-comparison",
+      "unresolved-medium014-agriculture-vs-shanghai-health-comparison",
+      "unresolved-medium015-safe-vs-guangdong-local-comparison",
+      "medium019-absolute-versus-signed-difference",
+      "medium016-equal-policy-counts-unresolved",
+      "medium021-specific-local-policy-comparison-unresolved",
+      "medium022-local-policy-support-selection-unresolved",
+      "medium028-fourteen-unresolved",
+      "medium030-incomplete-response",
+      "medium030-two-unresolved",
+      "medium033-equal-counts-unresolved",
+      "medium034-equal-counts-unresolved",
+      "unresolved-medium036-policy-comparison",
+      "unresolved-medium039-hefei-shandong-comparison",
+      "unresolved-medium042-sport-anhui-comparison",
+      "unresolved-medium043-policy-comparison",
+      "unresolved-medium044-policy-comparison",
+      "unresolved-medium047-policy-comparison",
+      "unresolved-medium050-missing-row-as-zero",
+      "unresolved-medium052-policy-comparison",
+      "medium054-completed-ministry-comparison-unresolved",
+      "medium054-truncated-before-comparison-answer",
+      "medium057-finance-sichuan-gap-unresolved",
+      "medium058-scoped-data-found-but-answer-unwritten",
+      "medium059-issuer-policy-comparison-unresolved",
+      "medium060-aggregate-province-branch-unresolved",
+      "medium060-industry-province-branch-unresolved",
+      "medium063-industry-scoped-gap-unresolved",
+      "medium063-province-total-gap-unresolved",
+      "medium064-interim-response-unresolved",
+      "medium064-local-policy-scope-unresolved",
+      "medium065-province-gap-unresolved",
+      "medium066-step-limit-unresolved",
+      "medium066-industry-scope-unresolved"
+    ],
+    "channel_usage_reviewed": true,
+    "comparison_experience_ids": [
+      "n-medium019-preserve-signed-subtraction",
+      "n-medium058-scope-policy-metric-to-company-industry",
+      "easy108-unexplained-failed-branch"
+    ],
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium019",
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_policy_analysis/medium005",
+      "enterprise_industry_analysis/easy108",
+      "enterprise_industry_analysis/easy111"
+    ]
+  },
+  "primary_problem": {
+    "channel_attribution": {
+      "channel_ids": [
+        "skills"
+      ],
+      "reason": "The exact delta is limited to .opencode/skills/dataclaw-scoped-policy-counts/SKILL.md. Per-trial usage shows invocations=1 in every medium005, medium019, and medium058 candidate trial, and invocations=0 with available=true in every easy108 and easy111 candidate trial. The medium019 signed-arithmetic correction and medium058 industry-scope correction match separate operative parts of the skill and eliminate the reference sets' concrete failed branches, supporting attributable target improvement. medium005 supports attribution only to the changed operand-accounting procedure, not to its preserved success. easy111 is non-attributed preservation, and easy108's candidate-only failure remains unresolved with no invocation-based mechanism. The zero counts on the deliberate registration non-trigger checks do not support a pivot to trigger wording, skill metadata, or an earlier-visible instruction; no tool/parameter-local alternative is implicated by the supplied evidence.",
+      "relation": "partially_attributed"
+    },
+    "further_rollout_needed": false,
+    "local_recovery": "The original target problem locally recovered on both conversion tasks. medium019 now consistently preserves 1 − 2 = -1, and medium058 consistently selects the industryId-6 Guangdong/Hainan 政策数量 operands 1 and 1 and returns 0; both changed from mixed candidate-02 references to stable_success. Preserved behavior is distinct from that recovery: medium005 remained 2/2 Yes, and easy111 remained 2/2 bare No. The registration bare-No capability was already present in accepted parent candidate-02, so candidate-03 does not receive credit for introducing it. easy108 only partially preserved that parent behavior, retaining one pass and introducing one candidate-only failed branch with the same visible entity, registration evidence, and written/read No as successful branches; its cause remains unresolved and is not attributed to the uninvoked skill body. Thus 9/10 trials mostly succeeded, with no attributable target regression and no infrastructure-error trial being used to infer behavior. The unexplained easy108 outcome remains a non-target uncertainty, while unrelated baseline failure patterns were not repaired or claimed as repaired.",
+    "recommendation": "accept",
+    "summary": "For the reusable-side validation objective, candidate-03 adds only the on-demand dataclaw-scoped-policy-counts skill to its parent, candidate-02. The target policy-count behavior locally recovered: medium019 and medium058 each changed from a mixed candidate-02 reference set with 1/2 passes to stable_success with 2/2 candidate passes, and the specific reference errors were absent. medium005 preserved 2/2 success while changing operand accounting. The registration diagnostics expose accepted-parent behavior rather than a new candidate-03 benefit: easy111 remained 2/2, whereas easy108 moved from reference 2/2 to candidate 1/2 with one unexplained candidate-only failure despite the same visible No answer. Overall, the rolled-out tasks mostly succeeded: trial_success_count=9, trial_success_rate=0.9, pass_at_1=0.9, and pass_at_2=1.0. They did not mostly fail together with the reference. The many unrelated baseline needs_adjustment patterns outside this five-task objective provide no recovery credit and do not by themselves justify refine or reject.",
+    "task_assessments": [
+      {
+        "evidence_refs": [
+          "ev_harnesslens_8b1658059d0ad4f0dfcea1d67297dcc2786d4081f0bfee7a81863b7d6134fe37",
+          "ev_harnesslens_484a56b0f68045825c1b26e0e464174686d244ae76c50f96974fc0733d05c4aa",
+          "ev_harnesslens_4745eb1dd97b8b9f42737897280ec77b147079f1c922e1134633ae51dd9b0072",
+          "ev_harnesslens_2efee90b98ec0d81f0294b22f167562cbd0e09577e3ca94863a89d7a52bcdde4"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 2,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 1,
+          "reference_trial_count": 2
+        },
+        "reason": "The candidate-02 reference was mixed at 1/2: its failed branch already had operands 1 and 2 but visibly converted 1 − 2 into 1 and wrote 1, while the passing branch wrote -1. Both candidate trials invoked dataclaw-scoped-policy-counts once, performed the scoped lookups, wrote and verified -1, and passed, producing 2/2. The exact skill diff requires ordered subtraction with the negative sign retained and answer-file verification. Consistent removal of the reference's specific arithmetic-sign failure, together with invocation of the only changed channel, supports attribution beyond reward alone.",
+        "relation": "attributed",
+        "status": "stable_success",
+        "task_id": "enterprise_industry_policy_analysis/medium019"
+      },
+      {
+        "evidence_refs": [
+          "ev_harnesslens_379be00628857ccf18c488cc6ac9fdb03d0e4f0880174320283e97eee5a74fc7",
+          "ev_harnesslens_81f80d57d1fe01375f22b7e733c1d790a67fda1ff71847cfde4611968cd4bf24",
+          "ev_harnesslens_910efb13c6bb76333317e99b9ca6a9a68134e2b4595803bbe731e628efe129f9",
+          "ev_harnesslens_3371feee87abc621a7e22a637dffca7fcc0528db5a791fe0ca0ae99d3018d73f"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 2,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 1,
+          "reference_trial_count": 2
+        },
+        "reason": "The candidate-02 reference was mixed at 1/2. Its failed branch used province-wide 发布政策数量 values 59 and 7 and wrote 52; its passing branch used industryId 6 and industry-scoped 政策数量 values 1 and 1 to obtain 0. Both candidate trials invoked the new skill once, confirmed company 513499 and industryId 6, selected the province-and-industry-scoped values 1 and 1, wrote 0, and passed. The exact skill body explicitly prohibits replacing industry-scoped values with province-wide aggregates, so the consistent correction of the observed reference scope error is attributable to the changed channel.",
+        "relation": "attributed",
+        "status": "stable_success",
+        "task_id": "enterprise_industry_policy_analysis/medium058"
+      },
+      {
+        "evidence_refs": [
+          "ev_harnesslens_75a868b909a15a71a0c8bbaba1db73d694542e1451be48ee09e97379aa1d6cef",
+          "ev_harnesslens_cc9db92b628e300a12d357517d635b146cea1d2d3ac6465facba0a67d4ea7e1b",
+          "ev_harnesslens_c5cdf3991e28c9d21fb1e37adb3907fb9d09b1516265bba3ce34472a738cf88c",
+          "ev_harnesslens_b356260c8ff6d83e920bb8c4ac977c124e6667ce8529bfe03629f45e5c5cd1cf"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 2,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 2,
+          "reference_trial_count": 2
+        },
+        "reason": "Successful completion is preserved, not recovered: reference and candidate both passed 2/2 with Yes. There is nevertheless a new visible procedural difference supporting limited channel attribution. Both candidate trials invoked the skill once and selected the distinct bare-issuer 发展改革委 metric with value 2, kept other issuer variants separate, avoided summing duplicate province representations, and compared 2 with 深圳市商务局=1. The reference branches instead reported 5 versus 1 or an aggregate 11 versus 1. This alias and duplicate-handling change matches the exact skill diff, but it supplies no independent promotion benefit because the reference already consistently succeeded.",
+        "relation": "attributed",
+        "status": "stable_success",
+        "task_id": "enterprise_industry_policy_analysis/medium005"
+      },
+      {
+        "evidence_refs": [
+          "ev_harnesslens_70d52cfcc969cf94dd89a9b53a63c2adf6ef36e5c0dca33a46940feec72c0d8a",
+          "ev_harnesslens_2a63c7b9099a18bc8c3c935e5a7fb7afa608ef404c631d1d4429f55658c2babd",
+          "ev_harnesslens_8bbe187c637721270a2393debdbd1923d88ceabfebf9ef4f039b8f4036417498",
+          "ev_harnesslens_fd01790ff484e384702326311733dfa9079172daa3863debf4740f37c7e02f6e"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 1,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 2,
+          "reference_trial_count": 2
+        },
+        "reason": "The candidate-02 reference passed 2/2 with bare No files, while the candidate passed 1/2. The skill was available but had invocations=0 in both candidate trials, as intended for this registration-only non-trigger check. The failed candidate branch completed, resolved the same company and Hainan registration evidence, and wrote and read back No, yet received passed=false with reward 0.0. Its earlier workdir-based NotFound results were followed by successful calls and do not explain the authoritative outcome. No grader diagnostic or visible behavioral difference establishes a skill-body effect, another channel effect, or randomness; the candidate-only failure therefore remains unresolved rather than becoming an attributable regression.",
+        "relation": "unresolved",
+        "status": "mixed",
+        "task_id": "enterprise_industry_analysis/easy108"
+      },
+      {
+        "evidence_refs": [
+          "ev_harnesslens_cec6daa892e80e587520b3a6bb7c71091e55a9fded17269a394422727f589a27",
+          "ev_harnesslens_c3676a72185dbcb687f8dac4570d76137c5d2e6c469f8c603cd41f6383d0f778",
+          "ev_harnesslens_7b0cf83bdc448b7e33cf5377543deb16375aaaea62ecd678539323f0177be505",
+          "ev_harnesslens_aa75fe28da2018f14c1d3ce49b315edd9c3add4075bde0f55f0b5cc0742ac294"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 2,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 2,
+          "reference_trial_count": 2
+        },
+        "reason": "Reference and candidate both passed 2/2 with the same Guangdong/Foshan/Nanhai evidence and bare No judgment, so this is preservation rather than recovery. The skill was available but had invocations=0 in both candidate trials, satisfying the intended registration-only non-trigger behavior. Fewer candidate tool calls do not establish a benefit from the uninvoked skill body, and the already-passing candidate-02 reference prevents crediting candidate-03 with enabling the bare-judgment behavior.",
+        "relation": "not_attributed",
+        "status": "stable_success",
+        "task_id": "enterprise_industry_analysis/easy111"
+      }
+    ]
+  },
+  "replan_candidate": null
+}

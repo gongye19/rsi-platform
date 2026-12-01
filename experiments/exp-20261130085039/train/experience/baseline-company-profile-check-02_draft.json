@@ -1,0 +1,55 @@
+{
+  "coverage": {
+    "evidence_refs": [
+      "ev_3f45c472fbb2f500a1f855e2d49da9660cd3792c9112e8a5c0da1d1d81a3ac27",
+      "ev_95cf042f42e8d92081836e0c02bdc87f1f1647a5cdd5f4be3e7d2bfe8536cc0d",
+      "ev_031a13bb3b6952b3afef1b8850b1af5e0b0652144fb9cd601b30dd40b532c4bc",
+      "ev_6d629c32470d44acc0f4a8062fbafa503afd4b1a2d5b60f5968dc257c1a66fde",
+      "ev_8f23db31d1ee1c9b8051cf51bf9e71647256795c9a3c9b9bfc1d59e0ccabd309",
+      "ev_04a7fd8fc7a7d43116a7aee85bac0548f9c9d24aa4faceef17b16b3035d0e09d"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy108",
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_analysis/easy117"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_3f45c472fbb2f500a1f855e2d49da9660cd3792c9112e8a5c0da1d1d81a3ac27",
+        "ev_95cf042f42e8d92081836e0c02bdc87f1f1647a5cdd5f4be3e7d2bfe8536cc0d",
+        "ev_8f23db31d1ee1c9b8051cf51bf9e71647256795c9a3c9b9bfc1d59e0ccabd309",
+        "ev_04a7fd8fc7a7d43116a7aee85bac0548f9c9d24aa4faceef17b16b3035d0e09d"
+      ],
+      "id": "easy108-unresolved-registration-output",
+      "text": "Unresolved: both easy108 trials received authoritative fail for the English question asking whether Zhong Ju Yue Yin Shi Pin Co., Ltd. was registered in Chongqing Municipality. Trial 0 used company 'Zhong Ju', selected bmCode 214320, and observed a company_profile row for 众聚悦饮食品公司 in 海南省海口市秀英区， year 2022; it also ran a province LIKE '%重庆%' query. Trial 1 used company 'Zhong Ju Yue', confirmed the same code with country 中国 and isDelete 0, and a name-based query again returned year 2022 and 海南省海口市. Both concluded No and used mkdir, printf, and cat to write and read back output/answer.txt. However, both files contained a full judgment-plus-location sentence rather than a bare short judgment. Trial 0 additionally answered in Chinese despite the English question and appended '（答案已写入 output/answer.txt）' to its final response, so its final response was not identical to the file. Trial 1 used English and its file and final response matched exactly, yet it also failed. By contrast, both authoritative-pass easy117 trials wrote only Yes to output/answer.txt; one returned only Yes, while the other gave an explanatory final response. This shows that an explanatory final response alone does not distinguish the observed passes and failures, but it does not establish answer-file wording as the cause. No easy108 trial demonstrates a passing correction, so the failures remain unresolved rather than proving that the Hainan judgment or any single formatting difference caused the outcome."
+    },
+    {
+      "evidence_refs": [
+        "ev_031a13bb3b6952b3afef1b8850b1af5e0b0652144fb9cd601b30dd40b532c4bc",
+        "ev_6d629c32470d44acc0f4a8062fbafa503afd4b1a2d5b60f5968dc257c1a66fde",
+        "ev_8f23db31d1ee1c9b8051cf51bf9e71647256795c9a3c9b9bfc1d59e0ccabd309",
+        "ev_04a7fd8fc7a7d43116a7aee85bac0548f9c9d24aa4faceef17b16b3035d0e09d"
+      ],
+      "id": "easy111-unresolved-registration-output",
+      "text": "Unresolved: both easy111 trials received authoritative fail for the English question asking whether Hua Xin Ze Chang Xin Cai Liao Co., Ltd. was registered in Hebei Province. Trial 0's company '华信泽长', search '华信泽', and SQL LIKE '%华信%' attempts found nothing; a broad '%泽%' OR '%华新%' query was truncated. It then used '%泽昌新材料%' OR '%泽长新材料%' and observed bmCode 484603, 花新泽昌新材料公司， 广东省佛山市， 2022, isDelete 0, plus a different Shanghai company. A bmCode-specific query confirmed 南海区. Trial 0 created output and used the write tool, which returned exactly 'Wrote file successfully.'; its file and final response both said No with Guangdong/Foshan/Nanhai details, but their wording and entity presentation differed. Trial 1's search '华信' returned a NotFound FileSystem.access error, after which company 'huaxin' returned bmCode 484603 with matching Pinyin. SQL confirmed 广东省佛山市南海区， a GROUP BY query returned only 广东省佛山市 with count 1, and the regional-profile union was empty. It wrote and cat-read an English No response identical to its final response. Thus both trials wrote explanatory No sentences rather than a bare short judgment, while their lookup errors and file-versus-final wording differed. Both authoritative-pass easy117 trials instead wrote only Yes to output/answer.txt, although one had a verbose final response. These are observable contrasts, not a demonstrated cause or correction: no easy111 passing trial shows whether entity resolution, the single NotFound error, response wording, or answer-file formatting affected the authoritative result."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_8f23db31d1ee1c9b8051cf51bf9e71647256795c9a3c9b9bfc1d59e0ccabd309"
+      ],
+      "id": "easy117-broad-ledger-fallback",
+      "text": "For easy117's English question asking whether Zhongke Zhiyun Data Services Co., Ltd. was registered in Guangdong Province, one authoritative-pass trial first ran python source/dataclaw.py tables, then tried company '中科智云', company 'zkzy', and search '中科智云'; these returned no company, metric, or policy matches. Instead of stopping, it queried company_profile with bmCompanyName LIKE '%智云%', selecting bmCode, year, bmCompanyName, province, city, and companyType. The result contained 11 candidates, including bmCode 560548, 众课智云数据服务公司, in 广东省深圳市; a separate '%中科%' query returned no rows. It selected bmCode 560548 and confirmed with a SQL query for bmCode, year, bmCompanyName, province, city, area, companyType, and companyStatusType. The observed row was 2022, 众课智云数据服务公司， 广东省， 深圳市， 南山区， 沪深， 0. A company_profile_as lookup for the same code returned no rows and did not change the ledger result. Because the confirmed province was Guangdong, it ran mkdir -p output && printf 'Yes' > output/answer.txt && cat output/answer.txt, observed Yes, and returned only Yes."
+    },
+    {
+      "evidence_refs": [
+        "ev_04a7fd8fc7a7d43116a7aee85bac0548f9c9d24aa4faceef17b16b3035d0e09d"
+      ],
+      "id": "easy117-pinyin-prefix-confirmation",
+      "text": "For the same easy117 registration question, another authoritative-pass route explicitly verified the Romanized entity name before answering. Initial company '中科智云' and SQL LIKE '%中科智%' lookups were empty; search '智云' produced no metric or policy matches, while SQL LIKE '%智云%' returned 11 candidates, including bmCode 560548. Further '%中科%' checks in company_profile and the regional profile tables were empty, search '中科智云' was empty, a policy_resource query returned only the unrelated policy id 73, and internal_metrics had no match. The assistant then used the read tool on source/dataclaw.py and observed code that casefolds names, strips non-alphanumeric characters from Pinyin, and supports prefix and substring matching. It next ran company 'zhongke', which returned 12 other candidates, followed by company 'zhiyun'. The latter returned bmCode 560548, 众课智云数据服务公司， with Pinyin zhong ke zhi yun shu ju fu wu gong si, directly matching the question's name and Data Services suffix. A final SQL query by bmCode returned 广东省， 深圳市， 南山区， 中国， industry 信息传输、软件和信息技术服务业， companyStatusType 0, and isDelete 0. It created output, used the write tool with content Yes plus a newline, observed 'Wrote file successfully.', and gave a final Yes with the Pinyin and address explanation."
+    }
+  ]
+}

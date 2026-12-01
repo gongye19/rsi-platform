@@ -1,0 +1,29 @@
+{
+  "files": [
+    {
+      "content": "# Company identity recovery\n\nApply this when a local enterprise analysis must resolve a company before using its profile, industry, policy, or comparison data.\n\n1. If a direct lookup already resolves the company unambiguously, including a successful Chinese-name or full spaced-Pinyin lookup, continue with it; no fallback is required. Otherwise, treat an empty or ambiguous result—especially one based on a guessed Chinese spelling—as inconclusive, never as proof that the enterprise is absent or that a downstream value is zero.\n2. Recover as needed by trying `company` with a distinctive compact or spaced Pinyin prefix, or by searching `company_profile` with informative Chinese or Pinyin name fragments and inspecting the candidates. No failed lookup is required before using these alternatives.\n3. Confirm the selected `bmCompanyName` and `bmCode` in `company_profile`; do not select solely by string similarity. Carry the confirmed record's requested-year `industry` and `industryId` into downstream lookups and comparisons.\n",
+      "executable": false,
+      "path": ".opencode/instructions/company-identity-recovery.md",
+      "scope": "project"
+    },
+    {
+      "content": "# Local-data answer artifact\n\nApply this only when a local data-answer task requires `output/answer.txt`. Do not create an answer file for ordinary conversation or for a task that does not request one.\n\n1. After determining and checking the answer, use an available native file-writing mechanism to write exactly the requested answer to `output/answer.txt`. For a numeric answer, write only the number, without a unit, entity name, label, or commentary. For a requested short judgment, write only that judgment in the question's language. Use at most one trailing newline.\n2. Read `output/answer.txt` back and verify that it contains exactly the intended answer, with no added units, evidence, citations, derivation, or other text.\n3. Make the final response the same requested answer as the read-back artifact. Do not append calculations, supporting evidence, or other unsolicited explanation.\n\nIf the question explicitly requests units, an explanation, supporting details, or a different response format, follow that request instead of the bare-answer restrictions.\n",
+      "executable": false,
+      "path": ".opencode/instructions/local-data-answer-artifact.md",
+      "scope": "project"
+    },
+    {
+      "content": "# Registration-location answer files\n\nWhen a question asks only for a yes/no judgment about whether a named entity was registered in a specified location and requires `output/answer.txt`:\n\n1. Resolve the entity and determine the judgment from the registration evidence as usual; this formatting rule does not change the lookup or verification process.\n2. Write only the requested short affirmative or negative judgment, in the question's language, to `output/answer.txt`, with at most one trailing newline. Do not include the entity, any location, evidence, citations, reasoning, or an explanatory sentence.\n3. Read the file back and verify that it contains nothing beyond that judgment. Make the final chat response the same bare judgment, without adding an explanation.\n\nIf the question explicitly requests an explanation or supporting details, follow that request instead of applying the bare-judgment restriction to the answer file or final response.\n",
+      "executable": false,
+      "path": ".opencode/instructions/registration-location-answer.md",
+      "scope": "project"
+    },
+    {
+      "content": "{\n  \"instructions\": [\n    \".opencode/instructions/registration-location-answer.md\",\n    \".opencode/instructions/company-identity-recovery.md\",\n    \".opencode/instructions/local-data-answer-artifact.md\"\n  ]\n}\n",
+      "executable": false,
+      "path": "opencode.json",
+      "scope": "project"
+    }
+  ],
+  "schema": 1
+}

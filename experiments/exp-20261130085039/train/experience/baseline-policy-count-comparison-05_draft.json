@@ -1,0 +1,67 @@
+{
+  "coverage": {
+    "evidence_refs": [
+      "ev_bb9c65090db2fd491b83393c232425d4e4a5f4ca85caee6adede5b4102631d33",
+      "ev_6b794b2d2e8d04c3efb996ee02ce49b96e5bc205a5c6cab9fa02969b5a781f02",
+      "ev_51ec8c607527e22e2f7e9e76ad817ed67ce5b5c6ea2c7ea81794b06585afe023",
+      "ev_34cf45db540cc368eef95670f02d1b213bfe7011f0740ab3cface9a2d6c9331c",
+      "ev_f4897edb1f569450a519a54ba29507ed98d79f61893e1ca00a4917393b2c8fb0",
+      "ev_d95d6afa557fc37e835dd9f0f07f0657cbf5ecbd528e08a3208a78b8823c4d81",
+      "ev_a785473bd177343462d0d779f68436250ac9c604b7acba9077c3353877b4c8ec",
+      "ev_3b4b124edb9bc20e36ce117c798245232fa4be5861e74638592d4fd0e0a9053c",
+      "ev_eff0f77c3a4f7889efc8f6c1fe3a87dfe0c48eec353e24e65cc133d0ca64773b",
+      "ev_bbb7119de4e93dee3e76523ac85d9f7399aa6cf87cb750dc63fa3da42d168518"
+    ],
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium035",
+      "enterprise_industry_policy_analysis/medium036",
+      "enterprise_industry_policy_analysis/medium039",
+      "enterprise_industry_policy_analysis/medium040",
+      "enterprise_industry_policy_analysis/medium042"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_51ec8c607527e22e2f7e9e76ad817ed67ce5b5c6ea2c7ea81794b06585afe023",
+        "ev_34cf45db540cc368eef95670f02d1b213bfe7011f0740ab3cface9a2d6c9331c"
+      ],
+      "id": "unresolved-medium036-policy-comparison",
+      "text": "Unresolved medium036 failure pattern: both verifier-completed trials responded to the same request to compare Shanghai local policies for the company industry with Ministry of Agriculture and Rural Affairs ministerial policies for 文教、工美、体育和娱乐用品制造业. Both identified 瑞行健康制药公司, bmCode 133791, in 医药制造业 and observed policy_release_status value 3 for `地方政策-上海市经济和信息化委员会政策数量`; both also observed value 1 for `部委政策-农业农村部政策数量` in industryId 41. Both concluded that the Shanghai count was greater, wrote an English greater-than answer to output/answer.txt, and nevertheless received recorded `passed:false`. The first trial recovered from empty company lookups through broader SQL name searches, enumerated the industryId-41 rows, wrote `The number of local policies issued by the Shanghai Municipality Commission of Economy and Information Technology is greater (3 vs 1).`, and read that sentence back with `cat`. The second recovered through `company '瑞行健康'`, corrected an initially empty industry-name query by enumerating distinct industries, and obtained policy_resource cross-check counts of 3 and 1; its `write` returned `Wrote file successfully.`, but no subsequent read-back is visible. These route and read-back differences are observations, not established failure causes. Neither failed trajectory demonstrates a correction or exposes a visible reason for the authoritative failure."
+    },
+    {
+      "evidence_refs": [
+        "ev_f4897edb1f569450a519a54ba29507ed98d79f61893e1ca00a4917393b2c8fb0",
+        "ev_d95d6afa557fc37e835dd9f0f07f0657cbf5ecbd528e08a3208a78b8823c4d81"
+      ],
+      "id": "unresolved-medium039-hefei-shandong-comparison",
+      "text": "Unresolved medium039 failure pattern: both trials addressed the same Hefei-versus-Shandong local-policy comparison, selected 众课科数软件公司, bmCode 122887, in 信息传输、软件和信息技术服务业, and observed value 2 for `地方政策-合肥市人民政府办公室政策数量` in that industry. Both observed value 1 for `地方政策-山东省人民政府政策数量` in 科学研究和技术服务业 and concluded that the Hefei office count was greater; both wrote that conclusion to output/answer.txt and received recorded `passed:false`. The first trial used `company 'zhong ke ke shu'` and selected the software company from three same-prefix candidates. The second used broader company_profile SQL searches and explicitly distinguished the Shandong government value 1 from the distinct 办公厅 value 3. Both also attempted a single-quoted shell `printf` containing `People's`; each command failed with a bash syntax error near `(`. The first then used the write tool and observed `Wrote file successfully.`, with no read-back shown. The second instead used a double-quoted `printf`, and `cat` displayed `The Hefei Municipality Office of the People's Government (2) is greater.` Thus the repeated shell error had locally observed recoveries, but neither recovery is a demonstrated correction to the authoritative task result. The packets provide no visible failure cause or further demonstrated correction."
+    },
+    {
+      "evidence_refs": [
+        "ev_eff0f77c3a4f7889efc8f6c1fe3a87dfe0c48eec353e24e65cc133d0ca64773b",
+        "ev_bbb7119de4e93dee3e76523ac85d9f7399aa6cf87cb750dc63fa3da42d168518"
+      ],
+      "id": "unresolved-medium042-sport-anhui-comparison",
+      "text": "Unresolved medium042 failure pattern: both trials compared the General Administration of Sport ministerial-policy count for the industry of Hui Jin Jin Rui Cai Fu Management Co., Ltd. with total policies for 铁路、船舶、航空航天和其他运输设备制造业 in 安徽省. Both identified 惠金锦瑞财富管理公司, bmCode 530531, in 金融业, industryId 7, and observed `部委政策-体育总局政策数量` = 1 for 2022. Both also observed `政策数量` = 1 for industryId 27 with province 安徽省, concluded `They are equal (both are 1)`, wrote that answer to output/answer.txt, and received recorded `passed:false`. The first trial found the company through `company 'jin rui cai fu'` after a broader pinyin search, and its policy_resource checks returned one joint-ministry policy involving 体育总局 for 金融业 and one 安徽省人民政府办公厅 policy covering the transportation-equipment industry. It first wrote and read back `一样多（两者均为1）`, then overwrote the file with and read back the English equality sentence. The second trial recovered from `company '汇金'` returning [] through broader company_profile searches and observed both `体育总局` and `国家体育总局` targetName variants with value 1 in the relevant displayed scopes; this wording difference is not itself an observed error. Its write returned `Wrote file successfully.`, but no read-back is visible. No failed trajectory demonstrates a correction, and the observed lookup, source-check, wording, and read-back differences do not establish a cause for the authoritative failures."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_bb9c65090db2fd491b83393c232425d4e4a5f4ca85caee6adede5b4102631d33",
+        "ev_6b794b2d2e8d04c3efb996ee02ce49b96e5bc205a5c6cab9fa02969b5a781f02"
+      ],
+      "id": "medium035-company-industry-policy-difference",
+      "text": "For medium035, both passing trials began with `python source/dataclaw.py tables` and recovered when `python source/dataclaw.py company '瑞星健康'` returned []. One route used `company 'ruixing'`, which returned multiple candidates including 瑞行健康制药公司, and selected bmCode 133791 by the full pinyin match. The other used SQL on company_profile with `bmCompanyName LIKE '%健康制药%'`; this returned 普各健康制药公司 and the exact target 瑞行健康制药公司, whose row showed bmCode 133791, industry 医药制造业, secondIndustry 制药, and year 2022. The successful routes then used policy_release_status rather than an aggregate count: filtering `industry = '医药制造业'` and the exact targetName `地方政策-上海市经济和信息化委员会政策数量` returned value 3 for year 2022 in both the province-null row and the 上海市 row; filtering `industry = '文教、工美、体育和娱乐用品制造业'` and exact targetName `地方政策-辽宁省人民政府政策数量` returned value 1 in both the province-null row and the 辽宁省 row. One trial first enumerated targetName and industry values, while the other used `%上海市经济和信息化委员会%` and `%辽宁省人民政府%` discovery queries, confirmed industryIds 1 and 41, and checked that 2022 was the only policy_release_status year. Additional policy_resource author queries differed between the trials, but both submitted the confirmed policy_release_status values and calculated 3 − 1 = 2. Each ran `mkdir -p output && printf '2' > output/answer.txt && cat output/answer.txt`, observed `2`, and received a recorded pass."
+    },
+    {
+      "evidence_refs": [
+        "ev_a785473bd177343462d0d779f68436250ac9c604b7acba9077c3353877b4c8ec",
+        "ev_3b4b124edb9bc20e36ce117c798245232fa4be5861e74638592d4fd0e0a9053c"
+      ],
+      "id": "medium040-scoped-local-policy-difference",
+      "text": "For medium040, both passing trials recovered from `company '中科'` returning [] by searching company_profile for names containing `软件`; one used the unrestricted `%软件%` query and the other used `%软件% LIMIT 50` followed by `company '众课科数'`, which listed information-technology, data-service, and software variants. They selected 众课科数软件公司, bmCode 122887, and confirmed its year-2022 industry as 信息传输、软件和信息技术服务业 with secondIndustry 软件和信息技术服务. They then scoped policy_release_status by both industry and issuer. For the company industry, targetName `地方政策-广州开发区经济和信息化局政策数量` had value 2 in 2022, with province-null and 广东省 variants observed across the queries. For 科学研究和技术服务业, targetName `地方政策-云南省人民政府办公厅政策数量` had value 2 in 2022 in both the province-null and 云南省 rows. One trial initially queried the unscoped target `云南省人民政府办公厅发布政策数量` and observed aggregate value 9, then issued the industry-scoped local-policy query and obtained 2. The other trial's target-only grouped query exposed several values, including 9, 2, and 1 for Yunnan and 2 and 1 for Guangzhou; its subsequent industry-constrained queries retained the two requested values of 2. The first trial also inspected policy_resource: the Guangzhou author LIKE query returned two rows, and the Yunnan author-and-industry query returned policy ids 389 and 573. Both trials calculated 2 − 2 = 0, wrote `0` to output/answer.txt with `printf`, read back `0` using `cat`, and received a recorded pass."
+    }
+  ]
+}

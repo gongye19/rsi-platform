@@ -1,0 +1,167 @@
+{
+  "candidates": [
+    {
+      "channel_plan": [
+        {
+          "channel_id": "skills",
+          "experience_ids": [
+            "employee-yoy-industry-minimum-difference",
+            "company-industry-rd-minimum-precomputed",
+            "company-industry-rd-minimum-ledger-check",
+            "company-industry-patent-citation-median-precomputed",
+            "company-industry-patent-citation-median-canonical-code",
+            "medium068-directed-regional-national-difference",
+            "medium089-national-core-patent-minimum-difference",
+            "local-industry-pct-difference-with-readback"
+          ],
+          "operation": "Add a narrowly triggered native skill for named-company resolution in the local dataclaw snapshot. Its body should permit either company search or SQL as the entry point, require fallback after empty lookups to distinctive Pinyin or alternative Chinese name/business fragments, and require verification of canonical name, bmCode, target year, industry and industryId in company_profile, plus secondIndustry when the question needs it. For multi-company questions, verify every entity before metric retrieval. Do not prescribe a fixed search order or reuse evidence-specific bmCodes as universal mappings.",
+          "rationale": "Eight experiences share the same causal invariant: an empty first lookup is recoverable, but the resolved entity must be verified in the enterprise ledger. The branching search and verification procedure fits an on-demand skill; always-visible instructions would prime unrelated tasks, while an explicitly invoked command would not reliably trigger."
+        }
+      ],
+      "id": "verified-company-resolution",
+      "manifest_delta": {},
+      "objective": "When a local enterprise-analysis task names a company, or an initial company lookup returns no rows, resilient local-name fallback followed by company_profile verification should produce the canonical bmCode and required year/industry scope instead of an unsupported missing-entity conclusion.",
+      "priority": 1,
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight confirms that the skill metadata is discoverable, its body loads on demand, and permission.skill does not deny it.",
+          "On medium015, empty searches for 汇金金瑞 and 中科智云 must lead to continued fallback searches and verified bmCodes 530531 and 560548 with 2022 industryIds 7 and 3.",
+          "On medium026, unsuccessful guessed Chinese fragments must not prevent Pinyin or other fallback resolution of bmCodes 557516 and 632810 with their verified 2022 industries.",
+          "A local policy-count task without a named company should not trigger this skill."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "skills",
+          "experience_ids": [
+            "employee-yoy-industry-minimum-difference",
+            "jilin-comprehensive-employee-share-status-tables",
+            "company-industry-rd-minimum-precomputed",
+            "company-industry-patent-citation-median-precomputed",
+            "medium068-directed-regional-national-difference",
+            "medium089-national-core-patent-minimum-difference",
+            "local-industry-pct-difference-with-readback"
+          ],
+          "operation": "Add a separate on-demand skill for local indicator-row resolution. Enumerate targetName, targetUnit and year using question keywords, then lock the exact statistic and qualifiers: employee change versus headcount or R&D, all-patent versus core-patent, annual versus cumulative, and minimum/median/mean as requested. Query company_operation_status for a company metric and regional_industry_status or national_industry_status for explicit regional/national aggregates, constrained by the resolved scope and year. When detail/yearly variants are empty, continue with populated status tables. When company-level values are NULL, do not coerce them to zero; seek the explicit aggregate row. Treat zero as observed only when a relevant row explicitly contains zero, and report missing evidence if no reliable source exists.",
+          "rationale": "These successful branches share exact metric identity plus use of populated canonical rows, not a common SQL call sequence. A conditional skill can carry the necessary table and metric checks without occupying every prompt. Keeping it separate from entity resolution and ledger reconstruction avoids turning any single trajectory into a universal recipe."
+        }
+      ],
+      "id": "exact-populated-indicator-rows",
+      "manifest_delta": {},
+      "objective": "When entity, industry, province and year scopes are known, selecting the exact requested indicator row from the populated canonical status tables should prevent nearby-metric substitution and prevent empty detail/yearly tables or company-level NULLs from being misreported as zero or missing evidence.",
+      "priority": 2,
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight confirms startup skill discovery and successful on-demand loading.",
+          "On medium015, the precomputed route must select 研发人员占比最小值 with unit % and obtain 0.92 for industryId 3 and 0.64 for industryId 7, despite empty detail/yearly matches.",
+          "On medium026, the selected aggregate must be 累计所有专利被引用数中位数, yielding 63 and 340.5, rather than a core-patent metric.",
+          "On medium089, all-NULL company core-patent values must not become zero; the explicit national rows for 累计核心专利被引次数最小值 supply the observed zeros.",
+          "On easy069 and medium068, populated regional/national status rows must remain usable when detail/yearly variants have no relevant rows."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "employee-yoy-industry-minimum-difference",
+            "jilin-comprehensive-employee-share-status-tables",
+            "company-industry-rd-minimum-precomputed",
+            "company-industry-rd-minimum-ledger-check",
+            "company-industry-patent-citation-median-precomputed",
+            "company-industry-patent-citation-median-canonical-code",
+            "medium068-directed-regional-national-difference",
+            "medium089-national-core-patent-minimum-difference",
+            "local-industry-pct-difference-with-readback"
+          ],
+          "operation": "Add a concise captured UTF-8 instruction file, referenced through project opencode.json instructions and guarded for local enterprise/industry calculations. Require subtraction in the stated A-minus-B order rather than an absolute gap, retention of negative benchmarks and negative results, part/whole×100 only for a requested percentage, and evaluation of higher/lower predicates in the stated direction. Do not round unless requested or prematurely shorten a full-precision result.",
+          "rationale": "This is a short, universal post-retrieval check shared by both precomputed and ledger branches. Skill-only delivery would be insufficient because the check must apply regardless of which retrieval skill was selected; the narrowly guarded always-visible rule has low context and regression cost."
+        }
+      ],
+      "id": "directed-indicator-arithmetic",
+      "manifest_delta": {},
+      "objective": "Once the correct operands are verified, evaluating the exact requested expression or predicate in the question's operand order should preserve directed signs, legitimate zero results and requested precision.",
+      "priority": 3,
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight confirms that the delivered project config loads the referenced instruction file at startup.",
+          "The employee benchmark calculation must evaluate 28.63 - (-65.72) as 94.35.",
+          "The medium068 calculation must evaluate 0 - 329 as -329, while easy069 must preserve 0 ÷ 439485 × 100 as 0.",
+          "The PCT comparison must preserve the observed full-precision negative difference -21.9787234042554, and the medium015/medium026 predicates must produce Yes for 0.64 below 0.92 and 63 below 340.5 respectively."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "employee-yoy-industry-minimum-difference",
+            "jilin-comprehensive-employee-share-status-tables",
+            "company-industry-rd-minimum-precomputed",
+            "company-industry-rd-minimum-ledger-check",
+            "company-industry-patent-citation-median-precomputed",
+            "company-industry-patent-citation-median-canonical-code",
+            "medium068-directed-regional-national-difference",
+            "medium089-national-core-patent-minimum-difference",
+            "local-industry-pct-difference-with-readback"
+          ],
+          "operation": "Add a concise startup instruction for local data-answer tasks: materialize only the requested number without units, entity name, or short judgment in output/answer.txt using available native file mechanisms, read the artifact back, and ensure the final response contains the same requested answer without unsolicited derivation. Do not mandate the incidental printf, echo or cat syntax used by individual trials.",
+          "rationale": "Every supplied success independently exhibits the same final artifact-and-readback invariant. A skill-only artifact could remain unloaded after an otherwise correct analysis, whereas this concise instructions_rules guard is visible at startup and agrees with the public answer-only and output/answer.txt contract."
+        }
+      ],
+      "id": "answer-file-readback",
+      "manifest_delta": {},
+      "objective": "When a final local-data answer has been determined, writing the exact requested answer to output/answer.txt and reading it back should make the submitted artifact observably identical to the final response.",
+      "priority": 4,
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight confirms startup loading of the captured instruction and its project-config reference.",
+          "Parameterized checks for 94.35, Yes, -329, 0 and -21.9787234042554 must show identical answer-file readback and final response, with no added units or derivation.",
+          "A non-data conversation must not acquire an answer-file requirement because the instruction is explicitly scoped to local data-answer tasks."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "skills",
+          "experience_ids": [
+            "company-industry-rd-minimum-ledger-check",
+            "company-industry-patent-citation-median-canonical-code"
+          ],
+          "operation": "Add a distinct, narrowly triggered skill for ledger reconstruction; do not make it a mandatory replacement for an available explicit aggregate. Enumerate semantically matching targetName aliases and, when needed, confirm canonical secondTargetNum identity while excluding different families such as core-patent metrics. Join company_profile to company_operation_status on bmCode, constrain the resolved industries and target year, cast values numerically, check alias duplication or non-numeric values where relevant, group by industry, and compute the requested MIN or median over non-null reported values. Use metric-rule lookups, lowest-row inspection, secondIndustry calculations or null-coalesced calculations only as consistency checks; never let a null-coalesced sensitivity result replace the primary reported-values aggregate.",
+          "rationale": "The two ledger successes share canonical metric-family selection, bmCode joining, numeric conversion and requested aggregation, while their specific statistics and alias checks remain conditional. A separate on-demand skill preserves this successful alternative branch without merging it with the precomputed route or imposing complex SQL guidance on unrelated tasks."
+        }
+      ],
+      "id": "canonical-ledger-reconstruction",
+      "manifest_delta": {},
+      "objective": "When an industry aggregate is intentionally reconstructed or independently checked from the company ledger, exact metric-family resolution and numeric aggregation over non-null reported values should reproduce the requested industry minimum or median without mixing metrics or converting NULLs to zero.",
+      "priority": 5,
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight confirms independent skill discoverability and on-demand loading; running the explicit-aggregate route alone must not require this skill.",
+          "On medium015, the ledger route must aggregate only R&D-personnel ratio variants and obtain non-null financial and IT minima approximately 0.64 and 0.92, preserving the Yes result rather than introducing null-derived zeros.",
+          "On medium026, the all-patent aliases must resolve to Y_EC_68 and exclude Y_EC_69; reported-value medians must be 63.0 for 房地产业 and 340.5 for 信息传输、软件和信息技术服务业, with null-coalesced medians retained only as sensitivity checks."
+        ]
+      }
+    }
+  ],
+  "coverage": {
+    "experience_ids": [
+      "employee-yoy-industry-minimum-difference",
+      "jilin-comprehensive-employee-share-status-tables",
+      "company-industry-rd-minimum-precomputed",
+      "company-industry-rd-minimum-ledger-check",
+      "company-industry-patent-citation-median-precomputed",
+      "company-industry-patent-citation-median-canonical-code",
+      "medium068-directed-regional-national-difference",
+      "medium089-national-core-patent-minimum-difference",
+      "local-industry-pct-difference-with-readback"
+    ],
+    "public_environment_reviewed": true
+  }
+}

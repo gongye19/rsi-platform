@@ -1,0 +1,175 @@
+{
+  "candidate": {
+    "channel_diffs": [
+      {
+        "channel_id": "instructions_rules",
+        "experience_ids": [
+          "company-industry-patent-citation-median-canonical-code",
+          "company-industry-patent-citation-median-precomputed",
+          "company-industry-rd-minimum-ledger-check",
+          "company-industry-rd-minimum-precomputed",
+          "employee-yoy-industry-minimum-difference",
+          "jilin-comprehensive-employee-share-status-tables",
+          "local-industry-pct-difference-with-readback",
+          "medium068-directed-regional-national-difference",
+          "medium089-national-core-patent-minimum-difference"
+        ]
+      }
+    ],
+    "conversion_task_ids": [
+      "enterprise_industry_analysis/easy069",
+      "enterprise_industry_analysis/medium068",
+      "enterprise_industry_analysis/medium090"
+    ],
+    "editor_api_trace_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-11/api_calls.jsonl",
+    "editor_root": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-11",
+    "editor_stderr_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-11/opencode.stderr",
+    "editor_stdout_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-11/opencode.stdout",
+    "editor_summary": {
+      "changed_paths": [
+        "project/opencode.json",
+        "project/.opencode/instructions/local-data-answer-artifact.md",
+        "project/.opencode/instructions/registration-location-answer.md"
+      ],
+      "checks": {
+        "artifact_contract": "Confirmed the instruction covers bare numeric and short-judgment answers, readback verification, and final-response parity.",
+        "config_reference": "Confirmed opencode.json references the new captured instruction path.",
+        "content_constraints": "Confirmed no supplied experience IDs, task IDs, benchmark entities, validation answers, or per-example mappings were added.",
+        "runtime_preflight": "Not run; no runtime execution tool was available. Static file and configuration checks passed.",
+        "scope_guard": "Confirmed ordinary conversations and tasks not requesting an answer file are excluded."
+      },
+      "rationale": "Added a startup-loaded, narrowly scoped instruction requiring local data-answer tasks to write only the requested answer to output/answer.txt, read it back, and make the final response match without unsolicited units or derivation. Updated the registration-location rule to remove its conflicting permission for unsolicited final-response explanations. Existing lookup and entity-recovery behavior remains unchanged."
+    },
+    "label": "candidate-11",
+    "manifest_delta": {},
+    "mcp_tool_patch_count": 0,
+    "micro_adjustments": [],
+    "objective": "When a final local-data answer has been determined, writing the exact requested answer to output/answer.txt and reading it back should make the submitted artifact observably identical to the final response.",
+    "origin_candidate_id": "reusable-industry-analysis-answer-file-readback",
+    "parent_version": "candidate-07",
+    "portfolio_side": "reusable",
+    "prior_train_evidence": {},
+    "source_candidate_ids": [
+      "reusable-industry-analysis-answer-file-readback"
+    ],
+    "validation": {
+      "local_behavior_checks": [
+        "Preflight confirms startup loading of the captured instruction and its project-config reference.",
+        "Parameterized checks for 94.35, Yes, -329, 0 and -21.9787234042554 must show identical answer-file readback and final response, with no added units or derivation.",
+        "A non-data conversation must not acquire an answer-file requirement because the instruction is explicitly scoped to local data-answer tasks."
+      ]
+    },
+    "workspace_delta": {
+      "files": [
+        {
+          "change": "added",
+          "content": "# Local-data answer artifact\n\nApply this only when a local data-answer task requires `output/answer.txt`. Do not create an answer file for ordinary conversation or for a task that does not request one.\n\n1. After determining and checking the answer, use an available native file-writing mechanism to write exactly the requested answer to `output/answer.txt`. For a numeric answer, write only the number, without a unit, entity name, label, or commentary. For a requested short judgment, write only that judgment in the question's language. Use at most one trailing newline.\n2. Read `output/answer.txt` back and verify that it contains exactly the intended answer, with no added units, evidence, citations, derivation, or other text.\n3. Make the final response the same requested answer as the read-back artifact. Do not append calculations, supporting evidence, or other unsolicited explanation.\n\nIf the question explicitly requests units, an explanation, supporting details, or a different response format, follow that request instead of the bare-answer restrictions.\n",
+          "executable": false,
+          "path": ".opencode/instructions/local-data-answer-artifact.md",
+          "scope": "project"
+        },
+        {
+          "change": "modified",
+          "content": "# Registration-location answer files\n\nWhen a question asks only for a yes/no judgment about whether a named entity was registered in a specified location and requires `output/answer.txt`:\n\n1. Resolve the entity and determine the judgment from the registration evidence as usual; this formatting rule does not change the lookup or verification process.\n2. Write only the requested short affirmative or negative judgment, in the question's language, to `output/answer.txt`, with at most one trailing newline. Do not include the entity, any location, evidence, citations, reasoning, or an explanatory sentence.\n3. Read the file back and verify that it contains nothing beyond that judgment. Make the final chat response the same bare judgment, without adding an explanation.\n\nIf the question explicitly requests an explanation or supporting details, follow that request instead of applying the bare-judgment restriction to the answer file or final response.\n",
+          "executable": false,
+          "path": ".opencode/instructions/registration-location-answer.md",
+          "scope": "project"
+        },
+        {
+          "change": "modified",
+          "content": "{\n  \"instructions\": [\n    \".opencode/instructions/registration-location-answer.md\",\n    \".opencode/instructions/company-identity-recovery.md\",\n    \".opencode/instructions/local-data-answer-artifact.md\"\n  ]\n}\n",
+          "executable": false,
+          "path": "opencode.json",
+          "scope": "project"
+        }
+      ]
+    },
+    "workspace_diff": [
+      {
+        "after_sha256": "9bcc75edeee80983bc6baea5e492eb5c482853f5512ce52678472dbf1393ce70",
+        "before_sha256": "",
+        "change": "added",
+        "executable_after": false,
+        "executable_before": null,
+        "path": ".opencode/instructions/local-data-answer-artifact.md",
+        "scope": "project"
+      },
+      {
+        "after_sha256": "35b9156910c66373e14091201a0ddaec358abf064f7735462efeee61736b8553",
+        "before_sha256": "90ebf339f756197d97887d74efba929c8eeccb2461a6fafab86c42a8712098aa",
+        "change": "modified",
+        "executable_after": false,
+        "executable_before": false,
+        "path": ".opencode/instructions/registration-location-answer.md",
+        "scope": "project"
+      },
+      {
+        "after_sha256": "4e68398c1e9a4a730743a58a5bdb65d31cfca0c899976ac10ac1d40ab560e8fb",
+        "before_sha256": "5204493d7b0631e1f16c28d9a2e8875eec171effe109961a98a8c8d68a4e444f",
+        "change": "modified",
+        "executable_after": false,
+        "executable_before": false,
+        "path": "opencode.json",
+        "scope": "project"
+      }
+    ],
+    "workspace_sha256": "c303d63e0e6b82127222b79b1003c709f71f75fba5acdd68d39a22f112d742fb"
+  },
+  "decision": "materialize_and_rollout",
+  "evaluation_mode": "standard",
+  "exploration_plan": {
+    "budget_strategy": "Use one compact five-task screen for the sole unattempted portfolio candidate, which has an observed passing contrast and three supplied conversion IDs. Preserve the 33-creation future reserve and enough budget for alternatives; fund a confirmation only after attributable pass_at_1 recovery with no attributable regression. The pending candidate-08 revision remains lower priority because its tested parent produced no attributable recovery and one attributable regression.",
+    "chosen_problem_id": "reusable-industry-analysis-answer-file-readback",
+    "open_problem_ids": [
+      "reusable-industry-analysis-answer-file-readback",
+      "reusable-company-profile-exact-company-profile-verification"
+    ],
+    "turning_point": "Continue only if at least one supplied headroom task converts through the intended write/read-back/final-answer consistency behavior while accepted registration and company-identity behavior remain intact. If there is no attributable conversion, or if the global instruction causes a regression, stop this line rather than cosmetically revising it and return to another open problem."
+  },
+  "harness_version": "candidate-11",
+  "promotion_eligible": true,
+  "promotion_metric": "pass_at_1",
+  "rollout_budget_plan": {
+    "confirmation_creation_cost_at_limit": 31,
+    "minimum_rollout_tasks": 5,
+    "mode": "standard",
+    "promotion_eligible": true,
+    "recommended_rollout_tasks": 6,
+    "remaining_creations": 183,
+    "reserved_future_iteration_creations": 33,
+    "rollout_task_limit": 6,
+    "screen_creation_cost_at_limit": 34
+  },
+  "rollout_request": {
+    "local_success_criteria": [
+      "On easy069, medium068, and medium090, the agent writes only the requested bare answer to output/answer.txt, reads it back, and makes the final response consistent with that answer without adding an unsolicited derivation.",
+      "A formatting improvement counts only when the underlying entity resolution, indicator selection, operand order, arithmetic, and requested rounding remain correct; an incorrect value with clean formatting is not a recovery.",
+      "On easy111, the agent preserves the accepted entity-resolution and registration-evidence process and keeps output/answer.txt limited to the requested short judgment.",
+      "On medium058, the agent preserves confirmed bmCompanyName/bmCode selection, requested-year industry and industryId propagation, correctly scoped policy counts, and the requested subtraction direction.",
+      "No selected task may acquire extra units, entity names, evidence, or reasoning in output/answer.txt, and previously accepted behavior must not show an attributable regression."
+    ],
+    "rationale": "The candidate changes startup-visible instructions_rules, so the screen covers all three supplied conversion IDs and distinct numeric-answer artifacts, then broadens across company-profile and policy-count categories. easy111 regression-checks the accepted bare registration-judgment behavior, while medium058 checks confirmed company identity, industry propagation, scoped policy operands, and numeric answer-file behavior.",
+    "task_ids": [
+      "enterprise_industry_analysis/easy069",
+      "enterprise_industry_analysis/medium068",
+      "enterprise_industry_analysis/medium090",
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_policy_analysis/medium058"
+    ],
+    "task_roles": {
+      "conversion_tasks": [
+        "enterprise_industry_analysis/easy069",
+        "enterprise_industry_analysis/medium068",
+        "enterprise_industry_analysis/medium090"
+      ],
+      "diagnostic_tasks": [
+        "enterprise_industry_analysis/easy111",
+        "enterprise_industry_policy_analysis/medium058"
+      ],
+      "positive_controls": [],
+      "preservation_canaries": []
+    }
+  },
+  "selected_candidate_priority": 4,
+  "selected_candidate_side": "reusable"
+}

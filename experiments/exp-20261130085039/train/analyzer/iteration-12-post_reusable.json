@@ -1,0 +1,71 @@
+{
+  "coverage": {
+    "baseline_experience_ids": [
+      "easy008-exact-pct-metric-signed-difference",
+      "easy009-employee-synonyms-and-confirmed-identities",
+      "easy010-pinyin-entity-resolution-patent-comparison",
+      "easy015-annual-patent-label-alignment",
+      "easy016-asymmetric-patent-metrics-join-check",
+      "easy017-compare-progress-awards-with-metric-variants",
+      "easy021-compare-total-patent-citations",
+      "easy022-select-annual-chinese-patent-applications",
+      "easy026-compare-employee-count-name-variants",
+      "easy027-compare-cumulative-invalid-invention-patents",
+      "easy055-cli-company-pinyin-success",
+      "easy055-sql-profile-fallback-success",
+      "easy053-pinyin-company-resolution",
+      "easy053-sql-name-discovery",
+      "easy097-alternate-name-and-suffix-search",
+      "easy098-distinctive-company-fragments",
+      "easy098-sql-category-candidates",
+      "easy104-pinyin-lookup-and-bmcode-recovery",
+      "easy107-exact-pinyin-profile-check",
+      "easy117-broad-ledger-fallback",
+      "easy117-pinyin-prefix-confirmation",
+      "employee-yoy-industry-minimum-difference",
+      "jilin-comprehensive-employee-share-status-tables",
+      "company-industry-rd-minimum-precomputed",
+      "company-industry-rd-minimum-ledger-check",
+      "company-industry-patent-citation-median-precomputed",
+      "company-industry-patent-citation-median-canonical-code",
+      "medium068-directed-regional-national-difference",
+      "medium089-national-core-patent-minimum-difference",
+      "local-industry-pct-difference-with-readback",
+      "medium001-company-policy-gap",
+      "medium002-industry-policy-difference",
+      "medium005-drc-shenzhen-policy-comparison",
+      "medium007-policy-difference-confirmed-counts",
+      "medium019-signed-policy-count-difference",
+      "medium025-anhui-guangdong-local-policy-difference",
+      "medium031-company-policy-count-difference",
+      "medium035-company-industry-policy-difference",
+      "medium040-scoped-local-policy-difference",
+      "medium058-industry-scoped-province-policy-gap"
+    ],
+    "channel_usage_reviewed": true,
+    "comparison_experience_ids": [
+      "reusable-medium066-company-scope-and-exact-finalization",
+      "registration-province-short-answer",
+      "company-industry-policy-difference"
+    ],
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium030",
+      "enterprise_industry_policy_analysis/medium054",
+      "enterprise_industry_policy_analysis/medium066",
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_policy_analysis/medium058"
+    ]
+  },
+  "preservation": {
+    "attributable_regressions": [],
+    "candidate_recommendation": "reject",
+    "preserved_task_ids": [
+      "enterprise_industry_policy_analysis/medium030",
+      "enterprise_industry_policy_analysis/medium054",
+      "enterprise_industry_policy_analysis/medium066",
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_policy_analysis/medium058"
+    ],
+    "rationale": "Against direct parent candidate-07, the rollout shows preserved successful behavior on enterprise_industry_analysis/easy111 and enterprise_industry_policy_analysis/medium058: each passed 2/2 candidate and 2/2 reference trials with the required identity evidence, scoped operands, answer-file writes, and verification. It shows shared baseline/candidate failures on medium030 and medium054, each 0/2 in both sets. On medium030, candidates retained the references' entities, metrics, 4−2=2 arithmetic, and file verification without changing the authoritative failure. On medium054, both candidates still ended with 'Let' and no answer-file write, while the parent also had no pass and its finalized branch failed authoritatively. Medium066 has candidate-only failures: 0/2 versus the parent's 1/2, with one candidate reaching maximum-step tool disablement and the other ending with only a double quote, neither writing the answer file. However, this observed outcome regression is not attributable to instructions_rules on the supplied evidence. Candidate-07 was already mixed, and noncompliance with the new finalization gate does not establish that the instruction caused the candidates' extended exploration, step exhaustion, or fragmentary termination. The new instruction file was materialized and registered as startup-visible; the empty channel_usage therefore is not treated as proof of non-exposure, while the absence of runtime replays limits validation of the causal hypothesis. Promotion is nevertheless unjustified: none of the three conversion tasks gained a pass, medium066 lost the parent's sole passing branch, and the metrics are low—pass_at_1=0.4, pass_at_2=0.4, trial_success_rate=0.4, trial_success_count=4 out of trial_count=10, and mean_reward=0.4. infrastructure_failure_count=0 and worker_error_count=0 provide no infrastructure explanation. Reject rather than promote this candidate as a parent version."
+  }
+}

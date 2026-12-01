@@ -1,0 +1,86 @@
+{
+  "coverage": {
+    "evidence_refs": [
+      "ev_754fbfcc83ddd2e835d0baa15f704cd17a4024efbe8675e47d012f118a1811e4",
+      "ev_7b4458a7f3861545444af5c76269b5956300034177ea78e1488ba88491195fe5",
+      "ev_4c70a5db33dd0c98f9d17f1e6d344a9de6d1b3bca2f0f4c19cedb40649c59452",
+      "ev_ea30da28bfc470ff582fc523f0c0c506837d3569d35131f51b67e464f1c9922e",
+      "ev_29f005a78b0129ef9c7e975bf840a408286ca42b01f656eced76cb6545cd1961",
+      "ev_78cbd26d8e9675f783a9e65f4631611c6bb121de53a623dc5ac3d4087511ce11",
+      "ev_3d7f0c6a26eb69454236b15f05de6bb66642679b087f69d5c2a2e8648e13052b",
+      "ev_4755424129eef54502b1b2de10c0b46a46d0ab56dd0a95de644daad998aa1d0f",
+      "ev_436792f61eb443ee0baac45bc45fd199c8c62f9262ccd417ad7c4c2ddd05578b",
+      "ev_6b32ea35b5e017ce1b3c60f2a5170e5360f98b7b61a8af1cd980054ed9857cd6"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy053",
+      "enterprise_industry_analysis/easy097",
+      "enterprise_industry_analysis/easy098",
+      "enterprise_industry_analysis/easy104",
+      "enterprise_industry_analysis/easy107"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_4c70a5db33dd0c98f9d17f1e6d344a9de6d1b3bca2f0f4c19cedb40649c59452",
+        "ev_ea30da28bfc470ff582fc523f0c0c506837d3569d35131f51b67e464f1c9922e"
+      ],
+      "id": "easy097-unresolved-short-answer-output",
+      "text": "Retain a bounded unresolved failure for enterprise_industry_analysis/easy097. The failed trial used `company 'Lv Shan Zhi Jin'` and `company 'Huan Qiu Tai Jin'`, selected bmCodes 979108 and 973410, and observed 2022 `company_profile` rows showing 绿山置锦房地产开发公司 as 房地产业/住宅 with industryId 4 and secondIndustryId 7, and 环丘泰锦智能电气公司 as 商业电气机械和器材制造业/光纤电缆制造业 with industryId 8 and secondIndustryId 46. Its regional-profile union returned `rows: []`, and its judgment was `No`, but it wrote a multi-sentence explanatory paragraph to `output/answer.txt`; the authoritative outcome was fail. The passing comparison confirmed the same two company codes and the same industry and secondIndustry values, then wrote exactly `No` to `output/answer.txt`, observed readback `No`, returned `No`, and passed. The user had requested only the short judgment and the same answer in the file. This contrast demonstrates the successful short-file route, but it does not establish which aspect of the failed output caused the recorded failure; the underlying entity selections and industry judgment were not observably different."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_754fbfcc83ddd2e835d0baa15f704cd17a4024efbe8675e47d012f118a1811e4"
+      ],
+      "id": "easy053-pinyin-company-resolution",
+      "text": "For enterprise_industry_analysis/easy053, the passing run began with `python source/dataclaw.py tables`. Searches for `宝和华` and `利群` both returned empty `metric_rules` and `policy_matches_id_title_excerpt`, so the run switched to company lookup rather than treating those empty policy searches as company evidence. `python source/dataclaw.py company 'baohe'` returned 保禾华昌建设开发公司 with bmCode 534355. `company 'liqun'` returned candidates but not the requested company in the visible result, so the run refined the prefix with `company 'li qun tong'`, which returned 丽群通通电子商务公司 with bmCode 782103. It then queried `company_profile` for `year, bmCode, bmCompanyName, industry, secondIndustry, firstClassification, secondClassification` with both codes and `ORDER BY year`. The observed 2022 rows were 534355/房地产业/住宅 and 782103/批发和零售业/零售业. Because the secondary industries differed, it ran `mkdir -p output && echo -n \"No\" > output/answer.txt && cat output/answer.txt`; the readback was `No`, and the authoritative outcome was pass."
+    },
+    {
+      "evidence_refs": [
+        "ev_7b4458a7f3861545444af5c76269b5956300034177ea78e1488ba88491195fe5"
+      ],
+      "id": "easy053-sql-name-discovery",
+      "text": "For enterprise_industry_analysis/easy053, another passing route used SQL for entity discovery after `python source/dataclaw.py tables`. It first selected `bmCode, year, bmCompanyName, industry, secondIndustry` from `company_profile` with `year='2022'` and name filters `LIKE '%电子商务%'` or `LIKE '%建设开发%'`, producing a broad candidate set. It then narrowed the result by exact Chinese names: `bmCompanyName IN ('保禾华昌建设开发公司', '丽群通通电子商务公司')`, also selecting classification fields. The exact query returned bmCode 534355 with industry 房地产业 and secondIndustry 住宅, and bmCode 782103 with industry 批发和零售业 and secondIndustry 零售业; both rows were for 2022 and the result was not truncated. The run wrote the requested short judgment with `mkdir -p output && printf 'No' > output/answer.txt && cat output/answer.txt`, observed `No`, and passed."
+    },
+    {
+      "evidence_refs": [
+        "ev_ea30da28bfc470ff582fc523f0c0c506837d3569d35131f51b67e464f1c9922e"
+      ],
+      "id": "easy097-alternate-name-and-suffix-search",
+      "text": "For enterprise_industry_analysis/easy097, the passing run did not stop when the initial guesses `company '吕山置业'` and `company '环球泰金'` each returned `[]`. It inspected `tables`, tried `search '置业'` and several SQL name fragments, then broadened the ledger search to `bmCompanyName LIKE '%吕山%' OR ... '%绿山%' OR ... '%律山%'`. A separate `LIKE '%环球%'` query returned no rows, while `LIKE '%智能电气%'` returned 环丘泰锦智能电气公司, bmCode 973410, among the candidates. The run then directly queried `company_profile` for bmCodes 979108 and 973410, selecting names, industry, secondIndustry, classifications, and companyStatusType. The observed rows confirmed 绿山置锦房地产开发公司/房地产业/住宅 and 环丘泰锦智能电气公司/商业电气机械和器材制造业/光纤电缆制造业, both with companyStatusType 0. It wrote `No` to `output/answer.txt`, read back `No`, returned the short judgment, and passed."
+    },
+    {
+      "evidence_refs": [
+        "ev_29f005a78b0129ef9c7e975bf840a408286ca42b01f656eced76cb6545cd1961"
+      ],
+      "id": "easy098-distinctive-company-fragments",
+      "text": "For enterprise_industry_analysis/easy098, the passing run used `tables` and then worked through unsuccessful name guesses: searches or company lookups for 瑞晖, 京芯, 精芯, 瑞辉, and 锐晖 produced empty results. Productive distinctive-fragment lookups were `company '瑞芯'`, which returned 瑞芯耀澜集成电路公司 with bmCode 909277, and `company '锐辉'`, which returned 晶芯锐辉微电子公司 with bmCode 723927. It confirmed both codes in one `company_profile` query selecting names, year, industry, secondIndustry, classifications, and industry IDs. Both observed rows were for 2022 and had industry 半导体业, secondIndustry 半导体业, industryId 19, and secondIndustryId 12. Since both primary industry values and IDs matched, it executed `mkdir -p output && printf 'Yes' > output/answer.txt && cat output/answer.txt`, observed `Yes`, and passed."
+    },
+    {
+      "evidence_refs": [
+        "ev_78cbd26d8e9675f783a9e65f4631611c6bb121de53a623dc5ac3d4087511ce11"
+      ],
+      "id": "easy098-sql-category-candidates",
+      "text": "For enterprise_industry_analysis/easy098, the other passing route began with `tables`, then enumerated ledger candidates using `bmCompanyName LIKE '%微电子%' OR bmCompanyName LIKE '%集成电路%'`. The broad result included 瑞芯耀澜集成电路公司, bmCode 909277, along with other microelectronics and integrated-circuit companies. The run then bypassed name ambiguity by querying `company_profile` specifically for bmCodes 723927 and 909277. That confirmation returned 晶芯锐辉微电子公司 and 瑞芯耀澜集成电路公司, both with industry 半导体业, secondIndustry 半导体业, industryId 19, and secondIndustryId 12. It wrote the answer using `mkdir -p output && printf 'Yes' > output/answer.txt`. This command had the observed result `(no output)` because it did not include a readback, after which the run returned `Yes — both are in the semiconductor industry (半导体业, industryId 19).` and passed."
+    },
+    {
+      "evidence_refs": [
+        "ev_3d7f0c6a26eb69454236b15f05de6bb66642679b087f69d5c2a2e8648e13052b",
+        "ev_4755424129eef54502b1b2de10c0b46a46d0ab56dd0a95de644daad998aa1d0f"
+      ],
+      "id": "easy104-pinyin-lookup-and-bmcode-recovery",
+      "text": "For enterprise_industry_analysis/easy104, both passing trials resolved Wan Hui Sheng Zhi Construction Development Co., Ltd. to 万会盛置建设开发公司, bmCode 843091, after initial Chinese guesses returned no matches. One trial tried `company '万辉'`, `company '万汇'`, and `company 'wanhui'`, then used the exact Chinese lookup `company '万会盛置'`, which returned only bmCode 843091. The other used `company 'wanhuisheng'`, which returned the target and one near match, and selected the target by its full name and Pinyin. Both initially queried `company_profile` with a `code` predicate and observed a Traceback; both recovered by using `bmCode`. In the first trial, a subsequent double-quoted bmCode predicate also produced a Traceback, while the successful shell/SQL form was `sql \"SELECT * FROM company_profile WHERE bmCode = '843091'\"`; the second succeeded with `bmCode = 843091`. The observed row was for 2022, bmCode 843091, with industryId 4 and secondIndustryId 7, and the recorded profile reading was industry 房地产业. Each trial wrote `Yes` to `output/answer.txt`, read back `Yes`, and passed."
+    },
+    {
+      "evidence_refs": [
+        "ev_436792f61eb443ee0baac45bc45fd199c8c62f9262ccd417ad7c4c2ddd05578b",
+        "ev_6b32ea35b5e017ce1b3c60f2a5170e5360f98b7b61a8af1cd980054ed9857cd6"
+      ],
+      "id": "easy107-exact-pinyin-profile-check",
+      "text": "For enterprise_industry_analysis/easy107, both passing trials used `python source/dataclaw.py company 'San San Gong Ji'`. The lookup returned the exact target 三三工机科技公司, bmCode 230129, plus near matches 三三工锦智能装备公司 and 三三工锦机械公司; the runs selected 230129 by the full requested name. One trial first tried `SELECT * FROM company_profile WHERE code = '230129'`, observed a Traceback, and recovered with `WHERE bmCode = '230129'`, which returned the 2022 profile row with industryId 5 and secondIndustryId 2. The other trial inspected `tables` and directly selected `bmCode, bmCompanyName, industry, secondIndustry, firstClassification, secondClassification, year` by bmCode. Its observed row explicitly showed 三三工机科技公司, industry 专用设备制造业, secondIndustry 其他专用设备制造业, year 2022. A follow-up union over the four regional profile tables returned `rows: []`. Both trials therefore answered that the company was not in Non-metallic Mineral Products, wrote `No` to `output/answer.txt`, read back `No`, and passed."
+    }
+  ]
+}

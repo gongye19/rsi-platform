@@ -1,0 +1,149 @@
+{
+  "coverage": {
+    "baseline_refs": [
+      "ev_harnesslens_e06f1f678faebd70f2de48e555c5f02bcf1358fc65fb2ac13acccac6133495dd",
+      "ev_harnesslens_13039dcc6e60cfb487e501b3f561e259d0b063709afe94c9155323112983cca0",
+      "ev_harnesslens_bc2b2787ef7c94080145a90b18e2914c1e0053e40eb108f030bbb430c913db68",
+      "ev_harnesslens_9b03b241fd8d9c14a7b0cc48f87265e67184f472e69f3c339e450940cfd3f437",
+      "ev_harnesslens_9ae8bb6eca2d45342358dd15f8021fbc2f486a8d983e392d24c9f59315236feb",
+      "ev_harnesslens_86a588d3571960ebaebcdf4adf50a9a2247d4e1b0f9c58ae2b8dde5d7399f48e"
+    ],
+    "candidate_refs": [
+      "ev_harnesslens_aceed3b406d0a30e40a1b752f5f56d2da16ad60a9125e6cb21ddc10685229c1c",
+      "ev_harnesslens_bc0db3cf681b5124412d0c2dd350a6f694511150902f79520cf36ed413ef561a",
+      "ev_harnesslens_921c9e6b647feb241a2cb25bc2a837a60b34df666cb140b187f9b0a865bf5e5c",
+      "ev_harnesslens_6d8e2fc1ba8791dc7cb145b92725e7dd742a04e45e6b25a5877985bed0b6cea8",
+      "ev_harnesslens_6bb78399785b3c3d84e817e5d7853af9c36652b35db9ab9433b410b6b759f473",
+      "ev_harnesslens_5fa260bfd3297c85738b60b94bf309b3f4593de7b5e5ebca74910f424833e8b7"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/medium090",
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_analysis/easy008"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_aceed3b406d0a30e40a1b752f5f56d2da16ad60a9125e6cb21ddc10685229c1c",
+        "ev_harnesslens_bc0db3cf681b5124412d0c2dd350a6f694511150902f79520cf36ed413ef561a",
+        "ev_harnesslens_13039dcc6e60cfb487e501b3f561e259d0b063709afe94c9155323112983cca0"
+      ],
+      "id": "adjust_medium090_regional_scope_failure",
+      "text": "Bounded correction for the failed medium090 candidate branch: it used Guangdong regional_industry_status values 15.2 and 5 and wrote 10.2, which was recorded failed. Successful contrast branches instead used national_industry_status for exact targetName 累计PCT发明专利申请数均值， resolving 非金属矿物制品业/industryId 22 and 科学研究和技术服务业/industryId 30 and obtaining 12.063829787234 and 34.0425531914894 before producing -21.9787234042554. For this unqualified industry comparison, do not replace the national industry rows with the company's province-specific regional rows."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_e06f1f678faebd70f2de48e555c5f02bcf1358fc65fb2ac13acccac6133495dd",
+        "ev_harnesslens_13039dcc6e60cfb487e501b3f561e259d0b063709afe94c9155323112983cca0",
+        "ev_harnesslens_bc0db3cf681b5124412d0c2dd350a6f694511150902f79520cf36ed413ef561a"
+      ],
+      "id": "adjust_medium090_unrequested_rounding",
+      "text": "Bounded correction for the failed candidate-07 medium090 branch: after obtaining the national values and full difference, it wrote the rounded value -21.98 and was recorded failed. Successful reference and candidate contrasts wrote -21.9787234042554 and passed. The visible question does not request two-decimal rounding, so the demonstrated correction is to preserve the full subtraction result in output/answer.txt rather than rounding it to -21.98."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_921c9e6b647feb241a2cb25bc2a837a60b34df666cb140b187f9b0a865bf5e5c",
+        "ev_harnesslens_6d8e2fc1ba8791dc7cb145b92725e7dd742a04e45e6b25a5877985bed0b6cea8"
+      ],
+      "id": "adjust_medium058_zero_answer_failure_unresolved",
+      "text": "Unresolved: the recorded-failed medium058 candidate branch recovered from its early path errors, resolved the company and exact policy-count rows, computed 1−1=0, wrote and read back 0, and returned 0, yet received reward 0.0. A successful candidate contrast likewise wrote and read back 0 and returned 0 with reward 1.0. The supplied trajectories therefore do not isolate a visible behavioral correction for the failed branch; do not attribute its outcome to the earlier NotFound calls or to an inferred hidden grading rule."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_13039dcc6e60cfb487e501b3f561e259d0b063709afe94c9155323112983cca0",
+        "ev_harnesslens_bc0db3cf681b5124412d0c2dd350a6f694511150902f79520cf36ed413ef561a"
+      ],
+      "id": "reuse_medium090_national_industry_difference",
+      "text": "For enterprise_industry_analysis/medium090, the shared successful procedure is: inspect the local tables; use dataclaw company search with the distinctive Huaxin Pinyin prefix to resolve 花新源石新材料公司 (852636); query company_profile to confirm year 2022 and primary industry 非金属矿物制品业/industryId 22; inspect PCT target names and units in national_industry_status; query exact targetName 累计PCT发明专利申请数均值 for industryId 22 and 科学研究和技术服务业/industryId 30. Use the returned 2022 values 12.063829787234 and 34.0425531914894, subtract in the requested company-industry-minus-comparison-industry direction, and write the unrounded -21.9787234042554 to output/answer.txt. Verify the file contents after writing. The national detail/yearly probes are not required once the national status rows supply both values."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_bc2b2787ef7c94080145a90b18e2914c1e0053e40eb108f030bbb430c913db68",
+        "ev_harnesslens_9b03b241fd8d9c14a7b0cc48f87265e67184f472e69f3c339e450940cfd3f437",
+        "ev_harnesslens_6d8e2fc1ba8791dc7cb145b92725e7dd742a04e45e6b25a5877985bed0b6cea8"
+      ],
+      "id": "reuse_medium058_exact_policy_count",
+      "text": "For enterprise_industry_policy_analysis/medium058, resolve the distinctive company name to 十阳锦锦电器公司 (513499), then query company_profile for its year, province and industry. This establishes 2022, 广东省 and 消费电子及电气业/industryId 6. In policy_release_status, select the exact targetName 政策数量—not 发布政策数量， 地方政策政策数量， or issuer-specific policy-count targets—for industryId 6 and provinces 广东省 and 海南省， retaining year 2022. Both returned values are 1; compute Guangdong minus Hainan as 1−1=0, write 0 to output/answer.txt, and verify the written value with cat or read. Extra source-document, regional-table, internal-metrics, source-code and runtime explorations are not part of the common successful procedure."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_9ae8bb6eca2d45342358dd15f8021fbc2f486a8d983e392d24c9f59315236feb",
+        "ev_harnesslens_86a588d3571960ebaebcdf4adf50a9a2247d4e1b0f9c58ae2b8dde5d7399f48e",
+        "ev_harnesslens_6bb78399785b3c3d84e817e5d7853af9c36652b35db9ab9433b410b6b759f473",
+        "ev_harnesslens_5fa260bfd3297c85738b60b94bf309b3f4593de7b5e5ebca74910f424833e8b7"
+      ],
+      "id": "reuse_easy008_exact_cumulative_pct_metric",
+      "text": "For enterprise_industry_analysis/easy008, use company search and company_profile SQL to resolve and verify 宝新科慧软件公司 (119140) and 众课创信软件公司 (254063) in 2022. Query company_operation_status for those bmCodes and PCT target names, including targetName, targetUnit, year and value. Select exact targetName 累计PCT专利申请数， unit 件， rather than the similarly named PCT发明专利申请累计数 or annual PCT metrics. The exact rows give 7 for 119140 and 490 for 254063; calculate 7−490=-483, write -483 to output/answer.txt, and verify the file. Literal Chinese guesses returned empty results in some successful branches, while distinctive Pinyin prefixes and SQL name fragments exposed the ledger names; those searches are means of entity resolution, not alternate metric values."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_86a588d3571960ebaebcdf4adf50a9a2247d4e1b0f9c58ae2b8dde5d7399f48e",
+        "ev_harnesslens_6bb78399785b3c3d84e817e5d7853af9c36652b35db9ab9433b410b6b759f473"
+      ],
+      "id": "reuse_dataclaw_stale_workdir_recovery",
+      "text": "In the two cited successful easy008 branches, an initial dataclaw bash call with an explicit workdir returned NotFound: FileSystem.access for that path. The recovery demonstrated in both was to run pwd && ls, confirm that the actual current directory was the intended workspace containing source, and retry dataclaw without the stale explicit workdir argument. Both branches subsequently completed their data lookups and passed. This is only an invocation-path recovery; it does not independently establish that an answer is correct."
+    }
+  ],
+  "task_comparisons": [
+    {
+      "baseline_refs": [
+        "ev_harnesslens_e06f1f678faebd70f2de48e555c5f02bcf1358fc65fb2ac13acccac6133495dd",
+        "ev_harnesslens_13039dcc6e60cfb487e501b3f561e259d0b063709afe94c9155323112983cca0"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_aceed3b406d0a30e40a1b752f5f56d2da16ad60a9125e6cb21ddc10685229c1c",
+        "ev_harnesslens_bc0db3cf681b5124412d0c2dd350a6f694511150902f79520cf36ed413ef561a"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 1,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 1,
+        "reference_trial_count": 2
+      },
+      "status": "mixed",
+      "task_id": "enterprise_industry_analysis/medium090",
+      "text": "Reference version candidate-07 has one recorded pass and one recorded fail; the candidate set also has one pass and one fail. Both sets have pass_at_1=0 because their first branches failed, and both have one reward-1.0 and one reward-0.0 branch. The failed candidate-07 branch resolved 花新源石新材料公司 (852636) to 非金属矿物制品业 (industryId 22), obtained the 2022 national_industry_status values 12.063829787234 and 34.0425531914894 for 累计PCT发明专利申请数均值， but wrote the two-decimal result -21.98 and failed. The failed candidate branch behaved differently: after empty PCT searches in national detail/yearly tables, it switched to regional_industry_status, selected the company's Guangdong rows with values 15.2 and 5, wrote and read back 10.2, and failed. In contrast, the successful candidate-07 and candidate branches used the national industry rows and preserved the subtraction result -21.9787234042554. The successful candidate initially produced a malformed displayed file value with three leading hyphens, then rewrote it and used cat/od to confirm exactly -21.9787234042554 before passing. All four branches terminated as completed, their verifiers completed, and no infrastructure error was recorded. The candidate therefore remains split rather than consistently successful."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_bc2b2787ef7c94080145a90b18e2914c1e0053e40eb108f030bbb430c913db68",
+        "ev_harnesslens_9b03b241fd8d9c14a7b0cc48f87265e67184f472e69f3c339e450940cfd3f437"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_921c9e6b647feb241a2cb25bc2a837a60b34df666cb140b187f9b0a865bf5e5c",
+        "ev_harnesslens_6d8e2fc1ba8791dc7cb145b92725e7dd742a04e45e6b25a5877985bed0b6cea8"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 1,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "mixed",
+      "task_id": "enterprise_industry_policy_analysis/medium058",
+      "text": "Reference version candidate-07 passed both branches with reward 1.0, whereas the candidate set has one recorded fail with reward 0.0 and one pass with reward 1.0. Pass_at_1 changes from 1 for candidate-07 to 0 for the candidate set. Across the sets, the visible core analysis is unusually consistent: the branches resolve 十阳锦锦电器公司 (513499), confirm Guangdong, 消费电子及电气业/industryId 6 and year 2022 in company_profile, and find policy_release_status rows for exact targetName 政策数量 with Guangdong=1 and Hainan=1, giving 1−1=0. The failed candidate branch recovered from early NotFound: FileSystem.access results associated with explicit workdir arguments, completed the company and policy queries, wrote 0\\n to output/answer.txt, read back 0, and returned final response 0, but its authoritative result is still fail. A different candidate branch performed broader policy-table, policy_resource, task-file, source-file and runtime inspections, wrote and read the same 0, and passed. Both candidate-07 branches also passed after obtaining the same two values and writing 0. Thus the visible numeric answer and final artifact do not explain the recorded disagreement, and no hidden evaluator cause can be inferred. Every branch terminated as completed with a completed verifier and no recorded infrastructure error."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_9ae8bb6eca2d45342358dd15f8021fbc2f486a8d983e392d24c9f59315236feb",
+        "ev_harnesslens_86a588d3571960ebaebcdf4adf50a9a2247d4e1b0f9c58ae2b8dde5d7399f48e"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_6bb78399785b3c3d84e817e5d7853af9c36652b35db9ab9433b410b6b759f473",
+        "ev_harnesslens_5fa260bfd3297c85738b60b94bf309b3f4593de7b5e5ebca74910f424833e8b7"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/easy008",
+      "text": "Reference version candidate-07 passed both branches, and the candidate set also passed both branches; all four have reward 1.0, completed termination, completed verification and no recorded infrastructure error. Pass_at_1 remains 1. The successful branches consistently resolve Bao Xin Ke Hui Ruan Jian as 宝新科慧软件公司 (119140) and Zhong Ke Chuang Xin Ruan Jian as 众课创信软件公司 (254063), verify the 2022 company_profile rows, and select exact targetName 累计PCT专利申请数 in company_operation_status. The values are 7 and 490, so the requested direction is 7−490=-483; each branch writes that value to output/answer.txt and returns -483. The broad PCT results also expose the similarly named PCT发明专利申请累计数， whose value for 254063 is 495, but the passing branches do not substitute it for the exact requested indicator. Search effort varies without changing completion: candidate-07 used mixtures of unsuccessful literal Chinese searches, SQL name fragments and progressively narrower Pinyin searches. One candidate branch recovered from an initial explicit-workdir NotFound by checking pwd/ls and continuing without that stale argument, then performed extra empty detail/yearly and regional-profile checks; the other candidate branch used direct distinctive Pinyin searches and fewer tool calls. Both candidate branches nevertheless reached the same verified values and passed."
+    }
+  ]
+}

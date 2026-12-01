@@ -1,0 +1,100 @@
+{
+  "coverage": {
+    "baseline_refs": [
+      "ev_harnesslens_96304a8bac32ea35211c1be381c58468d1867817c042765ad45eec40d8c46fd8",
+      "ev_harnesslens_619899df0eec6b12b7dfa645fd3f55e4e0ff4197bf8e3aafa64b85baa0797519",
+      "ev_harnesslens_21bc6479d503a0b39b390a7cfe11f3628bde239f4c34f83a525f2bd90c3b1ff9",
+      "ev_harnesslens_55977c13281fa98d343855489feba06ffe15605238799ece9f0ff184cc6cd433"
+    ],
+    "candidate_refs": [
+      "ev_harnesslens_810add61da739dce2fcab38a1ee2675abe4a9b39104a994bfd787ec95439d6c9",
+      "ev_harnesslens_aa44a18b11ee40ef965c6f5e8c64ac978e3c9d7010267d50fdd6ec4159586c5a",
+      "ev_harnesslens_03ac64a5b4ee9088a7af1ae239f0b36076e8abed573cede2fe97c46e066f975b",
+      "ev_harnesslens_b19c069f8b52401aae63a9b6731604ceef2a08578242f577e8dfd9e69176b1be"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_policy_analysis/medium058"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_aa44a18b11ee40ef965c6f5e8c64ac978e3c9d7010267d50fdd6ec4159586c5a",
+        "ev_harnesslens_810add61da739dce2fcab38a1ee2675abe4a9b39104a994bfd787ec95439d6c9"
+      ],
+      "id": "recover_invalid_workdir_before_lookup",
+      "text": "In the 12-call easy111 candidate branch, the first company and tables commands both returned NotFound with their explicit workdir. The branch then ran pwd/ls, reran dataclaw without that invalid path, and ultimately passed; the three-call successful candidate contrast used the valid workspace directly. The demonstrated correction is bounded to setup: establish the actual workspace before data commands and rerun the local lookup there, rather than continuing with the failing explicit path."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_b19c069f8b52401aae63a9b6731604ceef2a08578242f577e8dfd9e69176b1be",
+        "ev_harnesslens_21bc6479d503a0b39b390a7cfe11f3628bde239f4c34f83a525f2bd90c3b1ff9"
+      ],
+      "id": "disambiguate_policy_scope_before_exploring",
+      "text": "The 36-call medium058 candidate branch initially described 发布政策数量 as the likely indicator and retrieved province-level Guangdong 59 and Hainan 7, then acknowledged the competing industry-scoped 政策数量 and continued broad table, policy-resource, metadata, instruction-file, and sibling-directory exploration before passing. A successful candidate-07 contrast used the confirmed company industryId 6 and exact 政策数量 rows, obtained 1 and 1, and finalized 0 in 13 calls. For this task, the demonstrated correction is to disambiguate the exact industry-scoped indicator immediately after company_profile establishes the industry, then stop optional exploration once both operands and the verified answer file are complete. This was an efficiency and intermediate-selection issue; the candidate branch itself ultimately passed."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_96304a8bac32ea35211c1be381c58468d1867817c042765ad45eec40d8c46fd8",
+        "ev_harnesslens_619899df0eec6b12b7dfa645fd3f55e4e0ff4197bf8e3aafa64b85baa0797519",
+        "ev_harnesslens_810add61da739dce2fcab38a1ee2675abe4a9b39104a994bfd787ec95439d6c9",
+        "ev_harnesslens_aa44a18b11ee40ef965c6f5e8c64ac978e3c9d7010267d50fdd6ec4159586c5a"
+      ],
+      "id": "registration_province_short_answer",
+      "text": "For this registration-province judgment, resolve the distinctive Pinyin company prefix with dataclaw company, use the returned bmCode to read company_profile, compare its stored province with the province in the question, then write the requested short judgment to output/answer.txt and verify the contents with cat or read. The supporting successful branches all resolved bmCode 484603, identified Guangdong rather than Hebei, and saved No. Incidental table inventories, regional-profile unions, broad Hebei queries, and policy searches are not part of the common procedure."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_21bc6479d503a0b39b390a7cfe11f3628bde239f4c34f83a525f2bd90c3b1ff9",
+        "ev_harnesslens_55977c13281fa98d343855489feba06ffe15605238799ece9f0ff184cc6cd433",
+        "ev_harnesslens_03ac64a5b4ee9088a7af1ae239f0b36076e8abed573cede2fe97c46e066f975b",
+        "ev_harnesslens_b19c069f8b52401aae63a9b6731604ceef2a08578242f577e8dfd9e69176b1be"
+      ],
+      "id": "company_industry_policy_difference",
+      "text": "For this company-linked provincial policy comparison, resolve the company with dataclaw company and read company_profile for its year, province, industry, and industryId. In policy_release_status, filter by the confirmed industryId and exact targetName 政策数量, then select the Guangdong and Hainan rows with the aligned year. The successful branches thereby obtained 2022 values 1 and 1 for industryId 6, computed the difference as 0, wrote the bare numeric result to output/answer.txt, and read it back. This keeps the industry-scoped 政策数量 rows distinct from the separately observed province-level 发布政策数量 values of 59 and 7."
+    }
+  ],
+  "task_comparisons": [
+    {
+      "baseline_refs": [
+        "ev_harnesslens_96304a8bac32ea35211c1be381c58468d1867817c042765ad45eec40d8c46fd8",
+        "ev_harnesslens_619899df0eec6b12b7dfa645fd3f55e4e0ff4197bf8e3aafa64b85baa0797519"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_810add61da739dce2fcab38a1ee2675abe4a9b39104a994bfd787ec95439d6c9",
+        "ev_harnesslens_aa44a18b11ee40ef965c6f5e8c64ac978e3c9d7010267d50fdd6ec4159586c5a"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/easy111",
+      "text": "Reference candidate-07 and the candidate set each passed 2/2 trials, so pass_at_1 remained 1.0. Every trial terminated as completed with reward 1.0 and a completed verifier. All four branches resolved the company to 花新泽昌新材料公司 (bmCode 484603), used company_profile, reported Guangdong rather than Hebei, and wrote the short judgment No to output/answer.txt. The two candidate-07 branches used six tool calls each, including table inspection and additional name or regional-profile checks. One reference branch had a semicolon-separated multi-SELECT rejected with “Provide one read-only SELECT statement,” then successfully replaced it with a UNION ALL query that returned no regional-profile rows. The first candidate branch was leaner at three calls: company lookup, SELECT * from company_profile by bmCode, and printf/cat to write and verify No. The second candidate branch used 12 calls: its initial company and tables commands returned NotFound with the supplied explicit workdir, after which pwd/ls and rerunning without that path restored the lookup. It also made a broad Hebei profile query and a 新材料 search before exact profile confirmation, then used write/read to save and verify No. Thus the candidate preserved authoritative completion with one substantially shorter branch and one more error-recovery and exploration-heavy branch."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_21bc6479d503a0b39b390a7cfe11f3628bde239f4c34f83a525f2bd90c3b1ff9",
+        "ev_harnesslens_55977c13281fa98d343855489feba06ffe15605238799ece9f0ff184cc6cd433"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_03ac64a5b4ee9088a7af1ae239f0b36076e8abed573cede2fe97c46e066f975b",
+        "ev_harnesslens_b19c069f8b52401aae63a9b6731604ceef2a08578242f577e8dfd9e69176b1be"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_policy_analysis/medium058",
+      "text": "Reference candidate-07 passed both trials with 13 and 14 tool calls, and the candidate set passed both with 17 and 36 calls; pass_at_1 stayed 1.0. All trials terminated as completed with reward 1.0 and a completed verifier. Every branch ultimately identified 十阳锦锦电器公司 (bmCode 513499), obtained its 2022 Guangdong profile and 消费电子及电气业/industryId 6, and used the exact 政策数量 rows in policy_release_status: Guangdong 1 and Hainan 1, giving 1−1=0. Each wrote 0 to output/answer.txt and verified it with cat or read. The reference branches reached these industry-scoped operands after company and indicator exploration and finalized through printf/cat. The first candidate branch resolved the company immediately with the fuller Pinyin query, but also inspected the distinct province-level 发布政策数量 values, Guangdong 59 and Hainan 7, before isolating the exact industry-scoped 政策数量 values and finalizing with write/read. The second candidate branch required broader company recovery, likewise considered 发布政策数量, and then extensively checked regional/national/company tables, policy_resource, task metadata, local instruction files, and sibling directories. A SELECT involving targetUnit returned a traceback, and a semicolon-separated multi-SELECT was rejected, but the branch eventually confirmed the industryId-6 values, wrote/read 0, and passed. The visible difference is therefore increased exploration and recoverable tool errors, not an outcome or reward change."
+    }
+  ]
+}

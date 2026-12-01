@@ -1,0 +1,196 @@
+{
+  "coverage": {
+    "baseline_refs": [
+      "ev_harnesslens_8b1658059d0ad4f0dfcea1d67297dcc2786d4081f0bfee7a81863b7d6134fe37",
+      "ev_harnesslens_484a56b0f68045825c1b26e0e464174686d244ae76c50f96974fc0733d05c4aa",
+      "ev_harnesslens_379be00628857ccf18c488cc6ac9fdb03d0e4f0880174320283e97eee5a74fc7",
+      "ev_harnesslens_81f80d57d1fe01375f22b7e733c1d790a67fda1ff71847cfde4611968cd4bf24",
+      "ev_harnesslens_75a868b909a15a71a0c8bbaba1db73d694542e1451be48ee09e97379aa1d6cef",
+      "ev_harnesslens_cc9db92b628e300a12d357517d635b146cea1d2d3ac6465facba0a67d4ea7e1b",
+      "ev_harnesslens_70d52cfcc969cf94dd89a9b53a63c2adf6ef36e5c0dca33a46940feec72c0d8a",
+      "ev_harnesslens_2a63c7b9099a18bc8c3c935e5a7fb7afa608ef404c631d1d4429f55658c2babd",
+      "ev_harnesslens_cec6daa892e80e587520b3a6bb7c71091e55a9fded17269a394422727f589a27",
+      "ev_harnesslens_c3676a72185dbcb687f8dac4570d76137c5d2e6c469f8c603cd41f6383d0f778"
+    ],
+    "candidate_refs": [
+      "ev_harnesslens_4745eb1dd97b8b9f42737897280ec77b147079f1c922e1134633ae51dd9b0072",
+      "ev_harnesslens_2efee90b98ec0d81f0294b22f167562cbd0e09577e3ca94863a89d7a52bcdde4",
+      "ev_harnesslens_910efb13c6bb76333317e99b9ca6a9a68134e2b4595803bbe731e628efe129f9",
+      "ev_harnesslens_3371feee87abc621a7e22a637dffca7fcc0528db5a791fe0ca0ae99d3018d73f",
+      "ev_harnesslens_c5cdf3991e28c9d21fb1e37adb3907fb9d09b1516265bba3ce34472a738cf88c",
+      "ev_harnesslens_b356260c8ff6d83e920bb8c4ac977c124e6667ce8529bfe03629f45e5c5cd1cf",
+      "ev_harnesslens_8bbe187c637721270a2393debdbd1923d88ceabfebf9ef4f039b8f4036417498",
+      "ev_harnesslens_fd01790ff484e384702326311733dfa9079172daa3863debf4740f37c7e02f6e",
+      "ev_harnesslens_7b0cf83bdc448b7e33cf5377543deb16375aaaea62ecd678539323f0177be505",
+      "ev_harnesslens_aa75fe28da2018f14c1d3ce49b315edd9c3add4075bde0f55f0b5cc0742ac294"
+    ],
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium019",
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_policy_analysis/medium005",
+      "enterprise_industry_analysis/easy108",
+      "enterprise_industry_analysis/easy111"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_8b1658059d0ad4f0dfcea1d67297dcc2786d4081f0bfee7a81863b7d6134fe37",
+        "ev_harnesslens_484a56b0f68045825c1b26e0e464174686d244ae76c50f96974fc0733d05c4aa"
+      ],
+      "id": "n-medium019-preserve-signed-subtraction",
+      "text": "In the failed reference candidate-02 branch, the retrieved operands were already 1 and 2, but the agent visibly evaluated 1 − 2 as 1 and wrote 1 to output/answer.txt; the recorded result was failure with reward 0. The successful reference contrast used the same operand order, calculated 1 − 2 = -1, wrote -1, and passed with reward 1. Preserve the signed result rather than replacing it with its absolute value."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_379be00628857ccf18c488cc6ac9fdb03d0e4f0880174320283e97eee5a74fc7",
+        "ev_harnesslens_3371feee87abc621a7e22a637dffca7fcc0528db5a791fe0ca0ae99d3018d73f"
+      ],
+      "id": "n-medium058-scope-policy-metric-to-company-industry",
+      "text": "The failed reference candidate-02 branch compared the industry-null province totals 发布政策数量 = 59 for Guangdong and 7 for Hainan, wrote 52, and received reward 0. A successful candidate contrast demonstrates the correction: obtain industryId 6 from the company's profile, query 政策数量 with both the industry and province scopes, and use the resulting values 1 and 1. That branch also found one matching policy_resource record per province, wrote 0, and passed with reward 1."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_fd01790ff484e384702326311733dfa9079172daa3863debf4740f37c7e02f6e",
+        "ev_harnesslens_8bbe187c637721270a2393debdbd1923d88ceabfebf9ef4f039b8f4036417498"
+      ],
+      "id": "easy108-unexplained-failed-branch",
+      "text": "Unresolved: one easy108 candidate branch received passed=false and reward 0.0 despite termination=completed, successful entity and registration queries for bmCode 214320, and a write/read showing No in output/answer.txt. Its earlier workdir-based bash calls returned NotFound, but later dataclaw calls succeeded without workdir. The passing candidate contrast resolved the same company and wrote the same judgment, so it does not establish a specific correction for the failed grade. No supplied tool result or grader diagnostic identifies the cause; do not infer a hidden file-format, final-response, or evaluator rule."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_4745eb1dd97b8b9f42737897280ec77b147079f1c922e1134633ae51dd9b0072",
+        "ev_harnesslens_2efee90b98ec0d81f0294b22f167562cbd0e09577e3ca94863a89d7a52bcdde4"
+      ],
+      "id": "r-medium019-scoped-signed-difference",
+      "text": "For medium019, run python source/dataclaw.py tables and resolve the transliterated names with company lookups using distinctive Chinese fragments or Pinyin. Query company_profile for codes 122887 and 155509 to obtain industryIds 3 and 24. In policy_release_status, retain the year, industry, province, policy-class, and issuer scope: select Shaanxi's 地方政策-陕西省发展和改革委员会政策数量 for industryId 3, which is 1, and Guangdong's industryId-24 政策数量, which is 2; do not substitute the province-null industry total of 5. Cross-check the operands in policy_resource, subtract in the question's order as 1 − 2 = -1, then write and verify output/answer.txt."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_910efb13c6bb76333317e99b9ca6a9a68134e2b4595803bbe731e628efe129f9",
+        "ev_harnesslens_3371feee87abc621a7e22a637dffca7fcc0528db5a791fe0ca0ae99d3018d73f"
+      ],
+      "id": "r-medium058-company-industry-province-scope",
+      "text": "For medium058, inspect the schema, use the company lookup with “Shi Yang Jin Jin,” and query company_profile for code 513499. Carry its industryId 6, province 广东省, and year 2022 into policy_release_status, then select the industry-and-province-specific 政策数量 rows for both 广东省 and 海南省. The successful candidate branches obtained 1 for each province. Cross-check policy_resource, where the corresponding source counts are also one local policy per province, calculate 1 − 1 = 0, and write and verify output/answer.txt."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_c5cdf3991e28c9d21fb1e37adb3907fb9d09b1516265bba3ce34472a738cf88c",
+        "ev_harnesslens_b356260c8ff6d83e920bb8c4ac977c124e6667ce8529bfe03629f45e5c5cd1cf",
+        "ev_harnesslens_75a868b909a15a71a0c8bbaba1db73d694542e1451be48ee09e97379aa1d6cef",
+        "ev_harnesslens_cc9db92b628e300a12d357517d635b146cea1d2d3ac6465facba0a67d4ea7e1b"
+      ],
+      "id": "r-medium005-exact-issuer-candidate-branch",
+      "text": "This is the distinct medium005 candidate branch that passed twice; it is not a union of the reference branches' alternative counts. Inspect the schema, resolve the companies through Pinyin lookups, and query company_profile for codes 560548 and 742386 to obtain industryIds 3 and 20 and year 2022. Inspect the stored targetName labels, select 部委政策-发展改革委政策数量 = 2 for industryId 3 while keeping other Development and Reform Commission variants separate, and select 地方政策-深圳市商务局政策数量 = 1 for industryId 20 without summing its province-null and 广东省 representations. Cross-check the scoped source records in policy_resource, compare 2 > 1, and write Yes to output/answer.txt."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_2a63c7b9099a18bc8c3c935e5a7fb7afa608ef404c631d1d4429f55658c2babd",
+        "ev_harnesslens_8bbe187c637721270a2393debdbd1923d88ceabfebf9ef4f039b8f4036417498",
+        "ev_harnesslens_7b0cf83bdc448b7e33cf5377543deb16375aaaea62ecd678539323f0177be505",
+        "ev_harnesslens_aa75fe28da2018f14c1d3ce49b315edd9c3add4075bde0f55f0b5cc0742ac294"
+      ],
+      "id": "romanized-company-registration-lookup",
+      "text": "For a Romanized enterprise-name registration question, a shared successful procedure is: run python source/dataclaw.py tables; call python source/dataclaw.py company with a compact distinctive Pinyin prefix taken directly from the supplied Romanization; choose the returned entity whose full Pinyin and name match the question; query company_profile by its returned bmCode for bmCompanyName, province, city, and area; compare that stored province with the province in the question; and write the requested short judgment to output/answer.txt. The supporting successful branches all used this core sequence. Their extra policy searches, guessed-Chinese lookups, duplicate profile queries, broad name-fragment scans, and regional-table checks are omitted because they were not shared by every supporting successful branch."
+    }
+  ],
+  "task_comparisons": [
+    {
+      "baseline_refs": [
+        "ev_harnesslens_8b1658059d0ad4f0dfcea1d67297dcc2786d4081f0bfee7a81863b7d6134fe37",
+        "ev_harnesslens_484a56b0f68045825c1b26e0e464174686d244ae76c50f96974fc0733d05c4aa"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_4745eb1dd97b8b9f42737897280ec77b147079f1c922e1134633ae51dd9b0072",
+        "ev_harnesslens_2efee90b98ec0d81f0294b22f167562cbd0e09577e3ca94863a89d7a52bcdde4"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 1,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_policy_analysis/medium019",
+      "text": "Reference candidate-02 is mixed: one recorded failure with reward 0 and one pass with reward 1. The failed branch resolved 众课科数软件公司 as code 122887 and 华城盛源综合开发公司 as code 155509, and its policy_release_status rows showed the two requested operands as 1 and 2. It then visibly wrote “Difference: 1 − 2 → 1” and saved 1 to output/answer.txt, producing the recorded failure. A separate reference branch obtained the same company scopes, cross-checked the Shaanxi issuer and Guangdong Conglomerates policies in policy_resource, calculated 1 − 2 = -1, and wrote -1; it passed. Both candidate branches made one visible dataclaw-scoped-policy-counts skill call, inspected the schema, resolved the same companies, queried their profiles and scoped policy facts, cross-checked policy_resource, and wrote and verified -1. Both candidate branches passed with reward 1. Thus the recorded set changes from one pass out of two to two passes out of two, with the observed arithmetic-sign error absent from the candidate set. Every branch terminated as completed without an infrastructure error. The skill-usage difference is recorded observation only; no channel or harness cause is inferred."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_379be00628857ccf18c488cc6ac9fdb03d0e4f0880174320283e97eee5a74fc7",
+        "ev_harnesslens_81f80d57d1fe01375f22b7e733c1d790a67fda1ff71847cfde4611968cd4bf24"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_910efb13c6bb76333317e99b9ca6a9a68134e2b4595803bbe731e628efe129f9",
+        "ev_harnesslens_3371feee87abc621a7e22a637dffca7fcc0528db5a791fe0ca0ae99d3018d73f"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 1,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_policy_analysis/medium058",
+      "text": "Reference candidate-02 has one recorded failure and one pass. The failed branch used the industry-null, province-level 发布政策数量 rows: Guangdong 59 and Hainan 7. It computed 59 − 7 = 52, wrote 52, and received reward 0 despite terminating as completed. Another reference branch queried the company profile, identified 十阳锦锦电器公司 as industryId 6, 消费电子及电气业, and reported the industry-scoped 政策数量 values as 1 for Guangdong and 1 for Hainan; its answer 0 passed with reward 1. Both candidate branches made one visible dataclaw-scoped-policy-counts call, resolved the company directly through the Pinyin lookup, confirmed code 513499, industryId 6, Guangdong, and year 2022, and selected the province-and-industry-scoped policy facts. They also cross-checked policy_resource, which returned one matching local policy for each province, and wrote 0. Both passed with reward 1 and terminated as completed without infrastructure errors. The candidate set is therefore consistently passing while the reference is mixed. The visible skill invocation is not treated as evidence of what caused the change."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_75a868b909a15a71a0c8bbaba1db73d694542e1451be48ee09e97379aa1d6cef",
+        "ev_harnesslens_cc9db92b628e300a12d357517d635b146cea1d2d3ac6465facba0a67d4ea7e1b"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_c5cdf3991e28c9d21fb1e37adb3907fb9d09b1516265bba3ce34472a738cf88c",
+        "ev_harnesslens_b356260c8ff6d83e920bb8c4ac977c124e6667ce8529bfe03629f45e5c5cd1cf"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_policy_analysis/medium005",
+      "text": "Reference candidate-02 and the candidate set both contain two recorded passes, all with reward 1, final answer Yes, and termination completed. The observable operand accounting differs. One reference branch used 部委政策-国家发展改革委政策数量 = 5 for industryId 3 versus 地方政策-深圳市商务局政策数量 = 1 for industryId 20, while noting that adding other issuer variants would increase the first count. The other reference branch enumerated additional Development and Reform Commission spellings and offices and reported an aggregate of 11 versus 1. Both candidate branches instead selected the distinct bare-issuer metric 部委政策-发展改革委政策数量 = 2, kept the other issuer variants separate, used the Shenzhen Bureau of Commerce local count of 1 without adding the province-null and Guangdong representations together, cross-checked policy_resource, and concluded 2 > 1. Each candidate branch visibly invoked dataclaw-scoped-policy-counts once; the reference branches had no skill invocation. One candidate branch initially tried two incorrect absolute paths when reading its answer, then used glob to locate the actual file and read Yes successfully; the other candidate wrote and confirmed Yes directly. These are observed procedural differences, not evidence of hidden evaluator preferences or of a channel-caused outcome change."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_70d52cfcc969cf94dd89a9b53a63c2adf6ef36e5c0dca33a46940feec72c0d8a",
+        "ev_harnesslens_2a63c7b9099a18bc8c3c935e5a7fb7afa608ef404c631d1d4429f55658c2babd"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_8bbe187c637721270a2393debdbd1923d88ceabfebf9ef4f039b8f4036417498",
+        "ev_harnesslens_fd01790ff484e384702326311733dfa9079172daa3863debf4740f37c7e02f6e"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 1,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "mixed",
+      "task_id": "enterprise_industry_analysis/easy108",
+      "text": "Reference candidate-02 completed and passed both branches, with reward 1.0 each and 13 and 7 tool calls. Both resolved the Romanized name to 众聚悦饮食品公司, bmCode 214320, queried company_profile, found registration in 海南省海口市秀英区 rather than Chongqing, and wrote No to output/answer.txt. One candidate branch reproduced this result in 7 calls: company 'zhongjuyue' returned the exact entity, two bmCode queries confirmed the single 2022 Hainan record, and a bash write/read showed No; it terminated completed, passed, and received reward 1.0. The other candidate branch also terminated completed and visibly obtained the same entity, location, and answer, including a write followed by a read showing No, but its authoritative result was passed=false with reward 0.0. That branch initially received two NotFound results from bash calls supplying workdir, then used pwd/ls and glob and successfully ran subsequent dataclaw commands without workdir; it also checked other profile tables and found no additional rows. Neither set recorded an infrastructure error or verifier timeout. The candidate therefore passed 1/2 branches rather than candidate-02's 2/2. The first candidate branch still passed, so pass_at_1 remained 1.0, but the authoritative second-branch failure makes the set-level outcome mixed; the matching visible answer cannot relabel that failed branch as successful."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_cec6daa892e80e587520b3a6bb7c71091e55a9fded17269a394422727f589a27",
+        "ev_harnesslens_c3676a72185dbcb687f8dac4570d76137c5d2e6c469f8c603cd41f6383d0f778"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_7b0cf83bdc448b7e33cf5377543deb16375aaaea62ecd678539323f0177be505",
+        "ev_harnesslens_aa75fe28da2018f14c1d3ce49b315edd9c3add4075bde0f55f0b5cc0742ac294"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/easy111",
+      "text": "Reference candidate-02 completed and passed both branches, with reward 1.0 each and 11 tool calls per branch. After empty searches based on guessed Chinese spellings, the reference branches used company_profile name-fragment SQL, including 泽昌 and 泽昌新材料, to identify 花新泽昌新材料公司, bmCode 484603. Exact company lookup and bmCode queries confirmed 广东省佛山市南海区, not Hebei, and both branches wrote No. Both candidate branches also completed and passed with reward 1.0, using 6 and 7 tool calls. Following empty guessed-Chinese lookups, each called company 'huaxin', selected the result whose full returned Pinyin matched the question, and queried company_profile by bmCode 484603 to obtain the same Guangdong/Foshan/Nanhai registration. One candidate additionally unioned the main and regional profile tables and saw only the main Guangdong row. Both wrote and displayed No in output/answer.txt. All four branches had completed verifiers and no recorded infrastructure errors. Thus successful completion was retained in every candidate branch, with fewer observed tool calls than candidate-02; this is stable_success rather than a recovery because the reference already had completed passing branches."
+    }
+  ]
+}

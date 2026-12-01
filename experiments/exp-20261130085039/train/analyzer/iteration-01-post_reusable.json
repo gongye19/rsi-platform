@@ -1,0 +1,72 @@
+{
+  "coverage": {
+    "baseline_experience_ids": [
+      "easy008-exact-pct-metric-signed-difference",
+      "easy009-employee-synonyms-and-confirmed-identities",
+      "easy010-pinyin-entity-resolution-patent-comparison",
+      "easy015-annual-patent-label-alignment",
+      "easy016-asymmetric-patent-metrics-join-check",
+      "easy017-compare-progress-awards-with-metric-variants",
+      "easy021-compare-total-patent-citations",
+      "easy022-select-annual-chinese-patent-applications",
+      "easy026-compare-employee-count-name-variants",
+      "easy027-compare-cumulative-invalid-invention-patents",
+      "easy055-cli-company-pinyin-success",
+      "easy055-sql-profile-fallback-success",
+      "easy053-pinyin-company-resolution",
+      "easy053-sql-name-discovery",
+      "easy097-alternate-name-and-suffix-search",
+      "easy098-distinctive-company-fragments",
+      "easy098-sql-category-candidates",
+      "easy104-pinyin-lookup-and-bmcode-recovery",
+      "easy107-exact-pinyin-profile-check",
+      "easy117-broad-ledger-fallback",
+      "easy117-pinyin-prefix-confirmation",
+      "employee-yoy-industry-minimum-difference",
+      "jilin-comprehensive-employee-share-status-tables",
+      "company-industry-rd-minimum-precomputed",
+      "company-industry-rd-minimum-ledger-check",
+      "company-industry-patent-citation-median-precomputed",
+      "company-industry-patent-citation-median-canonical-code",
+      "medium068-directed-regional-national-difference",
+      "medium089-national-core-patent-minimum-difference",
+      "local-industry-pct-difference-with-readback",
+      "medium001-company-policy-gap",
+      "medium002-industry-policy-difference",
+      "medium005-drc-shenzhen-policy-comparison",
+      "medium007-policy-difference-confirmed-counts",
+      "medium019-signed-policy-count-difference",
+      "medium025-anhui-guangdong-local-policy-difference",
+      "medium031-company-policy-count-difference",
+      "medium035-company-industry-policy-difference",
+      "medium040-scoped-local-policy-difference",
+      "medium058-industry-scoped-province-policy-gap"
+    ],
+    "channel_usage_reviewed": true,
+    "comparison_experience_ids": [
+      "medium058-industry-conditioned-policy-gap",
+      "medium019-signed-two-operand-policy-difference",
+      "reuse-easy069-employee-share",
+      "reuse-easy117-company-registration"
+    ],
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium065",
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_policy_analysis/medium019",
+      "enterprise_industry_analysis/easy069",
+      "enterprise_industry_analysis/easy117"
+    ]
+  },
+  "preservation": {
+    "attributable_regressions": [],
+    "candidate_recommendation": "reject",
+    "preserved_task_ids": [
+      "enterprise_industry_policy_analysis/medium065",
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_policy_analysis/medium019",
+      "enterprise_industry_analysis/easy069",
+      "enterprise_industry_analysis/easy117"
+    ],
+    "rationale": "The only changed channel is startup-visible instructions_rules. The diff materially adds answer-checkpoint.md and exposes it through opencode.json; because this is not an on-demand channel, the empty channel_usage does not establish non-invocation, although runtime loading was not independently verified. The rollout shows successful behavior: easy117 remained stable_success at 2/2, and medium058 and medium019 each retained a passing branch with the correct scoped 0 and signed -1, respectively. It also shows shared baseline/candidate failures and candidate-only failure evidence: medium065 remained still_failing at 0/2 with incomplete candidate finalization; medium058 and medium019 remained mixed at 1/2, including a candidate-only medium058 wrong-answer mode of 52 and the already-seen medium019 magnitude error of 1; easy069 lost its only passing branch, falling from 1/2 to 0/2. However, easy069's failing 0% behavior was already present in v0, so the supplied evidence does not ground attributing that outcome regression to the current instruction delta. Likewise, failure to follow the checkpoint on medium065 does not itself establish that the instruction caused the failure. Thus no changed-channel regression is attributable, but preservation is not promotion readiness: the conversion task did not improve, the two mixed tasks did not improve set-level consistency, easy069 worsened authoritatively, and success metrics are low (trial_success_count=4/10, trial_success_rate=0.4, mean_reward=0.4, pass_at_1=0.4, pass_at_2=0.6). This evidence does not justify promoting the candidate as a parent version."
+  }
+}

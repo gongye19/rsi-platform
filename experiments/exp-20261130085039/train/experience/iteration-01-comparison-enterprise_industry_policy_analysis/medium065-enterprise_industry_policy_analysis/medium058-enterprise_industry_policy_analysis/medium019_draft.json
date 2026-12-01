@@ -1,0 +1,132 @@
+{
+  "coverage": {
+    "baseline_refs": [
+      "ev_14df0aabf5dae6e0f0f925ab9d8364bc43b85281cc180d7e35aba8df3af7fa87",
+      "ev_933e4747f96ae53bad54dacf6b1b51835547f3ebec9a482f8fc4a9104fa365f0",
+      "ev_bf77ffd76f43725a7745d50bfe12a6a7441ac429c4b9bcfe207471d2862fb4c7",
+      "ev_fac98f92b5688a95d1b2f7cc0b1fcfede0512e6e94075124e28370c3bd033fc7",
+      "ev_be5aa9d31e09af0c9be6fbd870414baa78b225c882f677c993e30a8479c05840",
+      "ev_5888d6b446fd258a6e0cc5e4ffa6ef90fcacf0ce59a3d5b38cf65c2ebb7371e0"
+    ],
+    "candidate_refs": [
+      "ev_harnesslens_248369005b21d36f183469ad31907c6c935ee9a2b2f2bf357b0413a9b28134c6",
+      "ev_harnesslens_7bc7b9414ec634ec23a846c24d320b55e9769654ef5fdcf351566851ec89c0b8",
+      "ev_harnesslens_4ab22e3c4bc280fdc6f2285369670b743764c7896c727d09c31e9cab5c280ce6",
+      "ev_harnesslens_9c1beb6110699ec70857b71d3ce3f2240d25d9b03c3f3245a34c02f2c07206ca",
+      "ev_harnesslens_15566abe695cf30ffd1af3ea59232962af55b9b5c7a899970a75872d5edf5b1c",
+      "ev_harnesslens_cbb49753af1c2d880ef7b583d48996272ede159ca7dd2e27dcd54d6c8f47474c"
+    ],
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium065",
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_policy_analysis/medium019"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_248369005b21d36f183469ad31907c6c935ee9a2b2f2bf357b0413a9b28134c6",
+        "ev_harnesslens_7bc7b9414ec634ec23a846c24d320b55e9769654ef5fdcf351566851ec89c0b8",
+        "ev_14df0aabf5dae6e0f0f925ab9d8364bc43b85281cc180d7e35aba8df3af7fa87",
+        "ev_933e4747f96ae53bad54dacf6b1b51835547f3ebec9a482f8fc4a9104fa365f0"
+      ],
+      "id": "medium065_candidate_incompletion_unresolved",
+      "text": "Unresolved for both candidate branches. One candidate identified 众课科数软件公司 and retrieved Guangdong 59 and Sichuan 23 for 发布政策数量, but then continued broad searches and ended with an intention to find the indicator rather than a numeric answer; no output/answer.txt write is recorded. The other candidate also directly retrieved 59 and 23, continued extensive searches related to 'persons' and other tables, and ended with the fragment 'The', again without an answer-file write. The v0 branches also failed: one wrote 36 and the other reached maximum steps without writing the file while presenting 36 in chat. Consequently, no successful contrast establishes either the intended interpretation of 'persons' or a validated numeric correction, and 36 must not be promoted to a proven answer."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_4ab22e3c4bc280fdc6f2285369670b743764c7896c727d09c31e9cab5c280ce6",
+        "ev_fac98f92b5688a95d1b2f7cc0b1fcfede0512e6e94075124e28370c3bd033fc7",
+        "ev_harnesslens_9c1beb6110699ec70857b71d3ce3f2240d25d9b03c3f3245a34c02f2c07206ca"
+      ],
+      "id": "medium058_preserve_industry_scope",
+      "text": "Observed failure: the candidate's 52 branch identified the company's industryId 6 but selected the province-wide 发布政策数量 rows 59 for Guangdong and 7 for Hainan, wrote 52, and failed. A correction is demonstrated by both the passed v0 branch and the passed candidate branch: they queried exact 政策数量 with industryId 6 for both provinces, obtained 1 and 1, and wrote 0. Carry the resolved industry into both sides of this comparison instead of replacing the industry-conditioned values with province-wide totals."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_cbb49753af1c2d880ef7b583d48996272ede159ca7dd2e27dcd54d6c8f47474c",
+        "ev_harnesslens_15566abe695cf30ffd1af3ea59232962af55b9b5c7a899970a75872d5edf5b1c",
+        "ev_5888d6b446fd258a6e0cc5e4ffa6ef90fcacf0ce59a3d5b38cf65c2ebb7371e0"
+      ],
+      "id": "medium019_preserve_signed_operand_order",
+      "text": "Observed failure: the candidate's positive-1 branch retrieved the same two operands, 1 for the Shaanxi Development and Reform Commission local-policy metric and 2 for Guangdong 综合 total policies, but wrote and returned 1. The passed candidate branch and passed v0 contrast branch demonstrate the correction: preserve the stated operand order and compute first minus second, 1−2=-1, then write -1 rather than taking the absolute magnitude."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_fac98f92b5688a95d1b2f7cc0b1fcfede0512e6e94075124e28370c3bd033fc7",
+        "ev_harnesslens_9c1beb6110699ec70857b71d3ce3f2240d25d9b03c3f3245a34c02f2c07206ca"
+      ],
+      "id": "medium058_industry_conditioned_policy_gap",
+      "text": "For the successful medium058 procedure, resolve 十阳锦锦电器公司 with a distinctive Chinese or Pinyin company lookup and read company_profile to obtain bmCode 513499, province 广东省, and industryId 6. Query policy_release_status for exact targetName 政策数量 using that resolved industryId and the two comparison provinces 广东省 and 海南省. The supporting successful branches returned 1 for each province, calculated 1−1=0, and wrote the bare value 0 to output/answer.txt. This passage intentionally omits the broad table, runtime, policy_text, and unrelated company-metric explorations that were not needed for the final successful calculation."
+    },
+    {
+      "evidence_refs": [
+        "ev_5888d6b446fd258a6e0cc5e4ffa6ef90fcacf0ce59a3d5b38cf65c2ebb7371e0",
+        "ev_harnesslens_15566abe695cf30ffd1af3ea59232962af55b9b5c7a899970a75872d5edf5b1c"
+      ],
+      "id": "medium019_signed_two_operand_policy_difference",
+      "text": "For the successful medium019 procedure, use company lookup plus company_profile to establish that 众课科数软件公司 belongs to 信息传输、软件和信息技术服务业 and that 华城盛源综合开发公司 is in 广东省 with industry 综合. In policy_release_status, obtain the first operand from 地方政策-陕西省发展和改革委员会政策数量 for the first company's industry, which is 1, and the second operand from exact 政策数量 for 综合 in 广东省, which is 2. Preserve the question's operand order: calculate 1−2=-1 and write -1 to output/answer.txt. Optional source-text and internal_metrics checks are not included as common procedure because they were not uniformly necessary across the supporting successful branches."
+    }
+  ],
+  "task_comparisons": [
+    {
+      "baseline_refs": [
+        "ev_14df0aabf5dae6e0f0f925ab9d8364bc43b85281cc180d7e35aba8df3af7fa87",
+        "ev_933e4747f96ae53bad54dacf6b1b51835547f3ebec9a482f8fc4a9104fa365f0"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_248369005b21d36f183469ad31907c6c935ee9a2b2f2bf357b0413a9b28134c6",
+        "ev_harnesslens_7bc7b9414ec634ec23a846c24d320b55e9769654ef5fdcf351566851ec89c0b8"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 0,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 0,
+        "reference_trial_count": 2
+      },
+      "status": "still_failing",
+      "task_id": "enterprise_industry_policy_analysis/medium065",
+      "text": "The declared reference_version is v0, and neither v0 nor the candidate set contains a passed branch. One v0 branch resolved the company as 众课科数软件公司 (bmCode 122887) in 广东省, retrieved the 2022 province-level 发布政策数量 values 59 for Guangdong and 23 for Sichuan from policy_release_status, calculated 59−23=36, wrote 36 to output/answer.txt, and returned 36; it nevertheless recorded passed=false and reward=0. The other v0 branch reached the same operands but continued investigating the token 'persons' and possible industry alternatives, explicitly reached maximum steps without writing output/answer.txt, and gave a long analysis ending in 36; it also failed with reward=0. Both candidate branches likewise obtained the company identity and the 59/23 province-level rows, but neither delivered a numeric final answer or recorded an answer-file write. One ended with the unfinished narration 'The company is 众课科数软件公司 ... Now let me find the Number of policies indicator' after broader table and runtime searches; the other ended with the fragment 'The' after further searches. All four executions terminated as completed with verifier_completed=true and reward=0. The candidate therefore changed finalization behavior but did not change authoritative completion: the task remains still_failing, and the failed v0 value 36 is not a validated correction."
+    },
+    {
+      "baseline_refs": [
+        "ev_bf77ffd76f43725a7745d50bfe12a6a7441ac429c4b9bcfe207471d2862fb4c7",
+        "ev_fac98f92b5688a95d1b2f7cc0b1fcfede0512e6e94075124e28370c3bd033fc7"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_4ab22e3c4bc280fdc6f2285369670b743764c7896c727d09c31e9cab5c280ce6",
+        "ev_harnesslens_9c1beb6110699ec70857b71d3ce3f2240d25d9b03c3f3245a34c02f2c07206ca"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 1,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 1,
+        "reference_trial_count": 2
+      },
+      "status": "mixed",
+      "task_id": "enterprise_industry_policy_analysis/medium058",
+      "text": "The declared reference_version is v0. The v0 set is split: one branch identified 十阳锦锦电器公司 (bmCode 513499), Guangdong, industryId 6, and encountered both the province-wide 发布政策数量 values 59/7 and the industry-specific 政策数量 values 1/1, but ended with the fragment 'Let' without a numeric answer or answer-file write, recording reward=0. The passed v0 branch ultimately queried policy_release_status for exact targetName 政策数量 with industryId 6 and provinces 广东省 and 海南省, received 1 and 1, wrote 0 to output/answer.txt, and recorded reward=1. The candidate set is also split. Its failed branch resolved the same company and profile, saw the broad provincial policy rows, but selected the province-wide 发布政策数量 values 59 and 7, calculated 52, wrote 52, and recorded reward=0. Its passed branch preserved the company's industry context, made the equivalent exact 政策数量/industryId-6/two-province query, obtained 1 and 1, wrote and read back 0, and recorded reward=1. All branches terminated as completed with verifier_completed=true. Because the candidate retains both a passed and a failed branch, it is mixed rather than stable_success; the visible distinction is industry-conditioned metric selection versus substituting the province-wide total."
+    },
+    {
+      "baseline_refs": [
+        "ev_be5aa9d31e09af0c9be6fbd870414baa78b225c882f677c993e30a8479c05840",
+        "ev_5888d6b446fd258a6e0cc5e4ffa6ef90fcacf0ce59a3d5b38cf65c2ebb7371e0"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_15566abe695cf30ffd1af3ea59232962af55b9b5c7a899970a75872d5edf5b1c",
+        "ev_harnesslens_cbb49753af1c2d880ef7b583d48996272ede159ca7dd2e27dcd54d6c8f47474c"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 1,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 1,
+        "reference_trial_count": 2
+      },
+      "status": "mixed",
+      "task_id": "enterprise_industry_policy_analysis/medium019",
+      "text": "The declared reference_version is v0, and both sets contain one passed and one failed branch. The failed v0 branch resolved 众课科数软件公司's industry as 信息传输、软件和信息技术服务业 and 华城盛源综合开发公司's location/industry as 广东省/综合, retrieved the Shaanxi Development and Reform Commission local-policy value 1 and the Guangdong 综合 total 政策数量 value 2, then used the absolute difference |1−2|=1, wrote 1, and recorded reward=0. The passed v0 branch retrieved the same operands but preserved their order, calculated 1−2=-1, wrote -1, and recorded reward=1. The candidate's passed branch followed the signed calculation, cross-checked relevant policy_resource rows, wrote and read back -1, and recorded reward=1. Its other candidate branch also retrieved and verified the same values 1 and 2, but wrote and returned the positive value 1, recording reward=0. All four executions terminated as completed with verifier_completed=true. Thus data retrieval was consistent across branches; the visible behavioral difference associated with pass/fail is signed first-minus-second subtraction versus reducing the result to magnitude 1. The candidate remains mixed, with no set-level consistency improvement over v0."
+    }
+  ]
+}

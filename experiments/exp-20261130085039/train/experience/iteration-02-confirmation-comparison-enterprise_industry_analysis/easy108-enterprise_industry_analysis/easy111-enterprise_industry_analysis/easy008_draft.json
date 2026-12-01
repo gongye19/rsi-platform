@@ -1,0 +1,145 @@
+{
+  "coverage": {
+    "baseline_refs": [
+      "ev_harnesslens_76d30b88e07dd5f9075e7c6e6e9d15f2e72b1ef7e8395e5318285e8f7ffeb63d",
+      "ev_harnesslens_fab42c4522dfef289750232bc481b0a6020600aa60d46ae15202fceea640bb04",
+      "ev_harnesslens_792816754b876730d7f38cdf7770981863547b00f20d703c142873e5641ac569",
+      "ev_harnesslens_3d41bc320ee2a740c914413a9ce5a879e4a9c9e5327fdbc2ceb0d65f27a003b0",
+      "ev_harnesslens_86644adf350198362f03aa009a3abf457790e27b885246030e687b6f3917a80f",
+      "ev_harnesslens_4ccee883d58de96b92c9f521e137eee45ae9dc2385fba54ecca3dd6ed8921b22"
+    ],
+    "candidate_refs": [
+      "ev_harnesslens_f4de0d8468b0b704a9ea15f1a15b8bfeb93486fc45c941abbc9d77a5cd399c8a",
+      "ev_harnesslens_d897a9bb62085e72dbb977f051e49675348ff205bad1c0dfdb54f0b81aa3d4e9",
+      "ev_harnesslens_3752bf41236b4d136946806ef3410304e52a69adb9a007f2904dc1eecff6cbd9",
+      "ev_harnesslens_1d79824100c336953d307e0901a1171ea356208581fb24047fe93e5377688d20",
+      "ev_harnesslens_71dbce00b55efc69e9ec2ca220f096c33ec1aceb9f702b7af3d62fef382c26fe",
+      "ev_harnesslens_375e118a9975cd266dce6f5999dedd657e27f24ce3833023f3992dadde4e1638"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy108",
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_analysis/easy008"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_fab42c4522dfef289750232bc481b0a6020600aa60d46ae15202fceea640bb04",
+        "ev_harnesslens_76d30b88e07dd5f9075e7c6e6e9d15f2e72b1ef7e8395e5318285e8f7ffeb63d",
+        "ev_harnesslens_f4de0d8468b0b704a9ea15f1a15b8bfeb93486fc45c941abbc9d77a5cd399c8a",
+        "ev_harnesslens_d897a9bb62085e72dbb977f051e49675348ff205bad1c0dfdb54f0b81aa3d4e9"
+      ],
+      "id": "adjust_easy108_answer_file",
+      "text": "Bounded correction for easy108: the failed v0 branch wrote a full explanatory registration sentence to output/answer.txt and received reward 0.0 despite finding the correct Hainan location. The successful v0 contrast and both successful candidates wrote exactly “No” to that file and received reward 1.0. The demonstrated correction is to keep the answer file to the requested short judgment rather than copying the explanatory response into it. Candidate passes with explanatory final responses do not establish any additional need to remove explanation from the final message."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_792816754b876730d7f38cdf7770981863547b00f20d703c142873e5641ac569",
+        "ev_harnesslens_3d41bc320ee2a740c914413a9ce5a879e4a9c9e5327fdbc2ceb0d65f27a003b0",
+        "ev_harnesslens_3752bf41236b4d136946806ef3410304e52a69adb9a007f2904dc1eecff6cbd9",
+        "ev_harnesslens_1d79824100c336953d307e0901a1171ea356208581fb24047fe93e5377688d20"
+      ],
+      "id": "adjust_easy111_answer_file",
+      "text": "Bounded correction for easy111: the failed v0 branch stored “No. It is registered in Guangdong Province … not Hebei Province.” in output/answer.txt and received reward 0.0, even though its entity and location evidence were correct. The successful v0 contrast and both candidate successes instead stored exactly “No” and received reward 1.0. Use the short requested judgment in the answer file; do not treat the longer explanatory file text as equivalent based merely on containing the same conclusion."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_4ccee883d58de96b92c9f521e137eee45ae9dc2385fba54ecca3dd6ed8921b22",
+        "ev_harnesslens_86644adf350198362f03aa009a3abf457790e27b885246030e687b6f3917a80f",
+        "ev_harnesslens_71dbce00b55efc69e9ec2ca220f096c33ec1aceb9f702b7af3d62fef382c26fe",
+        "ev_harnesslens_375e118a9975cd266dce6f5999dedd657e27f24ce3833023f3992dadde4e1638"
+      ],
+      "id": "adjust_easy008_signed_numeric_answer",
+      "text": "Bounded correction for easy008: the failed v0 branch calculated the same values and signed arithmetic as the successful branches but wrote “483 fewer (-483)” to output/answer.txt and received reward 0.0. The successful v0 contrast and both candidates wrote exactly “-483” and received reward 1.0. The demonstrated correction is to output the signed numeric difference in subject-minus-comparator order, without replacing it with the positive phrase “483 fewer” in the answer file."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_76d30b88e07dd5f9075e7c6e6e9d15f2e72b1ef7e8395e5318285e8f7ffeb63d",
+        "ev_harnesslens_f4de0d8468b0b704a9ea15f1a15b8bfeb93486fc45c941abbc9d77a5cd399c8a",
+        "ev_harnesslens_d897a9bb62085e72dbb977f051e49675348ff205bad1c0dfdb54f0b81aa3d4e9"
+      ],
+      "id": "reuse_easy108_location_judgment",
+      "text": "For the easy108 registration-location question, the shared successful procedure is to inspect the local schema with python source/dataclaw.py tables, use the local company lookup with a distinctive Pinyin form and select the exact name/Pinyin match 众聚悦饮食品公司 (bmCode 214320), query company_profile by that bmCode for identifying and location fields, and write exactly “No” to output/answer.txt. Every supporting success observed the 2022 row with province 海南省, city 海口市, and area 秀英区, establishing that the requested Chongqing judgment is negative."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_3d41bc320ee2a740c914413a9ce5a879e4a9c9e5327fdbc2ceb0d65f27a003b0",
+        "ev_harnesslens_3752bf41236b4d136946806ef3410304e52a69adb9a007f2904dc1eecff6cbd9",
+        "ev_harnesslens_1d79824100c336953d307e0901a1171ea356208581fb24047fe93e5377688d20"
+      ],
+      "id": "reuse_easy111_profile_core",
+      "text": "For easy111, the common successful core is to inspect the available tables, resolve the target in the local company data to the exact entity 花新泽昌新材料公司 and bmCode 484603, then query company_profile by bmCode for year, name, province, city, and area. Each supporting success obtained the 2022 row 广东省 / 佛山市 / 南海区 and wrote exactly “No” to output/answer.txt for the Hebei-registration question. The successful entity-discovery routes differed, so neither a broad name-search route nor a compact-Pinyin route is presented here as a universally shared step."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_86644adf350198362f03aa009a3abf457790e27b885246030e687b6f3917a80f",
+        "ev_harnesslens_71dbce00b55efc69e9ec2ca220f096c33ec1aceb9f702b7af3d62fef382c26fe",
+        "ev_harnesslens_375e118a9975cd266dce6f5999dedd657e27f24ce3833023f3992dadde4e1638"
+      ],
+      "id": "reuse_easy008_exact_metric_difference",
+      "text": "For easy008, inspect the local tables and query company_operation_status for the resolved bmCodes 119140 and 254063, including PCT rows. Inspect targetName, year, targetUnit, and value, and select exactly 累计PCT专利申请数 for 2022 rather than similarly named annual PCT metrics or PCT发明专利申请累计数. The supporting successes observed 7 件 for 宝新科慧软件公司 and 490 件 for 众课创信软件公司. Preserve the requested subject-minus-comparator order: 7 − 490 = −483, then write exactly “-483” to output/answer.txt."
+    }
+  ],
+  "task_comparisons": [
+    {
+      "baseline_refs": [
+        "ev_harnesslens_76d30b88e07dd5f9075e7c6e6e9d15f2e72b1ef7e8395e5318285e8f7ffeb63d",
+        "ev_harnesslens_fab42c4522dfef289750232bc481b0a6020600aa60d46ae15202fceea640bb04"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_f4de0d8468b0b704a9ea15f1a15b8bfeb93486fc45c941abbc9d77a5cd399c8a",
+        "ev_harnesslens_d897a9bb62085e72dbb977f051e49675348ff205bad1c0dfdb54f0b81aa3d4e9"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 1,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/easy108",
+      "text": "reference_version=v0. Recorded outcomes are mixed for v0: one branch passed with reward 1.0 and one failed with reward 0.0. Both candidate branches passed with reward 1.0, giving consistent candidate completion and a mixed-to-consistent improvement. All four branches terminated as completed, their verifiers completed, and no infrastructure error was recorded; pass/fail therefore distinguishes completion, not termination. Both v0 branches resolved the question to 众聚悦饮食品公司, bmCode 214320, and obtained the same company_profile evidence: 2022, 海南省, 海口市, 秀英区. The passing v0 branch returned and wrote only “No”. The failing v0 branch found the same contrary-to-Chongqing evidence but wrote the full explanatory registration sentence to output/answer.txt and used that sentence as its final response; its correct lookup does not override the authoritative failure. Both candidates also queried bmCode 214320, observed Hainan/Haikou rather than Chongqing, and wrote exactly “No” to output/answer.txt, then read that content back. Their final responses contained explanatory detail even though the answer files remained short, and both recorded passes. One candidate used compact-Pinyin company lookup after an empty policy search and checked similarly named companies; the other recovered from an invalid explicit workdir before using company lookup. These exploratory differences did not change the common recorded result."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_792816754b876730d7f38cdf7770981863547b00f20d703c142873e5641ac569",
+        "ev_harnesslens_3d41bc320ee2a740c914413a9ce5a879e4a9c9e5327fdbc2ceb0d65f27a003b0"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_3752bf41236b4d136946806ef3410304e52a69adb9a007f2904dc1eecff6cbd9",
+        "ev_harnesslens_1d79824100c336953d307e0901a1171ea356208581fb24047fe93e5377688d20"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 1,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/easy111",
+      "text": "reference_version=v0. The v0 set contains one recorded failure with reward 0.0 and one recorded pass with reward 1.0; both candidate branches passed with reward 1.0. Thus the reference has a completed branch and the candidate is consistently complete, which is stable_success rather than recovered. Every branch terminated as completed with verifier completion and no infrastructure error. The failing and passing v0 branches both eventually identified 花新泽昌新材料公司, bmCode 484603, and found its 2022 company_profile location in 广东省, 佛山市, 南海区, not Hebei. The failed branch used numerous unsuccessful Chinese/Pinyin guesses and broad searches, then wrote “No. It is registered in Guangdong Province … not Hebei Province.” to output/answer.txt. The successful v0 branch instead discovered the entity through a broad company_profile name query, confirmed bmCode 484603, and wrote only “No” to the file, although its final response included explanation. One candidate recovered from empty guessed Chinese company lookups by inspecting source/dataclaw.py and then using company lookup with “huaxinzechang”, which returned the exact entity; it queried the profile by code and wrote “No”. The other candidate used company_profile substring searches, companies.json/Pinyin filtering, and company lookup for 花新泽昌 before querying the same profile row, writing “No”, and reading it back. Both candidates gave explanatory final responses and both passed; the consistent visible file content was the short judgment."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_86644adf350198362f03aa009a3abf457790e27b885246030e687b6f3917a80f",
+        "ev_harnesslens_4ccee883d58de96b92c9f521e137eee45ae9dc2385fba54ecca3dd6ed8921b22"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_71dbce00b55efc69e9ec2ca220f096c33ec1aceb9f702b7af3d62fef382c26fe",
+        "ev_harnesslens_375e118a9975cd266dce6f5999dedd657e27f24ce3833023f3992dadde4e1638"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 1,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/easy008",
+      "text": "reference_version=v0. Recorded v0 outcomes are one pass with reward 1.0 and one failure with reward 0.0, whereas both candidates passed with reward 1.0. The candidate therefore converts a mixed reference set into consistent completion. All branches terminated as completed, verifiers completed, and no infrastructure errors were recorded. Both v0 branches obtained the same underlying facts for 宝新科慧软件公司 (bmCode 119140) and 众课创信软件公司 (bmCode 254063): in company_operation_status for 2022, the exact metric 累计PCT专利申请数 had values 7 and 490 respectively, so subtraction in the question’s subject-minus-comparator order gives 7 − 490 = −483. The passing v0 branch wrote “-483” to output/answer.txt. The failing branch computed the same signed difference but wrote “483 fewer (-483)” and led its final response with “483 fewer”; the authoritative outcome remains failure despite the arithmetic being visible. Both candidates selected the same exact cumulative metric from among similarly named annual and invention-patent PCT rows, calculated −483, and wrote exactly “-483” to the answer file. One candidate took a more exploratory route through broad company and operation queries, empty detail/yearly tables, and internal_metrics before reaching the PCT rows. The other inspected dataclaw.py after empty Chinese-name guesses, used compact-Pinyin company lookups to identify the entities, enumerated distinct PCT metric names, queried both companies’ rows, and read back “-483”. Candidate final responses included supporting arithmetic, and both passed."
+    }
+  ]
+}

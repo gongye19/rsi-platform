@@ -1,0 +1,30 @@
+{
+  "coverage": {
+    "evidence_refs": [
+      "ev_d929d2e38488b589264716baa74407c4de393cc4224a9657cba857da391bb858",
+      "ev_f929148955394e28206f7dc8514bdd42815245bdb029ab55683377b429480072"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/medium090"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_f929148955394e28206f7dc8514bdd42815245bdb029ab55683377b429480072",
+        "ev_d929d2e38488b589264716baa74407c4de393cc4224a9657cba857da391bb858"
+      ],
+      "id": "rounded-pct-difference-failure-unresolved",
+      "text": "Bounded unresolved delivery-precision observation: the failed comparison selected the same company, industries and exact PCT indicator, retrieved the same 2022 values 12.063829787234 and 34.0425531914894, and obtained the same Python subtraction output -21.978723404255398. It then wrote -21.98 to output/answer.txt, confirmed that two-decimal string with cat, and led its final response with -21.98; the authoritative outcome was fail. In contrast, the passing comparison wrote and read back -21.9787234042554 and passed. Both final responses included explanatory context, so that shared wording does not distinguish the outcomes. The delivered-precision difference is visible, but the packet does not establish that it caused the failure or provide a separately tested correction beyond the passing trial's demonstrated output choice."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_d929d2e38488b589264716baa74407c4de393cc4224a9657cba857da391bb858"
+      ],
+      "id": "local-industry-pct-difference-with-readback",
+      "text": "For the 2022 Huaxin Yuanshi New Materials comparison, the passing trial used only the local snapshot. It first ran python source/dataclaw.py company '华芯源世', which returned [], and inspected the schema with python source/dataclaw.py tables. A company_profile query using bmCompanyName LIKE '%华芯%' also returned no rows, so it broadened the fallback search to bmCompanyName LIKE '%新材料%'; that result identified 花新源石新材料公司， bmCode 852636, year 2022, industryId 22 and secondIndustryId 65. It then ran SELECT DISTINCT targetName, targetUnit FROM national_industry_status WHERE targetName LIKE '%PCT%' to locate the exact indicator 累计PCT发明专利申请数均值， and resolved the comparison industry with SELECT DISTINCT industry ... WHERE industry LIKE '%科学研究%', obtaining 科学研究和技术服务业. A separate industry-name check using LIKE '%玻璃%' OR LIKE '%非金属%' returned 非金属矿物制品业. The query SELECT year, industry, targetName, value FROM national_industry_status WHERE targetName = '累计PCT发明专利申请数均值' AND industry IN ('非金属矿物制品业','科学研究和技术服务业') returned two 2022 rows: 12.063829787234 for 非金属矿物制品业 and 34.0425531914894 for 科学研究和技术服务业. Python subtraction in that order printed -21.978723404255398. The trial created output, wrote the decimal result as -21.9787234042554 to output/answer.txt with printf, and confirmed the file by reading it back with cat; its final response reported that difference, with 件 as the indicator unit."
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "coverage": {
+    "baseline_experience_ids": [
+      "easy008-exact-pct-metric-signed-difference",
+      "easy009-employee-synonyms-and-confirmed-identities",
+      "easy010-pinyin-entity-resolution-patent-comparison",
+      "easy015-annual-patent-label-alignment",
+      "easy016-asymmetric-patent-metrics-join-check",
+      "easy017-compare-progress-awards-with-metric-variants",
+      "easy021-compare-total-patent-citations",
+      "easy022-select-annual-chinese-patent-applications",
+      "easy026-compare-employee-count-name-variants",
+      "easy027-compare-cumulative-invalid-invention-patents",
+      "easy055-cli-company-pinyin-success",
+      "easy055-sql-profile-fallback-success",
+      "easy053-pinyin-company-resolution",
+      "easy053-sql-name-discovery",
+      "easy097-alternate-name-and-suffix-search",
+      "easy098-distinctive-company-fragments",
+      "easy098-sql-category-candidates",
+      "easy104-pinyin-lookup-and-bmcode-recovery",
+      "easy107-exact-pinyin-profile-check",
+      "easy117-broad-ledger-fallback",
+      "easy117-pinyin-prefix-confirmation",
+      "employee-yoy-industry-minimum-difference",
+      "jilin-comprehensive-employee-share-status-tables",
+      "company-industry-rd-minimum-precomputed",
+      "company-industry-rd-minimum-ledger-check",
+      "company-industry-patent-citation-median-precomputed",
+      "company-industry-patent-citation-median-canonical-code",
+      "medium068-directed-regional-national-difference",
+      "medium089-national-core-patent-minimum-difference",
+      "local-industry-pct-difference-with-readback",
+      "medium001-company-policy-gap",
+      "medium002-industry-policy-difference",
+      "medium005-drc-shenzhen-policy-comparison",
+      "medium007-policy-difference-confirmed-counts",
+      "medium019-signed-policy-count-difference",
+      "medium025-anhui-guangdong-local-policy-difference",
+      "medium031-company-policy-count-difference",
+      "medium035-company-industry-policy-difference",
+      "medium040-scoped-local-policy-difference",
+      "medium058-industry-scoped-province-policy-gap"
+    ],
+    "channel_usage_reviewed": true,
+    "comparison_experience_ids": [
+      "r-medium019-scoped-signed-difference",
+      "r-medium058-company-industry-province-scope",
+      "r-medium005-exact-issuer-candidate-branch",
+      "romanized-company-registration-lookup"
+    ],
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium019",
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_policy_analysis/medium005",
+      "enterprise_industry_analysis/easy108",
+      "enterprise_industry_analysis/easy111"
+    ]
+  },
+  "preservation": {
+    "attributable_regressions": [],
+    "candidate_recommendation": "accept",
+    "preserved_task_ids": [
+      "enterprise_industry_policy_analysis/medium019",
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_policy_analysis/medium005",
+      "enterprise_industry_analysis/easy108",
+      "enterprise_industry_analysis/easy111"
+    ],
+    "rationale": "The only changed channel is skills, adding the on-demand dataclaw-scoped-policy-counts artifact. It was actually invoked once in every candidate trial of medium005, medium019, and medium058, while it was merely available and had zero invocations on easy108 and easy111. The rollout shows substantial successful behavior rather than low success metrics: trial_success_rate=0.9, mean_reward=0.9, pass_at_1=0.9, pass_at_2=1.0, with 9 of 10 trials passing and no infrastructure failures. Against direct parent candidate-02, medium019 and medium058 each improved from 1/2 to 2/2 passes; their candidate branches preserved the baseline procedures for scoped operands, duplicate province representations, directed arithmetic, and answer verification. Medium005 remained 2/2 with the requested issuer variants kept separate, and easy111 remained 2/2 with the shared Romanized-company registration procedure. No failure was shared by baseline and candidate. The sole candidate-only failure is easy108, which fell from 2/2 to 1/2: the failed branch nevertheless visibly resolved the same entity and Hainan registration and wrote and read back No, did not invoke the added skill, and had no infrastructure error. Its authoritative reward loss is therefore unexplained and is not an attributable changed-channel regression. Promotion is supported by repeated successful target-task execution, actual skill invocation, stable controls, and improved conversion tasks—not merely by the empty regression list—though the easy108 evaluator mismatch remains a residual uncertainty."
+  }
+}

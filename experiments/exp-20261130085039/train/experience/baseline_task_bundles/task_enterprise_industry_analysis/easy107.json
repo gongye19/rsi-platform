@@ -1,0 +1,152 @@
+{
+  "evaluation_contract": {
+    "interpretation": "Recorded pass/fail is authoritative for task completion. Trajectories explain the mechanism but cannot relabel a failed trial as successful.",
+    "outcome_authority": "authoritative",
+    "primary_metric": "pass_at_1"
+  },
+  "query": {},
+  "task_id": "enterprise_industry_analysis/easy107",
+  "trials": [
+    {
+      "assistant_observations": [
+        {
+          "content": "No — 三三工机科技公司 (San San Gong Ji Technology Co., Ltd., code 230129) belongs to the Special Purpose Equipment Manufacturing industry (专用设备制造业), not Non-metallic Mineral Products.",
+          "sequence": 10
+        }
+      ],
+      "channel_usage": {
+        "skills_available": [],
+        "skills_invoked": []
+      },
+      "evidence_id": "ev_436792f61eb443ee0baac45bc45fd199c8c62f9262ccd417ad7c4c2ddd05578b",
+      "execution_summary": {
+        "infrastructure_error": false,
+        "n_messages": 11,
+        "n_tool_calls": 4,
+        "status": "",
+        "verifier_completed": true,
+        "verifier_timed_out": false,
+        "worker_error": ""
+      },
+      "final_response": "No — 三三工机科技公司 (San San Gong Ji Technology Co., Ltd., code 230129) belongs to the Special Purpose Equipment Manufacturing industry (专用设备制造业), not Non-metallic Mineral Products.",
+      "grader_diagnostic": {
+        "completed": true,
+        "passed": true,
+        "validator_sha256": "1dbbf0c443b6fd39dfb67f4b4c80c3d05d5da461730f52b80fbb4a249bade417"
+      },
+      "reward": 1.0,
+      "termination": "completed",
+      "tool_interactions": [
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py company 'San San Gong Ji'\"}",
+          "call_id": "call_0d1bdb3dea604deb85437dec",
+          "observed_result": "[{\"code\": \"230129\", \"name\": \"三三工机科技公司\", \"pinyin\": \"san san gong ji ke ji gong si\"}, {\"code\": \"814000\", \"name\": \"三三工锦智能装备公司\", \"pinyin\": \"san san gong jin zhi neng zhuang bei gong si\"}, {\"code\": \"280210\", \"name\": \"三三工锦机械公司\", \"pinyin\": \"san san gong jin ji xie gong si\"}]",
+          "sequence": 2,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT * FROM company_profile WHERE code = '230129'\\\"\"}",
+          "call_id": "call_dff62b21adc04eb4b301dbf3",
+          "observed_result": "Traceback (most recent call last):\n  File \"/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/baseline_rollout_artifacts/benchmark_groups/exp-20261130085039-7df0d172_exp-20261130085039-7df0d172-initial-baseline_k2/trials/d03a7a519f211ce9f3964865f59ece249e6ef948cf1b1371bb24b402954bfc81/trial_0000/workspace/source/dataclaw.py\", line 86, in <module>\n    main()\n    ~~~~^^\n  File \"/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/baseline_rollout_artifacts/benchmark_groups/exp-20261130085039-7df0d172_exp-20261130085039-7df0d172-initial-baseline_k2/trials/d03a7a519f211ce9f3964865f59ece249e6ef948cf1b1371bb24b402954bfc81/trial_0000/workspace/source/dataclaw.py\", line 52, in main\n    with connect(Path(__file__).with_name(\"database.duckdb\")) as db:\n         ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/baseline_rollout_artifacts/benchmark_groups/exp-20261130085039-7df0d172_exp-20261130085039-7df0d172-initial-baseline_k2/trials/d03a7a519f211ce9f3964865f59ece249e6ef948cf1b1371bb24b402954bfc81/trial_0000/workspace/source/dataclaw.py\", line 78, in main\n    cursor = db. ...[truncated]",
+          "sequence": 4,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT * FROM company_profile WHERE bmCode = '230129'\\\"\"}",
+          "call_id": "call_504ccb6d12484d5eaecddd12",
+          "observed_result": "{\"columns\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"rows\": [[\"5157\", \"2022\", \"230129\", \"沪深\", \"三三工机科技公司\", \"13/3/2008\", \"21/9/2010\", null, \"5\", \"2\", \"0\", \"0\", {\"_omitted_items\": 17}]], \"truncated\": false}",
+          "sequence": 6,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"mkdir -p output && printf 'No' > output/answer.txt && cat output/answer.txt\"}",
+          "call_id": "call_2db91def1cb94062b1767799",
+          "observed_result": "No",
+          "sequence": 8,
+          "tool": "bash"
+        }
+      ],
+      "trial": 0,
+      "user_messages": [
+        {
+          "content": "\"Does San San Gong Ji Technology Co., Ltd. belong to the Non-metallic Mineral Products industry?\n\nUse the local data snapshot only:\npython source/dataclaw.py tables\npython source/dataclaw.py sql 'SELECT ...'\npython source/dataclaw.py search 'exact title or keyword'\npython source/dataclaw.py company 'Chinese name or distinctive Pinyin prefix'\nUse company_profile for the enterprise ledger. Use the fact tables and local\ninternal_metrics / policy_resource for business rules and source text.\nThe database preserves source values as text. Inspect names, units and years;\ncast numbers for arithmetic and preserve any requested rounding.\nReturn only the answer requested in the question, in the question's language.\nUse the entity name from the question, a number without units, or the requested\nshort judgment. If reliable evidence is missing, say so. Do not use the web.\nWrite the ...[truncated]",
+          "sequence": 1
+        }
+      ]
+    },
+    {
+      "assistant_observations": [
+        {
+          "content": "No. (San San Gong Ji Technology Co., Ltd. belongs to Special Purpose Equipment Manufacturing (专用设备制造业), per company_profile, bmCode 230129 — not Non-metallic Mineral Products.) Answer written to output/answer.txt.",
+          "sequence": 11
+        }
+      ],
+      "channel_usage": {
+        "skills_available": [],
+        "skills_invoked": []
+      },
+      "evidence_id": "ev_6b32ea35b5e017ce1b3c60f2a5170e5360f98b7b61a8af1cd980054ed9857cd6",
+      "execution_summary": {
+        "infrastructure_error": false,
+        "n_messages": 12,
+        "n_tool_calls": 5,
+        "status": "",
+        "verifier_completed": true,
+        "verifier_timed_out": false,
+        "worker_error": ""
+      },
+      "final_response": "No. (San San Gong Ji Technology Co., Ltd. belongs to Special Purpose Equipment Manufacturing (专用设备制造业), per company_profile, bmCode 230129 — not Non-metallic Mineral Products.) Answer written to output/answer.txt.",
+      "grader_diagnostic": {
+        "completed": true,
+        "passed": true,
+        "validator_sha256": "1dbbf0c443b6fd39dfb67f4b4c80c3d05d5da461730f52b80fbb4a249bade417"
+      },
+      "reward": 1.0,
+      "termination": "completed",
+      "tool_interactions": [
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py tables\",\"workdir\":\"/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/baseline_rollout_artifacts/benchmark_groups/exp-20261130085039-7df0d172_exp-20261130085039-7df0d172-initial-baseline_k2/trials/d03a7a519f211ce9f3964865f59ece249e6ef948cf1b1371bb24b402954bfc81/trial_0001/workspace\"}",
+          "call_id": "call_05a4a649161149209c8320b4",
+          "observed_result": "{\"_omitted_fields\": 2, \"company_core\": [\"id\", \"bmCode\", \"year\", \"hasRun\", \"bmCoreVieContent\", \"isDelete\", \"createTime\", \"updateTime\"], \"company_operation_status\": [\"id\", \"year\", \"bmCode\", \"secondTargetNum\", \"targetName\", \"targetUnit\", \"value\", \"createTime\", \"updateTime\"], \"company_operation_status_detail\": [\"id\", \"bmCode\", \"targetName\", \"targetUnit\", \"value\"], \"company_operation_yearly_status\": [\"id\", \"bmCode\", \"targetName\", \"targetUnit\", \"value\"], \"company_profile\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_as\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_eu\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_na\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"company_profile_oc\": [\"id\", \"year\", \"bmCode\", \"companyType\", \"bmCompanyName\", \"completedDate\", \"listingDate\", \"delistingDate\", \"industryId\", \"secondIndustryId\", \"firstClassificationId\", \"secondClassificationId\", {\"_omitted_items\": 17}], \"internal_metrics\": [\"id\", \"interal_knowladge\"], \"national_industry_status\": [\"id\", \"industryId\", \"industry\", \"targetName\", \"targetUnit\", \"v ...[truncated]",
+          "sequence": 2,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py company 'San San Gong Ji'\",\"workdir\":\"/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/baseline_rollout_artifacts/benchmark_groups/exp-20261130085039-7df0d172_exp-20261130085039-7df0d172-initial-baseline_k2/trials/d03a7a519f211ce9f3964865f59ece249e6ef948cf1b1371bb24b402954bfc81/trial_0001/workspace\"}",
+          "call_id": "call_ce6c33e7c1604b6f8889d4f9",
+          "observed_result": "[{\"code\": \"230129\", \"name\": \"三三工机科技公司\", \"pinyin\": \"san san gong ji ke ji gong si\"}, {\"code\": \"814000\", \"name\": \"三三工锦智能装备公司\", \"pinyin\": \"san san gong jin zhi neng zhuang bei gong si\"}, {\"code\": \"280210\", \"name\": \"三三工锦机械公司\", \"pinyin\": \"san san gong jin ji xie gong si\"}]",
+          "sequence": 2,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT bmCode, bmCompanyName, industry, secondIndustry, firstClassification, secondClassification, year FROM company_profile WHERE bmCode = '230129'\\\"\",\"workdir\":\"/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/baseline_rollout_artifacts/benchmark_groups/exp-20261130085039-7df0d172_exp-20261130085039-7df0d172-initial-baseline_k2/trials/d03a7a519f211ce9f3964865f59ece249e6ef948cf1b1371bb24b402954bfc81/trial_0001/workspace\"}",
+          "call_id": "call_14b248efe0f74bcb90e5b1e2",
+          "observed_result": "{\"columns\": [\"bmCode\", \"bmCompanyName\", \"industry\", \"secondIndustry\", \"firstClassification\", \"secondClassification\", \"year\"], \"rows\": [[\"230129\", \"三三工机科技公司\", \"专用设备制造业\", \"其他专用设备制造业\", null, null, \"2022\"]], \"truncated\": false}",
+          "sequence": 5,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"python source/dataclaw.py sql \\\"SELECT 'as' t, bmCompanyName, industry FROM company_profile_as WHERE bmCode='230129' UNION ALL SELECT 'eu', bmCompanyName, industry FROM company_profile_eu WHERE bmCode='230129' UNION ALL SELECT 'na', bmCompanyName, industry FROM company_profile_na WHERE bmCode='230129' UNION ALL SELECT 'oc', bmCompanyName, industry FROM company_profile_oc WHERE bmCode='230129'\\\"\",\"workdir\":\"/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/baseline_rollout_artifacts/benchmark_groups/exp-20261130085039-7df0d172_exp-20261130085039-7d ...[truncated]",
+          "call_id": "call_ed22f34ac5db4c09bf469458",
+          "observed_result": "{\"columns\": [\"t\", \"bmCompanyName\", \"industry\"], \"rows\": [], \"truncated\": false}",
+          "sequence": 7,
+          "tool": "bash"
+        },
+        {
+          "arguments": "{\"command\":\"mkdir -p output && printf 'No' > output/answer.txt && cat output/answer.txt\",\"workdir\":\"/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/baseline_rollout_artifacts/benchmark_groups/exp-20261130085039-7df0d172_exp-20261130085039-7df0d172-initial-baseline_k2/trials/d03a7a519f211ce9f3964865f59ece249e6ef948cf1b1371bb24b402954bfc81/trial_0001/workspace\"}",
+          "call_id": "call_d5e4c90dab904f0eb0860ba0",
+          "observed_result": "No",
+          "sequence": 9,
+          "tool": "bash"
+        }
+      ],
+      "trial": 1,
+      "user_messages": [
+        {
+          "content": "\"Does San San Gong Ji Technology Co., Ltd. belong to the Non-metallic Mineral Products industry?\n\nUse the local data snapshot only:\npython source/dataclaw.py tables\npython source/dataclaw.py sql 'SELECT ...'\npython source/dataclaw.py search 'exact title or keyword'\npython source/dataclaw.py company 'Chinese name or distinctive Pinyin prefix'\nUse company_profile for the enterprise ledger. Use the fact tables and local\ninternal_metrics / policy_resource for business rules and source text.\nThe database preserves source values as text. Inspect names, units and years;\ncast numbers for arithmetic and preserve any requested rounding.\nReturn only the answer requested in the question, in the question's language.\nUse the entity name from the question, a number without units, or the requested\nshort judgment. If reliable evidence is missing, say so. Do not use the web.\nWrite the ...[truncated]",
+          "sequence": 1
+        }
+      ]
+    }
+  ]
+}

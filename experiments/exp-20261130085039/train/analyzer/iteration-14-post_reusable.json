@@ -1,0 +1,69 @@
+{
+  "coverage": {
+    "baseline_experience_ids": [
+      "easy008-exact-pct-metric-signed-difference",
+      "easy009-employee-synonyms-and-confirmed-identities",
+      "easy010-pinyin-entity-resolution-patent-comparison",
+      "easy015-annual-patent-label-alignment",
+      "easy016-asymmetric-patent-metrics-join-check",
+      "easy017-compare-progress-awards-with-metric-variants",
+      "easy021-compare-total-patent-citations",
+      "easy022-select-annual-chinese-patent-applications",
+      "easy026-compare-employee-count-name-variants",
+      "easy027-compare-cumulative-invalid-invention-patents",
+      "easy055-cli-company-pinyin-success",
+      "easy055-sql-profile-fallback-success",
+      "easy053-pinyin-company-resolution",
+      "easy053-sql-name-discovery",
+      "easy097-alternate-name-and-suffix-search",
+      "easy098-distinctive-company-fragments",
+      "easy098-sql-category-candidates",
+      "easy104-pinyin-lookup-and-bmcode-recovery",
+      "easy107-exact-pinyin-profile-check",
+      "easy117-broad-ledger-fallback",
+      "easy117-pinyin-prefix-confirmation",
+      "employee-yoy-industry-minimum-difference",
+      "jilin-comprehensive-employee-share-status-tables",
+      "company-industry-rd-minimum-precomputed",
+      "company-industry-rd-minimum-ledger-check",
+      "company-industry-patent-citation-median-precomputed",
+      "company-industry-patent-citation-median-canonical-code",
+      "medium068-directed-regional-national-difference",
+      "medium089-national-core-patent-minimum-difference",
+      "local-industry-pct-difference-with-readback",
+      "medium001-company-policy-gap",
+      "medium002-industry-policy-difference",
+      "medium005-drc-shenzhen-policy-comparison",
+      "medium007-policy-difference-confirmed-counts",
+      "medium019-signed-policy-count-difference",
+      "medium025-anhui-guangdong-local-policy-difference",
+      "medium031-company-policy-count-difference",
+      "medium035-company-industry-policy-difference",
+      "medium040-scoped-local-policy-difference",
+      "medium058-industry-scoped-province-policy-gap"
+    ],
+    "channel_usage_reviewed": true,
+    "comparison_experience_ids": [
+      "reusable-easy111-registration-province-check"
+    ],
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium030",
+      "enterprise_industry_policy_analysis/medium054",
+      "enterprise_industry_policy_analysis/medium064",
+      "enterprise_industry_policy_analysis/medium066",
+      "enterprise_industry_analysis/easy111"
+    ]
+  },
+  "preservation": {
+    "attributable_regressions": [],
+    "candidate_recommendation": "reject",
+    "preserved_task_ids": [
+      "enterprise_industry_policy_analysis/medium030",
+      "enterprise_industry_policy_analysis/medium054",
+      "enterprise_industry_policy_analysis/medium064",
+      "enterprise_industry_policy_analysis/medium066",
+      "enterprise_industry_analysis/easy111"
+    ],
+    "rationale": "Successful behavior was preserved only where the rollout actually demonstrates success: on easy111, both the candidate and direct parent candidate-07 passed 2/2 trials, retained the bmCode 484603 identity and Guangdong registration evidence, and wrote and read back the requested short negative judgment without adding explanation to the answer file. The new reusable easy111 passage agrees with this stable_success result. The baseline passages' broader identity-recovery, exact-metric and industry-scope selection, directed arithmetic, and answer-verification procedures are not shown to regress, but most of their tasks were not rerun. All four conversion tasks are shared baseline/candidate authoritative failures at 0/2 passes each, not candidate-only task failures. On medium030 and medium064, candidates retained the parent's selected operands and answers despite extra exploration. On medium054, candidates still ended with the fragments The and Question and never wrote output/answer.txt, so the expected completion behavior did not materialize. On medium066, one candidate branch switched to generic provincial totals and stopped at the step limit without writing the answer file; this is a candidate-only behavioral weakness within an already failing task, but neither that metric reinterpretation nor the stoppage is prescribed by instructions_rules, so attributing it to the added completion gate rather than branch variation would be ungrounded. The new instruction was materialized and referenced by opencode.json for startup exposure; channel_usage=[] is not evidence that such an always-visible instruction was absent. The rollout shows no targeted recovery and low success metrics: trial_success_count=2 out of trial_count=10, trial_success_rate=0.2, pass_at_1=0.2, pass_at_2=0.2, and mean_reward=0.2. With infrastructure_failure_count=0 and paired_infrastructure_valid=true, this is not infrastructure uncertainty. Preserved easy111 success and empty attributable_regressions do not offset the absence of conversions and the repeated completion-gate failures, so this candidate should not be promoted as a parent."
+  }
+}

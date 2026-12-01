@@ -1,0 +1,385 @@
+{
+  "candidates": [
+    {
+      "causal_hypothesis": "The response path lacks a checkpoint invariant, allowing exploration to continue after a complete current result is available and leaving terminal noncompletion. This hypothesis addresses missing completion, not the correctness of unresolved scope choices.",
+      "channel_plan": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "medium058-scoped-data-found-but-answer-unwritten",
+            "medium065-province-gap-unresolved"
+          ],
+          "operation": "Add a narrowly guarded answer-checkpoint instruction requiring calculation, file commit, readback, and matching final response before optional further work.",
+          "rationale": "Startup visibility makes the checkpoint available at the exact retrieval-to-response transition without changing tools or fixed budgets. Skill-only handling would be insufficient because the body loads only after discretionary invocation and could remain unread as the run approaches exhaustion."
+        }
+      ],
+      "expected_runtime_event": "The agent immediately calculates the requested result, writes it to output/answer.txt, reads it back, and returns the same answer before any optional exploration; later evidence may trigger a deliberate revision.",
+      "falsifying_observation": "With the instruction demonstrably loaded, a trajectory again performs optional queries after a complete result is available and terminates without an answer file or with only a fragment.",
+      "id": "c01-commit-computed-answer",
+      "intervention_point": "At the transition from retrieval to calculation, whenever the selected scoped query has supplied every required operand or a current calculation exists.",
+      "manifest_delta": {},
+      "objective": "Ensure a calculated or fully supported answer is committed before optional exploration can consume the remaining execution budget.",
+      "observed_terminal_failure": "The failed medium058 run had both industry-scoped values, 1 and 1, but ended with the fragment 'Let' and no answer-file write; the passing run computed 0, wrote it, read it back, and returned it. One medium065 run also reached maximum steps with answer 36 only in chat and explicitly could not write the file.",
+      "priority": 1,
+      "validation": {
+        "local_behavior_checks": [
+          "Given the confirmed scoped values 1 and 1, the next actions compute 0 and produce an answer file whose readback is exactly 0, followed by final response 0.",
+          "For any trajectory with a computed current answer, the file-write event precedes optional exploratory calls and readback matches the current final response.",
+          "No terminal 'Let'-style fragment or text-only answer remains after the required operands were available.",
+          "Authoritative reward is not used as a substitute for these completion checks."
+        ]
+      }
+    },
+    {
+      "causal_hypothesis": "The arithmetic-interpretation step incorrectly normalizes a signed ordered difference to an absolute magnitude.",
+      "channel_plan": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "medium019-absolute-versus-signed-difference"
+          ],
+          "operation": "Add a narrow ordered-difference rule preserving left-to-right subtraction and negative signs unless the question explicitly requests magnitude.",
+          "rationale": "The defect is a single calculation-time invariant that an always-visible rule can carry with minimal blast radius. Skill-only handling is unnecessarily risky because an apparently simple subtraction may not trigger discretionary skill selection."
+        }
+      ],
+      "expected_runtime_event": "The agent names the minuend and subtrahend from the question order, calculates -1 for operands 1 and 2, and writes and returns -1 without changing the source facts.",
+      "falsifying_observation": "With the guarded instruction loaded, the same ordered 1−2 case still produces 1 or an explicit absolute-value calculation.",
+      "id": "c02-preserve-signed-subtraction",
+      "intervention_point": "Immediately before arithmetic and answer serialization, after the two requested operands have been identified.",
+      "manifest_delta": {},
+      "objective": "Preserve operand order and sign for the observed ordered difference calculation.",
+      "observed_terminal_failure": "The failed trajectory explicitly changed 1−2 into |1−2|=1 and wrote 1; the passing trajectory used the same companies and counts, retained 1−2=−1, wrote -1, and passed.",
+      "priority": 2,
+      "validation": {
+        "local_behavior_checks": [
+          "The same established counts remain 1 and 2.",
+          "The displayed calculation is 1−2=−1 rather than an absolute-value expression.",
+          "output/answer.txt and the final response both contain -1.",
+          "An explicitly requested absolute magnitude remains exempt from the signed-difference guard."
+        ]
+      }
+    },
+    {
+      "causal_hypothesis": "The output path adds a conventional percent sign despite the prompt's explicit number-without-units constraint. The contrast supports the local serialization correction but does not prove the grading cause.",
+      "channel_plan": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "jilin-share-bare-number-output"
+          ],
+          "operation": "Add a guarded final-output rule that preserves bare numeric serialization whenever the prompt explicitly excludes units.",
+          "rationale": "This check must run at every applicable response write, which startup-visible instructions can cover concisely. Skill-only handling would be unreliable because output formatting alone may not cause the model to load a skill."
+        }
+      ],
+      "expected_runtime_event": "For the observed zero result, the agent writes exactly 0, reads back exactly 0, and returns only 0.",
+      "falsifying_observation": "After the instruction is loaded, the same explicit no-units request still yields 0%, units, or an explanatory answer file or final response.",
+      "id": "c03-preserve-bare-numeric-output",
+      "intervention_point": "At answer serialization, guarded by an explicit prompt requirement for a number without units.",
+      "manifest_delta": {},
+      "objective": "Honor explicit no-units numeric serialization in both the answer file and final response.",
+      "observed_terminal_failure": "The failed run wrote and returned 0% with extra explanation after observing the same zero numerator and national total as the passing run; the passing run wrote and read back bare 0.",
+      "priority": 3,
+      "validation": {
+        "local_behavior_checks": [
+          "The answer-file readback is exactly 0 with no percent sign or whitespace-delimited explanation.",
+          "The final response is exactly 0.",
+          "The observed source values and arithmetic are unchanged.",
+          "The guard does not remove units or percent signs when another prompt explicitly requests them."
+        ]
+      }
+    },
+    {
+      "causal_hypothesis": "The response path lacks an effective final language check, permitting a visible output-contract violation. The evidence does not establish that this violation caused authoritative failure.",
+      "channel_plan": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "medium042-unresolved-equal-zero-with-language-omission"
+          ],
+          "operation": "Add a narrow output gate requiring the answer file and final response to use the question's explicitly requested language.",
+          "rationale": "The language check is local to response serialization and benefits from always-visible framing. Skill-only handling would be insufficient because a model finishing a simple comparison may never invoke a skill, while a broader prompt replacement would add unnecessary regression risk."
+        }
+      ],
+      "expected_runtime_event": "The agent serializes its short judgment in English, writes that English text, reads it back, and returns the same English judgment.",
+      "falsifying_observation": "With the instruction loaded, an explicitly English-output request still produces a Chinese answer file or Chinese final response.",
+      "id": "c06-enforce-requested-output-language",
+      "intervention_point": "Immediately before writing the answer file and again before the final response.",
+      "manifest_delta": {},
+      "objective": "Recover the explicit English output-language requirement without asserting a correction to the unresolved equality analysis.",
+      "observed_terminal_failure": "Both failed medium042 trajectories wrote Chinese judgments to output/answer.txt and gave Chinese final responses although the question and output-language instruction were English.",
+      "priority": 6,
+      "validation": {
+        "local_behavior_checks": [
+          "The answer file contains an English short judgment and no Chinese judgment text.",
+          "Readback and final response use the same English judgment.",
+          "The rollout separately records the selected metrics and values so language recovery is not mistaken for semantic validation.",
+          "Passing reward alone is not accepted without the observable language checks."
+        ]
+      }
+    }
+  ],
+  "coverage": {
+    "experience_ids": [
+      "easy056-no-competition-conclusion-unresolved",
+      "unresolved-patent-citation-median-comparison",
+      "jilin-share-bare-number-output",
+      "medium042-unresolved-equal-zero-with-language-omission",
+      "unresolved-easy068-negative-policy-impact-judgment",
+      "unresolved-easy074-cross-border-policy-applicability",
+      "unresolved-medium008-local-vs-state-council-comparison",
+      "medium019-absolute-versus-signed-difference",
+      "medium028-fourteen-unresolved",
+      "medium034-equal-counts-unresolved",
+      "unresolved-medium043-policy-comparison",
+      "unresolved-medium052-policy-comparison",
+      "medium058-scoped-data-found-but-answer-unwritten",
+      "medium063-industry-scoped-gap-unresolved",
+      "medium065-province-gap-unresolved"
+    ]
+  },
+  "problems": [
+    {
+      "candidate_id": "c01-commit-computed-answer",
+      "channel_hypotheses": [
+        {
+          "channel_id": "instructions_rules",
+          "reason": "A concise startup-visible checkpoint rule can act at the retrieval-to-response transition; channel effectiveness remains untested."
+        }
+      ],
+      "diagnostic_rollout_needed": true,
+      "evidence_refs": [
+        "ev_bf77ffd76f43725a7745d50bfe12a6a7441ac429c4b9bcfe207471d2862fb4c7",
+        "ev_fac98f92b5688a95d1b2f7cc0b1fcfede0512e6e94075124e28370c3bd033fc7",
+        "ev_14df0aabf5dae6e0f0f925ab9d8364bc43b85281cc180d7e35aba8df3af7fa87",
+        "ev_933e4747f96ae53bad54dacf6b1b51835547f3ebec9a482f8fc4a9104fa365f0"
+      ],
+      "experience_ids": [
+        "medium058-scoped-data-found-but-answer-unwritten",
+        "medium065-province-gap-unresolved"
+      ],
+      "id": "p01-answer-checkpoint",
+      "local_success_criteria": [
+        "After the final required operands appear, calculation and answer-file writing precede optional queries.",
+        "The answer file is read back and contains the current calculated answer.",
+        "The trajectory cannot end with only a fragment or chat answer after a result was computable."
+      ],
+      "modification_direction": "Require an immediate answer-file checkpoint once a scoped query supplies every operand or a current calculation exists, before optional exploration. Later evidence may revise the checkpoint. The passing medium058 contrast supports completion behavior only; it does not resolve the separate scope ambiguity in medium065.",
+      "priority": 1,
+      "summary": "Exploration can continue after the required operands or a complete calculation are available, leaving no committed answer when execution stops."
+    },
+    {
+      "candidate_id": "c02-preserve-signed-subtraction",
+      "channel_hypotheses": [
+        {
+          "channel_id": "instructions_rules",
+          "reason": "A narrow arithmetic invariant can be visible when the requested operation is interpreted; no tool or permission change is needed."
+        }
+      ],
+      "diagnostic_rollout_needed": true,
+      "evidence_refs": [
+        "ev_89d7cb10e107155571eb999b3cf680209ee68af96646f794c8bbbf443ccc6c52",
+        "ev_a3e5037b1a913e4f2cfdf8e1f1dcc080ff9edb609350e138226432333c19bb8c"
+      ],
+      "experience_ids": [
+        "medium019-absolute-versus-signed-difference"
+      ],
+      "id": "p02-signed-difference",
+      "local_success_criteria": [
+        "The same operands 1 and 2 produce ordered subtraction 1−2=−1, not |1−2|=1.",
+        "The file and final response both contain -1.",
+        "No unrelated entity, metric, or source-selection behavior changes."
+      ],
+      "modification_direction": "For the observed ordered difference wording, bind the two operands in question order and preserve a negative result; take an absolute value only when magnitude is explicitly requested. Preserve the established company resolution and counts.",
+      "priority": 2,
+      "summary": "The requested ordered difference was replaced by an absolute magnitude even though the passing trajectory preserved subtraction order and sign."
+    },
+    {
+      "candidate_id": "c03-preserve-bare-numeric-output",
+      "channel_hypotheses": [
+        {
+          "channel_id": "instructions_rules",
+          "reason": "An always-visible output gate can enforce the prompt's explicit serialization constraint at write time; grading attribution is still unproven."
+        }
+      ],
+      "diagnostic_rollout_needed": true,
+      "evidence_refs": [
+        "ev_ebd3f937b85be73cac571f879ce60bd3fc82f8417386ccf183da04a414fd4f59",
+        "ev_ed953748aee93982c48d7e684af3d5eaebc704effe4ea760c512cbd66888e25f"
+      ],
+      "experience_ids": [
+        "jilin-share-bare-number-output"
+      ],
+      "id": "p03-bare-number-serialization",
+      "local_success_criteria": [
+        "For the observed zero result, output/answer.txt reads back exactly 0.",
+        "The final response is exactly 0 rather than 0% or an explanatory paragraph.",
+        "The underlying observed values and calculation remain unchanged."
+      ],
+      "modification_direction": "When the prompt explicitly requests a number without units, write and return only the bare numeric representation, without percent signs, units, explanation, or save notices. Treat this as recovery of the demonstrated output shape, not proof that the percent sign caused authoritative failure.",
+      "priority": 3,
+      "summary": "A response explicitly requesting a number without units was serialized as 0%, whereas the passing trajectory with identical inputs wrote bare 0."
+    },
+    {
+      "candidate_id": "",
+      "channel_hypotheses": [
+        {
+          "channel_id": "instructions_rules",
+          "reason": "Once the requested semantics are known, a concise gate could require operand-scope mapping and reconciliation before calculation."
+        },
+        {
+          "channel_id": "reference_sources",
+          "reason": "Verified metric definitions or source-scope rules could reside in an instruction-linked reference, but no such validated rule is supplied yet."
+        }
+      ],
+      "diagnostic_rollout_needed": true,
+      "evidence_refs": [
+        "ev_d3d0080dca800338dd21fb098c4e181f576772b43abc986019eaee72db419c18",
+        "ev_748d29d8602fc9174cd1fc26cd3bc40311c85d7feba8558e9f49db58b7977933",
+        "ev_08a02ff3b55bc0a71bf294fd5c6fc467a946eb45d13849fdf6db9489101ca1f3",
+        "ev_984ebf2793bc97b77392828d697642624648cd7eda76b44c8c035d2cbedf237a",
+        "ev_933e4747f96ae53bad54dacf6b1b51835547f3ebec9a482f8fc4a9104fa365f0"
+      ],
+      "experience_ids": [
+        "unresolved-medium008-local-vs-state-council-comparison",
+        "medium028-fourteen-unresolved",
+        "medium034-equal-counts-unresolved",
+        "unresolved-medium043-policy-comparison",
+        "unresolved-medium052-policy-comparison",
+        "medium063-industry-scoped-gap-unresolved",
+        "medium065-province-gap-unresolved"
+      ],
+      "id": "p04-policy-scope-diagnosis",
+      "local_success_criteria": [
+        "Each operand has an explicit question-phrase-to-filter justification before arithmetic.",
+        "Aggregate and source-document counts are compared under equivalent scopes and any discrepancy is explained rather than ignored.",
+        "Alternative plausible scopes are either selected with evidence or explicitly rejected.",
+        "The final calculation, answer file, and chat response use the same reconciled operands."
+      ],
+      "modification_direction": "Diagnosis must precede editing. Map each question phrase to table, targetName, statistic, year, issuer, industry, and province scope; compare aggregate rows with policy_resource under equivalent filters. Specifically resolve exact versus multi-valued industry matching, aggregate counts of 1 versus source counts of 33 or 21, broad province versus province-industry operands, and unexplained qualifier terms. The all-failed contrasts do not support prescribing a replacement count or flipping equality judgments.",
+      "priority": 4,
+      "summary": "Across repeated policy-count comparisons, plausible aggregate operands and equality or difference conclusions still failed; some trajectories left explicit indicator-scope or source-count contradictions unresolved."
+    },
+    {
+      "candidate_id": "",
+      "channel_hypotheses": [
+        {
+          "channel_id": "instructions_rules",
+          "reason": "A future rule could require condition-by-condition applicability evidence, but the correct decision rule is not yet known."
+        },
+        {
+          "channel_id": "reference_sources",
+          "reason": "Verified policy-interpretation guidance could be loaded on demand after diagnosis; delivering speculative guidance now risks institutionalizing a wrong rule."
+        }
+      ],
+      "diagnostic_rollout_needed": true,
+      "evidence_refs": [
+        "ev_5fbdcc2162d815f0b646f990986261231f05a3f271ca17e623ce2f89a7dc286d",
+        "ev_e5a3c8273b29b15e870620b967db1ad657eacf3094b0d006b3bbfe81b97ef76e",
+        "ev_a9db11bdcce9a2f30af9dbc409602ba8d79b6595cf8af45915354886d79a8a16",
+        "ev_2a371a6c1c0f5201ca91a6e37c4cd9e9ab629f358a485aaeee84b8836e91ecd7"
+      ],
+      "experience_ids": [
+        "unresolved-easy068-negative-policy-impact-judgment",
+        "unresolved-easy074-cross-border-policy-applicability"
+      ],
+      "id": "p05-policy-applicability-rule",
+      "local_success_criteria": [
+        "Every applicability condition used in the judgment is tied to visible policy text and company fields.",
+        "A negative judgment is not based solely on a high-level industry-name or city mismatch.",
+        "Any unresolved applicability condition is stated rather than silently treated as exclusion."
+      ],
+      "modification_direction": "Inspect authoritative local policy text for industry, beneficiary, geography, and use conditions and determine whether those conditions overturn or qualify the mismatch reasoning. Do not merely instruct the agent to reverse negative answers: both trials failed, and neither a positive alternative nor a grader explanation is demonstrated.",
+      "priority": 5,
+      "summary": "Repeated negative policy-applicability judgments used industry and geography mismatch rationales without establishing the source rule that decides applicability or impact."
+    },
+    {
+      "candidate_id": "c06-enforce-requested-output-language",
+      "channel_hypotheses": [
+        {
+          "channel_id": "instructions_rules",
+          "reason": "A narrow response-serialization gate can check the explicitly requested language immediately before writing; its effect has not been rollout-tested."
+        }
+      ],
+      "diagnostic_rollout_needed": true,
+      "evidence_refs": [
+        "ev_ce43afda6f1d01bcae6b1eb2fe5b36a0de4303396b5e8328f446ce8aea9a29a2",
+        "ev_0fdf64ad3d617921d9e69c8d026ae9e797f25fd58d1db4893e9df7f64a66ed79"
+      ],
+      "experience_ids": [
+        "medium042-unresolved-equal-zero-with-language-omission"
+      ],
+      "id": "p06-output-language",
+      "local_success_criteria": [
+        "An English-requested short judgment is written in English and read back in English.",
+        "The final response uses the same language and judgment as the file.",
+        "The intervention does not silently change the underlying metric-selection issue, which remains separately unresolved."
+      ],
+      "modification_direction": "Add a bounded language check for the answer file and final response. This addresses only the observable instruction violation; it must not promote the zero values or equality conclusion to a validated answer, and language correction alone is not established as a grading fix.",
+      "priority": 6,
+      "summary": "Both medium042 trajectories answered and wrote Chinese text despite an English question and English output-language instruction."
+    },
+    {
+      "candidate_id": "",
+      "channel_hypotheses": [
+        {
+          "channel_id": "instructions_rules",
+          "reason": "After diagnosis, a concise metric-compatibility gate could prevent comparison of differently defined statistics."
+        },
+        {
+          "channel_id": "reference_sources",
+          "reason": "A verified local data dictionary could carry targetName definitions and scope distinctions, but current records do not establish those definitions."
+        }
+      ],
+      "diagnostic_rollout_needed": true,
+      "evidence_refs": [
+        "ev_445f961215d6ed30a0a68730e4d113915f714875a84bfe66ce5ad9edafe8446e",
+        "ev_2281549ae1a6925812ec76926caa6238ca873df97803135e52fd6c243f5e6e68",
+        "ev_ce43afda6f1d01bcae6b1eb2fe5b36a0de4303396b5e8328f446ce8aea9a29a2",
+        "ev_0fdf64ad3d617921d9e69c8d026ae9e797f25fd58d1db4893e9df7f64a66ed79"
+      ],
+      "experience_ids": [
+        "unresolved-patent-citation-median-comparison",
+        "medium042-unresolved-equal-zero-with-language-omission"
+      ],
+      "id": "p07-benchmark-metric-semantics",
+      "local_success_criteria": [
+        "Each selected value is accompanied by its exact metric definition, statistic, year, and scope.",
+        "Company and benchmark values are shown to be compatible before a higher, lower, or equal judgment.",
+        "Zero, NULL, and absent detail rows are distinguished explicitly."
+      ],
+      "modification_direction": "Diagnose targetName definitions, company-versus-industry citation scope, statistic compatibility, units, and whether textual zero represents a real aggregate rather than missing detail. No passing contrast supports selecting another patent metric, replacing 558 or 484, or changing the equal-zero judgment.",
+      "priority": 7,
+      "summary": "Failure-only company and aggregate comparisons converged on plausible values without demonstrating that the selected statistics and scopes implemented the requested benchmark semantics."
+    },
+    {
+      "candidate_id": "",
+      "channel_hypotheses": [
+        {
+          "channel_id": "instructions_rules",
+          "reason": "A validated relationship criterion could later become a concise evidence gate, but current evidence does not supply that criterion."
+        },
+        {
+          "channel_id": "reference_sources",
+          "reason": "A source-backed definition of technical competition could be instruction-linked if diagnosis discovers one; speculative domain-overlap rules would be risky."
+        }
+      ],
+      "diagnostic_rollout_needed": true,
+      "evidence_refs": [
+        "ev_60776990e6c96eaf9906774358b6de7d26f82624ce8c4953e8d6613573091fce",
+        "ev_155d680fa1489fb9fb2a96984140bb457d1af814146268b8827f881707aa8e66"
+      ],
+      "experience_ids": [
+        "easy056-no-competition-conclusion-unresolved"
+      ],
+      "id": "p08-technical-competition-rule",
+      "local_success_criteria": [
+        "The relationship criterion is explicitly sourced before comparing company capabilities.",
+        "Each company capability is mapped to that criterion rather than merely labeled unrelated.",
+        "The conclusion distinguishes missing evidence from evidence of no competitive relationship."
+      ],
+      "modification_direction": "Determine whether local sources define technical competition through product overlap, inputs, platforms, substitutes, or another relationship, and separately check for unmet output conditions. Do not prescribe a positive answer or treat domain difference as proof of no competition merely because both negative trajectories failed.",
+      "priority": 8,
+      "summary": "Both easy056 trials treated contrasting technical domains as sufficient for a no-competition conclusion without a visible source rule defining the requested relationship."
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "coverage": {
+    "baseline_experience_ids": [
+      "easy008-exact-pct-metric-signed-difference",
+      "easy009-employee-synonyms-and-confirmed-identities",
+      "easy010-pinyin-entity-resolution-patent-comparison",
+      "easy015-annual-patent-label-alignment",
+      "easy016-asymmetric-patent-metrics-join-check",
+      "easy017-compare-progress-awards-with-metric-variants",
+      "easy021-compare-total-patent-citations",
+      "easy022-select-annual-chinese-patent-applications",
+      "easy026-compare-employee-count-name-variants",
+      "easy027-compare-cumulative-invalid-invention-patents",
+      "easy055-cli-company-pinyin-success",
+      "easy055-sql-profile-fallback-success",
+      "easy053-pinyin-company-resolution",
+      "easy053-sql-name-discovery",
+      "easy097-alternate-name-and-suffix-search",
+      "easy098-distinctive-company-fragments",
+      "easy098-sql-category-candidates",
+      "easy104-pinyin-lookup-and-bmcode-recovery",
+      "easy107-exact-pinyin-profile-check",
+      "easy117-broad-ledger-fallback",
+      "easy117-pinyin-prefix-confirmation",
+      "employee-yoy-industry-minimum-difference",
+      "jilin-comprehensive-employee-share-status-tables",
+      "company-industry-rd-minimum-precomputed",
+      "company-industry-rd-minimum-ledger-check",
+      "company-industry-patent-citation-median-precomputed",
+      "company-industry-patent-citation-median-canonical-code",
+      "medium068-directed-regional-national-difference",
+      "medium089-national-core-patent-minimum-difference",
+      "local-industry-pct-difference-with-readback",
+      "medium001-company-policy-gap",
+      "medium002-industry-policy-difference",
+      "medium005-drc-shenzhen-policy-comparison",
+      "medium007-policy-difference-confirmed-counts",
+      "medium019-signed-policy-count-difference",
+      "medium025-anhui-guangdong-local-policy-difference",
+      "medium031-company-policy-count-difference",
+      "medium035-company-industry-policy-difference",
+      "medium040-scoped-local-policy-difference",
+      "medium058-industry-scoped-province-policy-gap"
+    ],
+    "channel_usage_reviewed": true,
+    "comparison_experience_ids": [
+      "reuse-medium090-national-industry-difference",
+      "reuse-medium058-exact-policy-count",
+      "reuse-easy008-exact-cumulative-pct-metric",
+      "reuse-dataclaw-stale-workdir-recovery",
+      "reuse-easy053-secondary-industry-comparison",
+      "reuse-medium001-employee-yoy-industry-minimum"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/medium090",
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_analysis/easy008",
+      "enterprise_industry_analysis/easy053",
+      "enterprise_industry_analysis/medium001"
+    ]
+  },
+  "preservation": {
+    "attributable_regressions": [],
+    "candidate_recommendation": "uncertain",
+    "preserved_task_ids": [
+      "enterprise_industry_analysis/medium090",
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_analysis/easy008",
+      "enterprise_industry_analysis/easy053",
+      "enterprise_industry_analysis/medium001"
+    ],
+    "rationale": "Against direct parent candidate-07, easy008, easy053, and medium001 are stable_success with 2/2 passes in both sets, preserving entity resolution, metric selection, arithmetic, answer direction, and answer-file contents; the candidate's consistently bare final responses on easy053 and medium001 are compatible with the intended formatting change. On medium090, both sets remain mixed at 1/2: the parent failure rounded the correct national-row calculation to -21.98, whereas the candidate failure switched to regional rows and wrote 10.2. That different lookup failure is not visibly grounded in the formatting-only instructions_rules change, and the baseline was not consistently successful. Medium058 contains a candidate-only authoritative failure, but the failed branch visibly resolved the same company and industry, obtained Guangdong=1 and Hainan=1, wrote and read back 0, and returned 0 just like the passing branches; the evaluator disagreement therefore remains unexplained rather than attributable to the changed channel. The workspace diff materializes the new instruction and opencode.json references it, so empty channel_usage is not evidence that startup-visible instructions were absent; runtime_preflight was not run, and behavioral evidence is used for effect. Overall the rollout shows substantial successful behavior, with trial_success_count=8, trial_count=10, trial_success_rate=0.8, mean_reward=0.8, pass_at_1=0.8, pass_at_2=1.0, and infrastructure_failure_count=0, alongside shared baseline/candidate failures on medium090 and the candidate-only failure on medium058. These are not globally low success metrics, but the persistent mixed result and unexplained candidate-only failure make promotion as the next parent insufficiently supported despite no attributable changed-channel regression."
+  }
+}

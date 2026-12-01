@@ -1,0 +1,101 @@
+{
+  "coverage": {
+    "baseline_refs": [
+      "ev_harnesslens_241931e0ffc05a165b5d9a383d8c46ce6bd2c6e23496919d7a743582f15579ce",
+      "ev_harnesslens_1702291a7ebf03dc375b39a0f0b25d49a2d21aeae126b4e5ff8f3bee84f3d062",
+      "ev_harnesslens_061e1b662a36ed8dea460203baaf7912f63b504c814993b49cd9562ddd9b6dca",
+      "ev_harnesslens_8f262a06a9a0dab15f2b583c794f6e5d3aefeaa5cc2994f9f0f4717a1cb80202"
+    ],
+    "candidate_refs": [
+      "ev_harnesslens_ed1fa4fbfc64e31cd79a09593487f6dad6893a321a219f08fd2a027781194248",
+      "ev_harnesslens_478fc4a17177e2a4fdc77906f2f7a8f0e048782101ddbdb12c4e29eff199cfd3",
+      "ev_harnesslens_4298206f65050c67b11e82f608390237feda2d08f1319317384b33c17ab7bb90",
+      "ev_harnesslens_d1927b05e5ea4fe1e2481e28aa7d4f48f8829f4240a4ee01cb1543fd7168f7b9"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_policy_analysis/medium058"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_241931e0ffc05a165b5d9a383d8c46ce6bd2c6e23496919d7a743582f15579ce",
+        "ev_harnesslens_ed1fa4fbfc64e31cd79a09593487f6dad6893a321a219f08fd2a027781194248",
+        "ev_harnesslens_1702291a7ebf03dc375b39a0f0b25d49a2d21aeae126b4e5ff8f3bee84f3d062",
+        "ev_harnesslens_478fc4a17177e2a4fdc77906f2f7a8f0e048782101ddbdb12c4e29eff199cfd3"
+      ],
+      "id": "easy111_verified_workspace_output",
+      "text": "Bounded path correction for the failed branches: the failing candidate-07 reference and failing candidate each received `NotFound: FileSystem.access` for an absolute `workdir`, then `pwd` revealed a different workspace, but their final absolute write/read reused the path that had been rejected as `workdir`; both were recorded failed with reward 0.0 despite containing `No`. In the passing candidate contrast, the final write used relative `output/answer.txt` and the read resolved `No` inside the trial workspace; the passing reference also wrote/read `No` at its workspace path. After such a rejection, use the `pwd`-verified active workspace and the demonstrated relative output/answer.txt for the final write and verification rather than reusing the rejected absolute path. This records the successful path contrast without asserting a hidden grader rationale."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_8f262a06a9a0dab15f2b583c794f6e5d3aefeaa5cc2994f9f0f4717a1cb80202",
+        "ev_harnesslens_061e1b662a36ed8dea460203baaf7912f63b504c814993b49cd9562ddd9b6dca",
+        "ev_harnesslens_4298206f65050c67b11e82f608390237feda2d08f1319317384b33c17ab7bb90",
+        "ev_harnesslens_d1927b05e5ea4fe1e2481e28aa7d4f48f8829f4240a4ee01cb1543fd7168f7b9"
+      ],
+      "id": "medium058_verified_workspace_output",
+      "text": "Bounded path correction for the failed candidate-07 reference branch: its initial absolute `workdir` returned `NotFound`, `pwd` showed a different workspace, and its later absolute write/read of `0` reused the path rejected as `workdir`; it was recorded failed with reward 0.0. The passing candidate-07 reference wrote and confirmed `0` under its accepted workspace, while both passing candidates wrote and verified `0` in their active workspaces, one through an accepted absolute path and one through relative output/answer.txt. Use the accepted or `pwd`-verified workspace for the required answer file instead of reusing the rejected absolute path. This is the visible successful contrast, not a claim about hidden evaluator logic."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_1702291a7ebf03dc375b39a0f0b25d49a2d21aeae126b4e5ff8f3bee84f3d062",
+        "ev_harnesslens_478fc4a17177e2a4fdc77906f2f7a8f0e048782101ddbdb12c4e29eff199cfd3"
+      ],
+      "id": "easy111_shared_profile_judgment",
+      "text": "For easy111, the passing branches share this procedure: run `python source/dataclaw.py tables`; run `python source/dataclaw.py company 'Hua Xin Ze Chang'`; query company_profile by the returned bmCode 484603 for identifying, year, and location fields; and use the observed 2022 row for 花新泽昌新材料公司 in 广东省/佛山市/南海区 to form the requested Hebei judgment, `No`. Write `No` to the required output/answer.txt in the active workspace and read it back. The passing reference's additional `search` call and broad `%泽昌%` name scan are omitted because the passing candidate skipped them and the shared profile lookup supplied the answer."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_061e1b662a36ed8dea460203baaf7912f63b504c814993b49cd9562ddd9b6dca",
+        "ev_harnesslens_4298206f65050c67b11e82f608390237feda2d08f1319317384b33c17ab7bb90",
+        "ev_harnesslens_d1927b05e5ea4fe1e2481e28aa7d4f48f8829f4240a4ee01cb1543fd7168f7b9"
+      ],
+      "id": "medium058_shared_policy_difference",
+      "text": "For medium058, the three passing branches share this core procedure: list the local tables; use company Pinyin lookups to resolve the supplied enterprise to bmCode 513499; query company_profile for that code to establish year 2022 and 消费电子及电气业/industryId 6; then select the exact `政策数量` rows for that industry and Guangdong/Hainan from policy_release_status. The selected values are both 1, so write the numeric difference `0` to output/answer.txt in the active workspace and verify its contents. The reference-only policy_resource cross-check and the candidates' nonshared national, regional, and province-wide aggregate explorations are omitted from the common procedure."
+    }
+  ],
+  "task_comparisons": [
+    {
+      "baseline_refs": [
+        "ev_harnesslens_241931e0ffc05a165b5d9a383d8c46ce6bd2c6e23496919d7a743582f15579ce",
+        "ev_harnesslens_1702291a7ebf03dc375b39a0f0b25d49a2d21aeae126b4e5ff8f3bee84f3d062"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_ed1fa4fbfc64e31cd79a09593487f6dad6893a321a219f08fd2a027781194248",
+        "ev_harnesslens_478fc4a17177e2a4fdc77906f2f7a8f0e048782101ddbdb12c4e29eff199cfd3"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 1,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 1,
+        "reference_trial_count": 2
+      },
+      "status": "mixed",
+      "task_id": "enterprise_industry_analysis/easy111",
+      "text": "Reference version candidate-07 is mixed: one recorded pass with reward 1.0 and one recorded failure with reward 0.0. The candidate set likewise has one pass and one failure, so pass_at_1 across the supplied trials remains 0.5. All four branches terminated as completed, their verifiers completed, and no infrastructure error was recorded. Both sets resolved the supplied Pinyin name to 花新泽昌新材料公司 (bmCode 484603), queried company_profile, observed its 2022 registration as 广东省/佛山市/南海区 rather than Hebei, and wrote and read back `No`. The recorded failures therefore cannot be relabeled as completions merely because their answer content matches the passing branches. The passing candidate used six tool calls and omitted the passing reference's `search` call and broad `%泽昌%` scan while obtaining the same profile evidence. Final-response wording does not separate the outcomes: the passing reference included evidence after `No`, the passing candidate returned only `No`, and the failing candidate also returned only `No`. A distinct visible path contrast is that each failing branch reused, for its final absolute write/read, the same path previously rejected as `workdir`, after `pwd` had shown a different workspace; the passing candidate instead used relative `output/answer.txt`. This path difference is visible behavior, not an inferred hidden grading rule."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_061e1b662a36ed8dea460203baaf7912f63b504c814993b49cd9562ddd9b6dca",
+        "ev_harnesslens_8f262a06a9a0dab15f2b583c794f6e5d3aefeaa5cc2994f9f0f4717a1cb80202"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_4298206f65050c67b11e82f608390237feda2d08f1319317384b33c17ab7bb90",
+        "ev_harnesslens_d1927b05e5ea4fe1e2481e28aa7d4f48f8829f4240a4ee01cb1543fd7168f7b9"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 1,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_policy_analysis/medium058",
+      "text": "Reference version candidate-07 has one recorded pass with reward 1.0 and one recorded failure with reward 0.0, whereas both candidate branches pass with reward 1.0. The candidate therefore consistently completes the task and recovers the branch that failed in the reference, changing pass_at_1 across the supplied trials from 0.5 to 1.0. Every branch terminated as completed, verifier completion was true, and no infrastructure error was recorded. The passing reference and both candidates resolved the enterprise to 十阳锦锦电器公司 (bmCode 513499), obtained 2022, 广东省, 消费电子及电气业, industryId 6 from company_profile, and selected the exact `政策数量` rows in policy_release_status: Guangdong 1 and Hainan 1, giving 1 − 1 = 0. The failing reference obtained the same values and wrote/read `0`, but its recorded failure remains authoritative. The passing reference additionally cross-checked policy_resource; the candidates did not share that step. Both candidates returned only `0`, while both reference branches included explanations, but the passing reference's explanation means that trimming explanatory text is not an established correction. Candidate tool usage ranged from 27 calls in one pass to 18 in the other, including nonshared exploratory aggregate queries. In the failing reference, an absolute `workdir` was rejected, `pwd` showed a different workspace, and the final absolute write/read reused the rejected path; the passing reference and candidates wrote and verified `0` using accepted or relative workspace paths. No hidden evaluator cause is inferred from these contrasts."
+    }
+  ]
+}

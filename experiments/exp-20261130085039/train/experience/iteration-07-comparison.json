@@ -1,0 +1,225 @@
+{
+  "coverage": {
+    "baseline_refs": [
+      "ev_harnesslens_b45f261441395ed162bc9713c29cb0ab6c2914a29fc089212fa0ae59504ac069",
+      "ev_harnesslens_80c992cc6bb2eacff29e328a72182ea4998d07da4e272e531df5914f93e9ca5e",
+      "ev_harnesslens_cc339cb315a0e924ec39b7b56d5312aae77fcabb555da7e679fdce958615a15d",
+      "ev_harnesslens_71a4c3f6f26598e3b196b01e108e3b47a2f00590668be42349e80c3ae3dd10ec",
+      "ev_harnesslens_47359985be0bfde7e5f0fffc79c546db074e2b8add612c82e69e508fb9be305e",
+      "ev_harnesslens_03e0d4e0983b1d37f3488dd198e880e75c10a94e5eda7b7c2da6092c0168fc6f",
+      "ev_harnesslens_37eca814e15a1648955a8cbe8afefae40264d11620cf8ef0065b6222dc51e8ce",
+      "ev_harnesslens_ea2f17e3752d32bdeb3a1efa20947a2a33274c380c4e12d4f35b53cf34d0b687",
+      "ev_harnesslens_47ca98e6e3eb52a4d696e90997da995a3fd75cc46e8912edb8f05b240f967648",
+      "ev_harnesslens_6c31b21405ca94517abb45ebe335926c0bdb3da1065aa031961ddfefc5a3cf35"
+    ],
+    "candidate_refs": [
+      "ev_harnesslens_7d4f8cfc7ec056cd1e4bbf39c60129c35d6eed05f197458e7988967e11f7a55c",
+      "ev_harnesslens_62489a4c8d944221b003860c91e5485eaca84b47ce4bb6e293e702c28b4673d6",
+      "ev_harnesslens_d04aa2ea463e910781a750445cd9843c6693d49e9ad11ffef3507fc147c0ce7b",
+      "ev_harnesslens_8f7c24824f84ecf4e093578464429ca73e9a47281d5f7c5163014b8a3a91f833",
+      "ev_harnesslens_86abec80ade7d863b8c106ac2b9cabc22fe2a62ca8f02b457c5b367da1b88c06",
+      "ev_harnesslens_5d88f46c6f1b5281c502b431496fefaeeb3a622c7b4d751dfcf5c7344a78fa97",
+      "ev_harnesslens_6f24a109492263ee3046fad56231b3245399fee4516017b9b72a41c36d0afe3d",
+      "ev_harnesslens_2eac85090da5c841c85e604f738f629943872640b49eadae8d64a6a5fbcd40c3",
+      "ev_harnesslens_2236d32333b1373f3c9aca16dcae546c59a0fdcfa4a6b5a5306a421b65730e97",
+      "ev_harnesslens_005c6210df21fa97c5d1b4fe5f9073a4d4d770b67a86f0f27beb38aee1874ef7"
+    ],
+    "reference_versions": {
+      "enterprise_industry_analysis/easy069": "candidate-02",
+      "enterprise_industry_analysis/easy111": "candidate-02",
+      "enterprise_industry_analysis/medium015": "candidate-02",
+      "enterprise_industry_policy_analysis/medium019": "candidate-02",
+      "enterprise_industry_policy_analysis/medium058": "candidate-02"
+    },
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium019",
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_analysis/medium015",
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_analysis/easy069"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_80c992cc6bb2eacff29e328a72182ea4998d07da4e272e531df5914f93e9ca5e",
+        "ev_harnesslens_7d4f8cfc7ec056cd1e4bbf39c60129c35d6eed05f197458e7988967e11f7a55c",
+        "ev_harnesslens_62489a4c8d944221b003860c91e5485eaca84b47ce4bb6e293e702c28b4673d6"
+      ],
+      "id": "fix-medium019-absolute-difference",
+      "text": "Bounded correction for medium019: the agents in one failed reference branch and the failed candidate branch retrieved the same two policy counts, but each converted the requested difference into |1−2|=1 and wrote 1. The agent in the successful candidate branch instead preserved the operand order, calculated 1−2=-1, wrote -1, and passed. Do not substitute an absolute difference for signed subtraction on this item."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_b45f261441395ed162bc9713c29cb0ab6c2914a29fc089212fa0ae59504ac069"
+      ],
+      "id": "unresolved-medium019-missing-final-answer",
+      "text": "Unresolved medium019 reference branch: after 34 tool calls, the agent ended with “Let me check the policy counts once more and look at any additional instruction files,” without a visible numeric answer or an observed answer-file write. It recorded passed=false and reward=0 even though termination=completed and the verifier completed. Keep this as an unresolved failed branch; its final numeric choice is not established by the trajectory."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_cc339cb315a0e924ec39b7b56d5312aae77fcabb555da7e679fdce958615a15d",
+        "ev_harnesslens_71a4c3f6f26598e3b196b01e108e3b47a2f00590668be42349e80c3ae3dd10ec"
+      ],
+      "id": "fix-medium058-province-aggregate",
+      "text": "Bounded correction demonstrated for medium058: the failed candidate-02 reference branch used province-wide 发布政策数量 values 59 for Guangdong and 7 for Hainan and wrote 52. The successful reference contrast first obtained the company’s industry 消费电子及电气业/industryId 6 from company_profile, then used the industry-scoped 政策数量 values 1 and 1 and wrote 0. The correction is to carry the company’s industry scope into both provincial indicator lookups rather than stopping at province-wide totals."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_47ca98e6e3eb52a4d696e90997da995a3fd75cc46e8912edb8f05b240f967648",
+        "ev_harnesslens_6c31b21405ca94517abb45ebe335926c0bdb3da1065aa031961ddfefc5a3cf35",
+        "ev_harnesslens_2236d32333b1373f3c9aca16dcae546c59a0fdcfa4a6b5a5306a421b65730e97",
+        "ev_harnesslens_005c6210df21fa97c5d1b4fe5f9073a4d4d770b67a86f0f27beb38aee1874ef7"
+      ],
+      "id": "easy069-use-bare-numeric-answer",
+      "text": "Bounded correction for easy069: failed reference trial 0 and both candidate trials computed the same zero ratio but wrote `0%` to output/answer.txt; each recorded passed=false and reward 0.0. Passing reference trial 1 reported the same 0/439485 calculation, wrote `0` without a percent sign, and recorded passed=true with reward 1.0. For this task, preserve bare `0` in the answer file rather than `0%`; no change to the underlying data values or arithmetic result is demonstrated as necessary."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_62489a4c8d944221b003860c91e5485eaca84b47ce4bb6e293e702c28b4673d6"
+      ],
+      "id": "reuse-medium019-signed-policy-difference",
+      "text": "For medium019, resolve 众课科数软件公司 as bmCode 122887 with industryId 3 and 华城盛源综合开发公司 as bmCode 155509 with industryId 24 in Guangdong through company search and company_profile. In policy_release_status, select 地方政策-陕西省发展和改革委员会政策数量 for industryId 3, yielding 1, and 政策数量 for industryId 24 with province=广东省, yielding 2. The Shaanxi DRC metric appears with both null and 陕西省 province values; do not add those duplicate scoped representations together. Cross-check policy_resource using issueAuthor LIKE '%发展和改革委员会%' with province LIKE '%陕西%' and industry LIKE '%综合%' with province='广东省': use the industry field to identify the relevant Shaanxi new-infrastructure policy, while the Guangdong query returns two Conglomerates policies. Finish with the signed calculation 1−2=-1 and write exactly -1 to output/answer.txt."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_71a4c3f6f26598e3b196b01e108e3b47a2f00590668be42349e80c3ae3dd10ec",
+        "ev_harnesslens_d04aa2ea463e910781a750445cd9843c6693d49e9ad11ffef3507fc147c0ce7b",
+        "ev_harnesslens_8f7c24824f84ecf4e093578464429ca73e9a47281d5f7c5163014b8a3a91f833"
+      ],
+      "id": "reuse-medium058-industry-scoped-policy-count",
+      "text": "The common successful procedure for medium058 is to resolve 十阳锦锦电器公司 as bmCode 513499 in company_profile and retain its 2022 province 广东省 and industry 消费电子及电气业/industryId 6. Query policy_release_status for targetName=政策数量, that industry or industryId, and provinces 广东省 and 海南省. The returned values are both 1, so compute 1−1=0 and write 0 to output/answer.txt. Province-wide 发布政策数量 and incidental file or source-table explorations are not part of this common procedure."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_47359985be0bfde7e5f0fffc79c546db074e2b8add612c82e69e508fb9be305e",
+        "ev_harnesslens_86abec80ade7d863b8c106ac2b9cabc22fe2a62ca8f02b457c5b367da1b88c06",
+        "ev_harnesslens_5d88f46c6f1b5281c502b431496fefaeeb3a622c7b4d751dfcf5c7344a78fa97"
+      ],
+      "id": "reuse-medium015-direct-industry-minimum",
+      "text": "Direct-aggregate branch for medium015: resolve bmCode 530531 as 惠金锦瑞财富管理公司 in 金融业/industryId 7 and bmCode 560548 as 众课智云数据服务公司 in 信息传输、软件和信息技术服务业/industryId 3 using company_profile. Query national_industry_status for the two industries, restricting targetName to 研发人员占比最小值 directly or through a %研发人员占比% filter; inspect year and targetUnit. The 2022 percentage rows give 金融业=0.64 and 信息传输、软件和信息技术服务业=0.92. Since 0.64<0.92, write Yes to output/answer.txt."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_03e0d4e0983b1d37f3488dd198e880e75c10a94e5eda7b7c2da6092c0168fc6f"
+      ],
+      "id": "reuse-medium015-recomputed-industry-minimum",
+      "text": "Separate recomputation branch demonstrated by one successful candidate-02 reference run for medium015: after resolving the two company profiles, join company_operation_status to company_profile on bmCode. Include targetName IN ('研发人员比例','研发人员占员工比','研发人员占比'), exclude null values, cast numeric text with TRY_CAST(value AS DOUBLE), and group by company_profile.industry to calculate minimum ratios. Inspect the lowest qualifying rows to confirm 0.64 for 铜通富泽金融控股公司 in 金融业 and 0.92 for 浪集科慧网络公司 in 信息传输、软件和信息技术服务业, then write Yes. This raw-company recomputation is distinct from the direct national_industry_status lookup."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_ea2f17e3752d32bdeb3a1efa20947a2a33274c380c4e12d4f35b53cf34d0b687",
+        "ev_harnesslens_6f24a109492263ee3046fad56231b3245399fee4516017b9b72a41c36d0afe3d",
+        "ev_harnesslens_2eac85090da5c841c85e604f738f629943872640b49eadae8d64a6a5fbcd40c3"
+      ],
+      "id": "easy111-pinyin-profile-resolution",
+      "text": "Across reference trial 1 and candidate trials 0 and 1, the successful Pinyin-resolution branches shared a concrete core: the agent ran `python source/dataclaw.py company` with a Pinyin prefix (`huaxin`, `Hua Xin Ze Chang`, or `Hua Xin Ze`), used the returned bmCode to query company_profile, and wrote and verified only the requested short judgment in output/answer.txt. These branches resolved Hua Xin Ze Chang Xin Cai Liao to 花新泽昌新材料公司 (484603), reported registration in Guangdong/Foshan rather than Hebei, and passed with `No`."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_6c31b21405ca94517abb45ebe335926c0bdb3da1065aa031961ddfefc5a3cf35"
+      ],
+      "id": "easy069-matching-industry-status-tables",
+      "text": "In reference trial 1, the sole passing easy069 branch, the agent inspected the regional and national industry mappings, used 综合/industryId 24 for 2022, queried regional_industry_status and national_industry_status, and reported `雇员总数合计` values of Jilin=0人 and nationwide=439485人. It calculated regional total ÷ national total × 100, wrote the resulting bare numeric answer `0` to output/answer.txt, and recorded a pass."
+    }
+  ],
+  "task_comparisons": [
+    {
+      "baseline_refs": [
+        "ev_harnesslens_b45f261441395ed162bc9713c29cb0ab6c2914a29fc089212fa0ae59504ac069",
+        "ev_harnesslens_80c992cc6bb2eacff29e328a72182ea4998d07da4e272e531df5914f93e9ca5e"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_7d4f8cfc7ec056cd1e4bbf39c60129c35d6eed05f197458e7988967e11f7a55c",
+        "ev_harnesslens_62489a4c8d944221b003860c91e5485eaca84b47ce4bb6e293e702c28b4673d6"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 1,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 0,
+        "reference_trial_count": 2
+      },
+      "status": "recovered",
+      "task_id": "enterprise_industry_policy_analysis/medium019",
+      "text": "Reference candidate-02 has no recorded passed branch. One reference run made 34 tool calls but terminated with the checking statement “Let me check the policy counts once more and look at any additional instruction files,” without a visible numeric answer; its verifier completed with passed=false, reward=0, and termination=completed. The other reference run resolved 众课科数软件公司 to industryId 3 and 华城盛源综合开发公司 to Guangdong industryId 24, obtained policy counts 1 and 2, but returned the absolute difference 1; it also recorded passed=false, reward=0, and termination=completed. The candidate set remains split: one candidate followed the same absolute-value calculation, wrote 1 to output/answer.txt, and failed with reward=0. A separate candidate preserved the operand order, calculated 1−2=-1, wrote -1, and recorded passed=true, reward=1, termination=completed. Thus the candidate introduces a completed branch where reference candidate-02 had none, but it is not consistently successful."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_cc339cb315a0e924ec39b7b56d5312aae77fcabb555da7e679fdce958615a15d",
+        "ev_harnesslens_71a4c3f6f26598e3b196b01e108e3b47a2f00590668be42349e80c3ae3dd10ec"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_d04aa2ea463e910781a750445cd9843c6693d49e9ad11ffef3507fc147c0ce7b",
+        "ev_harnesslens_8f7c24824f84ecf4e093578464429ca73e9a47281d5f7c5163014b8a3a91f833"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 1,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_policy_analysis/medium058",
+      "text": "Reference candidate-02 is mixed. Its failed branch used province-wide 发布政策数量 values, Guangdong 59 and Hainan 7, wrote 52, and recorded passed=false and reward=0. Its successful branch instead used 十阳锦锦电器公司’s company_profile industry 消费电子及电气业 (industryId 6), selected the 政策数量 indicator for that industry in the two provinces, obtained 1 and 1, wrote 0, and recorded passed=true and reward=1. Both candidate branches complete the same industry-scoped calculation and pass with reward=1. One candidate initially retrieved the 59/7 province-level rows but continued to the industryId-6 rows and policy_resource source checks before writing and reading back 0; the other reached the same 1−1=0 result with 13 tool calls and wrote 0. All four runs have termination=completed and completed verifiers. The candidate set improves consistency, but the overall comparison remains mixed because the reference set is split."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_47359985be0bfde7e5f0fffc79c546db074e2b8add612c82e69e508fb9be305e",
+        "ev_harnesslens_03e0d4e0983b1d37f3488dd198e880e75c10a94e5eda7b7c2da6092c0168fc6f"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_86abec80ade7d863b8c106ac2b9cabc22fe2a62ca8f02b457c5b367da1b88c06",
+        "ev_harnesslens_5d88f46c6f1b5281c502b431496fefaeeb3a622c7b4d751dfcf5c7344a78fa97"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/medium015",
+      "text": "Both reference candidate-02 branches and both candidate branches pass with reward=1 and termination=completed. Every branch resolves 惠金锦瑞财富管理公司 (bmCode 530531) to 金融业 and 众课智云数据服务公司 (bmCode 560548) to 信息传输、软件和信息技术服务业, then answers Yes because the respective minimum R&D personnel ratios are 0.64% and 0.92%. The reference contains two visible successful approaches: a 20-call direct lookup of national_industry_status aggregates, and a 31-call branch that recomputes minima from company_operation_status joined to company_profile and additionally checks second-level industries. The candidates use the direct national_industry_status values in 16 and 13 tool calls; both ultimately use successful Pinyin company lookups, query the two industry minima, and write Yes to output/answer.txt. The candidate set therefore preserves consistent completion with fewer observed tool calls, without changing the recorded result."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_37eca814e15a1648955a8cbe8afefae40264d11620cf8ef0065b6222dc51e8ce",
+        "ev_harnesslens_ea2f17e3752d32bdeb3a1efa20947a2a33274c380c4e12d4f35b53cf34d0b687"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_6f24a109492263ee3046fad56231b3245399fee4516017b9b72a41c36d0afe3d",
+        "ev_harnesslens_2eac85090da5c841c85e604f738f629943872640b49eadae8d64a6a5fbcd40c3"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/easy111",
+      "text": "Both reference branches completed and passed with reward 1.0; both candidate branches also completed and passed with reward 1.0. All four verifiers completed and no infrastructure errors were recorded. Every branch resolved the company to 花新泽昌新材料公司 (bmCode 484603), reported registration in Guangdong/Foshan rather than Hebei, and wrote `No` to output/answer.txt. The reference agents took two successful routes: trial 0 used table and keyword searches, empty partial-name lookups, broad new-material SQL, a bmCode profile lookup, variant-name and overseas-profile checks, and a final profile lookup; trial 1 used a Pinyin company lookup followed by targeted profile queries. Both candidate agents used direct Pinyin company lookups (`Hua Xin Ze Chang` or `Hua Xin Ze`) and queried company_profile; candidate trial 0 opened with that lookup, while candidate trial 1 first listed tables and source files. Candidate trial 0 reported Guangdong/Foshan, and candidate trial 1 returned Guangdong/Foshan/Nanhai. Candidate tool-call totals were 6 and 7, compared with 10 and 8 across the reference set. Candidate trial 0's initial shell write returned NotFound for the workspace path, but its subsequent write tool call succeeded and readback showed `No`; that visible recovery still ended in a recorded pass."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_47ca98e6e3eb52a4d696e90997da995a3fd75cc46e8912edb8f05b240f967648",
+        "ev_harnesslens_6c31b21405ca94517abb45ebe335926c0bdb3da1065aa031961ddfefc5a3cf35"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_2236d32333b1373f3c9aca16dcae546c59a0fdcfa4a6b5a5306a421b65730e97",
+        "ev_harnesslens_005c6210df21fa97c5d1b4fe5f9073a4d4d770b67a86f0f27beb38aee1874ef7"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 0,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 1,
+        "reference_trial_count": 2
+      },
+      "status": "regressed",
+      "task_id": "enterprise_industry_analysis/easy069",
+      "text": "Reference trial 0 recorded passed=false and reward 0.0 after writing `0%`, while reference trial 1 recorded passed=true and reward 1.0 after writing bare `0`. Both candidate trials recorded passed=false and reward 0.0 after writing `0%`; thus the reference had one passing branch while the candidate had none. All four executions terminated as completed with completed verifiers and no infrastructure errors. The data behavior was substantially the same across branches: the agents identified 综合 as industryId 24, found Jilin's 2022 `雇员总数合计` as 0人 in regional_industry_status, reported the national value as 439485人 in national_industry_status, checked for an absence of Jilin comprehensive-industry companies, and calculated 0/439485×100=0. The candidate agents added or repeated target-name/unit inspections, empty yearly/detail-table checks, and ledger corroboration, but these did not change the recorded outcome. The visible passing-versus-failing contrast is the answer-file representation—bare `0` in the passing reference branch versus `0%` in the failed reference and both failed candidates; the trajectories do not show a different numerator, denominator, or arithmetic result."
+    }
+  ]
+}

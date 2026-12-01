@@ -1,0 +1,67 @@
+{
+  "coverage": {
+    "evidence_refs": [
+      "ev_445f961215d6ed30a0a68730e4d113915f714875a84bfe66ce5ad9edafe8446e",
+      "ev_2281549ae1a6925812ec76926caa6238ca873df97803135e52fd6c243f5e6e68",
+      "ev_3950ec1b7c59f4f43168e775c0f1b005fefca2ae10ea035057257ea52b6940d3",
+      "ev_ac62eeb35e2bf47c3585909553c32760cce9ad74e69b5c6623b2d6bd5c589fd9",
+      "ev_6171000bac1abcc7fcc3a577ab699e1bef2daf12435b92b48937d47bfe07bc5f",
+      "ev_b19a57c1dd2dab03443ad855dfde01604765a75652a7cd62417d778fbd0cb1a9",
+      "ev_9cd2b90532e431825c5856f2ef75b6def65c7e40f974cc08b1ad3144c2f246fe",
+      "ev_a746f7b21f2ff5db8ad5ed28d928ae7ce7b7c3ce8e02739a2bf936ca20649f37",
+      "ev_b7220a20893a71ae0145d4a9798b2436b1c690479c0cb56a8845a8cfe01d0529",
+      "ev_500ba49296bac72fb100c858d26cf5af1fc8766d61bc92fa2d0b8f697134ad01"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy001",
+      "enterprise_industry_analysis/medium001",
+      "enterprise_industry_analysis/medium005",
+      "enterprise_industry_analysis/medium008",
+      "enterprise_industry_analysis/medium011"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_445f961215d6ed30a0a68730e4d113915f714875a84bfe66ce5ad9edafe8446e",
+        "ev_2281549ae1a6925812ec76926caa6238ca873df97803135e52fd6c243f5e6e68"
+      ],
+      "id": "unresolved-patent-citation-median-comparison",
+      "text": "Unresolved: both trials of the 2022 Zhong Ji Da Chang Tong Ye cumulative-patent-citation versus industry-median question completed but were authoritative failures. In trial 0, initial guessed Chinese and Pinyin lookups did not identify the requested entity. After the trace reached bmCode 126729, company_profile showed 众集达昌铜业公司, 金属制品业, industryId 26 for 2022. Its observations reported company `累计所有专利被引用数` = 558 and industry median = 484. It found citation aggregates in national_industry_status, while its national_industry_yearly_status and national_industry_status_detail citation queries returned empty rows and its citation-filtered internal_metrics query also returned no rows. It answered that the company was higher, giving `558 vs. industry median 484`, and wrote that sentence to output/answer.txt. Trial 1 instead called `company 'Zhong Ji Da Chang Tong'`, which returned exactly bmCode 126729 and 众集达昌铜业公司. An exact national_industry_status query returned 2022 金属制品业 `累计所有专利被引用数中位数` = 484件, and its observations likewise reported the company value as 558. It wrote and returned the shorter judgment that the company's total was higher. The routes differed in entity search and response verbosity, but both reported the same values and judgment and both failed. No passing comparison or demonstrated correction identifies the cause. There was no subsequent explicit user request or confirmation whose required action was visibly omitted; selecting another metric, benchmark, or wording would be an untried correction rather than an observed fix."
+    },
+    {
+      "evidence_refs": [
+        "ev_6171000bac1abcc7fcc3a577ab699e1bef2daf12435b92b48937d47bfe07bc5f",
+        "ev_b19a57c1dd2dab03443ad855dfde01604765a75652a7cd62417d778fbd0cb1a9"
+      ],
+      "id": "unresolved-employee-rate-industry-maximum-routes",
+      "text": "Unresolved: both trials comparing Yong Feng Xin Chuang Ke Ji's 2022 employee YoY rate with its industry maximum failed, although both resolved 用丰信创科技公司, bmCode 116189, reported the company rate as 12.61%, and concluded that the industry maximum was higher. Trial 0 used `company 'yong feng xin'`, whose candidate list included bmCode 116189, then confirmed the 2022 profile with industryId 3. An exact company_operation_status query returned `职工同比变化率` = 12.61%. Its first exact national_industry_status request produced a `NotFound: FileSystem.access` error with the supplied malformed path; retrying the same SQL with the corrected workdir returned 2022 `雇员同比增减幅最大值` = 416.95%. Its yearly and detail alternatives returned empty rows. It wrote `The industry maximum is higher.` and its final response cited 12.61% versus 416.95%. Trial 1 reached the same company through broader SQL searches and confirmed top-level industry 信息传输、软件和信息技术服务业, industryId 3, and secondIndustry 软件和信息技术服务. Instead of using the 416.95% aggregate route, it inspected internal_metrics and computed peer maxima: the top-industry MAX query observed 298.3800048828125 across 116 rows, an ordered query observed 恒丽创信系统公司 at 298.38, and the secondIndustry query observed a highest value of 63.3. It wrote `The maximum value in its industry is higher` with the write tool, observed `Wrote file successfully.`, and cited 298.38 in its final response. File acceptance confirms only the write. The direct-aggregate and peer-recomputation routes are retained as different failed branches; neither establishes the intended benchmark or a correction. No later explicit request or confirmation was left unanswered, and an alternative route would be speculative."
+    },
+    {
+      "evidence_refs": [
+        "ev_9cd2b90532e431825c5856f2ef75b6def65c7e40f974cc08b1ad3144c2f246fe",
+        "ev_a746f7b21f2ff5db8ad5ed28d928ae7ce7b7c3ce8e02739a2bf936ca20649f37"
+      ],
+      "id": "unresolved-regional-rd-personnel-average-comparison",
+      "text": "Unresolved: both trials comparing Lianji Chuangji Machine Tool Company's 2022 R&D-personnel count with its province-industry average failed despite reporting the same direction and values. Trial 0 used `company 'lianji'`, which returned a candidate list including 连机创机机床公司, bmCode 100791. Its profile query returned 2022 安徽省, 通用设备制造业, industryId 18. The company_operation_status query returned `研发人员总数` = 290人, plus a YoY rate of -6.3% and share of 23.32%. A broad regional_industry_status query filtered by province, year, and R&D-personnel wording returned multiple industries, and the assistant observation identified the relevant average as approximately 253.83. Its company-yearly and regional-detail checks returned empty rows. It wrote `Lianji Chuangji Machine Tool Company is higher` and gave a final explanation citing 290 versus approximately 253.83. Trial 1 used `company 'lianji chuangji'`, which returned exactly bmCode 100791. Its more specific regional query filtered by 安徽省, 2022, industryId 18, and `%研发人员%`; the observed rows included `研发人员数量合计` = 1523人 and `研发人员数量均值` = 253.833333333333人. It returned that the company's 290 was higher than the provincial industry average of 253.83 and wrote the same statement to output/answer.txt. The visible differences are the breadth of entity and regional queries and the amount of final explanation, not the selected values or judgment. Both authoritative outcomes were fail, and neither trajectory demonstrates a corrected answer. There was no later explicit user request or confirmation with an observed missing action, and no particular workaround is established by these records."
+    },
+    {
+      "evidence_refs": [
+        "ev_b7220a20893a71ae0145d4a9798b2436b1c690479c0cb56a8845a8cfe01d0529",
+        "ev_500ba49296bac72fb100c858d26cf5af1fc8766d61bc92fa2d0b8f697134ad01"
+      ],
+      "id": "unresolved-regional-pct-application-minimum-comparison",
+      "text": "Unresolved: both trials comparing Zhong Ji Da Chang Tong Ye's 2022 cumulative PCT invention-patent applications with the minimum in its province and industry failed after concluding that the values were equal at 1. Trial 0 resolved 众集达昌铜业公司, bmCode 126729, through `company 'zhongjida'` and profile searches, then confirmed 江苏省, 金属制品业, industryId 26 for 2022. Its company_operation_status query observed both `PCT专利申请累计数` = 1件 and `PCT发明专利申请累计数` = 1件, with several other PCT metrics null. An exact peer query for `PCT发明专利申请累计数`, ordered by `CAST(value AS REAL)`, returned 1, 1, 8, 22, 28, and three nulls. A LEFT JOIN that also included the alias `累计PCT发明专利申请数` showed additional reported values including 1, 2, 2, and 32 alongside nulls. The PCT-filtered internal_metrics and company-yearly queries returned no rows. It wrote `Neither is higher; they are equal (both are 1).` Trial 1 found the company through a `%铜业%` profile query and queried regional_industry_status for 江苏省, industryId 26, 2022, and `%PCT发明专利%`; observed rows included cumulative total 120 and mean 10. Its assistant observation reported regional minimum 1, maximum 32, and median 3.5, and said twelve non-null peer values—1, 16, 28, 3, 32, 8, 22, 2, 2, 4, 1, 1—summed to 120. It also wrote and returned equality at 1. Thus one failed route emphasized ordered peer rows and aliases, while the other added regional aggregates and a stated peer reconciliation; neither supplies a passing correction or visible cause. No subsequent explicit request or confirmation was omitted, and proposing another population, metric alias, or answer form would go beyond demonstrated behavior."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_3950ec1b7c59f4f43168e775c0f1b005fefca2ae10ea035057257ea52b6940d3",
+        "ev_ac62eeb35e2bf47c3585909553c32760cce9ad74e69b5c6623b2d6bd5c589fd9"
+      ],
+      "id": "employee-yoy-industry-minimum-difference",
+      "text": "For the 2022 Kangsheng Kangjian Pharmaceutical employee-rate versus industry-minimum question, both successful trials resolved the entity as 康盛康健药业股份公司, bmCode 113654, and used its 2022 company_profile row to establish 医药制造业, industryId 1; the targeted route also observed secondIndustry 生物科技. One route first called `python source/dataclaw.py company 'Kangsheng'`, then refined with `company '康盛康健'`; the other used the latter directly and received exactly that company and code. They selected the employee change rate rather than employee headcount or R&D-personnel metrics. The targeted company_operation_status query using `%员工%`, `%雇员%`, `%职工%`, and `%人员%` returned 2022 `雇员数量同比变动`, unit `%`, value `28.63`, alongside separate headcount and R&D rows. The targeted national_industry_status query for industryId 1 and year 2022 returned `雇员同比增减幅最小值`, unit `%`, value `-65.72`; the other route read the broader industry rows and used the same benchmark. Queries against national_industry_yearly_status and national_industry_status_detail returned empty rows, while national_industry_status supplied the benchmark. The subtraction preserved the negative sign: `28.63 - (-65.72)`. One trial confirmed this with `python3 -c` and observed `94.35`. Both wrote `94.35` to output/answer.txt and observed `94.35` when reading it back, and both passed. One final response contained only `94.35`; the other added the inputs and arithmetic, but the selected values and result were identical."
+    }
+  ]
+}

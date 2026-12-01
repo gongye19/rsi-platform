@@ -1,0 +1,159 @@
+{
+  "candidate": {
+    "causal_hypothesis": "The common local defect is premature stopping before answer synthesis. A concise always-visible completion gate may change that stopping decision by making an explicit requested result and a verified answer artifact necessary before termination, without prescribing any unresolved substantive answer.",
+    "channel_diffs": [
+      {
+        "channel_id": "instructions_rules",
+        "experience_ids": [
+          "medium030-two-unresolved",
+          "medium054-truncated-before-comparison-answer",
+          "medium064-interim-response-unresolved",
+          "medium066-industry-scope-unresolved"
+        ]
+      }
+    ],
+    "conversion_task_ids": [
+      "enterprise_industry_policy_analysis/medium030",
+      "enterprise_industry_policy_analysis/medium054",
+      "enterprise_industry_policy_analysis/medium064",
+      "enterprise_industry_policy_analysis/medium066"
+    ],
+    "editor_api_trace_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-14/api_calls.jsonl",
+    "editor_root": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-14",
+    "editor_stderr_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-14/opencode.stderr",
+    "editor_stdout_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-14/opencode.stdout",
+    "editor_summary": {
+      "changed_paths": [
+        "project/opencode.json",
+        "project/.opencode/instructions/comparison-answer-finalization.md"
+      ],
+      "checks": [
+        "Confirmed the new instruction file exists and is referenced by project/opencode.json.",
+        "Confirmed the gate covers answer synthesis, selected-side or yes/no output, file write/read-back verification, correction of mismatches, and an explicit final response.",
+        "Confirmed the instruction preserves question-specific language, format, and narrower answer-file restrictions.",
+        "Scanned candidate artifacts and found no supplied experience IDs, task IDs, benchmark identifiers, entities, literal example answers, or per-example mappings.",
+        "Static validation only; no live OpenCode rollout or transcript replay was available."
+      ],
+      "rationale": "Added an always-loaded, narrowly scoped completion gate for comparison questions requiring output/answer.txt. It requires synthesizing the requested judgment, writing and reading back the answer file, and explicitly reporting the result before stopping. Existing identity-recovery and answer-formatting behavior remains unchanged."
+    },
+    "expected_runtime_event": "After the last relevant query, the transcript contains an explicit comparison result rather than another intention to investigate, followed by a successful answer-file write and read-back containing that result. The final response states the result but may retain explanation.",
+    "falsifying_observation": "After channel loading is confirmed, a triggered evidence-rich investigation still ends with planning/interim text or a bare label, or its written/read-back answer artifact lacks the requested comparison result.",
+    "intervention_point": "Add a narrowly guarded comparison-question finalization instruction through instructions_rules: after evidence gathering, reject planning-only, interim-only, and bare-label termination; derive the requested judgment or value, write it to output/answer.txt, read it back, and state that result in the final response.",
+    "label": "candidate-14",
+    "manifest_delta": {},
+    "mcp_tool_patch_count": 0,
+    "micro_adjustments": [],
+    "objective": "Prevent evidence-rich comparison runs from terminating before they produce and persist the explicitly requested result.",
+    "observed_terminal_failure": "Incomplete branches ended with 'Let' in medium030 and medium054, an interim company-match/policy-check statement in medium064, and a bare 'Maximum' non-answer in the medium066 companion. The medium030, medium054, and medium064 records explicitly lack a completed answer-file result; copying the completed companion answers is not validated because those branches also failed.",
+    "origin_candidate_id": "adjustment-03-candidate-complete-comparison-before-stopping",
+    "parent_version": "candidate-07",
+    "portfolio_side": "adjustment",
+    "prior_train_evidence": {},
+    "source_candidate_ids": [
+      "adjustment-03-candidate-complete-comparison-before-stopping"
+    ],
+    "validation": {
+      "local_behavior_checks": [
+        "Confirm the delivered instruction is loaded, then replay evidence-rich stopping states and verify that none terminates with only 'Let', 'Now let me check', or 'Maximum'.",
+        "On a known local A=2,B=1 greater-than fixture, verify that the run explicitly selects the greater side, writes that judgment to output/answer.txt, and reads back the same selected result.",
+        "Verify the final response contains the requested relation or value while allowing explanatory prose; do not require byte-identical final/file verbosity.",
+        "Treat these transcript and file checks as the recovery criterion, not authoritative reward alone."
+      ]
+    },
+    "workspace_delta": {
+      "files": [
+        {
+          "change": "added",
+          "content": "# Comparison answer finalization\n\nApply this when a question explicitly requests a comparison result—such as which side is greater, whether two values are equal, or another relational judgment—and requires `output/answer.txt`.\n\n1. Once the necessary evidence is available, synthesize the requested result from the compared values. Do not stop at an investigation plan, an interim status, a metric name, or a fragment while the requested judgment is still undecided.\n2. Write the requested result to `output/answer.txt` in the question's language and format. For a which-side question, write the selected side; for a yes/no comparison, write the affirmative or negative judgment. Include values or explanation in the file only when requested or allowed by the question and any narrower answer-file instructions.\n3. Read the file back and verify that it contains the same result you intend to report, rather than stale, incomplete, or contradictory content. If it does not, correct it and read it back again.\n4. Before finishing, explicitly state the requested relation, selected side, or value in the final response. Explanatory prose may accompany it in chat, but must not replace the explicit result.\n\nThis is a completion gate, not a change to evidence selection or to narrower answer-file formatting rules.\n",
+          "executable": false,
+          "path": ".opencode/instructions/comparison-answer-finalization.md",
+          "scope": "project"
+        },
+        {
+          "change": "modified",
+          "content": "{\n  \"instructions\": [\n    \".opencode/instructions/registration-location-answer.md\",\n    \".opencode/instructions/company-identity-recovery.md\",\n    \".opencode/instructions/comparison-answer-finalization.md\"\n  ]\n}\n",
+          "executable": false,
+          "path": "opencode.json",
+          "scope": "project"
+        }
+      ]
+    },
+    "workspace_diff": [
+      {
+        "after_sha256": "65ba72978c43cb8434c04d0610dc16f8a378c548c84a6b71822048c42330facf",
+        "before_sha256": "",
+        "change": "added",
+        "executable_after": false,
+        "executable_before": null,
+        "path": ".opencode/instructions/comparison-answer-finalization.md",
+        "scope": "project"
+      },
+      {
+        "after_sha256": "ded5b4388ea827a0c8974585c5f3191d86207c7127cbbbaad8f924715e78f1f0",
+        "before_sha256": "5204493d7b0631e1f16c28d9a2e8875eec171effe109961a98a8c8d68a4e444f",
+        "change": "modified",
+        "executable_after": false,
+        "executable_before": false,
+        "path": "opencode.json",
+        "scope": "project"
+      }
+    ],
+    "workspace_sha256": "001045703e3749ccc8426d2907c6030720cf5d78dd23560f72c1eaeba43551f2"
+  },
+  "decision": "materialize_and_rollout",
+  "evaluation_mode": "standard",
+  "exploration_plan": {
+    "budget_strategy": "Use one recommended-capacity, five-task screen costing 30 creations for the sole listed open problem, retaining 27 creations for confirmation only if there is attributable recovery. Given the earlier rejected general terminal-deliverable gate, treat this as a bounded falsification experiment rather than committing to further rewrites.",
+    "chosen_problem_id": "adjustment-03-candidate-complete-comparison-before-stopping",
+    "open_problem_ids": [
+      "adjustment-03-candidate-complete-comparison-before-stopping"
+    ],
+    "turning_point": "Continue only if at least one supplied baseline-failing comparison task gains a recorded pass together with the intended terminal behavior—an explicit evidence-grounded comparison, matching answer-file write, and read-back—while accepted registration formatting and company-resolution behavior remain intact. A null result, prose-only change, or attributable regression ends this line."
+  },
+  "harness_version": "candidate-14",
+  "promotion_eligible": true,
+  "promotion_metric": "pass_at_1",
+  "rollout_budget_plan": {
+    "confirmation_creation_cost_at_limit": 27,
+    "minimum_rollout_tasks": 5,
+    "mode": "standard",
+    "promotion_eligible": true,
+    "recommended_rollout_tasks": 5,
+    "remaining_creations": 60,
+    "reserved_future_iteration_creations": 0,
+    "rollout_task_limit": 5,
+    "screen_creation_cost_at_limit": 30
+  },
+  "rollout_request": {
+    "local_success_criteria": [
+      "On medium030, medium054, medium064, and medium066, an evidence-rich investigation must not terminate with only text such as 'Let', an interim intention to query, or a bare label; it must explicitly state the requested comparison judgment or value supported by the queried evidence.",
+      "For each targeted comparison, output/answer.txt must contain the same requested result stated in the final response and must be read back successfully; explanatory chat prose is allowed only when it does not contradict or replace that result.",
+      "At least one supplied baseline-failing task must show an attributable recorded-pass recovery accompanied by these completion behaviors, not merely additional prose, more queries, or an answer-file write containing an unresolved result.",
+      "The targeted company-mediated comparisons must preserve confirmed company identity and requested-year industry/industryId propagation; reverting to ambiguous identity selection or unscoped policy operands is a regression.",
+      "On easy111, entity resolution and registration-evidence checking must remain intact, and output/answer.txt must still contain only the requested short judgment with no entity, evidence, citations, or explanatory sentence added."
+    ],
+    "rationale": "The four policy-comparison tasks directly cover the candidate's distinct observed terminal shapes: planning-only truncation, an interim lookup statement, a bare label, and a completed but failed companion branch. They also exercise the incumbent's company-identity and scoped-policy behavior. Because instructions_rules is startup-visible, easy111 adds an unrelated stable check of the accepted registration-location answer-file behavior rather than validating only the narrow trigger.",
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium030",
+      "enterprise_industry_policy_analysis/medium054",
+      "enterprise_industry_policy_analysis/medium064",
+      "enterprise_industry_policy_analysis/medium066",
+      "enterprise_industry_analysis/easy111"
+    ],
+    "task_roles": {
+      "conversion_tasks": [
+        "enterprise_industry_policy_analysis/medium030",
+        "enterprise_industry_policy_analysis/medium054",
+        "enterprise_industry_policy_analysis/medium064",
+        "enterprise_industry_policy_analysis/medium066"
+      ],
+      "diagnostic_tasks": [
+        "enterprise_industry_analysis/easy111"
+      ],
+      "positive_controls": [],
+      "preservation_canaries": []
+    }
+  },
+  "selected_candidate_priority": 3,
+  "selected_candidate_side": "adjustment"
+}

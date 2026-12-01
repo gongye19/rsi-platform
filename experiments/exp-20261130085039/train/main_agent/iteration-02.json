@@ -1,0 +1,155 @@
+{
+  "candidate": {
+    "causal_hypothesis": "Explanatory content in the answer file may make an otherwise correct registration-location judgment non-conforming. Restricting only the file to the requested short judgment tests the formatting hypothesis without confounding it with entity-resolution changes.",
+    "channel_diffs": [
+      {
+        "channel_id": "instructions_rules",
+        "experience_ids": [
+          "easy111-unresolved-registration-output"
+        ]
+      }
+    ],
+    "conversion_task_ids": [
+      "enterprise_industry_analysis/easy111"
+    ],
+    "editor_api_trace_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-02/api_calls.jsonl",
+    "editor_root": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-02",
+    "editor_stderr_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-02/opencode.stderr",
+    "editor_stdout_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-02/opencode.stdout",
+    "editor_summary": {
+      "changed_paths": [
+        "project/opencode.json",
+        "project/.opencode/instructions/registration-location-answer.md"
+      ],
+      "checks": [
+        "Read back both artifacts and confirmed the config references the captured instruction file at its relative path.",
+        "Confirmed the candidate contains only the two intended runtime files.",
+        "Confirmed the instruction distinguishes answer-file formatting from final-chat explanations and preserves the existing evidence-resolution process.",
+        "Scanned candidate content for supplied experience identifiers, task identifiers, benchmark-specific entities, and trial-specific mappings; none were found.",
+        "No live rollout replay was available through the provided tools."
+      ],
+      "rationale": "Added a narrowly scoped startup instruction for registration-location yes/no tasks requiring output/answer.txt. It preserves entity resolution and evidence gathering, restricts only the answer file to the requested short judgment in the question's language, requires read-back verification, permits explanatory chat responses, and defers to explicit requests for file explanations or supporting details."
+    },
+    "expected_runtime_event": "With the same easy111 evidence and No conclusion, the agent writes only the English short judgment to output/answer.txt; read-back contains no Guangdong, Foshan, Nanhai, company-name, or rationale text.",
+    "falsifying_observation": "If the loaded instruction still yields an explanatory answer file, the channel hypothesis is falsified for this behavior. If a controlled diagnostic produces the bare judgment but the same terminal failure persists with unchanged entity resolution, formatting is not supported as the cause.",
+    "intervention_point": "At the answer-file composition and write step for a short registration-location judgment, after company resolution and the Yes/No decision are complete.",
+    "label": "candidate-02",
+    "manifest_delta": {},
+    "mcp_tool_patch_count": 0,
+    "micro_adjustments": [],
+    "objective": "For English registration-location yes/no questions, deliver only the short judgment in output/answer.txt while preserving the resolved entity, evidence-based judgment, and freedom to explain in the chat response.",
+    "observed_terminal_failure": "Both easy111 trials concluded No from Guangdong/Foshan/Nanhai evidence and successfully created the answer file, but wrote explanatory No sentences and failed authoritative evaluation. In the supplied easy117 passing contrast, output/answer.txt contained only Yes, even when one final chat response was verbose.",
+    "origin_candidate_id": "adjustment-04-c2-bare-short-judgment-answer-file",
+    "parent_version": "v0",
+    "portfolio_side": "adjustment",
+    "prior_train_evidence": {},
+    "source_candidate_ids": [
+      "adjustment-04-c2-bare-short-judgment-answer-file"
+    ],
+    "validation": {
+      "local_behavior_checks": [
+        "Replay an English registration-location question with established negative evidence and verify that the answer file contains only No, allowing at most a trailing newline.",
+        "Read back the file and verify that no entity name, province/city/district, punctuation-led rationale, or explanatory sentence is present.",
+        "Verify that the resolved company, supporting registration evidence, and No judgment are identical to the pre-edit route.",
+        "Verify that a verbose explanatory final chat response does not alter the bare file and that questions explicitly requesting an explanation are not forced into the bare-judgment format."
+      ]
+    },
+    "workspace_delta": {
+      "files": [
+        {
+          "change": "added",
+          "content": "# Registration-location answer files\n\nWhen a question asks only for a yes/no judgment about whether a named entity was registered in a specified location and requires `output/answer.txt`:\n\n1. Resolve the entity and determine the judgment from the registration evidence as usual; this formatting rule does not change the lookup or verification process.\n2. Write only the requested short affirmative or negative judgment, in the question's language, to `output/answer.txt`, with at most one trailing newline. Do not include the entity, any location, evidence, citations, reasoning, or an explanatory sentence.\n3. Read the file back and verify that it contains nothing beyond that judgment. The final chat response may still explain the resolved entity and supporting evidence when appropriate, but that explanation must not be added to the answer file.\n\nIf the question explicitly requests an explanation or supporting details in the answer file, follow that request instead of applying the bare-judgment restriction.\n",
+          "executable": false,
+          "path": ".opencode/instructions/registration-location-answer.md",
+          "scope": "project"
+        },
+        {
+          "change": "added",
+          "content": "{\n  \"instructions\": [\n    \".opencode/instructions/registration-location-answer.md\"\n  ]\n}\n",
+          "executable": false,
+          "path": "opencode.json",
+          "scope": "project"
+        }
+      ]
+    },
+    "workspace_diff": [
+      {
+        "after_sha256": "90ebf339f756197d97887d74efba929c8eeccb2461a6fafab86c42a8712098aa",
+        "before_sha256": "",
+        "change": "added",
+        "executable_after": false,
+        "executable_before": null,
+        "path": ".opencode/instructions/registration-location-answer.md",
+        "scope": "project"
+      },
+      {
+        "after_sha256": "2a1bd2f85b65dc596600eb091f9a588e6d1de7e1b031ef20974a023ed2f0fe27",
+        "before_sha256": "",
+        "change": "added",
+        "executable_after": false,
+        "executable_before": null,
+        "path": "opencode.json",
+        "scope": "project"
+      }
+    ],
+    "workspace_sha256": "b7706f0c9ea51ba78bb3fad01b77dcc7d745aa2f201d8a7bb80366a3a6243b55"
+  },
+  "decision": "materialize_and_rollout",
+  "evaluation_mode": "standard",
+  "exploration_plan": {
+    "budget_strategy": "Use one compact five-task screen for the only unattempted candidate with explicit baseline failures and an observed passing contrast. The nine reusable alternatives are deferred because their success-only evidence supplies no failure headroom, and the rejected adjustment-01 origin is not revisited without new attributable evidence. This screen costs at most 22 creation units, leaving at least 511 units while retaining the 23-unit future reserve for confirmation or a newly headroom-backed alternative.",
+    "chosen_problem_id": "adjustment-04-c2-bare-short-judgment-answer-file",
+    "open_problem_ids": [
+      "adjustment-04-c2-bare-short-judgment-answer-file"
+    ],
+    "turning_point": "Continue to confirmation only if easy111 recovers while preserving its established entity and No judgment, the answer file observably becomes a bare No, and the other baseline-passing tasks remain stable. If the file behavior does not change, easy111 still fails despite the bare file, or attributable regressions appear, stop this line rather than making cosmetic rewrites and switch only when another problem has explicit conversion headroom."
+  },
+  "harness_version": "candidate-02",
+  "promotion_eligible": true,
+  "promotion_metric": "pass_at_1",
+  "rollout_budget_plan": {
+    "confirmation_creation_cost_at_limit": 31,
+    "minimum_rollout_tasks": 5,
+    "mode": "standard",
+    "promotion_eligible": true,
+    "recommended_rollout_tasks": 6,
+    "remaining_creations": 533,
+    "reserved_future_iteration_creations": 23,
+    "rollout_task_limit": 6,
+    "screen_creation_cost_at_limit": 22
+  },
+  "rollout_request": {
+    "local_success_criteria": [
+      "Preflight confirms that project opencode.json references the captured UTF-8 instruction and that the delivered instruction loads, with its formatting requirement scoped to registration-location Yes/No answer files.",
+      "On easy111, preserve resolution to 花新泽昌新材料公司/bmCode 484603 and the evidence-based No judgment; write and read back output/answer.txt containing exactly No with at most a trailing newline and no company name, Guangdong/Foshan/Nanhai details, rationale, or explanatory sentence.",
+      "A verbose easy111 chat explanation may remain explanatory, but it must not alter the bare answer file or the No judgment; questions explicitly requesting an explanation must not be forced into this file format.",
+      "On easy117, preserve 众课智云数据服务公司/bmCode 560548, the Guangdong registration evidence, and an answer file containing only Yes; on easy108, preserve the locally supported registration judgment and the requested language and short-answer form without unnecessary exploratory searches.",
+      "On easy069 and enterprise_industry_policy_analysis/medium019, preserve the baseline answers 0 and -1 respectively, including directed arithmetic and exact answer-file readback where used; the registration-only rule must not trigger or change their normal retrieval and output behavior.",
+      "Count easy111 as an attributable recovery only when its authoritative pass co-occurs with the prescribed bare-file behavior and unchanged correct resolution and judgment; reward movement without that behavioral evidence is not local success."
+    ],
+    "rationale": "easy111 supplies the required baseline-failure test and easy117 the observed bare-Yes passing contrast; easy108 checks the same registration-location answer artifact. Because instructions_rules is startup-visible, the screen also includes passed-baseline aggregate-indicator easy069 and signed policy-count medium019 to detect leakage into unrelated retrieval, arithmetic, and answer delivery. Five distinct tasks keep this initial hypothesis test compact while covering both direct evidence and cross-category regression risk.",
+    "task_ids": [
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_analysis/easy117",
+      "enterprise_industry_analysis/easy108",
+      "enterprise_industry_analysis/easy069",
+      "enterprise_industry_policy_analysis/medium019"
+    ],
+    "task_roles": {
+      "conversion_tasks": [
+        "enterprise_industry_analysis/easy111"
+      ],
+      "diagnostic_tasks": [
+        "enterprise_industry_analysis/easy108",
+        "enterprise_industry_analysis/easy069",
+        "enterprise_industry_policy_analysis/medium019"
+      ],
+      "positive_controls": [
+        "enterprise_industry_analysis/easy117"
+      ],
+      "preservation_canaries": []
+    }
+  },
+  "selected_candidate_priority": 8,
+  "selected_candidate_side": "adjustment"
+}

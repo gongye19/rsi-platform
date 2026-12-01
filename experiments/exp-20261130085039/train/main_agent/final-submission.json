@@ -1,0 +1,2336 @@
+{
+  "budget": {
+    "baseline_used": 162,
+    "created": 609,
+    "remaining": 29,
+    "reserved": 0,
+    "total": 800,
+    "used": 771
+  },
+  "decision": "submit_candidate",
+  "experience_dispositions": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/submission/experience_dispositions.json",
+  "harness_package": {
+    "path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/submission/harness-f24a5de6b05f038c36ef63f55bbb81bdb33441d485b331cba141acea21fa7f98.json",
+    "sha256": "f24a5de6b05f038c36ef63f55bbb81bdb33441d485b331cba141acea21fa7f98",
+    "version": "candidate-07"
+  },
+  "iteration_history": [
+    {
+      "candidate_id": "adjustment-01-c01-commit-computed-answer",
+      "candidate_side": "adjustment",
+      "candidate_version": "candidate-01",
+      "channel_diffs": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "medium058-scoped-data-found-but-answer-unwritten",
+            "medium065-province-gap-unresolved"
+          ]
+        }
+      ],
+      "confirmation_review_decision": null,
+      "confirmation_rollout_output": null,
+      "confirmation_rollout_task_ids": null,
+      "editor_summary": {
+        "changed_paths": [
+          "project/opencode.json",
+          "project/.opencode/instructions/answer-checkpoint.md"
+        ],
+        "checks": [
+          "Read back both created files and confirmed the native instructions entry references the captured instruction file.",
+          "Confirmed the candidate contains only the two intended runtime artifacts.",
+          "Static checks confirmed calculation, pre-exploration file commit, readback, final-response consistency, and prevention of unfinished endings are explicitly covered.",
+          "Content scan found no supplied experience IDs, task IDs, benchmark-specific entities, or example answer values.",
+          "Runtime load/channel preflight was not available through the supplied local tools and is not claimed."
+        ],
+        "rationale": "Added a narrowly scoped, startup-loaded instruction for file-backed answer tasks. It requires computing and writing a supported current answer before optional exploration, immediately reading the file back, correcting mismatches, and keeping the final response consistent with the verified file. It also covers revised answers without changing unrelated task behavior, tools, permissions, models, or budgets."
+      },
+      "evaluation_mode": "standard",
+      "iteration": 1,
+      "main_decision": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/main_agent/iteration-01.json",
+      "manifest_delta": {},
+      "origin_candidate_id": "adjustment-01-c01-commit-computed-answer",
+      "parent_version": "v0",
+      "post_label": "iteration-01-post",
+      "promotion_eligible": true,
+      "promotion_metric": "pass_at_1",
+      "replan_candidate_id": null,
+      "review_decision": "reject_delta",
+      "review_evidence": {
+        "attributable_regression_task_ids": [],
+        "preserved_task_ids": [
+          "enterprise_industry_analysis/easy069",
+          "enterprise_industry_analysis/easy117",
+          "enterprise_industry_policy_analysis/medium019",
+          "enterprise_industry_policy_analysis/medium058",
+          "enterprise_industry_policy_analysis/medium065"
+        ],
+        "recovered_task_ids": [],
+        "uncertain_recovery_task_ids": [],
+        "unresolved_findings": [
+          "Repeated invalid post-adjustment Analyzer outputs left the instructions_rules causal effect and all five task relations unresolved.",
+          "enterprise_industry_policy_analysis/medium065 remained still_failing at 0/2 versus 0/2, with incomplete candidate finalization and no recorded-pass gain.",
+          "enterprise_industry_policy_analysis/medium058 remained mixed at 1/2 versus 1/2, including a candidate-only wrong-answer mode of 52; attribution is unresolved.",
+          "enterprise_industry_policy_analysis/medium019 remained mixed at 1/2 versus 1/2, including the previously seen magnitude error of 1; attribution is unresolved.",
+          "enterprise_industry_analysis/easy069 fell from 1/2 to 0/2, but its failing 0% behavior was already present in v0, so the supplied evidence does not attribute that loss to the tested instruction delta.",
+          "Runtime loading of the startup-visible instruction was not independently verified; empty channel_usage does not establish non-invocation."
+        ]
+      },
+      "review_rationale": "The candidate has no attributable positive evidence and no recorded-pass gain: medium065 stayed 0/2, medium058 and medium019 stayed 1/2, and easy117 stayed 2/2, while pass_at_1 decreased from 0.5 to 0.4. The preservation Analyzer found no attributable regression, including for easy069's loss of its passing branch, but preservation alone cannot justify promotion. Because the post-adjustment Analyzer could not establish attribution and neither Analyzer localized a harmful changed-channel failure, a revision or confirmation rerun is not warranted; there is also no replan_candidate.",
+      "revision_candidate_id": null,
+      "rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.4,
+        "pass_at_1": 0.4,
+        "pass_at_2": 0.6,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 4,
+        "trial_success_rate": 0.4,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-01-candidate-01.json",
+      "rollout_task_ids": [
+        "enterprise_industry_policy_analysis/medium065",
+        "enterprise_industry_policy_analysis/medium058",
+        "enterprise_industry_policy_analysis/medium019",
+        "enterprise_industry_analysis/easy069",
+        "enterprise_industry_analysis/easy117"
+      ],
+      "rollout_task_roles": {
+        "conversion_tasks": [
+          "enterprise_industry_policy_analysis/medium065"
+        ],
+        "diagnostic_tasks": [
+          "enterprise_industry_policy_analysis/medium058",
+          "enterprise_industry_policy_analysis/medium019",
+          "enterprise_industry_analysis/easy069"
+        ],
+        "positive_controls": [],
+        "preservation_canaries": [
+          "enterprise_industry_analysis/easy117"
+        ]
+      },
+      "screen_review_decision": "reject_delta",
+      "screen_rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.4,
+        "pass_at_1": 0.4,
+        "pass_at_2": 0.6,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 4,
+        "trial_success_rate": 0.4,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "screen_rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-01-candidate-01.json",
+      "screen_rollout_task_ids": [
+        "enterprise_industry_policy_analysis/medium065",
+        "enterprise_industry_policy_analysis/medium058",
+        "enterprise_industry_policy_analysis/medium019",
+        "enterprise_industry_analysis/easy069",
+        "enterprise_industry_analysis/easy117"
+      ],
+      "selected_version": "v0",
+      "workspace_delta": {
+        "files": [
+          {
+            "change": "added",
+            "content": "# File-backed answer checkpoint\n\nApply this procedure only when the task requires a final answer to be written to a file.\n\n1. As soon as the required operands are available and a current answer is computable, perform the requested calculation and write the answer to the required path in the requested format. If ambiguity remains, checkpoint the best-supported current answer rather than leaving the file absent; do not invent unsupported inputs.\n2. Complete this checkpoint before optional exploration or refinement. Before any such call, check whether an answer is already computable; if it is, write it first.\n3. Read the answer file back immediately. Verify that its complete contents match the calculated answer and requested format. If they do not, correct the file and read it back again.\n4. Give a final response containing the same answer as the verified file, and finish promptly. Never substitute a chat-only answer for the required file or end with unfinished narration.\n5. Continue after the checkpoint only for a specific unresolved issue that could change the answer. If justified later work changes it, repeat the write and readback, then make the final response match the latest verified file.\n",
+            "executable": false,
+            "path": ".opencode/instructions/answer-checkpoint.md",
+            "scope": "project"
+          },
+          {
+            "change": "added",
+            "content": "{\n  \"instructions\": [\n    \".opencode/instructions/answer-checkpoint.md\"\n  ]\n}\n",
+            "executable": false,
+            "path": "opencode.json",
+            "scope": "project"
+          }
+        ]
+      },
+      "workspace_diff": [
+        {
+          "after_sha256": "d0008da29e21314bb9d16341d2d5aefb0077b6288aa3718d3bef46afe811338a",
+          "before_sha256": "",
+          "change": "added",
+          "executable_after": false,
+          "executable_before": null,
+          "path": ".opencode/instructions/answer-checkpoint.md",
+          "scope": "project"
+        },
+        {
+          "after_sha256": "502f9c61c7f250c6a295f2f8480d068a5979234ee3c3fdfab8fa6d23d278039b",
+          "before_sha256": "",
+          "change": "added",
+          "executable_after": false,
+          "executable_before": null,
+          "path": "opencode.json",
+          "scope": "project"
+        }
+      ],
+      "workspace_sha256": "33dc3d0a93c1ff3f7da59cdaf73847594b0391617038d9295debc8a478c6de22"
+    },
+    {
+      "candidate_id": "adjustment-04-c2-bare-short-judgment-answer-file",
+      "candidate_side": "adjustment",
+      "candidate_version": "candidate-02",
+      "channel_diffs": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "easy111-unresolved-registration-output"
+          ]
+        }
+      ],
+      "confirmation_review_decision": "accept_delta",
+      "confirmation_rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-02-confirm-candidate-02.json",
+      "confirmation_rollout_task_ids": [
+        "enterprise_industry_analysis/easy108",
+        "enterprise_industry_analysis/easy111",
+        "enterprise_industry_analysis/easy008",
+        "enterprise_industry_analysis/medium001",
+        "enterprise_industry_analysis/medium015"
+      ],
+      "editor_summary": {
+        "changed_paths": [
+          "project/opencode.json",
+          "project/.opencode/instructions/registration-location-answer.md"
+        ],
+        "checks": [
+          "Read back both artifacts and confirmed the config references the captured instruction file at its relative path.",
+          "Confirmed the candidate contains only the two intended runtime files.",
+          "Confirmed the instruction distinguishes answer-file formatting from final-chat explanations and preserves the existing evidence-resolution process.",
+          "Scanned candidate content for supplied experience identifiers, task identifiers, benchmark-specific entities, and trial-specific mappings; none were found.",
+          "No live rollout replay was available through the provided tools."
+        ],
+        "rationale": "Added a narrowly scoped startup instruction for registration-location yes/no tasks requiring output/answer.txt. It preserves entity resolution and evidence gathering, restricts only the answer file to the requested short judgment in the question's language, requires read-back verification, permits explanatory chat responses, and defers to explicit requests for file explanations or supporting details."
+      },
+      "evaluation_mode": "standard",
+      "iteration": 2,
+      "main_decision": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/main_agent/iteration-02.json",
+      "manifest_delta": {},
+      "origin_candidate_id": "adjustment-04-c2-bare-short-judgment-answer-file",
+      "parent_version": "v0",
+      "post_label": "iteration-02-confirmation-post",
+      "promotion_eligible": true,
+      "promotion_metric": "pass_at_1",
+      "replan_candidate_id": null,
+      "review_decision": "accept_delta",
+      "review_evidence": {
+        "attributable_regression_task_ids": [],
+        "preserved_task_ids": [
+          "enterprise_industry_analysis/easy008",
+          "enterprise_industry_analysis/easy108",
+          "enterprise_industry_analysis/easy111",
+          "enterprise_industry_analysis/medium001",
+          "enterprise_industry_analysis/medium015"
+        ],
+        "recovered_task_ids": [
+          "enterprise_industry_analysis/easy108",
+          "enterprise_industry_analysis/easy111"
+        ],
+        "uncertain_recovery_task_ids": [],
+        "unresolved_findings": [
+          "easy008 improved from 1/2 to 2/2, but the gain is not attributable to the registration-only instruction.",
+          "Broader unrelated unresolved baseline failures remain unrepaired and are outside this candidate's validation scope."
+        ]
+      },
+      "review_rationale": "The instructions_rules change has attributable positive evidence: easy108 and easy111 each improved from 1/2 to 2/2 recorded passes while preserving entity resolution, registration evidence, and No judgments, with the intended bare-No answer-file behavior becoming consistent. The preservation Analyzer reports no attributable regressions, and all five candidate task comparisons passed both trials. The authoritative pass_at_1 strictly improved from 0.7 to 1.0. easy008's improvement is outside the registration-only instruction's causal scope and is treated as uncertain rather than promotion evidence; unrelated baseline failures do not justify rejecting this locally effective delta.",
+      "revision_candidate_id": null,
+      "rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 1.0,
+        "paired_infrastructure_failure_count": 0,
+        "paired_infrastructure_valid": true,
+        "pass_at_1": 1.0,
+        "pass_at_2": 1.0,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 10,
+        "trial_success_rate": 1.0,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-02-confirm-candidate-02.json",
+      "rollout_task_ids": [
+        "enterprise_industry_analysis/easy108",
+        "enterprise_industry_analysis/easy111",
+        "enterprise_industry_analysis/easy008",
+        "enterprise_industry_analysis/medium001",
+        "enterprise_industry_analysis/medium015"
+      ],
+      "rollout_task_roles": {
+        "conversion_tasks": [
+          "enterprise_industry_analysis/easy111"
+        ],
+        "diagnostic_tasks": [
+          "enterprise_industry_analysis/easy108",
+          "enterprise_industry_analysis/easy069",
+          "enterprise_industry_policy_analysis/medium019"
+        ],
+        "positive_controls": [
+          "enterprise_industry_analysis/easy117"
+        ],
+        "preservation_canaries": []
+      },
+      "screen_review_decision": "accept_delta",
+      "screen_rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.8,
+        "pass_at_1": 0.8,
+        "pass_at_2": 0.8,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 8,
+        "trial_success_rate": 0.8,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "screen_rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-02-candidate-02.json",
+      "screen_rollout_task_ids": [
+        "enterprise_industry_analysis/easy111",
+        "enterprise_industry_analysis/easy117",
+        "enterprise_industry_analysis/easy108",
+        "enterprise_industry_analysis/easy069",
+        "enterprise_industry_policy_analysis/medium019"
+      ],
+      "selected_version": "candidate-02",
+      "workspace_delta": {
+        "files": [
+          {
+            "change": "added",
+            "content": "# Registration-location answer files\n\nWhen a question asks only for a yes/no judgment about whether a named entity was registered in a specified location and requires `output/answer.txt`:\n\n1. Resolve the entity and determine the judgment from the registration evidence as usual; this formatting rule does not change the lookup or verification process.\n2. Write only the requested short affirmative or negative judgment, in the question's language, to `output/answer.txt`, with at most one trailing newline. Do not include the entity, any location, evidence, citations, reasoning, or an explanatory sentence.\n3. Read the file back and verify that it contains nothing beyond that judgment. The final chat response may still explain the resolved entity and supporting evidence when appropriate, but that explanation must not be added to the answer file.\n\nIf the question explicitly requests an explanation or supporting details in the answer file, follow that request instead of applying the bare-judgment restriction.\n",
+            "executable": false,
+            "path": ".opencode/instructions/registration-location-answer.md",
+            "scope": "project"
+          },
+          {
+            "change": "added",
+            "content": "{\n  \"instructions\": [\n    \".opencode/instructions/registration-location-answer.md\"\n  ]\n}\n",
+            "executable": false,
+            "path": "opencode.json",
+            "scope": "project"
+          }
+        ]
+      },
+      "workspace_diff": [
+        {
+          "after_sha256": "90ebf339f756197d97887d74efba929c8eeccb2461a6fafab86c42a8712098aa",
+          "before_sha256": "",
+          "change": "added",
+          "executable_after": false,
+          "executable_before": null,
+          "path": ".opencode/instructions/registration-location-answer.md",
+          "scope": "project"
+        },
+        {
+          "after_sha256": "2a1bd2f85b65dc596600eb091f9a588e6d1de7e1b031ef20974a023ed2f0fe27",
+          "before_sha256": "",
+          "change": "added",
+          "executable_after": false,
+          "executable_before": null,
+          "path": "opencode.json",
+          "scope": "project"
+        }
+      ],
+      "workspace_sha256": "b7706f0c9ea51ba78bb3fad01b77dcc7d745aa2f201d8a7bb80366a3a6243b55"
+    },
+    {
+      "candidate_id": "reusable-policy-counts-scoped-policy-operand-selection",
+      "candidate_side": "reusable",
+      "candidate_version": "candidate-03",
+      "channel_diffs": [
+        {
+          "channel_id": "skills",
+          "experience_ids": [
+            "medium001-company-policy-gap",
+            "medium002-industry-policy-difference",
+            "medium005-drc-shenzhen-policy-comparison",
+            "medium007-policy-difference-confirmed-counts",
+            "medium019-signed-policy-count-difference",
+            "medium025-anhui-guangdong-local-policy-difference",
+            "medium031-company-policy-count-difference",
+            "medium035-company-industry-policy-difference",
+            "medium040-scoped-local-policy-difference",
+            "medium058-industry-scoped-province-policy-gap"
+          ]
+        }
+      ],
+      "confirmation_review_decision": "reject_delta",
+      "confirmation_rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-03-confirm-candidate-03.json",
+      "confirmation_rollout_task_ids": [
+        "enterprise_industry_policy_analysis/medium019",
+        "enterprise_industry_policy_analysis/medium058",
+        "enterprise_industry_analysis/easy008",
+        "enterprise_industry_analysis/easy053",
+        "enterprise_industry_analysis/medium001"
+      ],
+      "editor_summary": {
+        "changed_paths": [
+          "project/.opencode/skills/dataclaw-scoped-policy-counts/SKILL.md"
+        ],
+        "checks": {
+          "artifact_constraints": "Passed: candidate scan found no supplied experience or task identifiers, benchmark-specific entities, or per-example answer mappings.",
+          "preservation": "Passed: existing opencode.json and registration-location instruction remain unchanged; no other candidate files were added.",
+          "runtime_preflight": "Not run because no shell or OpenCode execution tool was available; live discovery and representative-task skill selection remain subject to controller preflight.",
+          "static_preflight": "Passed: native skill path, opening and closing frontmatter delimiters, parent-directory-matching name, non-empty description, and narrow trigger/exclusions verified. The unchanged configuration contains no skill-permission denial."
+        },
+        "rationale": "Added a narrowly triggered, on-demand Dataclaw skill for policy-count differences and comparisons. It guides company-to-industry resolution, schema and targetName discovery, fully scoped operand selection, duplicate-province handling, issuer-alias separation, empty-query recovery, optional source cross-checks, ordered numeric computation, and answer-file readback without changing unrelated behavior."
+      },
+      "evaluation_mode": "standard",
+      "iteration": 3,
+      "main_decision": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/main_agent/iteration-03.json",
+      "manifest_delta": {},
+      "origin_candidate_id": "reusable-policy-counts-scoped-policy-operand-selection",
+      "parent_version": "candidate-02",
+      "post_label": "iteration-03-confirmation-post",
+      "promotion_eligible": true,
+      "promotion_metric": "pass_at_1",
+      "replan_candidate_id": null,
+      "review_decision": "reject_delta",
+      "review_evidence": {
+        "attributable_regression_task_ids": [],
+        "preserved_task_ids": [
+          "enterprise_industry_analysis/easy008",
+          "enterprise_industry_analysis/easy053",
+          "enterprise_industry_analysis/medium001",
+          "enterprise_industry_policy_analysis/medium019",
+          "enterprise_industry_policy_analysis/medium058"
+        ],
+        "recovered_task_ids": [
+          "enterprise_industry_policy_analysis/medium019"
+        ],
+        "uncertain_recovery_task_ids": [],
+        "unresolved_findings": [
+          "enterprise_industry_analysis/easy008 dropped from 2/2 to 1/2, but the failed candidate branch produced and read back the same visible -483 answer as passing branches and did not invoke the changed skill; the authoritative failure remains unexplained and is not an attributable regression.",
+          "enterprise_industry_policy_analysis/medium058 showed possibly related efficiency gains, but its 2/2 success was already present in the reference, so this is diagnostic evidence rather than recovery or promotion evidence."
+        ]
+      },
+      "review_rationale": "candidate-03 has attributable positive evidence on medium019: the changed skill was invoked in both trials, ordered subtraction was preserved, and recorded passes increased from 1/2 to 2/2. The preservation Analyzer reports no attributable regressions, and easy008's candidate-only failure is unresolved rather than caused by the uninvoked skill. However, require_primary_metric_improvement is true and the authoritative pass_at_1 is tied at 0.9 for candidate and reference, so the candidate does not satisfy the mandatory strict-improvement gate. Keep candidate-02; no bounded revision is justified because neither Analyzer localized a failure to the changed skills channel.",
+      "revision_candidate_id": null,
+      "rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.9,
+        "paired_infrastructure_failure_count": 0,
+        "paired_infrastructure_valid": true,
+        "pass_at_1": 0.9,
+        "pass_at_2": 1.0,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 9,
+        "trial_success_rate": 0.9,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-03-confirm-candidate-03.json",
+      "rollout_task_ids": [
+        "enterprise_industry_policy_analysis/medium019",
+        "enterprise_industry_policy_analysis/medium058",
+        "enterprise_industry_analysis/easy008",
+        "enterprise_industry_analysis/easy053",
+        "enterprise_industry_analysis/medium001"
+      ],
+      "rollout_task_roles": {
+        "conversion_tasks": [
+          "enterprise_industry_policy_analysis/medium019",
+          "enterprise_industry_policy_analysis/medium058"
+        ],
+        "diagnostic_tasks": [
+          "enterprise_industry_analysis/easy108",
+          "enterprise_industry_analysis/easy111"
+        ],
+        "positive_controls": [
+          "enterprise_industry_policy_analysis/medium005"
+        ],
+        "preservation_canaries": []
+      },
+      "screen_review_decision": "accept_delta",
+      "screen_rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.9,
+        "paired_infrastructure_failure_count": 0,
+        "paired_infrastructure_valid": true,
+        "pass_at_1": 0.9,
+        "pass_at_2": 1.0,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 9,
+        "trial_success_rate": 0.9,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "screen_rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-03-candidate-03.json",
+      "screen_rollout_task_ids": [
+        "enterprise_industry_policy_analysis/medium019",
+        "enterprise_industry_policy_analysis/medium058",
+        "enterprise_industry_policy_analysis/medium005",
+        "enterprise_industry_analysis/easy108",
+        "enterprise_industry_analysis/easy111"
+      ],
+      "selected_version": "candidate-02",
+      "workspace_delta": {
+        "files": [
+          {
+            "change": "added",
+            "content": "---\nname: dataclaw-scoped-policy-counts\ndescription: Use for local Dataclaw questions comparing policy counts or policy-support volumes, including differences, gaps, and yes/no judgments across companies, industries, issuers, jurisdictions, years, or policy classes. Do not use for policy applicability, registration-location judgments, or ordinary non-policy industry indicators.\n---\n\n# Select scoped policy-count operands\n\nBuild each operand from the fact table before calculating. A matching issuer name alone is not enough: year, industry, jurisdiction, policy class, and metric scope must all match the question.\n\n## 1. Discover the local schema\n\n1. Start with `python source/dataclaw.py tables`, then inspect the available columns and representative rows for `company_profile` and `policy_release_status`. Inspect `policy_resource` or `internal_metrics` only if they are needed for disambiguation or confirmation.\n2. Inspect actual `targetName`, industry, year, and province values before assuming a metric label or stored spelling. Retain the policy-class and issuer portions of `targetName` when discovering candidates.\n3. If a query names an unavailable column, recover by using the discovered columns; do not infer that the requested metric is absent. If an abbreviated issuer or province filter returns no rows, enumerate full stored names and retry rather than converting the empty result to zero.\n\n## 2. Resolve company scope only when required\n\n1. If an operand is tied to a company, resolve its stored identity before querying policy counts. For Romanized input, try the supplied spacing, compact distinctive prefixes, and progressively broader prefixes; stored Chinese-name fragments are another fallback. An empty guessed spelling or transliteration is a lookup miss, not evidence that the company is absent.\n2. Confirm the selected candidate by its full stored name and company code, then read its profile for the requested year. Carry both `industry` and `industryId` into subsequent fact lookups.\n3. If the question directly names an industry, use that industry without inserting a company-resolution step.\n4. Keep the requested issuer's jurisdiction separate from the company's registration location. Never substitute one for the other.\n\n## 3. Select exactly one fact operand per side\n\nFor each side, write down the requested year, industry or `industryId`, issuer, jurisdiction, policy class, metric scope, and operand position. Then select the row satisfying all applicable dimensions.\n\n- For an issuer-specific ministerial or local measure, use the industry-scoped `targetName` with the matching `部委政策` or `地方政策` class and issuer. Do not substitute an unscoped issuer aggregate, an overall industry total, or a similarly named office or issuer.\n- Use an industry-and-province `政策数量` row only when the question requests that broader total. Do not replace industry-scoped values with coexisting province-wide `发布政策数量` aggregates.\n- Treat issuer-name variants and aliases as separate observed metrics. Use the variant requested by the question; do not invent a combined total by adding them.\n- When otherwise matching province-null and named-province rows have the same value, treat them as duplicate representations and use the value once. If their values disagree, inspect their scope and the question again instead of summing or choosing the larger value.\n- Keep fact values as strings during discovery if necessary, but numeric-cast the selected values before arithmetic.\n\n## 4. Cross-check without discarding valid facts\n\nA source-table check is optional when the scoped fact rows are already unambiguous. When used, retain the requested year, policy class, issuer, and industry predicates. Match source `industry` fields with appropriate substring predicates because they may contain semicolon-separated industry lists; exact equality can miss valid multi-industry records.\n\nIf a source check is empty or disagrees with the fact table, investigate spelling, year, industry, issuer, and scope. Do not replace an already confirmed fact-table operand with zero merely because an exact or abbreviated source lookup missed rows.\n\n## 5. Compute and deliver the requested form\n\n1. Preserve the question's operand order. For a difference, subtract the second selected value from the first and retain a negative sign when produced. For a comparison, apply the requested direction and return the requested judgment rather than the difference.\n2. Follow the requested output language and form. If `output/answer.txt` is required, create its parent directory, write only the requested answer, read it back, and verify its value, sign, and lack of unintended extra content.\n3. Keep any permitted final explanation separate from the answer file and ensure both report the same result.\n",
+            "executable": false,
+            "path": ".opencode/skills/dataclaw-scoped-policy-counts/SKILL.md",
+            "scope": "project"
+          }
+        ]
+      },
+      "workspace_diff": [
+        {
+          "after_sha256": "fadef557d78cb8ca3f84bd2db723ecebeb97b78d407b0a15ed215b27a9c083f5",
+          "before_sha256": "",
+          "change": "added",
+          "executable_after": false,
+          "executable_before": null,
+          "path": ".opencode/skills/dataclaw-scoped-policy-counts/SKILL.md",
+          "scope": "project"
+        }
+      ],
+      "workspace_sha256": "f2293037146bd0c4e775d6abd19038a68a16b56e9a402bdd3a314f59041397a4"
+    },
+    {
+      "candidate_id": "reusable-industry-analysis-exact-populated-indicator-rows",
+      "candidate_side": "reusable",
+      "candidate_version": "candidate-04",
+      "channel_diffs": [
+        {
+          "channel_id": "skills",
+          "experience_ids": [
+            "company-industry-patent-citation-median-precomputed",
+            "company-industry-rd-minimum-precomputed",
+            "employee-yoy-industry-minimum-difference",
+            "jilin-comprehensive-employee-share-status-tables",
+            "local-industry-pct-difference-with-readback",
+            "medium068-directed-regional-national-difference",
+            "medium089-national-core-patent-minimum-difference"
+          ]
+        }
+      ],
+      "confirmation_review_decision": null,
+      "confirmation_rollout_output": null,
+      "confirmation_rollout_task_ids": null,
+      "editor_summary": {
+        "changed_paths": [
+          "project/.opencode/skills/local-indicator-row-resolution/SKILL.md"
+        ],
+        "checks": {
+          "coverage": "Passed: includes keyword-based candidate enumeration, exact-metric disambiguation, canonical table selection, explicit aggregate preference, empty-table handling, NULL-versus-zero rules, and final operand verification.",
+          "frontmatter": "Passed: opening YAML frontmatter has a name exactly matching the parent directory and a non-empty description.",
+          "generalization": "Passed: no supplied experience IDs, task IDs, benchmark-specific entities, literal benchmark answers, or per-example mappings were added.",
+          "preservation": "Passed: existing instructions and opencode.json remain unchanged.",
+          "runtime_preflight": "Not run: no local execution tool was available; the skill was verified through direct file reads and content checks."
+        },
+        "rationale": "Added a separate on-demand skill that locks each requested indicator by scope, exact targetName, unit, year, time basis, and aggregation before calculation. It directs company, regional, and national lookups to their canonical status tables, preserves populated status rows when supplemental tables are empty, and prevents company-level NULLs from being misreported as observed zeros."
+      },
+      "evaluation_mode": "standard",
+      "iteration": 4,
+      "main_decision": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/main_agent/iteration-04.json",
+      "manifest_delta": {},
+      "origin_candidate_id": "reusable-industry-analysis-exact-populated-indicator-rows",
+      "parent_version": "candidate-02",
+      "post_label": "iteration-04-post",
+      "promotion_eligible": true,
+      "promotion_metric": "pass_at_1",
+      "replan_candidate_id": null,
+      "review_decision": "reject_delta",
+      "review_evidence": {
+        "attributable_regression_task_ids": [],
+        "preserved_task_ids": [
+          "enterprise_industry_analysis/easy069",
+          "enterprise_industry_analysis/easy111",
+          "enterprise_industry_analysis/medium015",
+          "enterprise_industry_analysis/medium068",
+          "enterprise_industry_analysis/medium090"
+        ],
+        "recovered_task_ids": [],
+        "unresolved_findings": [
+          "The Main Agent did not produce a valid admissible decision; the controller retained the direct parent."
+        ]
+      },
+      "review_rationale": "Keep the current champion because the proposed promotion did not satisfy the deterministic admission gate: candidate acceptance requires attributable positive evidence",
+      "revision_candidate_id": null,
+      "rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.7,
+        "paired_infrastructure_failure_count": 0,
+        "paired_infrastructure_valid": true,
+        "pass_at_1": 0.7,
+        "pass_at_2": 0.8,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 7,
+        "trial_success_rate": 0.7,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-04-candidate-04.json",
+      "rollout_task_ids": [
+        "enterprise_industry_analysis/easy069",
+        "enterprise_industry_analysis/medium068",
+        "enterprise_industry_analysis/medium090",
+        "enterprise_industry_analysis/medium015",
+        "enterprise_industry_analysis/easy111"
+      ],
+      "rollout_task_roles": {
+        "conversion_tasks": [
+          "enterprise_industry_analysis/easy069",
+          "enterprise_industry_analysis/medium068",
+          "enterprise_industry_analysis/medium090"
+        ],
+        "diagnostic_tasks": [
+          "enterprise_industry_analysis/easy111"
+        ],
+        "positive_controls": [
+          "enterprise_industry_analysis/medium015"
+        ],
+        "preservation_canaries": []
+      },
+      "screen_review_decision": "reject_delta",
+      "screen_rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.7,
+        "paired_infrastructure_failure_count": 0,
+        "paired_infrastructure_valid": true,
+        "pass_at_1": 0.7,
+        "pass_at_2": 0.8,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 7,
+        "trial_success_rate": 0.7,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "screen_rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-04-candidate-04.json",
+      "screen_rollout_task_ids": [
+        "enterprise_industry_analysis/easy069",
+        "enterprise_industry_analysis/medium068",
+        "enterprise_industry_analysis/medium090",
+        "enterprise_industry_analysis/medium015",
+        "enterprise_industry_analysis/easy111"
+      ],
+      "selected_version": "candidate-02",
+      "workspace_delta": {
+        "files": [
+          {
+            "change": "added",
+            "content": "---\nname: local-indicator-row-resolution\ndescription: Select and verify exact company, regional, and national indicator rows in local industry-analysis data before calculating comparisons, differences, shares, or other requested results.\n---\n\n# Local indicator-row resolution\n\nUse this skill when the entity, industry, province, and year scopes are known or can be resolved independently and the remaining task is to find the requested indicators. It is especially important when similarly named metrics, empty supplemental tables, or company-level NULL values could lead to a plausible but unsupported answer.\n\n## 1. Define each operand before querying\n\nFor every value requested by the question, record:\n\n- its subject and scope: one company, an industry within a province, or an industry nationally;\n- its exact concept, including period change versus level, headcount versus personnel composition, and any named specialization;\n- its time basis, such as annual activity versus a cumulative total;\n- its aggregation, such as minimum, median, mean, maximum, sum, or an unaggregated company value;\n- its year and expected unit.\n\nKeep the operands distinct. A comparison may intentionally pair a company period-change rate with an industry minimum, so do not force both sides to use the same `targetName`. Conversely, when both sides request the same industry statistic, do not silently change its aggregation on only one side.\n\n## 2. Enumerate candidates, then lock the exact metric\n\nSearch the likely canonical table with distinctive keywords from the question and inspect the available metric identities before selecting values:\n\n```sql\nSELECT DISTINCT targetName, targetUnit, year\nFROM <table_for_the_resolved_scope>\nWHERE year = <requested_year>\n  AND (targetName LIKE '%<question_keyword>%' OR <additional_keyword_filters>);\n```\n\nUse more than one keyword when needed to expose nearby alternatives, and relax an unproductive keyword filter rather than immediately declaring the metric absent. Read complete labels and units; do not choose the first or shortest partial match.\n\nTreat metric identity as the combination of scope, `targetName`, `targetUnit`, and `year`, plus the resolved industry or province where applicable. Lock the row only after all qualifiers agree. In particular:\n\n- an employee change rate is not employee headcount, workforce share, or an R&D-personnel metric;\n- an all-patent measure is not a core-patent measure;\n- an annual measure is not a cumulative measure;\n- minimum, median, mean, and maximum are not interchangeable.\n\nIf candidates remain ambiguous, inspect more candidate rows and their units instead of substituting the nearest label.\n\n## 3. Read each value from its canonical scope\n\nAfter locking the exact label, query with that full `targetName`, the requested year, and the resolved scope predicates:\n\n- use `company_operation_status` for a company operating indicator;\n- use `regional_industry_status` for an explicit province-within-industry aggregate;\n- use `national_industry_status` for an explicit national industry aggregate.\n\nPrefer an explicit precomputed regional or national aggregate over recomputing that statistic from company-level facts. When an industry ID is available, use it with the industry label as a consistency check. Retain the source table, scope fields, exact label, unit, year, and value for every operand.\n\nFor a multi-operand calculation, verify that the values have compatible units and the requested year before calculating. Preserve the question's operand order and signs; do not turn a directed difference into an absolute gap unless requested.\n\n## 4. Handle empty tables and NULL without inventing values\n\n- Empty detail or yearly variants do not invalidate populated canonical status rows. Continue with the exact populated row in the appropriate company, regional, or national status table rather than stopping or switching to a nearby metric.\n- A company-level NULL, or an aggregate computed only over NULL company values, is missing evidence—not an observed zero. Never coerce it to zero with `COALESCE`, a language-level default, or manual substitution.\n- When company-level evidence is NULL, look for the exact requested explicit regional or national aggregate in its canonical status table.\n- Treat zero as observed only when a relevant row for the locked metric and scope explicitly contains zero. If no reliable exact row exists, report the missing evidence rather than manufacturing a value.\n\n## 5. Verify before answering\n\nRecheck each selected label against every qualifier in the question, and each value against its source scope, year, and unit. Confirm that no missing value was converted to zero and that no alternate statistic replaced the locked metric. Only then perform the requested arithmetic, preserving the source precision until any explicitly requested rounding. If an answer file is required, read it back and confirm that its content matches the verified result.\n",
+            "executable": false,
+            "path": ".opencode/skills/local-indicator-row-resolution/SKILL.md",
+            "scope": "project"
+          }
+        ]
+      },
+      "workspace_diff": [
+        {
+          "after_sha256": "d0cd2ced43b93d9c2c60bff6cc44ad50534bfea0146cb8308c233c36a2573b36",
+          "before_sha256": "",
+          "change": "added",
+          "executable_after": false,
+          "executable_before": null,
+          "path": ".opencode/skills/local-indicator-row-resolution/SKILL.md",
+          "scope": "project"
+        }
+      ],
+      "workspace_sha256": "f6531bb1df8b3507707c7b6536b8e0ee0fde530c858dc84708df6f3f07bc1a29"
+    },
+    {
+      "candidate_id": "reusable-industry-analysis-directed-indicator-arithmetic",
+      "candidate_side": "reusable",
+      "candidate_version": "candidate-05",
+      "channel_diffs": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "company-industry-patent-citation-median-canonical-code",
+            "company-industry-patent-citation-median-precomputed",
+            "company-industry-rd-minimum-ledger-check",
+            "company-industry-rd-minimum-precomputed",
+            "employee-yoy-industry-minimum-difference",
+            "jilin-comprehensive-employee-share-status-tables",
+            "local-industry-pct-difference-with-readback",
+            "medium068-directed-regional-national-difference",
+            "medium089-national-core-patent-minimum-difference"
+          ]
+        }
+      ],
+      "confirmation_review_decision": "reject_delta",
+      "confirmation_rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-05-confirm-candidate-05.json",
+      "confirmation_rollout_task_ids": [
+        "enterprise_industry_analysis/easy069",
+        "enterprise_industry_analysis/medium068",
+        "enterprise_industry_analysis/easy008",
+        "enterprise_industry_analysis/easy053",
+        "enterprise_industry_analysis/medium001"
+      ],
+      "editor_summary": {
+        "changed_paths": [
+          "project/opencode.json",
+          "project/.opencode/instructions/directed-indicator-arithmetic.md"
+        ],
+        "checks": {
+          "behavior_preservation": "Passed read-back verification: the existing registration-location instruction was not modified.",
+          "content_review": "Passed read-back verification: the new instruction contains reusable symbolic guidance without supplied identifiers, named entities, literal answers, or per-example mappings.",
+          "instruction_loading": "Passed static verification: opencode.json references both captured instruction files with valid relative paths.",
+          "runtime_preflight": "Not run; no runtime execution tool was available."
+        },
+        "rationale": "Added a narrowly scoped, always-loaded post-retrieval rule for local enterprise/industry calculations. It preserves directed subtraction and comparisons, negative and zero results, percentage-only part/whole scaling, full precision, and answer-file transcription. The existing registration-location instruction remains unchanged."
+      },
+      "evaluation_mode": "standard",
+      "iteration": 5,
+      "main_decision": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/main_agent/iteration-05.json",
+      "manifest_delta": {},
+      "origin_candidate_id": "reusable-industry-analysis-directed-indicator-arithmetic",
+      "parent_version": "candidate-02",
+      "post_label": "iteration-05-confirmation-post",
+      "promotion_eligible": true,
+      "promotion_metric": "pass_at_1",
+      "replan_candidate_id": null,
+      "review_decision": "reject_delta",
+      "review_evidence": {
+        "attributable_regression_task_ids": [],
+        "preserved_task_ids": [
+          "enterprise_industry_analysis/easy008",
+          "enterprise_industry_analysis/easy053",
+          "enterprise_industry_analysis/easy069",
+          "enterprise_industry_analysis/medium001",
+          "enterprise_industry_analysis/medium068"
+        ],
+        "recovered_task_ids": [
+          "enterprise_industry_analysis/medium068"
+        ],
+        "unresolved_findings": [
+          "The Main Agent did not produce a valid admissible decision; the controller retained the direct parent."
+        ]
+      },
+      "review_rationale": "Keep the current champion because the proposed promotion did not satisfy the deterministic admission gate: provider request returned no response: TimeoutError: The read operation timed out",
+      "revision_candidate_id": null,
+      "rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.7,
+        "paired_infrastructure_failure_count": 0,
+        "paired_infrastructure_valid": true,
+        "pass_at_1": 0.7,
+        "pass_at_2": 0.8,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 7,
+        "trial_success_rate": 0.7,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-05-confirm-candidate-05.json",
+      "rollout_task_ids": [
+        "enterprise_industry_analysis/easy069",
+        "enterprise_industry_analysis/medium068",
+        "enterprise_industry_analysis/easy008",
+        "enterprise_industry_analysis/easy053",
+        "enterprise_industry_analysis/medium001"
+      ],
+      "rollout_task_roles": {
+        "conversion_tasks": [
+          "enterprise_industry_analysis/easy069",
+          "enterprise_industry_analysis/medium068",
+          "enterprise_industry_analysis/medium090"
+        ],
+        "diagnostic_tasks": [
+          "enterprise_industry_analysis/easy111",
+          "enterprise_industry_policy_analysis/easy068"
+        ],
+        "positive_controls": [],
+        "preservation_canaries": []
+      },
+      "screen_review_decision": "accept_delta",
+      "screen_rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.7,
+        "paired_infrastructure_failure_count": 0,
+        "paired_infrastructure_valid": true,
+        "pass_at_1": 0.7,
+        "pass_at_2": 0.8,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 7,
+        "trial_success_rate": 0.7,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "screen_rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-05-candidate-05.json",
+      "screen_rollout_task_ids": [
+        "enterprise_industry_analysis/easy069",
+        "enterprise_industry_analysis/medium068",
+        "enterprise_industry_analysis/medium090",
+        "enterprise_industry_analysis/easy111",
+        "enterprise_industry_policy_analysis/easy068"
+      ],
+      "selected_version": "candidate-02",
+      "workspace_delta": {
+        "files": [
+          {
+            "change": "added",
+            "content": "# Directed enterprise/industry indicator arithmetic\n\nFor local enterprise/industry analysis questions, apply these checks after resolving the entities and verifying the requested metric, period, operands, and units:\n\n1. Translate the question into its requested expression before calculating. For a difference stated as A minus B, evaluate `A - B` in that order; do not swap the operands or substitute an absolute gap. Evaluate higher/lower, larger/smaller, and similar predicates in the direction asked.\n2. Preserve signs throughout the calculation, especially when subtracting a negative benchmark. Treat a measured or computed zero as a valid result, not as missing data or a reason to change methods.\n3. Use `part / whole × 100` only when the question requests a percentage or percentage share. Do not apply that conversion to an ordinary difference or ratio.\n4. Keep full precision through the calculation and answer. Do not round unless requested, and do not shorten a full-precision result merely for readability; follow any explicitly requested output format.\n5. Before finalizing, check the written value or judgment against the directed expression, including its sign, zero value, comparison direction, and decimal precision. If an answer file is required, read it back and correct any transcription change.\n",
+            "executable": false,
+            "path": ".opencode/instructions/directed-indicator-arithmetic.md",
+            "scope": "project"
+          },
+          {
+            "change": "modified",
+            "content": "{\n  \"instructions\": [\n    \".opencode/instructions/registration-location-answer.md\",\n    \".opencode/instructions/directed-indicator-arithmetic.md\"\n  ]\n}\n",
+            "executable": false,
+            "path": "opencode.json",
+            "scope": "project"
+          }
+        ]
+      },
+      "workspace_diff": [
+        {
+          "after_sha256": "7f9c2fbae8b4b3d73416659d31168b8e684e6a05d189929e334658eadc58effc",
+          "before_sha256": "",
+          "change": "added",
+          "executable_after": false,
+          "executable_before": null,
+          "path": ".opencode/instructions/directed-indicator-arithmetic.md",
+          "scope": "project"
+        },
+        {
+          "after_sha256": "d2a9102693bd5f94c49d88840dba85a28062b32d28a965ae8c6d2d261e712002",
+          "before_sha256": "2a1bd2f85b65dc596600eb091f9a588e6d1de7e1b031ef20974a023ed2f0fe27",
+          "change": "modified",
+          "executable_after": false,
+          "executable_before": false,
+          "path": "opencode.json",
+          "scope": "project"
+        }
+      ],
+      "workspace_sha256": "b9fcd606a1cdfab256a8354ee6cc2247e4914eebc4cec7e5eda3eb26d4c6642c"
+    },
+    {
+      "candidate_id": "reusable-company-profile-local-company-identity-recovery",
+      "candidate_side": "reusable",
+      "candidate_version": "candidate-06",
+      "channel_diffs": [
+        {
+          "channel_id": "skills",
+          "experience_ids": [
+            "easy053-pinyin-company-resolution",
+            "easy053-sql-name-discovery",
+            "easy097-alternate-name-and-suffix-search",
+            "easy098-distinctive-company-fragments",
+            "easy098-sql-category-candidates",
+            "easy104-pinyin-lookup-and-bmcode-recovery",
+            "easy107-exact-pinyin-profile-check",
+            "easy117-broad-ledger-fallback",
+            "easy117-pinyin-prefix-confirmation"
+          ]
+        }
+      ],
+      "confirmation_review_decision": null,
+      "confirmation_rollout_output": null,
+      "confirmation_rollout_task_ids": null,
+      "editor_summary": {
+        "changed_paths": [
+          "project/.opencode/skills/company-identity-recovery/SKILL.md"
+        ],
+        "checks": {
+          "not_run": "Native skill discovery/selection and dataclaw behavioral preflight were not run because no shell or harness execution tool was exposed.",
+          "passed": [
+            "Verified YAML frontmatter starts the file, closes correctly, has a non-empty description, and its name exactly matches the parent directory.",
+            "Verified the metadata explicitly covers unresolved or ambiguous dataclaw names, Chinese/Pinyin lookup, and company_profile LIKE recovery.",
+            "Verified the new artifact contains no supplied experience IDs, task IDs, benchmark-specific company names, bmCodes, or literal answers.",
+            "Verified the captured project tree contains only the new skill alongside the two pre-existing files; opencode.json and the registration-location instruction remain unchanged."
+          ]
+        },
+        "rationale": "Added a narrowly triggered, on-demand company identity recovery skill. It preserves two alternative local recovery branches—Chinese/Pinyin dataclaw lookup and company_profile LIKE enumeration—then requires full-name or full-Pinyin corroboration and bmCode confirmation before profile analysis. It also prevents empty metric, policy, search, or unrelated-table results from being treated as company evidence, while avoiding unnecessary exploration for already-resolved entities. Existing instructions and configuration were preserved."
+      },
+      "evaluation_mode": "standard",
+      "iteration": 6,
+      "main_decision": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/main_agent/iteration-06.json",
+      "manifest_delta": {},
+      "origin_candidate_id": "reusable-company-profile-local-company-identity-recovery",
+      "parent_version": "candidate-02",
+      "post_label": "iteration-06-post",
+      "promotion_eligible": true,
+      "promotion_metric": "pass_at_1",
+      "replan_candidate_id": null,
+      "review_decision": "reject_delta",
+      "review_evidence": {
+        "attributable_regression_task_ids": [],
+        "preserved_task_ids": [
+          "enterprise_industry_analysis/easy053",
+          "enterprise_industry_analysis/easy097",
+          "enterprise_industry_analysis/easy111",
+          "enterprise_industry_analysis/easy117",
+          "enterprise_industry_policy_analysis/medium002"
+        ],
+        "recovered_task_ids": [],
+        "uncertain_recovery_task_ids": [],
+        "unresolved_findings": [
+          "enterprise_industry_analysis/easy111 recorded 1/2 candidate passes versus 2/2 in candidate-02. The failed branch invoked the skill but visibly resolved the same company, wrote and read back the same negative judgment, and has no established grader rationale or behavioral mechanism for passed=false; its relation remains possibly_related rather than attributable.",
+          "The skill was available in all 10 trials but invoked in only 3, with inconsistent loading on recovery-relevant tasks; any metadata or trigger benefit remains unproven."
+        ]
+      },
+      "review_rationale": "Reject candidate-06 and retain candidate-02 because the added skill produced no attributable positive evidence over its direct parent. The four stable tasks were already 2/2 in the reference, including easy097's prior recovery, so their preservation is not a new benefit; skill-body invocation also did not establish causation. The candidate-only easy111 failure is possibly related but not attributable, and the preservation Analyzer reports no attributable regressions. That unresolved failure does not justify another skills-channel revision, while the absence of any attributable recorded-pass gain rules out acceptance or confirmation. Switch to another behavior problem rather than revise the only changed channel without stronger causal evidence.",
+      "revision_candidate_id": null,
+      "rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.9,
+        "paired_infrastructure_failure_count": 0,
+        "paired_infrastructure_valid": true,
+        "pass_at_1": 0.9,
+        "pass_at_2": 1.0,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 9,
+        "trial_success_rate": 0.9,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-06-candidate-06.json",
+      "rollout_task_ids": [
+        "enterprise_industry_analysis/easy097",
+        "enterprise_industry_analysis/easy053",
+        "enterprise_industry_analysis/easy117",
+        "enterprise_industry_analysis/easy111",
+        "enterprise_industry_policy_analysis/medium002"
+      ],
+      "rollout_task_roles": {
+        "conversion_tasks": [
+          "enterprise_industry_analysis/easy097"
+        ],
+        "diagnostic_tasks": [
+          "enterprise_industry_analysis/easy111"
+        ],
+        "positive_controls": [
+          "enterprise_industry_analysis/easy053",
+          "enterprise_industry_analysis/easy117"
+        ],
+        "preservation_canaries": [
+          "enterprise_industry_policy_analysis/medium002"
+        ]
+      },
+      "screen_review_decision": "reject_delta",
+      "screen_rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.9,
+        "paired_infrastructure_failure_count": 0,
+        "paired_infrastructure_valid": true,
+        "pass_at_1": 0.9,
+        "pass_at_2": 1.0,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 9,
+        "trial_success_rate": 0.9,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "screen_rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-06-candidate-06.json",
+      "screen_rollout_task_ids": [
+        "enterprise_industry_analysis/easy097",
+        "enterprise_industry_analysis/easy053",
+        "enterprise_industry_analysis/easy117",
+        "enterprise_industry_analysis/easy111",
+        "enterprise_industry_policy_analysis/medium002"
+      ],
+      "selected_version": "candidate-02",
+      "workspace_delta": {
+        "files": [
+          {
+            "change": "added",
+            "content": "---\nname: company-identity-recovery\ndescription: Resolve unresolved or ambiguous dataclaw company names with Chinese/Pinyin lookup or company_profile LIKE recovery, corroborating full names and bmCodes before profile analysis.\n---\n\n# Company identity recovery\n\nUse this skill when a local dataclaw task names companies and at least one requested entity still lacks an exact `company_profile` identity because lookups are empty, exploratory, or return near matches. Work only in the local snapshot; do not use the web. The goal is a defensible full Chinese name and `bmCode` for every requested entity before downstream profile analysis.\n\nIf the requested entities are already bound to exact names and codes, continue with the task. Do not force exploratory searches or execute both recovery branches.\n\n## Choose a recovery branch\n\nThe branches are alternatives, not a fixed sequence. Switch branches when one is unproductive, and stop once each identity is corroborated. Inspect `tables` only if the available tables or columns are uncertain; it is not a mandatory first step.\n\n### Branch A: dataclaw company lookup\n\n1. Use `python source/dataclaw.py company '<fragment>'` with a distinctive Chinese fragment from the requested name. If the Chinese characters are uncertain, try plausible orthographic variants rather than treating the first guessed spelling as authoritative.\n2. For a Romanized name, look up a distinctive Pinyin prefix. If a prefix returns too many near matches or omits the target, refine it with additional syllables. Pinyin spacing is not fixed; use the lookup behavior rather than assuming one spacing convention.\n3. Inspect the complete candidate names and returned Pinyin. Retain plausible candidates for corroboration instead of selecting the first partial match.\n\n### Branch B: enumerate the company ledger\n\n1. Query `company_profile` through dataclaw SQL, selecting at least `bmCode`, `bmCompanyName`, and `year`. Use `bmCompanyName LIKE` filters over distinctive name fragments, company suffixes, or category fragments. Combine useful alternatives with `OR` when different guessed characters could exclude the target.\n2. Start broadly enough to expose candidates, then narrow by exact full Chinese names or by the selected `bmCode` values. Do not treat a broad candidate row as resolved merely because one fragment matches.\n\nA generic ledger query is:\n\n```sql\nSELECT bmCode, bmCompanyName, year\nFROM company_profile\nWHERE bmCompanyName LIKE '%<distinctive-fragment>%'\n   OR bmCompanyName LIKE '%<alternative-fragment>%';\n```\n\n## Corroborate before selecting\n\n- Match a Chinese request against the complete returned Chinese company name, including its company-form or business suffix.\n- Match a Romanized request against the complete returned Pinyin, including the suffix. Romanized input need not correspond to the initially guessed Chinese characters; different characters with the requested pronunciation can still identify the requested entity.\n- Distinguish near matches by the full name or full Pinyin, not by a shared prefix, a familiar-looking character, or a desired downstream result.\n- Confirm each selection with a direct `company_profile` query keyed by `bmCode`, returning the code, full name, relevant year, and fields needed by the task. Record one explicit name-to-code binding per requested entity before comparing profiles.\n- If more than one candidate remains defensible, continue recovery with the other branch or a more distinctive fragment instead of guessing.\n\n## Handle empty results correctly\n\n- An empty dataclaw `search`, metric, policy, or unrelated resource result is not evidence that a company is absent. It does not terminate `company_profile` recovery.\n- An empty Chinese or Pinyin guess rules out only that lookup form. Try a distinctive variant or switch to ledger `LIKE` enumeration.\n- Empty results from another table do not overturn a corroborated ledger identity without positive contradictory company evidence.\n- Do not conclude that an entity is missing while reasonable local recovery branches remain untried. Once all identities are corroborated, leave recovery and perform only the requested profile analysis.\n",
+            "executable": false,
+            "path": ".opencode/skills/company-identity-recovery/SKILL.md",
+            "scope": "project"
+          }
+        ]
+      },
+      "workspace_diff": [
+        {
+          "after_sha256": "297a27b18a290621725724a7794806a5ced9516fcb37cec7cb43f50cd5ac0aa3",
+          "before_sha256": "",
+          "change": "added",
+          "executable_after": false,
+          "executable_before": null,
+          "path": ".opencode/skills/company-identity-recovery/SKILL.md",
+          "scope": "project"
+        }
+      ],
+      "workspace_sha256": "db63a6c1e3e8bc3cb5d3af369e6ab21329b6c1fcd1ffad60e4c957830b06ef61"
+    },
+    {
+      "candidate_id": "reusable-policy-counts-confirmed-company-identity-fallback",
+      "candidate_side": "reusable",
+      "candidate_version": "candidate-07",
+      "channel_diffs": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "medium001-company-policy-gap",
+            "medium005-drc-shenzhen-policy-comparison",
+            "medium007-policy-difference-confirmed-counts",
+            "medium019-signed-policy-count-difference",
+            "medium025-anhui-guangdong-local-policy-difference",
+            "medium031-company-policy-count-difference",
+            "medium035-company-industry-policy-difference",
+            "medium040-scoped-local-policy-difference",
+            "medium058-industry-scoped-province-policy-gap"
+          ]
+        }
+      ],
+      "confirmation_review_decision": "accept_delta",
+      "confirmation_rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-07-confirm-candidate-07.json",
+      "confirmation_rollout_task_ids": [
+        "enterprise_industry_policy_analysis/medium058",
+        "enterprise_industry_policy_analysis/medium019",
+        "enterprise_industry_analysis/easy008",
+        "enterprise_industry_analysis/easy053",
+        "enterprise_industry_analysis/medium001"
+      ],
+      "editor_summary": {
+        "changed_paths": [
+          "project/opencode.json",
+          "project/.opencode/instructions/company-identity-recovery.md"
+        ],
+        "checks": [
+          {
+            "check": "instruction_reference",
+            "detail": "Read-back confirmed that opencode.json references the new instruction and that both referenced instruction files exist.",
+            "status": "passed"
+          },
+          {
+            "check": "artifact_constraints",
+            "detail": "Static inspection found no supplied experience IDs, task IDs, benchmark-specific entities, literal answers, or per-example mappings in the new artifact. The home tree remains empty.",
+            "status": "passed"
+          },
+          {
+            "check": "native_runtime_preflight",
+            "detail": "The supplied tools provide file operations only, so runtime loading and behavioral lookups could not be executed; validation was limited to static read-back checks.",
+            "status": "not_run"
+          }
+        ],
+        "rationale": "Added a concise, startup-visible instruction for company-mediated local analysis. It treats empty or ambiguous lookups as inconclusive, provides compact/spaced Pinyin and company_profile fragment-search fallbacks, requires profile confirmation of bmCompanyName and bmCode rather than similarity-only selection, and carries the requested-year industry and industryId downstream. Direct successful lookups remain valid, and the existing registration-location formatting instruction is unchanged."
+      },
+      "evaluation_mode": "standard",
+      "iteration": 7,
+      "main_decision": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/main_agent/iteration-07.json",
+      "manifest_delta": {},
+      "origin_candidate_id": "reusable-policy-counts-confirmed-company-identity-fallback",
+      "parent_version": "candidate-02",
+      "post_label": "iteration-07-confirmation-post",
+      "promotion_eligible": true,
+      "promotion_metric": "pass_at_1",
+      "replan_candidate_id": null,
+      "review_decision": "accept_delta",
+      "review_evidence": {
+        "attributable_regression_task_ids": [],
+        "preserved_task_ids": [
+          "enterprise_industry_analysis/easy008",
+          "enterprise_industry_analysis/easy053",
+          "enterprise_industry_analysis/medium001",
+          "enterprise_industry_policy_analysis/medium019",
+          "enterprise_industry_policy_analysis/medium058"
+        ],
+        "recovered_task_ids": [
+          "enterprise_industry_policy_analysis/medium058"
+        ],
+        "uncertain_recovery_task_ids": [],
+        "unresolved_findings": [
+          "enterprise_industry_policy_analysis/medium058 remains inconsistent: one candidate trial still used unscoped province totals 59−7 and wrote 52.",
+          "enterprise_industry_policy_analysis/medium019 remains mixed at 1/2; its remaining candidate failure reversed the subtraction to 2−1=1, but this mechanism is not attributed to the changed instructions_rules channel.",
+          "The supplied paired comparisons did not cover the rollout_request checks for medium015, easy111, and easy069."
+        ]
+      },
+      "review_rationale": "Candidate-07 strictly improves the authoritative pass_at_1 metric over its direct parent candidate-02 (0.8 versus 0.7) and has attributable positive evidence: medium058 gained a recorded pass, from 0/2 to 1/2, through the changed instruction's industryId-propagation behavior and correctly scoped policy counts. The preservation Analyzer reports no attributable regressions, and the other paired tasks preserve existing successful behavior. The remaining medium058 inconsistency and medium019 arithmetic failure are unresolved but are not attributable regressions; the Analyzer's request for further rollout is advisory and does not outweigh the completed attributable net gain.",
+      "revision_candidate_id": null,
+      "rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.8,
+        "paired_infrastructure_failure_count": 0,
+        "paired_infrastructure_valid": true,
+        "pass_at_1": 0.8,
+        "pass_at_2": 1.0,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 8,
+        "trial_success_rate": 0.8,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-07-confirm-candidate-07.json",
+      "rollout_task_ids": [
+        "enterprise_industry_policy_analysis/medium058",
+        "enterprise_industry_policy_analysis/medium019",
+        "enterprise_industry_analysis/easy008",
+        "enterprise_industry_analysis/easy053",
+        "enterprise_industry_analysis/medium001"
+      ],
+      "rollout_task_roles": {
+        "conversion_tasks": [
+          "enterprise_industry_policy_analysis/medium019",
+          "enterprise_industry_policy_analysis/medium058"
+        ],
+        "diagnostic_tasks": [
+          "enterprise_industry_analysis/easy111",
+          "enterprise_industry_analysis/easy069"
+        ],
+        "positive_controls": [],
+        "preservation_canaries": [
+          "enterprise_industry_analysis/medium015"
+        ]
+      },
+      "screen_review_decision": "accept_delta",
+      "screen_rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.7,
+        "paired_infrastructure_failure_count": 0,
+        "paired_infrastructure_valid": true,
+        "pass_at_1": 0.7,
+        "pass_at_2": 0.8,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 7,
+        "trial_success_rate": 0.7,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "screen_rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-07-candidate-07.json",
+      "screen_rollout_task_ids": [
+        "enterprise_industry_policy_analysis/medium019",
+        "enterprise_industry_policy_analysis/medium058",
+        "enterprise_industry_analysis/medium015",
+        "enterprise_industry_analysis/easy111",
+        "enterprise_industry_analysis/easy069"
+      ],
+      "selected_version": "candidate-07",
+      "workspace_delta": {
+        "files": [
+          {
+            "change": "added",
+            "content": "# Company identity recovery\n\nApply this when a local enterprise analysis must resolve a company before using its profile, industry, policy, or comparison data.\n\n1. If a direct lookup already resolves the company unambiguously, including a successful Chinese-name or full spaced-Pinyin lookup, continue with it; no fallback is required. Otherwise, treat an empty or ambiguous result—especially one based on a guessed Chinese spelling—as inconclusive, never as proof that the enterprise is absent or that a downstream value is zero.\n2. Recover as needed by trying `company` with a distinctive compact or spaced Pinyin prefix, or by searching `company_profile` with informative Chinese or Pinyin name fragments and inspecting the candidates. No failed lookup is required before using these alternatives.\n3. Confirm the selected `bmCompanyName` and `bmCode` in `company_profile`; do not select solely by string similarity. Carry the confirmed record's requested-year `industry` and `industryId` into downstream lookups and comparisons.\n",
+            "executable": false,
+            "path": ".opencode/instructions/company-identity-recovery.md",
+            "scope": "project"
+          },
+          {
+            "change": "modified",
+            "content": "{\n  \"instructions\": [\n    \".opencode/instructions/registration-location-answer.md\",\n    \".opencode/instructions/company-identity-recovery.md\"\n  ]\n}\n",
+            "executable": false,
+            "path": "opencode.json",
+            "scope": "project"
+          }
+        ]
+      },
+      "workspace_diff": [
+        {
+          "after_sha256": "0ab573ba8fffbcda555bc35697943e76227fd20ac2d1d409a75649bcb147175a",
+          "before_sha256": "",
+          "change": "added",
+          "executable_after": false,
+          "executable_before": null,
+          "path": ".opencode/instructions/company-identity-recovery.md",
+          "scope": "project"
+        },
+        {
+          "after_sha256": "5204493d7b0631e1f16c28d9a2e8875eec171effe109961a98a8c8d68a4e444f",
+          "before_sha256": "2a1bd2f85b65dc596600eb091f9a588e6d1de7e1b031ef20974a023ed2f0fe27",
+          "change": "modified",
+          "executable_after": false,
+          "executable_before": false,
+          "path": "opencode.json",
+          "scope": "project"
+        }
+      ],
+      "workspace_sha256": "7579f457d3202a728ec76d6881f9c239b077b48ef19308834141da48ef007e9a"
+    },
+    {
+      "candidate_id": "reusable-company-profile-exact-company-profile-verification",
+      "candidate_side": "reusable",
+      "candidate_version": "candidate-08",
+      "channel_diffs": [
+        {
+          "channel_id": "skills",
+          "experience_ids": [
+            "easy053-pinyin-company-resolution",
+            "easy053-sql-name-discovery",
+            "easy097-alternate-name-and-suffix-search",
+            "easy098-distinctive-company-fragments",
+            "easy098-sql-category-candidates",
+            "easy104-pinyin-lookup-and-bmcode-recovery",
+            "easy107-exact-pinyin-profile-check",
+            "easy117-broad-ledger-fallback",
+            "easy117-pinyin-prefix-confirmation"
+          ]
+        }
+      ],
+      "confirmation_review_decision": null,
+      "confirmation_rollout_output": null,
+      "confirmation_rollout_task_ids": null,
+      "editor_summary": {
+        "changed_paths": [
+          "project/.opencode/skills/company-profile-verification/SKILL.md"
+        ],
+        "checks": [
+          "Read back the new SKILL.md and verified YAML frontmatter starts at the first line, has name company-profile-verification matching its parent directory, has a non-empty description, and closes with ---.",
+          "Verified the skill contains reusable procedures without supplied experience IDs, task IDs, benchmark-specific entities, fixed example years, or literal answer mappings.",
+          "Verified the skill explicitly excludes unrelated aggregate-only analysis and does not impose a fixed SQL layout, shell quoting style, or answer-file readback.",
+          "Confirmed opencode.json and the existing instruction files were not modified. Native runtime preflight was not available through the supplied tools."
+        ],
+        "rationale": "Added a separate, on-demand company-profile verification skill for industry-membership, shared-industry, and registration-location judgments. It preserves exact-full-name and bmCode confirmation routes, conditional Traceback recovery from code to bmCode, applicable-year and row-completeness checks, question-specific field selection and comparison, and the limited evidentiary weight of empty supplemental lookups. Existing identity-recovery, answer-file, and configuration behavior was preserved."
+      },
+      "evaluation_mode": "standard",
+      "iteration": 8,
+      "main_decision": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/main_agent/iteration-08.json",
+      "manifest_delta": {},
+      "origin_candidate_id": "reusable-company-profile-exact-company-profile-verification",
+      "parent_version": "candidate-07",
+      "post_label": "iteration-08-post",
+      "promotion_eligible": true,
+      "promotion_metric": "pass_at_1",
+      "replan_candidate_id": null,
+      "review_decision": "revise_delta",
+      "review_evidence": {
+        "attributable_regression_task_ids": [
+          "enterprise_industry_policy_analysis/medium058"
+        ],
+        "preserved_task_ids": [
+          "enterprise_industry_analysis/easy053",
+          "enterprise_industry_analysis/easy097",
+          "enterprise_industry_analysis/easy104",
+          "enterprise_industry_analysis/easy111"
+        ],
+        "recovered_task_ids": [],
+        "uncertain_recovery_task_ids": [
+          "enterprise_industry_analysis/easy104",
+          "enterprise_industry_analysis/easy111"
+        ],
+        "unresolved_findings": [
+          "easy104 and easy111 improved from 1/2 to 2/2, but both gains are only possibly related to the skill because the reference failures do not expose a defect that the changed procedure demonstrably corrected.",
+          "On medium058, the failed skill-invoking candidate branch had the exact Guangdong=1 and Hainan=1 rows but continued unrelated exploration, produced no visible output/answer.txt write, and did not return the calculated difference of 0; the passing candidate branch did not invoke the skill.",
+          "The many unrelated unresolved baseline comparison, policy-scope, metric-selection, and serialization findings are not attributed to this delta and do not justify expanding the revision."
+        ]
+      },
+      "review_rationale": "The reusable preservation Analyzer attributes a candidate-only medium058 regression to the changed skills channel: the skill-invoking branch obtained both decisive policy rows but continued unrelated inspection and never wrote the answer, while the parent passed 2/2 and the candidate's non-invoking branch passed. This nonempty attributable_regressions list forbids acceptance despite the pass_at_1 increase and possibly related easy104/easy111 gains. Because the failure is localized to the sole changed skill and useful profile-verification content remains unimplicated, make one bounded revision that adds an explicit finish-and-write stop rule, rather than altering triggers or adding unrelated logic. The revision requires a new rollout and is not accepted directly.",
+      "revision_candidate_id": "candidate-08-revision-01",
+      "rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.9,
+        "paired_infrastructure_failure_count": 0,
+        "paired_infrastructure_valid": true,
+        "pass_at_1": 0.9,
+        "pass_at_2": 1.0,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 9,
+        "trial_success_rate": 0.9,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-08-candidate-08.json",
+      "rollout_task_ids": [
+        "enterprise_industry_analysis/easy097",
+        "enterprise_industry_analysis/easy053",
+        "enterprise_industry_analysis/easy104",
+        "enterprise_industry_analysis/easy111",
+        "enterprise_industry_policy_analysis/medium058"
+      ],
+      "rollout_task_roles": {
+        "conversion_tasks": [
+          "enterprise_industry_analysis/easy097"
+        ],
+        "diagnostic_tasks": [
+          "enterprise_industry_analysis/easy111",
+          "enterprise_industry_policy_analysis/medium058"
+        ],
+        "positive_controls": [
+          "enterprise_industry_analysis/easy053",
+          "enterprise_industry_analysis/easy104"
+        ],
+        "preservation_canaries": []
+      },
+      "screen_review_decision": "revise_delta",
+      "screen_rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.9,
+        "paired_infrastructure_failure_count": 0,
+        "paired_infrastructure_valid": true,
+        "pass_at_1": 0.9,
+        "pass_at_2": 1.0,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 9,
+        "trial_success_rate": 0.9,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "screen_rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-08-candidate-08.json",
+      "screen_rollout_task_ids": [
+        "enterprise_industry_analysis/easy097",
+        "enterprise_industry_analysis/easy053",
+        "enterprise_industry_analysis/easy104",
+        "enterprise_industry_analysis/easy111",
+        "enterprise_industry_policy_analysis/medium058"
+      ],
+      "selected_version": "candidate-07",
+      "workspace_delta": {
+        "files": [
+          {
+            "change": "added",
+            "content": "---\nname: company-profile-verification\ndescription: Verify exact company_profile rows for industry-membership, shared-industry, and registration-location judgments after company candidates are identified, including safe bmCode query recovery and question-specific field comparisons.\n---\n\n# Company profile verification\n\nUse this skill when an enterprise question requires an industry-membership, shared-industry, or registration-location judgment grounded in `company_profile`. It is a verification procedure, not a replacement for company identity recovery: if the entity or its candidates are still unresolved, use the separate identity-recovery guidance first. Do not invoke this procedure for aggregate-only analysis that does not require verifying a company's profile.\n\n## Establish the authoritative rows\n\n1. Determine the applicable year and the comparison requested by the question. Keep the year question-driven; do not assume a fixed year or add an ordering requirement.\n2. Choose either supported route, as appropriate:\n   - **Exact-name route:** query `company_profile` with an exact `bmCompanyName` predicate for the resolved full Chinese company names (for example, `bmCompanyName IN (...)`) and select each row's `bmCode`, `bmCompanyName`, `year`, and the fields needed for the question. A complete exact-name result can establish both the identities and the profile values; do not require a redundant code lookup afterward.\n   - **Code-confirmation route:** query `company_profile` by the confirmed `bmCode` values and select `bmCode`, `bmCompanyName`, `year`, and the question-relevant fields. Predicate on `bmCode`, not an assumed `code` column. If an attempted `code` predicate produces a Traceback, treat it as a query/schema error and retry the same confirmation with `bmCode`, without changing the selected entity or silently concluding that no row exists.\n3. Match returned names and codes to the intended entities rather than relying on string similarity alone. Use the applicable year's rows and check that the result is complete and not truncated before drawing a conclusion. For multiple entities, every expected target must have its corresponding row; if one is missing, resolve or query it rather than comparing an incomplete set.\n\n## Select and compare only relevant evidence\n\n- For an industry question, retain `industry` and/or `secondIndustry` at the level actually asked about, plus `firstClassification`, `secondClassification`, `industryId`, or `secondIndustryId` when they are needed to make that comparison. Compare the requested level; do not require unrelated industry fields to agree.\n- For a registration-location question, retain the requested geography (such as `province`, `city`, or `area`) and any status or type fields needed to interpret the registration, such as `companyStatusType` or `companyType`. Base the judgment on the confirmed profile's geography, not on a name fragment or an unrelated policy/search result.\n- An empty supplemental regional-table or `company_profile_as` lookup does not by itself overturn an exact, confirmed `company_profile` row. Treat such a lookup as supplemental evidence, and investigate a genuine contradiction rather than converting an empty result into a negative finding.\n- Once the required rows and fields are verified, make only the requested comparison and follow the question's output instructions. This skill does not impose a particular SQL layout, shell quoting style, or answer-file readback requirement.\n",
+            "executable": false,
+            "path": ".opencode/skills/company-profile-verification/SKILL.md",
+            "scope": "project"
+          }
+        ]
+      },
+      "workspace_diff": [
+        {
+          "after_sha256": "057d285fdbf6d9993664b2b7821f602deffa96e980dd3c955ad6eb60886a7e4a",
+          "before_sha256": "",
+          "change": "added",
+          "executable_after": false,
+          "executable_before": null,
+          "path": ".opencode/skills/company-profile-verification/SKILL.md",
+          "scope": "project"
+        }
+      ],
+      "workspace_sha256": "3da0e97fd086736a869055cb3a0411a2f354d6c6b19504844e96b33788171b7a"
+    },
+    {
+      "candidate_id": "reusable-policy-counts-non-destructive-policy-source-checks",
+      "candidate_version": "candidate-09",
+      "evaluation_mode": "channel_preflight",
+      "iteration": 9,
+      "origin_candidate_id": "reusable-policy-counts-non-destructive-policy-source-checks",
+      "parent_version": "candidate-07",
+      "promotion_eligible": false,
+      "promotion_metric": "pass_at_1",
+      "review_decision": "channel_preflight_failed",
+      "review_evidence": {
+        "attributable_regression_task_ids": [],
+        "channel_preflight": {
+          "candidate_id": "",
+          "changed_channels": [
+            "instructions_rules"
+          ],
+          "checked_channels": [
+            "instructions_rules"
+          ],
+          "checks": [
+            {
+              "behavior_triggered": false,
+              "channel_id": "instructions_rules",
+              "detail": "no resident-rule edit",
+              "evidence_level": "model_request",
+              "passed": false
+            }
+          ],
+          "harness_version": "candidate-09",
+          "passed": false,
+          "request_evidence_available": true,
+          "rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout_artifacts/exp-20261130085039-7df0d172/exp-20261130085039-7df0d172-iteration-09-candidate-09-channel-preflight/summary.json",
+          "schema": "harnesslens.channel-preflight.v1",
+          "unchecked_channels": []
+        },
+        "preserved_task_ids": [],
+        "recovered_task_ids": [],
+        "unresolved_findings": [
+          "no resident-rule edit"
+        ]
+      },
+      "review_rationale": "no resident-rule edit",
+      "revision_candidate_id": null,
+      "rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 1,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 1.0,
+        "pass_at_1": 1.0,
+        "pass_at_2": 1.0,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 1,
+        "task_count": 1,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 1,
+        "trial_success_count": 1,
+        "trial_success_rate": 1.0,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "rollout_task_ids": [
+        "enterprise_industry_policy_analysis/medium019"
+      ],
+      "selected_version": "candidate-07"
+    },
+    {
+      "candidate_id": "reusable-industry-analysis-verified-company-resolution",
+      "candidate_side": "reusable",
+      "candidate_version": "candidate-10",
+      "channel_diffs": [
+        {
+          "channel_id": "skills",
+          "experience_ids": [
+            "company-industry-patent-citation-median-canonical-code",
+            "company-industry-patent-citation-median-precomputed",
+            "company-industry-rd-minimum-ledger-check",
+            "company-industry-rd-minimum-precomputed",
+            "employee-yoy-industry-minimum-difference",
+            "local-industry-pct-difference-with-readback",
+            "medium068-directed-regional-national-difference",
+            "medium089-national-core-patent-minimum-difference"
+          ]
+        }
+      ],
+      "confirmation_review_decision": null,
+      "confirmation_rollout_output": null,
+      "confirmation_rollout_task_ids": null,
+      "editor_summary": {
+        "changed_paths": [
+          "project/.opencode/skills/verified-company-resolution/SKILL.md"
+        ],
+        "checks": [
+          {
+            "check": "SKILL.md frontmatter",
+            "detail": "The file starts with YAML frontmatter; name exactly matches the parent directory verified-company-resolution, description is non-empty, and the closing delimiter is present.",
+            "status": "passed"
+          },
+          {
+            "check": "Reusability and artifact constraints",
+            "detail": "Content review and targeted searches found no supplied experience IDs, task IDs, benchmark-specific companies or codes, literal answers, or per-example mappings.",
+            "status": "passed"
+          },
+          {
+            "check": "Skill permission configuration",
+            "detail": "No permission.skill deny rule or other skill restriction exists in the candidate configuration.",
+            "status": "passed"
+          },
+          {
+            "check": "Runtime discovery and on-demand loading preflight",
+            "detail": "No local OpenCode execution tool was available; native discovery and body loading remain subject to controller runtime preflight.",
+            "status": "not_run"
+          }
+        ],
+        "rationale": "Added a narrowly triggered, on-demand skill for local dataclaw tasks involving named companies. It permits either company search or company_profile SQL as the entry point, requires continued Pinyin or informative name/business-fragment fallback after empty or ambiguous lookups, verifies canonical names, bmCodes, requested-year industry and industryId, includes finer industry scope when needed, and requires every entity in multi-company questions to be verified before metric retrieval. Tasks without named companies are explicitly excluded. Existing instructions and configuration were preserved."
+      },
+      "evaluation_mode": "standard",
+      "iteration": 10,
+      "main_decision": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/main_agent/iteration-10.json",
+      "manifest_delta": {},
+      "origin_candidate_id": "reusable-industry-analysis-verified-company-resolution",
+      "parent_version": "candidate-07",
+      "post_label": "iteration-10-post",
+      "promotion_eligible": true,
+      "promotion_metric": "pass_at_1",
+      "replan_candidate_id": null,
+      "review_decision": "reject_delta",
+      "review_evidence": {
+        "attributable_regression_task_ids": [],
+        "preserved_task_ids": [
+          "enterprise_industry_analysis/easy111",
+          "enterprise_industry_analysis/medium015",
+          "enterprise_industry_analysis/medium068",
+          "enterprise_industry_analysis/medium090",
+          "enterprise_industry_policy_analysis/medium058"
+        ],
+        "recovered_task_ids": [],
+        "unresolved_findings": [
+          "The Main Agent did not produce a valid admissible decision; the controller retained the direct parent."
+        ]
+      },
+      "review_rationale": "Keep the current champion because the proposed promotion did not satisfy the deterministic admission gate: confirm_delta requires only an uncertain recorded pass gain",
+      "revision_candidate_id": null,
+      "rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.7,
+        "paired_infrastructure_failure_count": 0,
+        "paired_infrastructure_valid": true,
+        "pass_at_1": 0.7,
+        "pass_at_2": 0.8,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 7,
+        "trial_success_rate": 0.7,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-10-candidate-10.json",
+      "rollout_task_ids": [
+        "enterprise_industry_analysis/medium068",
+        "enterprise_industry_analysis/medium090",
+        "enterprise_industry_analysis/medium015",
+        "enterprise_industry_policy_analysis/medium058",
+        "enterprise_industry_analysis/easy111"
+      ],
+      "rollout_task_roles": {
+        "conversion_tasks": [
+          "enterprise_industry_analysis/medium068",
+          "enterprise_industry_analysis/medium090"
+        ],
+        "diagnostic_tasks": [
+          "enterprise_industry_policy_analysis/medium058",
+          "enterprise_industry_analysis/easy111"
+        ],
+        "positive_controls": [
+          "enterprise_industry_analysis/medium015"
+        ],
+        "preservation_canaries": []
+      },
+      "screen_review_decision": "reject_delta",
+      "screen_rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.7,
+        "paired_infrastructure_failure_count": 0,
+        "paired_infrastructure_valid": true,
+        "pass_at_1": 0.7,
+        "pass_at_2": 0.8,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 7,
+        "trial_success_rate": 0.7,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "screen_rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-10-candidate-10.json",
+      "screen_rollout_task_ids": [
+        "enterprise_industry_analysis/medium068",
+        "enterprise_industry_analysis/medium090",
+        "enterprise_industry_analysis/medium015",
+        "enterprise_industry_policy_analysis/medium058",
+        "enterprise_industry_analysis/easy111"
+      ],
+      "selected_version": "candidate-07",
+      "workspace_delta": {
+        "files": [
+          {
+            "change": "added",
+            "content": "---\nname: verified-company-resolution\ndescription: Resolve and verify named companies in local dataclaw enterprise-analysis tasks before using their profile, industry, or comparison data, especially when an initial company or SQL lookup is empty or ambiguous. Do not use for tasks without a named company.\n---\n\n# Verified company resolution\n\nUse this procedure when a local enterprise-analysis question names one or more companies whose identity, profile, industry, or downstream metrics are needed.\n\n1. **Choose either local entry point.** Use the `company` search with the supplied name or a distinctive fragment, or query `company_profile` directly with `bmCompanyName`. A successful direct Chinese-name or full spaced-Pinyin search may go straight to verification; no failed lookup is required before trying another route.\n2. **Treat empty or ambiguous results as inconclusive.** They are not evidence that the company is absent or that a downstream value is zero, particularly when the search used a guessed spelling. Continue with distinctive compact or spaced Pinyin prefixes in `company`, and informative Chinese or Pinyin name components or business descriptors in `company_profile` (for example, a `bmCompanyName LIKE` fragment search). Inspect the returned candidates rather than selecting by string similarity alone.\n3. **Verify every selected company in `company_profile`.** Query its canonical `bmCompanyName` and `bmCode`, restricting to non-deleted rows when that field is available. Confirm the row for the question's requested year and record its `industry` and `industryId`. Also record `secondIndustry` and `secondIndustryId` when the question depends on the finer industry scope. If no requested-year row or no unambiguous candidate is available, continue fallback searches instead of guessing.\n4. **Resolve all entities before retrieving metrics.** For a multi-company question, independently verify each company's canonical name, code, requested-year industry, and industry ID before using any of them in a ledger, national, regional, or comparison query. Carry only the verified codes and industry scope into those downstream lookups.\n",
+            "executable": false,
+            "path": ".opencode/skills/verified-company-resolution/SKILL.md",
+            "scope": "project"
+          }
+        ]
+      },
+      "workspace_diff": [
+        {
+          "after_sha256": "a5f2fef906f22f8cd5f5b598293455736fd3853eb9fe0eae2e2e7a87f43d7aa6",
+          "before_sha256": "",
+          "change": "added",
+          "executable_after": false,
+          "executable_before": null,
+          "path": ".opencode/skills/verified-company-resolution/SKILL.md",
+          "scope": "project"
+        }
+      ],
+      "workspace_sha256": "29f45130fabe26d7e4b57ef1eae155e161843dca63bb20d5eae803fa1cf18102"
+    },
+    {
+      "candidate_id": "reusable-industry-analysis-answer-file-readback",
+      "candidate_side": "reusable",
+      "candidate_version": "candidate-11",
+      "channel_diffs": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "company-industry-patent-citation-median-canonical-code",
+            "company-industry-patent-citation-median-precomputed",
+            "company-industry-rd-minimum-ledger-check",
+            "company-industry-rd-minimum-precomputed",
+            "employee-yoy-industry-minimum-difference",
+            "jilin-comprehensive-employee-share-status-tables",
+            "local-industry-pct-difference-with-readback",
+            "medium068-directed-regional-national-difference",
+            "medium089-national-core-patent-minimum-difference"
+          ]
+        }
+      ],
+      "confirmation_review_decision": "reject_delta",
+      "confirmation_rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-11-confirm-candidate-11.json",
+      "confirmation_rollout_task_ids": [
+        "enterprise_industry_analysis/medium090",
+        "enterprise_industry_policy_analysis/medium058",
+        "enterprise_industry_analysis/easy008",
+        "enterprise_industry_analysis/easy053",
+        "enterprise_industry_analysis/medium001"
+      ],
+      "editor_summary": {
+        "changed_paths": [
+          "project/opencode.json",
+          "project/.opencode/instructions/local-data-answer-artifact.md",
+          "project/.opencode/instructions/registration-location-answer.md"
+        ],
+        "checks": {
+          "artifact_contract": "Confirmed the instruction covers bare numeric and short-judgment answers, readback verification, and final-response parity.",
+          "config_reference": "Confirmed opencode.json references the new captured instruction path.",
+          "content_constraints": "Confirmed no supplied experience IDs, task IDs, benchmark entities, validation answers, or per-example mappings were added.",
+          "runtime_preflight": "Not run; no runtime execution tool was available. Static file and configuration checks passed.",
+          "scope_guard": "Confirmed ordinary conversations and tasks not requesting an answer file are excluded."
+        },
+        "rationale": "Added a startup-loaded, narrowly scoped instruction requiring local data-answer tasks to write only the requested answer to output/answer.txt, read it back, and make the final response match without unsolicited units or derivation. Updated the registration-location rule to remove its conflicting permission for unsolicited final-response explanations. Existing lookup and entity-recovery behavior remains unchanged."
+      },
+      "evaluation_mode": "standard",
+      "iteration": 11,
+      "main_decision": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/main_agent/iteration-11.json",
+      "manifest_delta": {},
+      "origin_candidate_id": "reusable-industry-analysis-answer-file-readback",
+      "parent_version": "candidate-07",
+      "post_label": "iteration-11-confirmation-post",
+      "promotion_eligible": true,
+      "promotion_metric": "pass_at_1",
+      "replan_candidate_id": null,
+      "review_decision": "reject_delta",
+      "review_evidence": {
+        "attributable_regression_task_ids": [],
+        "preserved_task_ids": [
+          "enterprise_industry_analysis/easy008",
+          "enterprise_industry_analysis/easy053",
+          "enterprise_industry_analysis/medium001",
+          "enterprise_industry_analysis/medium090",
+          "enterprise_industry_policy_analysis/medium058"
+        ],
+        "recovered_task_ids": [],
+        "uncertain_recovery_task_ids": [],
+        "unresolved_findings": [
+          "Post-rollout adjustment attribution is unavailable after bounded retries; all five comparison task relations remain unresolved.",
+          "enterprise_industry_analysis/medium090 remains mixed at 1/2 in both candidate and reference; the candidate's regional-row lookup failure is not attributed to the formatting-only instructions_rules change.",
+          "enterprise_industry_policy_analysis/medium058 has an unexplained candidate-only recorded failure despite resolving the same entities, obtaining Guangdong=1 and Hainan=1, writing and reading back 0, and returning 0; the evaluator disagreement is not attributed to the changed channel."
+        ]
+      },
+      "review_rationale": "Keep candidate-07. Candidate-11 fails the mandatory promotion gate: pass_at_1 is 0.8 versus the paired reference's 0.9, rather than a strict improvement. The adjustment Analyzer could not establish causal attribution after bounded retries, and none of the stable-success tasks increased recorded pass counts, so there is no attributable positive evidence for acceptance. The preservation Analyzer reports no attributable regression, but medium058's candidate-only failure and medium090's persistent mixed result remain unresolved. Neither failure is localized to the changed instructions_rules channel, so a bounded revision would chase non-attributed or unresolved failures rather than repair an evidenced harmful change.",
+      "revision_candidate_id": null,
+      "rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.8,
+        "paired_infrastructure_failure_count": 0,
+        "paired_infrastructure_valid": true,
+        "pass_at_1": 0.8,
+        "pass_at_2": 1.0,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 8,
+        "trial_success_rate": 0.8,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-11-confirm-candidate-11.json",
+      "rollout_task_ids": [
+        "enterprise_industry_analysis/medium090",
+        "enterprise_industry_policy_analysis/medium058",
+        "enterprise_industry_analysis/easy008",
+        "enterprise_industry_analysis/easy053",
+        "enterprise_industry_analysis/medium001"
+      ],
+      "rollout_task_roles": {
+        "conversion_tasks": [
+          "enterprise_industry_analysis/easy069",
+          "enterprise_industry_analysis/medium068",
+          "enterprise_industry_analysis/medium090"
+        ],
+        "diagnostic_tasks": [
+          "enterprise_industry_analysis/easy111",
+          "enterprise_industry_policy_analysis/medium058"
+        ],
+        "positive_controls": [],
+        "preservation_canaries": []
+      },
+      "screen_review_decision": "confirm_delta",
+      "screen_rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.7,
+        "paired_infrastructure_failure_count": 0,
+        "paired_infrastructure_valid": true,
+        "pass_at_1": 0.7,
+        "pass_at_2": 0.8,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 7,
+        "trial_success_rate": 0.7,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "screen_rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-11-candidate-11.json",
+      "screen_rollout_task_ids": [
+        "enterprise_industry_analysis/easy069",
+        "enterprise_industry_analysis/medium068",
+        "enterprise_industry_analysis/medium090",
+        "enterprise_industry_analysis/easy111",
+        "enterprise_industry_policy_analysis/medium058"
+      ],
+      "selected_version": "candidate-07",
+      "workspace_delta": {
+        "files": [
+          {
+            "change": "added",
+            "content": "# Local-data answer artifact\n\nApply this only when a local data-answer task requires `output/answer.txt`. Do not create an answer file for ordinary conversation or for a task that does not request one.\n\n1. After determining and checking the answer, use an available native file-writing mechanism to write exactly the requested answer to `output/answer.txt`. For a numeric answer, write only the number, without a unit, entity name, label, or commentary. For a requested short judgment, write only that judgment in the question's language. Use at most one trailing newline.\n2. Read `output/answer.txt` back and verify that it contains exactly the intended answer, with no added units, evidence, citations, derivation, or other text.\n3. Make the final response the same requested answer as the read-back artifact. Do not append calculations, supporting evidence, or other unsolicited explanation.\n\nIf the question explicitly requests units, an explanation, supporting details, or a different response format, follow that request instead of the bare-answer restrictions.\n",
+            "executable": false,
+            "path": ".opencode/instructions/local-data-answer-artifact.md",
+            "scope": "project"
+          },
+          {
+            "change": "modified",
+            "content": "# Registration-location answer files\n\nWhen a question asks only for a yes/no judgment about whether a named entity was registered in a specified location and requires `output/answer.txt`:\n\n1. Resolve the entity and determine the judgment from the registration evidence as usual; this formatting rule does not change the lookup or verification process.\n2. Write only the requested short affirmative or negative judgment, in the question's language, to `output/answer.txt`, with at most one trailing newline. Do not include the entity, any location, evidence, citations, reasoning, or an explanatory sentence.\n3. Read the file back and verify that it contains nothing beyond that judgment. Make the final chat response the same bare judgment, without adding an explanation.\n\nIf the question explicitly requests an explanation or supporting details, follow that request instead of applying the bare-judgment restriction to the answer file or final response.\n",
+            "executable": false,
+            "path": ".opencode/instructions/registration-location-answer.md",
+            "scope": "project"
+          },
+          {
+            "change": "modified",
+            "content": "{\n  \"instructions\": [\n    \".opencode/instructions/registration-location-answer.md\",\n    \".opencode/instructions/company-identity-recovery.md\",\n    \".opencode/instructions/local-data-answer-artifact.md\"\n  ]\n}\n",
+            "executable": false,
+            "path": "opencode.json",
+            "scope": "project"
+          }
+        ]
+      },
+      "workspace_diff": [
+        {
+          "after_sha256": "9bcc75edeee80983bc6baea5e492eb5c482853f5512ce52678472dbf1393ce70",
+          "before_sha256": "",
+          "change": "added",
+          "executable_after": false,
+          "executable_before": null,
+          "path": ".opencode/instructions/local-data-answer-artifact.md",
+          "scope": "project"
+        },
+        {
+          "after_sha256": "35b9156910c66373e14091201a0ddaec358abf064f7735462efeee61736b8553",
+          "before_sha256": "90ebf339f756197d97887d74efba929c8eeccb2461a6fafab86c42a8712098aa",
+          "change": "modified",
+          "executable_after": false,
+          "executable_before": false,
+          "path": ".opencode/instructions/registration-location-answer.md",
+          "scope": "project"
+        },
+        {
+          "after_sha256": "4e68398c1e9a4a730743a58a5bdb65d31cfca0c899976ac10ac1d40ab560e8fb",
+          "before_sha256": "5204493d7b0631e1f16c28d9a2e8875eec171effe109961a98a8c8d68a4e444f",
+          "change": "modified",
+          "executable_after": false,
+          "executable_before": false,
+          "path": "opencode.json",
+          "scope": "project"
+        }
+      ],
+      "workspace_sha256": "c303d63e0e6b82127222b79b1003c709f71f75fba5acdd68d39a22f112d742fb"
+    },
+    {
+      "candidate_id": "adjustment-02-candidate-terminal-deliverable-gate",
+      "candidate_side": "adjustment",
+      "candidate_version": "candidate-12",
+      "channel_diffs": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "medium030-incomplete-response",
+            "medium054-completed-ministry-comparison-unresolved",
+            "medium066-step-limit-unresolved"
+          ]
+        }
+      ],
+      "confirmation_review_decision": null,
+      "confirmation_rollout_output": null,
+      "confirmation_rollout_task_ids": null,
+      "editor_summary": {
+        "changed_paths": [
+          "project/opencode.json",
+          "project/.opencode/instructions/answer-file-finalization.md"
+        ],
+        "checks": {
+          "artifact_constraints": "Passed: scanned candidate artifacts contain none of the supplied experience IDs, task IDs, benchmark entities, identifiers, or terminal fragments.",
+          "instruction_registration": "Passed: opencode.json references the new captured instruction file, and the referenced path exists.",
+          "runtime_preflight_and_replays": "Not run: no runtime execution or replay tool was available; static loading-path and content checks completed successfully.",
+          "scope_preservation": "Passed: existing instruction files were left unchanged; the new rule explicitly defers to task-specific formatting and narrower instructions."
+        },
+        "rationale": "Added a startup-visible answer-file finalization gate requiring timely answer delivery, read-back verification, matching final-response content, and an explicit evidence-missing statement when reliable evidence is insufficient. The rule is reusable, preserves existing lookup and formatting procedures, and does not alter operand selection or treat file existence as proof of correctness."
+      },
+      "evaluation_mode": "standard",
+      "iteration": 12,
+      "main_decision": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/main_agent/iteration-12.json",
+      "manifest_delta": {},
+      "origin_candidate_id": "adjustment-02-candidate-terminal-deliverable-gate",
+      "parent_version": "candidate-07",
+      "post_label": "iteration-12-post",
+      "promotion_eligible": true,
+      "promotion_metric": "pass_at_1",
+      "replan_candidate_id": null,
+      "review_decision": "reject_delta",
+      "review_evidence": {
+        "attributable_regression_task_ids": [],
+        "preserved_task_ids": [
+          "enterprise_industry_analysis/easy111",
+          "enterprise_industry_policy_analysis/medium030",
+          "enterprise_industry_policy_analysis/medium054",
+          "enterprise_industry_policy_analysis/medium058",
+          "enterprise_industry_policy_analysis/medium066"
+        ],
+        "recovered_task_ids": [],
+        "uncertain_recovery_task_ids": [],
+        "unresolved_findings": [
+          "Attribution for instructions_rules remains unavailable after bounded Analyzer retries; all adjustment task relations are unresolved.",
+          "enterprise_industry_policy_analysis/medium030 remains 0/2 in both candidate and reference, with no attributed recovery.",
+          "enterprise_industry_policy_analysis/medium054 remains 0/2 in both candidate and reference, with finalization still incomplete and no attributed recovery.",
+          "enterprise_industry_policy_analysis/medium066 fell from reference 1/2 to candidate 0/2, including step exhaustion and fragmentary termination without answer-file writes; this observed outcome loss is not attributed to instructions_rules and remains unresolved."
+        ]
+      },
+      "review_rationale": "Keep candidate-07. Candidate-12 has no attributable positive evidence: medium030 and medium054 gained no passes, while easy111 and medium058 merely matched the parent's existing 2/2 successes. The adjustment Analyzer could not establish channel attribution after bounded retries. Medium066's candidate-only outcome loss is unresolved and is not attributable to instructions_rules; the preservation Analyzer reports no attributable regressions. With neither a validated benefit to retain nor a causally localized failure to repair, a revision or confirmation rollout is unjustified. The lower pass_at_1 is not being used as a standalone causal basis for rejection.",
+      "revision_candidate_id": null,
+      "rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.4,
+        "paired_infrastructure_failure_count": 0,
+        "paired_infrastructure_valid": true,
+        "pass_at_1": 0.4,
+        "pass_at_2": 0.4,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 4,
+        "trial_success_rate": 0.4,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-12-candidate-12.json",
+      "rollout_task_ids": [
+        "enterprise_industry_policy_analysis/medium030",
+        "enterprise_industry_policy_analysis/medium054",
+        "enterprise_industry_policy_analysis/medium066",
+        "enterprise_industry_analysis/easy111",
+        "enterprise_industry_policy_analysis/medium058"
+      ],
+      "rollout_task_roles": {
+        "conversion_tasks": [
+          "enterprise_industry_policy_analysis/medium030",
+          "enterprise_industry_policy_analysis/medium054",
+          "enterprise_industry_policy_analysis/medium066"
+        ],
+        "diagnostic_tasks": [
+          "enterprise_industry_analysis/easy111",
+          "enterprise_industry_policy_analysis/medium058"
+        ],
+        "positive_controls": [],
+        "preservation_canaries": []
+      },
+      "screen_review_decision": "reject_delta",
+      "screen_rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.4,
+        "paired_infrastructure_failure_count": 0,
+        "paired_infrastructure_valid": true,
+        "pass_at_1": 0.4,
+        "pass_at_2": 0.4,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 4,
+        "trial_success_rate": 0.4,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "screen_rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-12-candidate-12.json",
+      "screen_rollout_task_ids": [
+        "enterprise_industry_policy_analysis/medium030",
+        "enterprise_industry_policy_analysis/medium054",
+        "enterprise_industry_policy_analysis/medium066",
+        "enterprise_industry_analysis/easy111",
+        "enterprise_industry_policy_analysis/medium058"
+      ],
+      "selected_version": "candidate-07",
+      "workspace_delta": {
+        "files": [
+          {
+            "change": "added",
+            "content": "# Answer-file finalization\n\nUse this gate whenever a task requests an answer and requires it in an answer file, including `output/answer.txt`. This governs completion only; it does not change evidence collection, operand selection, or task-specific formatting.\n\n1. Deliver the answer before ending the run rather than narrating intent. Once reliable evidence supports the requested answer, stop optional exploration and write the complete answer in the exact requested form to the specified file, before drafting a concluding explanation. Never terminate with only a fragment, a plan, or a step/turn-limit notice.\n2. Read the answer file back and verify that the requested answer is present, complete, and compliant with the task's format; file existence alone is not verification. In the final response, state exactly the same requested answer as the verified file, without contradiction or truncation. Add explanation only where the task or a narrower instruction permits it, and never in place of the answer.\n3. If reliable evidence remains insufficient after the necessary lookups, stop optional exploration and explicitly state that the requested answer cannot be determined reliably from the available evidence. Do not invent missing operands, values, calculations, or conclusions. When the task permits an evidence-missing response in the answer file, write that complete statement there, read it back, and return it unchanged; otherwise preserve the required file format and state the limitation in the final response.\n",
+            "executable": false,
+            "path": ".opencode/instructions/answer-file-finalization.md",
+            "scope": "project"
+          },
+          {
+            "change": "modified",
+            "content": "{\n  \"instructions\": [\n    \".opencode/instructions/registration-location-answer.md\",\n    \".opencode/instructions/company-identity-recovery.md\",\n    \".opencode/instructions/answer-file-finalization.md\"\n  ]\n}\n",
+            "executable": false,
+            "path": "opencode.json",
+            "scope": "project"
+          }
+        ]
+      },
+      "workspace_diff": [
+        {
+          "after_sha256": "fac858bfba792906e49f37bfd1c30bb6df56f6ba429b821b485fee4d91c8af96",
+          "before_sha256": "",
+          "change": "added",
+          "executable_after": false,
+          "executable_before": null,
+          "path": ".opencode/instructions/answer-file-finalization.md",
+          "scope": "project"
+        },
+        {
+          "after_sha256": "b3576b3a0747235226f812cf48428ee1cf86d2efb31d9f26c28decdb196ec031",
+          "before_sha256": "5204493d7b0631e1f16c28d9a2e8875eec171effe109961a98a8c8d68a4e444f",
+          "change": "modified",
+          "executable_after": false,
+          "executable_before": false,
+          "path": "opencode.json",
+          "scope": "project"
+        }
+      ],
+      "workspace_sha256": "f84c4f4aadc2625865352e27c904181f03cbd49beb32ebfa218018bfd230cf8d"
+    },
+    {
+      "candidate_id": "adjustment-01-c06-enforce-requested-output-language",
+      "candidate_side": "adjustment",
+      "candidate_version": "candidate-13",
+      "channel_diffs": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "medium042-unresolved-equal-zero-with-language-omission"
+          ]
+        }
+      ],
+      "confirmation_review_decision": null,
+      "confirmation_rollout_output": null,
+      "confirmation_rollout_task_ids": null,
+      "editor_summary": {
+        "changed_paths": [
+          "project/opencode.json",
+          "project/.opencode/instructions/requested-output-language.md"
+        ],
+        "checks": [
+          "Read back both changed files and confirmed the new instruction is referenced by the project configuration.",
+          "Confirmed the rule is conditional on an explicit output-language request and otherwise preserves existing behavior.",
+          "Searched the candidate tree for supplied evidence identifiers and benchmark-specific entities; no matches were found.",
+          "No SKILL.md files were added or modified.",
+          "Static validation only; no rollout, reward, or semantic-correctness claim was made."
+        ],
+        "rationale": "Added a narrowly scoped, always-loaded output-language gate for explicit language requests. It requires both the requested answer file and final response to use that language, mandates answer-file readback and judgment-consistency checks, and explicitly separates language compliance from semantic validation without changing the underlying analysis."
+      },
+      "evaluation_mode": "standard",
+      "iteration": 13,
+      "main_decision": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/main_agent/iteration-13.json",
+      "manifest_delta": {},
+      "origin_candidate_id": "adjustment-01-c06-enforce-requested-output-language",
+      "parent_version": "candidate-07",
+      "post_label": "iteration-13-post",
+      "promotion_eligible": true,
+      "promotion_metric": "pass_at_1",
+      "replan_candidate_id": null,
+      "review_decision": "reject_delta",
+      "review_evidence": {
+        "attributable_regression_task_ids": [],
+        "preserved_task_ids": [
+          "enterprise_industry_analysis/easy008",
+          "enterprise_industry_analysis/easy111",
+          "enterprise_industry_analysis/medium001",
+          "enterprise_industry_analysis/medium042",
+          "enterprise_industry_policy_analysis/medium058"
+        ],
+        "recovered_task_ids": [],
+        "uncertain_recovery_task_ids": [],
+        "unresolved_findings": [
+          "enterprise_industry_analysis/medium042 remained 0/2 for both candidate and parent with the same unresolved equality analysis and short judgment; no attributable local recovery occurred.",
+          "The comparisons do not sufficiently expose the candidate answer-file and final-response language to verify the intended English serialization mechanism, and continued semantic failure would remain even if serialization changed.",
+          "The easy111 pass-count improvement remains unexplained and is not attributable to the requested-output-language rule."
+        ]
+      },
+      "review_rationale": "The tested language-instruction delta has no attributable positive evidence. On the conversion target medium042, candidate and direct parent both remained 0/2 with the same substantive 0-versus-0 equality judgment, so the intended local behavior was not recovered. medium001, easy008, and medium058 merely preserved existing 2/2 successes. easy111 improved from 1/2 to 2/2, but the post-Analyzer classified this as not attributed: English bare 'No' answer-file behavior was already present in reference and candidate branches, including the failed reference. Thus the aggregate pass_at_1 increase from 0.7 to 0.8 does not establish a causal benefit. There are no attributable regressions, but preservation and an unexplained non-attributed gain cannot justify promotion. No bounded revision is warranted because neither Analyzer localized a failure to the changed channel.",
+      "revision_candidate_id": null,
+      "rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.8,
+        "paired_infrastructure_failure_count": 0,
+        "paired_infrastructure_valid": true,
+        "pass_at_1": 0.8,
+        "pass_at_2": 0.8,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 8,
+        "trial_success_rate": 0.8,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-13-candidate-13.json",
+      "rollout_task_ids": [
+        "enterprise_industry_analysis/medium042",
+        "enterprise_industry_analysis/medium001",
+        "enterprise_industry_analysis/easy008",
+        "enterprise_industry_analysis/easy111",
+        "enterprise_industry_policy_analysis/medium058"
+      ],
+      "rollout_task_roles": {
+        "conversion_tasks": [
+          "enterprise_industry_analysis/medium042"
+        ],
+        "diagnostic_tasks": [
+          "enterprise_industry_analysis/easy111",
+          "enterprise_industry_policy_analysis/medium058"
+        ],
+        "positive_controls": [],
+        "preservation_canaries": [
+          "enterprise_industry_analysis/medium001",
+          "enterprise_industry_analysis/easy008"
+        ]
+      },
+      "screen_review_decision": "reject_delta",
+      "screen_rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.8,
+        "paired_infrastructure_failure_count": 0,
+        "paired_infrastructure_valid": true,
+        "pass_at_1": 0.8,
+        "pass_at_2": 0.8,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 8,
+        "trial_success_rate": 0.8,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "screen_rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-13-candidate-13.json",
+      "screen_rollout_task_ids": [
+        "enterprise_industry_analysis/medium042",
+        "enterprise_industry_analysis/medium001",
+        "enterprise_industry_analysis/easy008",
+        "enterprise_industry_analysis/easy111",
+        "enterprise_industry_policy_analysis/medium058"
+      ],
+      "selected_version": "candidate-07",
+      "workspace_delta": {
+        "files": [
+          {
+            "change": "added",
+            "content": "# Requested output language\n\nApply this only when the question or its output instructions explicitly request a language. Treat that request as a serialization requirement for both the final response and any requested answer file.\n\n1. Identify the requested language before writing the answer. The language of retrieved records, tool output, or an earlier draft must not override the explicit request.\n2. Preserve the requested answer-file content and format while expressing its judgment in the requested language. Write the final response in that same language, with a judgment consistent with the answer file.\n3. When an answer file is requested, read it back and inspect the final response before finishing. Verify that both use the requested language and contain no untranslated or contradictory judgment.\n4. Treat this as a presentation gate, not as semantic validation: do not change the evidence-based conclusion, selected metrics, or values merely to satisfy the language requirement.\n\nIf no output language is explicitly requested, leave the existing language behavior unchanged.\n",
+            "executable": false,
+            "path": ".opencode/instructions/requested-output-language.md",
+            "scope": "project"
+          },
+          {
+            "change": "modified",
+            "content": "{\n  \"instructions\": [\n    \".opencode/instructions/registration-location-answer.md\",\n    \".opencode/instructions/company-identity-recovery.md\",\n    \".opencode/instructions/requested-output-language.md\"\n  ]\n}\n",
+            "executable": false,
+            "path": "opencode.json",
+            "scope": "project"
+          }
+        ]
+      },
+      "workspace_diff": [
+        {
+          "after_sha256": "4f45cec0cd879ac24aea9da2d1aca78d3b59b4af02e7f5b127cc33a598b07514",
+          "before_sha256": "",
+          "change": "added",
+          "executable_after": false,
+          "executable_before": null,
+          "path": ".opencode/instructions/requested-output-language.md",
+          "scope": "project"
+        },
+        {
+          "after_sha256": "f021e501c4f5be76be6b4366fb422c79a56d8704af476b6f735995bbb3df84ef",
+          "before_sha256": "5204493d7b0631e1f16c28d9a2e8875eec171effe109961a98a8c8d68a4e444f",
+          "change": "modified",
+          "executable_after": false,
+          "executable_before": false,
+          "path": "opencode.json",
+          "scope": "project"
+        }
+      ],
+      "workspace_sha256": "39b371535c9e6444b6e8d75bceb874e0f3b0401b77c7d1a4601ba72d9e8935fb"
+    },
+    {
+      "candidate_id": "adjustment-03-candidate-complete-comparison-before-stopping",
+      "candidate_side": "adjustment",
+      "candidate_version": "candidate-14",
+      "channel_diffs": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "medium030-two-unresolved",
+            "medium054-truncated-before-comparison-answer",
+            "medium064-interim-response-unresolved",
+            "medium066-industry-scope-unresolved"
+          ]
+        }
+      ],
+      "confirmation_review_decision": null,
+      "confirmation_rollout_output": null,
+      "confirmation_rollout_task_ids": null,
+      "editor_summary": {
+        "changed_paths": [
+          "project/opencode.json",
+          "project/.opencode/instructions/comparison-answer-finalization.md"
+        ],
+        "checks": [
+          "Confirmed the new instruction file exists and is referenced by project/opencode.json.",
+          "Confirmed the gate covers answer synthesis, selected-side or yes/no output, file write/read-back verification, correction of mismatches, and an explicit final response.",
+          "Confirmed the instruction preserves question-specific language, format, and narrower answer-file restrictions.",
+          "Scanned candidate artifacts and found no supplied experience IDs, task IDs, benchmark identifiers, entities, literal example answers, or per-example mappings.",
+          "Static validation only; no live OpenCode rollout or transcript replay was available."
+        ],
+        "rationale": "Added an always-loaded, narrowly scoped completion gate for comparison questions requiring output/answer.txt. It requires synthesizing the requested judgment, writing and reading back the answer file, and explicitly reporting the result before stopping. Existing identity-recovery and answer-formatting behavior remains unchanged."
+      },
+      "evaluation_mode": "standard",
+      "iteration": 14,
+      "main_decision": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/main_agent/iteration-14.json",
+      "manifest_delta": {},
+      "origin_candidate_id": "adjustment-03-candidate-complete-comparison-before-stopping",
+      "parent_version": "candidate-07",
+      "post_label": "iteration-14-post",
+      "promotion_eligible": true,
+      "promotion_metric": "pass_at_1",
+      "replan_candidate_id": null,
+      "review_decision": "reject_delta",
+      "review_evidence": {
+        "attributable_regression_task_ids": [],
+        "preserved_task_ids": [
+          "enterprise_industry_analysis/easy111",
+          "enterprise_industry_policy_analysis/medium030",
+          "enterprise_industry_policy_analysis/medium054",
+          "enterprise_industry_policy_analysis/medium064",
+          "enterprise_industry_policy_analysis/medium066"
+        ],
+        "recovered_task_ids": [],
+        "uncertain_recovery_task_ids": [],
+        "unresolved_findings": [
+          "enterprise_industry_policy_analysis/medium030 remains failing at 0/2 for both candidate and reference; the completed comparison and answer write preserve parent behavior, while spelling-variant and aggregate-count alternatives remain unresolved.",
+          "enterprise_industry_policy_analysis/medium054 remains failing at 0/2 for both candidate and reference; candidate branches still terminated with fragments and did not write output/answer.txt, so the targeted completion failure persists.",
+          "enterprise_industry_policy_analysis/medium064 remains failing at 0/2 for both candidate and reference; both sides already completed the same comparison and answer write, with no new recovery.",
+          "enterprise_industry_policy_analysis/medium066 remains failing at 0/2 for both candidate and reference; one candidate branch switched indicator scope, reached the step limit, and omitted the answer-file write, but this weakness is only possibly_related to the changed channel and is not an attributable regression."
+        ]
+      },
+      "review_rationale": "Candidate-14's sole instructions_rules completion gate produced no attributable recorded-pass recovery: medium030, medium054, medium064, and medium066 remained at 0/2 passes in both candidate and reference, while medium030, medium064, and easy111 only preserved behavior already present in candidate-07. The preservation Analyzer found no attributable regression. medium066's candidate-only step-limit/no-file branch is only possibly_related, so it neither establishes a caused regression nor provides sufficient causal grounds for another revision of the completion gate. With no attributed benefit to retain and no localized harmful changed channel to remove, keep candidate-07 and reject candidate-14.",
+      "revision_candidate_id": null,
+      "rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.2,
+        "paired_infrastructure_failure_count": 0,
+        "paired_infrastructure_valid": true,
+        "pass_at_1": 0.2,
+        "pass_at_2": 0.2,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 2,
+        "trial_success_rate": 0.2,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-14-candidate-14.json",
+      "rollout_task_ids": [
+        "enterprise_industry_policy_analysis/medium030",
+        "enterprise_industry_policy_analysis/medium054",
+        "enterprise_industry_policy_analysis/medium064",
+        "enterprise_industry_policy_analysis/medium066",
+        "enterprise_industry_analysis/easy111"
+      ],
+      "rollout_task_roles": {
+        "conversion_tasks": [
+          "enterprise_industry_policy_analysis/medium030",
+          "enterprise_industry_policy_analysis/medium054",
+          "enterprise_industry_policy_analysis/medium064",
+          "enterprise_industry_policy_analysis/medium066"
+        ],
+        "diagnostic_tasks": [
+          "enterprise_industry_analysis/easy111"
+        ],
+        "positive_controls": [],
+        "preservation_canaries": []
+      },
+      "screen_review_decision": "reject_delta",
+      "screen_rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.2,
+        "paired_infrastructure_failure_count": 0,
+        "paired_infrastructure_valid": true,
+        "pass_at_1": 0.2,
+        "pass_at_2": 0.2,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 2,
+        "trial_success_rate": 0.2,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "screen_rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-14-candidate-14.json",
+      "screen_rollout_task_ids": [
+        "enterprise_industry_policy_analysis/medium030",
+        "enterprise_industry_policy_analysis/medium054",
+        "enterprise_industry_policy_analysis/medium064",
+        "enterprise_industry_policy_analysis/medium066",
+        "enterprise_industry_analysis/easy111"
+      ],
+      "selected_version": "candidate-07",
+      "workspace_delta": {
+        "files": [
+          {
+            "change": "added",
+            "content": "# Comparison answer finalization\n\nApply this when a question explicitly requests a comparison result—such as which side is greater, whether two values are equal, or another relational judgment—and requires `output/answer.txt`.\n\n1. Once the necessary evidence is available, synthesize the requested result from the compared values. Do not stop at an investigation plan, an interim status, a metric name, or a fragment while the requested judgment is still undecided.\n2. Write the requested result to `output/answer.txt` in the question's language and format. For a which-side question, write the selected side; for a yes/no comparison, write the affirmative or negative judgment. Include values or explanation in the file only when requested or allowed by the question and any narrower answer-file instructions.\n3. Read the file back and verify that it contains the same result you intend to report, rather than stale, incomplete, or contradictory content. If it does not, correct it and read it back again.\n4. Before finishing, explicitly state the requested relation, selected side, or value in the final response. Explanatory prose may accompany it in chat, but must not replace the explicit result.\n\nThis is a completion gate, not a change to evidence selection or to narrower answer-file formatting rules.\n",
+            "executable": false,
+            "path": ".opencode/instructions/comparison-answer-finalization.md",
+            "scope": "project"
+          },
+          {
+            "change": "modified",
+            "content": "{\n  \"instructions\": [\n    \".opencode/instructions/registration-location-answer.md\",\n    \".opencode/instructions/company-identity-recovery.md\",\n    \".opencode/instructions/comparison-answer-finalization.md\"\n  ]\n}\n",
+            "executable": false,
+            "path": "opencode.json",
+            "scope": "project"
+          }
+        ]
+      },
+      "workspace_diff": [
+        {
+          "after_sha256": "65ba72978c43cb8434c04d0610dc16f8a378c548c84a6b71822048c42330facf",
+          "before_sha256": "",
+          "change": "added",
+          "executable_after": false,
+          "executable_before": null,
+          "path": ".opencode/instructions/comparison-answer-finalization.md",
+          "scope": "project"
+        },
+        {
+          "after_sha256": "ded5b4388ea827a0c8974585c5f3191d86207c7127cbbbaad8f924715e78f1f0",
+          "before_sha256": "5204493d7b0631e1f16c28d9a2e8875eec171effe109961a98a8c8d68a4e444f",
+          "change": "modified",
+          "executable_after": false,
+          "executable_before": false,
+          "path": "opencode.json",
+          "scope": "project"
+        }
+      ],
+      "workspace_sha256": "001045703e3749ccc8426d2907c6030720cf5d78dd23560f72c1eaeba43551f2"
+    }
+  ],
+  "patch_digest": "722cd7f6216330ebd07b2b51e05158423efdbc18eb96aecd0fd1779579acb523",
+  "selected_version": "candidate-07",
+  "snapshot_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout_evidence/exp-20261130085039-7df0d172/versions_percell/dataclaw/candidate-07",
+  "workspace_digest": "7579f457d3202a728ec76d6881f9c239b077b48ef19308834141da48ef007e9a"
+}

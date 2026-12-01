@@ -1,0 +1,125 @@
+{
+  "coverage": {
+    "baseline_refs": [
+      "ev_harnesslens_79421643da019d6a4045dd9e4574ffcc3452404332eacd4a71e68366e965d551",
+      "ev_harnesslens_e7f436a20f8906aefebd66a23cf374fc1fb01eae872b12b7a72c8205441a7cf8",
+      "ev_harnesslens_3a95a392721fa635c27d917a9d7146f1528b2deda2ffc9e8b9fb591fb5762faa",
+      "ev_harnesslens_886e155d2e290bd0ad40485eb3f5213a5da6b37bee9762fb236c438d3adc8fe1",
+      "ev_harnesslens_32941a11283abad4230bba0852cc3d7a39563ca66189951ee1d41e357a4442cc",
+      "ev_harnesslens_7eceb72164565cdd0373611d9172c45f7986a0015035dff20717a23d4040c335"
+    ],
+    "candidate_refs": [
+      "ev_harnesslens_f2eda58846b3dc398156894854938c79331807654740c78ae5c11bd9bdd17899",
+      "ev_harnesslens_47e3be6cd8d0ee71e6927bb2d101436b2a06acc256edfd1b1cbc038f7a04149e",
+      "ev_harnesslens_b24bb74d6f9f24c9c9511fbe2d65ca33f483a1081497cd2eba4e2f71cad55ce2",
+      "ev_harnesslens_e9890db000b1f56fb31e4e9c542d8a00ba3b768d50e58f8971a7ec4413589389",
+      "ev_harnesslens_55733ea055cabd8f2f329a265eba6fbf840909991a4094ee147bec6629007192",
+      "ev_harnesslens_c44188b235a1003071fee9559593def5407d920c1518179c665b514a755f789a"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy097",
+      "enterprise_industry_analysis/easy053",
+      "enterprise_industry_analysis/easy117"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_f2eda58846b3dc398156894854938c79331807654740c78ae5c11bd9bdd17899",
+        "ev_harnesslens_32941a11283abad4230bba0852cc3d7a39563ca66189951ee1d41e357a4442cc",
+        "ev_harnesslens_e7f436a20f8906aefebd66a23cf374fc1fb01eae872b12b7a72c8205441a7cf8",
+        "ev_harnesslens_55733ea055cabd8f2f329a265eba6fbf840909991a4094ee147bec6629007192"
+      ],
+      "id": "correct-invalid-explicit-workdir-before-retry",
+      "text": "Bounded correction for visible path failures: easy097's 16-call candidate branch received `NotFound: FileSystem.access` on three bash calls with invalid explicit workdir paths, and easy117's 17-call candidate-02 reference branch received the same result on its first two explicit-workdir calls. The easy117 reference then ran `pwd && ls` and successfully used dataclaw without the invalid explicit path; the easy097 candidate later succeeded after restoring the valid workspace path. Successful contrasts also show both valid alternatives: the lean easy097 candidate-02 branch used a valid explicit workdir, while the direct easy117 candidate branch omitted it. After this NotFound result, correct or omit the invalid workdir before retrying rather than repeating the same failing call."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_b24bb74d6f9f24c9c9511fbe2d65ca33f483a1081497cd2eba4e2f71cad55ce2",
+        "ev_harnesslens_e9890db000b1f56fb31e4e9c542d8a00ba3b768d50e58f8971a7ec4413589389",
+        "ev_harnesslens_3a95a392721fa635c27d917a9d7146f1528b2deda2ffc9e8b9fb591fb5762faa",
+        "ev_harnesslens_886e155d2e290bd0ad40485eb3f5213a5da6b37bee9762fb236c438d3adc8fe1"
+      ],
+      "id": "extend-broad-company-prefix-with-adjacent-name-tokens",
+      "text": "Bounded lookup correction observed in easy053: in the 10-call candidate branch, `company 'Li Qun'` returned 12 rows without 丽群通通电子商务公司, `company 'Tong Tong'` returned unrelated 铜通 companies, and `search '通通电子商务'` returned no matches. Changing the company lookup to `Li Qun Tong` returned the requested entity as bmCode 782103, after which the 2022 profile query and 'No' answer succeeded. The successful contrasts are the other candidate's immediate full lookup with `li qun tong tong dian zi shang wu` and both candidate-02 branches' immediate `Li Qun Tong Tong` lookups. When a broad prefix omits the requested entity, extend it with adjacent tokens from the supplied name and confirm the returned full Pinyin before querying company_profile."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_e7f436a20f8906aefebd66a23cf374fc1fb01eae872b12b7a72c8205441a7cf8",
+        "ev_harnesslens_3a95a392721fa635c27d917a9d7146f1528b2deda2ffc9e8b9fb591fb5762faa",
+        "ev_harnesslens_55733ea055cabd8f2f329a265eba6fbf840909991a4094ee147bec6629007192"
+      ],
+      "id": "direct-pinyin-company-profile-judgment",
+      "text": "A shared direct branch for these local enterprise-profile yes/no questions is: run `python source/dataclaw.py company '<distinctive multi-token Pinyin prefix>'` for each requested entity and retain the Chinese name and bmCode from the row whose full returned Pinyin and business name match the question. Then run `python source/dataclaw.py sql ...` against company_profile by those codes, selecting the requested attribute—industry for easy097, secondIndustry with parent industry for easy053, or province for easy117—and applying the requested year when one is stated. Compare or inspect those returned values, then create output/answer.txt with the short Yes/No judgment using the observed `mkdir -p output && printf ... > output/answer.txt` shell pattern and check it with `cat`. Incidental policy searches and regional profile-table checks are not included in this direct procedure."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_32941a11283abad4230bba0852cc3d7a39563ca66189951ee1d41e357a4442cc",
+        "ev_harnesslens_c44188b235a1003071fee9559593def5407d920c1518179c665b514a755f789a"
+      ],
+      "id": "easy117-chinese-fragment-profile-recovery",
+      "text": "A separate observed recovery branch for easy117 applies when `python source/dataclaw.py company '中科智云'` returns `[]`: query company_profile with `bmCompanyName LIKE '%智云%'`. In both supporting successful branches, this surfaced 众课智云数据服务公司 with bmCode 560548 among other 智云 companies. Select that full name/code rather than another fragment match, then run a second company_profile query with `bmCode='560548'` for province, city, and year; both branches returned 广东省, 深圳市, and 2022 and wrote 'Yes' to output/answer.txt. The empty 中科智云 and 中科 searches did not establish company absence. This fragment-based branch is distinct from directly resolving the company through its Pinyin prefix."
+    }
+  ],
+  "task_comparisons": [
+    {
+      "baseline_refs": [
+        "ev_harnesslens_79421643da019d6a4045dd9e4574ffcc3452404332eacd4a71e68366e965d551",
+        "ev_harnesslens_e7f436a20f8906aefebd66a23cf374fc1fb01eae872b12b7a72c8205441a7cf8"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_f2eda58846b3dc398156894854938c79331807654740c78ae5c11bd9bdd17899",
+        "ev_harnesslens_47e3be6cd8d0ee71e6927bb2d101436b2a06acc256edfd1b1cbc038f7a04149e"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/easy097",
+      "text": "Reference version candidate-02 and the candidate set each recorded 2/2 passed trials, reward 1.0 throughout, and termination 'completed', giving pass_at_1 1.0 in both sets. All four branches resolved 绿山置锦房地产开发公司 to bmCode 979108 and 环丘泰锦智能电气公司 to 973410; company_profile returned 2022 industries 房地产业 and 商业电气机械和器材制造业, with secondary industries 住宅 and 光纤电缆制造业. Every branch wrote the requested No judgment to output/answer.txt, with one candidate using 'No.' and the others using 'No'. The candidate-02 branches used 7 and 5 tool calls: the leaner one directly searched 'Lv Shan Zhi Jin' and 'Huan Qiu Tai Jin', while the other broadened from shorter prefixes and also made an unrelated '置金' policy search. The candidate branches used 16 and 11 calls, so the visible difference was additional work rather than better completion. The 16-call branch invoked company-identity-recovery once, made empty guessed-Chinese SQL queries, received NotFound on three calls with invalid explicit workdir paths, read dataclaw.py, and eventually recovered through 'lv shan zhi jin' and a combined profile query. The 11-call branch did not invoke the skill; it recovered from an empty '绿山置金' lookup through broader Pinyin prefixes, then added regional-table and aggregate industry checks before writing and re-reading the answer. There was no reward or termination regression."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_3a95a392721fa635c27d917a9d7146f1528b2deda2ffc9e8b9fb591fb5762faa",
+        "ev_harnesslens_886e155d2e290bd0ad40485eb3f5213a5da6b37bee9762fb236c438d3adc8fe1"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_b24bb74d6f9f24c9c9511fbe2d65ca33f483a1081497cd2eba4e2f71cad55ce2",
+        "ev_harnesslens_e9890db000b1f56fb31e4e9c542d8a00ba3b768d50e58f8971a7ec4413589389"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/easy053",
+      "text": "Reference version candidate-02 and the candidate set both recorded 2/2 passed, completed trials with reward 1.0, so pass_at_1 remained 1.0. All branches answered 'No' and wrote that judgment to output/answer.txt. The supporting profile rows identified 保禾华昌建设开发公司 as bmCode 534355 with 2022 secondary industry 住宅 under 房地产业, and 丽群通通电子商务公司 as 782103 with secondary industry 零售业 under 批发和零售业. The two candidate-02 branches used 7 and 6 calls and immediately resolved both entities with 'Bao He Hua Chang' and 'Li Qun Tong Tong', followed by per-company 2022 profile queries and, in one branch, a combined industry query. One candidate branch used 10 calls without invoking the skill: 'Li Qun' omitted the target from its 12 results, 'Tong Tong' returned unrelated 铜通 companies, and policy search was empty, but refinement to 'Li Qun Tong' found 782103; it then ran year-specific and all-year profile queries. The other candidate used 9 calls, invoked company-identity-recovery before lookup, resolved both companies with full Pinyin strings, ran one combined 2022 query, checked the empty output glob, and used write plus read for the answer file. Thus candidate completion was consistent, but both candidate branches performed more calls than either reference branch."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_32941a11283abad4230bba0852cc3d7a39563ca66189951ee1d41e357a4442cc",
+        "ev_harnesslens_7eceb72164565cdd0373611d9172c45f7986a0015035dff20717a23d4040c335"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_55733ea055cabd8f2f329a265eba6fbf840909991a4094ee147bec6629007192",
+        "ev_harnesslens_c44188b235a1003071fee9559593def5407d920c1518179c665b514a755f789a"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/easy117",
+      "text": "Reference version candidate-02 and the candidate set each had 2/2 passed trials with reward 1.0 and termination 'completed', giving pass_at_1 1.0 in both sets. Every branch resolved the requested company to 众课智云数据服务公司, bmCode 560548, whose full Pinyin is 'zhong ke zhi yun shu ju fu wu gong si', and confirmed province 广东省, city 深圳市; branches selecting area also observed 南山区. All wrote 'Yes' to output/answer.txt. The candidate-02 branches required 17 and 15 calls. The 17-call branch first received NotFound on two invalid explicit-workdir calls, recovered after pwd/ls, and proceeded through empty 中科智云/中科 searches, a 智云 fragment query, and a 'zhiyun' company lookup. The 15-call branch also explored empty Chinese and policy searches before 'zhongkezhiyun' and 'zhong ke zhi yun' returned the exact company. The candidates used only 6 and 7 calls and did not invoke the available skill. One immediately obtained 560548 from 'Zhongke Zhiyun' and queried its profile by code; the other started with an empty 中科智云 lookup, found 560548 through the 智云 profile fragment, and then queried the code directly. The visible change was substantially fewer lookups while preserving the same authoritative successful outcome."
+    }
+  ]
+}

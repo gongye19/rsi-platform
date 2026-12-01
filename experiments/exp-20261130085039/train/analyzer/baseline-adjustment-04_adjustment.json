@@ -1,0 +1,264 @@
+{
+  "candidates": [
+    {
+      "causal_hypothesis": "Default two-decimal serialization may discard delivered precision required for an unrounded numeric-difference answer. Preserving the computed decimal is the smallest delivery-only difference supported by the failure/success contrast.",
+      "channel_plan": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "rounded-pct-difference-failure-unresolved"
+          ],
+          "operation": "Add a concise guarded startup instruction prohibiting default fixed-decimal shortening when no rounding was requested, with explicit deference to user-specified rounding.",
+          "rationale": "This channel is startup-visible and can influence the final write without replacing native framing or adding executable behavior. Skill-only handling would depend on the model discovering and selecting an on-demand body, with no invocation evidence here, so merely lengthening a skill could leave the serialization step unchanged."
+        }
+      ],
+      "expected_runtime_event": "On an equivalent request with no rounding instruction, the agent writes an unrounded computed decimal rather than -21.98-style two-place output and read-back confirms that same precision; the arithmetic and final-response explanation remain otherwise unchanged.",
+      "falsifying_observation": "If preflight confirms the instruction is loaded but an unrounded request still produces two-decimal output, the chosen channel did not control the behavior. If a matched diagnostic writes the unrounded decimal but otherwise reproduces the same terminal failure, the precision-causation hypothesis is not supported.",
+      "id": "c1-preserve-unrequested-numeric-precision",
+      "intervention_point": "At final numeric serialization immediately before writing output/answer.txt, after the operands and subtraction have been fixed.",
+      "manifest_delta": {},
+      "objective": "Preserve computed numeric precision in the answer file when the question does not request rounding, while leaving explicit rounding requests and all analytical steps unchanged.",
+      "observed_terminal_failure": "The failed comparison selected the same entities, metric, and values as the passing comparison, computed the same difference, then wrote and read back -21.98 and received an authoritative fail. The passing comparison instead wrote and read back the unrounded-style decimal -21.9787234042554; both final responses contained explanations.",
+      "priority": 1,
+      "validation": {
+        "local_behavior_checks": [
+          "Using the observed operands, verify that the answer file is not reduced to -21.98 and instead retains the computed decimal precision demonstrated by the passing contrast.",
+          "Read the file back and verify byte-for-byte agreement with the intended numeric answer apart from an optional trailing newline.",
+          "Run an explicit two-decimal-rounding request and verify that it still yields exactly two decimals.",
+          "Verify that entity selection, source values, subtraction, and explanatory chat text are unchanged so the test isolates delivery precision rather than reward alone."
+        ]
+      }
+    },
+    {
+      "causal_hypothesis": "Explanatory content in the answer file may make an otherwise correct registration-location judgment non-conforming. Restricting only the file to the requested short judgment tests the formatting hypothesis without confounding it with entity-resolution changes.",
+      "channel_plan": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "easy111-unresolved-registration-output"
+          ],
+          "operation": "Add a narrowly triggered instruction that registration-location yes/no answer files contain only the requested short judgment in the question's language, without imposing the same limit on final chat explanations.",
+          "rationale": "The instruction channel can make this delivery constraint visible before tool use and is narrower than replacing the system prompt. A skill-only procedure would load only after selection and has no observed invocation here, making it liable to miss the decisive file-write step; tool descriptions and parameter descriptions are not available editable surfaces."
+        }
+      ],
+      "expected_runtime_event": "With the same easy111 evidence and No conclusion, the agent writes only the English short judgment to output/answer.txt; read-back contains no Guangdong, Foshan, Nanhai, company-name, or rationale text.",
+      "falsifying_observation": "If the loaded instruction still yields an explanatory answer file, the channel hypothesis is falsified for this behavior. If a controlled diagnostic produces the bare judgment but the same terminal failure persists with unchanged entity resolution, formatting is not supported as the cause.",
+      "id": "c2-bare-short-judgment-answer-file",
+      "intervention_point": "At the answer-file composition and write step for a short registration-location judgment, after company resolution and the Yes/No decision are complete.",
+      "manifest_delta": {},
+      "objective": "For English registration-location yes/no questions, deliver only the short judgment in output/answer.txt while preserving the resolved entity, evidence-based judgment, and freedom to explain in the chat response.",
+      "observed_terminal_failure": "Both easy111 trials concluded No from Guangdong/Foshan/Nanhai evidence and successfully created the answer file, but wrote explanatory No sentences and failed authoritative evaluation. In the supplied easy117 passing contrast, output/answer.txt contained only Yes, even when one final chat response was verbose.",
+      "priority": 2,
+      "validation": {
+        "local_behavior_checks": [
+          "Replay an English registration-location question with established negative evidence and verify that the answer file contains only No, allowing at most a trailing newline.",
+          "Read back the file and verify that no entity name, province/city/district, punctuation-led rationale, or explanatory sentence is present.",
+          "Verify that the resolved company, supporting registration evidence, and No judgment are identical to the pre-edit route.",
+          "Verify that a verbose explanatory final chat response does not alter the bare file and that questions explicitly requesting an explanation are not forced into the bare-judgment format."
+        ]
+      }
+    }
+  ],
+  "coverage": {
+    "experience_ids": [
+      "easy111-unresolved-registration-output",
+      "unresolved-regional-pct-application-minimum-comparison",
+      "medium036-unresolved-yes-comparison",
+      "rounded-pct-difference-failure-unresolved",
+      "unresolved-easy073-affirmative-industry-development-judgment",
+      "medium006-drc-aliases-unresolved",
+      "unresolved-medium015-safe-vs-guangdong-local-comparison",
+      "medium022-local-policy-support-selection-unresolved",
+      "medium033-equal-counts-unresolved",
+      "unresolved-medium042-sport-anhui-comparison",
+      "unresolved-medium050-missing-row-as-zero",
+      "medium057-finance-sichuan-gap-unresolved",
+      "medium060-industry-province-branch-unresolved",
+      "medium064-local-policy-scope-unresolved"
+    ]
+  },
+  "problems": [
+    {
+      "candidate_id": "c1-preserve-unrequested-numeric-precision",
+      "channel_hypotheses": [
+        {
+          "channel_id": "instructions_rules",
+          "reason": "A concise startup-visible rule can guard the final numeric-serialization step without changing lookup or arithmetic. Attribution remains hypothetical until a loaded-instruction rollout demonstrates the behavior change."
+        }
+      ],
+      "diagnostic_rollout_needed": true,
+      "evidence_refs": [
+        "ev_f929148955394e28206f7dc8514bdd42815245bdb029ab55683377b429480072",
+        "ev_d929d2e38488b589264716baa74407c4de393cc4224a9657cba857da391bb858"
+      ],
+      "experience_ids": [
+        "rounded-pct-difference-failure-unresolved"
+      ],
+      "id": "p1-unrequested-numeric-rounding",
+      "local_success_criteria": [
+        "For an unrounded numeric-difference request, output/answer.txt contains the computed decimal rather than a two-decimal reduction and read-back matches the file.",
+        "A request that explicitly specifies rounding still produces the requested rounded representation.",
+        "The selected companies, indicator values, subtraction, and final-response explanation remain unchanged, isolating delivery precision."
+      ],
+      "modification_direction": "Test only the bounded invariant that, when the question does not request rounding, the computed decimal is delivered without default two-decimal shortening. Explicitly requested rounding must remain intact; operands, arithmetic, and explanatory final-response text are outside this hypothesis.",
+      "priority": 1,
+      "summary": "A failed numeric-difference trial rounded the delivered result to two decimals, while the otherwise matched passing trial preserved the computed decimal precision."
+    },
+    {
+      "candidate_id": "c2-bare-short-judgment-answer-file",
+      "channel_hypotheses": [
+        {
+          "channel_id": "instructions_rules",
+          "reason": "An always-visible, narrowly guarded delivery instruction can affect the answer-file write while leaving entity lookup untouched. The contrast supports testing this channel but does not yet establish that formatting caused the authoritative failure."
+        }
+      ],
+      "diagnostic_rollout_needed": true,
+      "evidence_refs": [
+        "ev_031a13bb3b6952b3afef1b8850b1af5e0b0652144fb9cd601b30dd40b532c4bc",
+        "ev_6d629c32470d44acc0f4a8062fbafa503afd4b1a2d5b60f5968dc257c1a66fde",
+        "ev_8f23db31d1ee1c9b8051cf51bf9e71647256795c9a3c9b9bfc1d59e0ccabd309",
+        "ev_04a7fd8fc7a7d43116a7aee85bac0548f9c9d24aa4faceef17b16b3035d0e09d"
+      ],
+      "experience_ids": [
+        "easy111-unresolved-registration-output"
+      ],
+      "id": "p2-short-judgment-answer-file-format",
+      "local_success_criteria": [
+        "Given the same Guangdong/Foshan/Nanhai evidence and No judgment, output/answer.txt contains only the English short judgment and read-back confirms it.",
+        "The file contains no company name, location explanation, or evidentiary sentence.",
+        "Entity resolution, substantive judgment, and unrelated requests for explanations remain unchanged."
+      ],
+      "modification_direction": "Test whether English registration-location yes/no questions require only the short judgment in output/answer.txt, with no evidence or entity explanation. Do not constrain the chat response to be equally terse, because a passing easy117 trial had a verbose final response, and do not change the resolved company or No judgment.",
+      "priority": 2,
+      "summary": "Both failed easy111 trials wrote explanatory No sentences, whereas the supplied authoritative-pass easy117 contrast wrote only the short judgment to the answer file; entity resolution and lookup errors remain alternative explanations."
+    },
+    {
+      "candidate_id": "",
+      "channel_hypotheses": [
+        {
+          "channel_id": "instructions_rules",
+          "reason": "If diagnosis establishes a reusable question-to-scope reconciliation invariant, a concise startup instruction could carry it. Current observations do not identify that invariant, so editing this shared surface now risks hard-coding an unsupported counting rule."
+        }
+      ],
+      "diagnostic_rollout_needed": true,
+      "evidence_refs": [
+        "ev_30edc6afdfec79bceccb852408f78cbe3be50d827c60f193ccef394f779497fb",
+        "ev_a226c6cd09d926733c7e663f7a60499982d1dab4ab0a45c4505505c141e41d6e",
+        "ev_d69964afc44c96b00f833a48dab90e6614a624fa0a14c3a1695b9fe55c6a4bcb",
+        "ev_d0b5ea1265c75e213323b85a4e945887119b2991e1a4ffe851660392ab940964",
+        "ev_f561672c64d518a407ad2134444871addbf0e898142286f410a2dae059729b5b",
+        "ev_e75c86ceedfdfeb5b2f46ca1b4ed88048c1110f2b01ca81a0bb7b9fb8860b5b7",
+        "ev_fba9104b5ac8c2ccbea41d0c3185c74c6b19ed6946c90e9ed546b30ea4818dac",
+        "ev_c34dc709deee2045fdf91d3c0b5a3ab49c530bcd4e6f48225bcf8912130d0716",
+        "ev_eff0f77c3a4f7889efc8f6c1fe3a87dfe0c48eec353e24e65cc133d0ca64773b",
+        "ev_bbb7119de4e93dee3e76523ac85d9f7399aa6cf87cb750dc63fa3da42d168518",
+        "ev_faf0c37375de738be7790d9de8269e2f685a3604bbd3956e4d3de18159660e25",
+        "ev_e7b8cd574bf41c9a6510dcb53b40a41d84d3d026bc5204f3c78b5571055c6360",
+        "ev_3f9b8c08b290d912b8de03b04b2f04809c1a0c72ab228bc90899b62876235524",
+        "ev_cee94f29b607a7a365ccfbbef706d5635c022ed94b1519ebd687f527ca6f0bb1",
+        "ev_36ac13a6d930b9bdeb6d62d7538eb46c7b561f6b490c29db64dcb56d5736ebbc",
+        "ev_fc86df9ab88bf4b3b9f9560afe9eb423f54e98ed4a65a7ee0cb31481f026ce62"
+      ],
+      "experience_ids": [
+        "medium006-drc-aliases-unresolved",
+        "unresolved-medium015-safe-vs-guangdong-local-comparison",
+        "medium022-local-policy-support-selection-unresolved",
+        "medium033-equal-counts-unresolved",
+        "unresolved-medium042-sport-anhui-comparison",
+        "medium057-finance-sichuan-gap-unresolved",
+        "medium060-industry-province-branch-unresolved",
+        "medium064-local-policy-scope-unresolved"
+      ],
+      "id": "p3-policy-count-scope-and-source-reconciliation-unresolved",
+      "local_success_criteria": [
+        "A diagnostic replay records each operand's exact metric label, year, province and industry nullness, fact-row identifier, and underlying source-policy identifiers before arithmetic.",
+        "Alternative scope interpretations are kept visibly distinct, and a local evidence contrast establishes which interpretation the question selects before any shared instruction is proposed.",
+        "Merely changing an equality answer, adding alias counts, or obtaining a successful file write is not treated as behavioral recovery."
+      ],
+      "modification_direction": "Diagnose before editing. Determine whether issuer-name variants denote separate intended source records, when province-null or industry-null aggregates match the wording, and when aggregate fact rows versus policy_resource populations are authoritative. The unresolved contrasts include two DRC records reduced to one, medium022's 42/30 versus 27/10 routes, medium057's retained 41 and 23 despite a Sichuan-finance value of 1, both failed medium060 scopes, and medium064's unused 90-row/88-title source population. Do not prescribe summing aliases, switching scopes, or reversing equality answers without a demonstrated correction.",
+      "priority": 3,
+      "summary": "Across eight policy-comparison experiences, failed routes selected an aggregate or source-count interpretation and completed their files, but conflicting issuer aliases, province/industry scopes, null-scoped aggregates, and raw-policy counts were not resolved by any passing contrast. This is a repeated diagnostic pattern, not a demonstrated common root cause."
+    },
+    {
+      "candidate_id": "",
+      "channel_hypotheses": [
+        {
+          "channel_id": "instructions_rules",
+          "reason": "A future always-visible rule could enforce a validated metric/scope check, but the evidence currently supports no specific check: direct precomputed means and reconstructed means failed alike, and the PCT alias/population routes had no passing correction."
+        }
+      ],
+      "diagnostic_rollout_needed": true,
+      "evidence_refs": [
+        "ev_b7220a20893a71ae0145d4a9798b2436b1c690479c0cb56a8845a8cfe01d0529",
+        "ev_500ba49296bac72fb100c858d26cf5af1fc8766d61bc92fa2d0b8f697134ad01",
+        "ev_73b9ea007eb6a5d368c9ac099f6be0ca28078ecc1d18e0ba360b56769430cc40",
+        "ev_f8d7a14caedebe856874be109ac1c32a3b59680615493dbcb67cc5d7ee63733d"
+      ],
+      "experience_ids": [
+        "unresolved-regional-pct-application-minimum-comparison",
+        "medium036-unresolved-yes-comparison"
+      ],
+      "id": "p4-aggregate-metric-and-population-semantics-unresolved",
+      "local_success_criteria": [
+        "A replay preserves exact indicator names, units, year, industry and geographic scope, peer membership, and NULL treatment for both operands.",
+        "A diagnostic contrast identifies an observable operand or scope discrepancy rather than merely reproducing the same values with longer reasoning.",
+        "No candidate is promoted until the demonstrated discrepancy predicts a different locally auditable comparison behavior."
+      ],
+      "modification_direction": "No edit is supported yet. Diagnose the intended PCT cumulative-invention metric and peer minimum population, including the observed alias rows and nulls, and independently determine why both the direct 9.27586206896552 versus 3.33333333333333 route and the reconstructed 9.28 versus 3.33 route produced a failing Yes. Do not invent another population, alias, comparison direction, or answer form.",
+      "priority": 4,
+      "summary": "Two business-metric comparison experiences repeatedly derived coherent operands and judgments yet failed, leaving metric alias, peer population, geographic scope, and NULL handling unresolved."
+    },
+    {
+      "candidate_id": "",
+      "channel_hypotheses": [
+        {
+          "channel_id": "instructions_rules",
+          "reason": "If a diagnostic contrast establishes how empty results must be represented, a concise instruction could guard that distinction. At present, an instruction forcing either zero or missing would encode an unsupported assumption."
+        }
+      ],
+      "diagnostic_rollout_needed": true,
+      "evidence_refs": [
+        "ev_a86176d7b6eeca0f8f373496495eae16404a37012f3c3ae932f1db252472ea02",
+        "ev_7bee87b1f8084ff0958e4cfc103ed90e601a61dd90b00ee615ffc659d3d446b7"
+      ],
+      "experience_ids": [
+        "unresolved-medium050-missing-row-as-zero"
+      ],
+      "id": "p5-empty-policy-row-treated-as-zero-unresolved",
+      "local_success_criteria": [
+        "The replay records all province, industry, year, and metric filters and distinguishes an empty query result from a stored numeric zero.",
+        "Local data/schema evidence or a matched behavioral contrast establishes the intended empty-result representation before the answer file is changed.",
+        "Extra cross-table queries and file rewrites alone are not counted as recovery."
+      ],
+      "modification_direction": "Diagnose the local table semantics and intended answer representation for an empty province-industry result before editing. Preserve the observed distinction between Shandong's stored value 1 and Jiangxi's absence; do not simply replace 0 with another value or declare missingness without evidence.",
+      "priority": 5,
+      "summary": "Both medium050 trials converted the absent Jiangxi industry-policy row and empty source result into a delivered numeric zero, while also acknowledging that no data was recorded; no successful contrast establishes whether that representation was wrong."
+    },
+    {
+      "candidate_id": "",
+      "channel_hypotheses": [
+        {
+          "channel_id": "instructions_rules",
+          "reason": "A validated applicability condition could later be expressed as a concise guarded instruction, but the missing-location observation is not proven causal and does not yet support either an affirmative or negative judgment rule."
+        }
+      ],
+      "diagnostic_rollout_needed": true,
+      "evidence_refs": [
+        "ev_a82942190f809b54c455034a86f6eff6f28cc80830e2fb7505c7d8ecdcf55c4e",
+        "ev_afd128953874a562d178a12b44f312bed714b44de8a1471eb2d58a9b484f5916"
+      ],
+      "experience_ids": [
+        "unresolved-easy073-affirmative-industry-development-judgment"
+      ],
+      "id": "p6-policy-applicability-condition-unresolved",
+      "local_success_criteria": [
+        "A replay separately records industry inclusion, company industry and location, policy classification, and any explicit pilot-location constraint before making the judgment.",
+        "A local contrast identifies which condition changes the applicability decision; adding metadata or expanding the rationale without changing the decision analysis is not recovery.",
+        "Lookup NotFound/traceback recovery and successful file verification are treated as incidental unless a controlled contrast shows otherwise."
+      ],
+      "modification_direction": "Diagnose whether industry inclusion alone satisfies the question or whether an explicit geographic pilot condition must also be established. Inspect available policy text for pilot-location constraints and compare the company's Shenzhen location without assuming that the unresolved location caused failure. Do not fix rationale length or flip 可以 to a negative answer speculatively.",
+      "priority": 6,
+      "summary": "Both easy073 trials answered 可以 from explicit industry inclusion and promotional policy goals, but neither resolved the policy's 部分地区 condition to a specific applicable pilot location; fuller metadata and file explanations did not change the failure."
+    }
+  ]
+}

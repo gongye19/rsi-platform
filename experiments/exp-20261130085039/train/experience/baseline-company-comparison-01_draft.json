@@ -1,0 +1,66 @@
+{
+  "coverage": {
+    "evidence_refs": [
+      "ev_c3e487f2941a7bb3159681ebcdebcbd1e907028a258dc02ff2f20888a9f550af",
+      "ev_e9f14c6138aab1990d64c9bb03e899989d73c04a4a7234b2bdb9537af0919a5d",
+      "ev_9571c803ff1c28d1d9c0f914fcff5a6698c1b69259ab84643a0a72a3c37d17dd",
+      "ev_21ce3c2aab1fd4bcd7547d47ef6c37577d1eb3658d316581d53e3a3e99d9ffa3",
+      "ev_756f32ea0b6be0b8e99f9a51d9666b80de9ee5d6c8578d16aa4e1aafd6eac460",
+      "ev_8aceeeb6efe98cbb06017e16f8fdbc0d9c9690834704e8fa34a4c9ffb7fcf3e2",
+      "ev_e34be4989f941be32c22900e08008b3f1666e7b4712f327d3251fc21c773048a",
+      "ev_dce40d747d3484b6cd8d0df47f61b51db9f7ec3ca6d0532d4bc5fbdaf16c7618",
+      "ev_9afd7c8b07e795214bc1b6cad9e298595351a132873df718ad0bc6669ea44ed1",
+      "ev_4971fb5806d7b2681326311c6502cc0af0b11408decfbb24b712993de5aaf18c"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy008",
+      "enterprise_industry_analysis/easy009",
+      "enterprise_industry_analysis/easy010",
+      "enterprise_industry_analysis/easy015",
+      "enterprise_industry_analysis/easy016"
+    ]
+  },
+  "needs_adjustment": [],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_c3e487f2941a7bb3159681ebcdebcbd1e907028a258dc02ff2f20888a9f550af",
+        "ev_e9f14c6138aab1990d64c9bb03e899989d73c04a4a7234b2bdb9537af0919a5d"
+      ],
+      "id": "easy008-exact-pct-metric-signed-difference",
+      "text": "For enterprise_industry_analysis/easy008, both passing trials used the local snapshot to compare 2022 cumulative PCT applications for Bao Xin Ke Hui Ruan Jian and Zhong Ke Chuang Xin Ruan Jian. They began with python source/dataclaw.py tables. The guessed Chinese lookup python source/dataclaw.py company '中科创新软件' returned [], and initial broad company_profile GROUP BY queries returned tracebacks. The successful alternatives were to group by bmCode while using ANY_VALUE(bmCompanyName), MIN(year), and MAX(year), or to select DISTINCT bmCompanyName and then query company_profile with bmCompanyName IN ('众课创信软件公司','宝新科慧软件公司'). This resolved 众课创信软件公司 to bmCode 254063 and 宝新科慧软件公司 to 119140, both with 2022 profile rows. They next queried company_operation_status for those codes with targetName LIKE '%PCT%' or broader patent filters, retaining year, targetName, targetUnit, and value. The requested exact metric was 累计PCT专利申请数, in 件: 119140 had 7 and 254063 had 490. They did not substitute the similarly named PCT发明专利申请累计数, for which 254063 had 495, or annual PCT metrics. One trial also found no matching rows in company_operation_status_detail or company_operation_yearly_status and confirmed one row per relevant company/metric/value grouping. The subtraction was performed in the question's direction, Bao Xin Ke Hui minus Zhong Ke Chuang Xin: 7 − 490 = -483. Both trials wrote -483 to output/answer.txt; one used the write tool successfully and the other used mkdir, printf, and cat, which displayed -483."
+    },
+    {
+      "evidence_refs": [
+        "ev_9571c803ff1c28d1d9c0f914fcff5a6698c1b69259ab84643a0a72a3c37d17dd",
+        "ev_21ce3c2aab1fd4bcd7547d47ef6c37577d1eb3658d316581d53e3a3e99d9ffa3"
+      ],
+      "id": "easy009-employee-synonyms-and-confirmed-identities",
+      "text": "For enterprise_industry_analysis/easy009, both passing trials answered whether Can Xin Hui Xin Semiconductor had more 2022 employees than Rui Xin Xin Yao Materials. After inspecting tables with python source/dataclaw.py tables, they combined company lookups with company_profile wildcard SQL rather than assuming Chinese characters from the romanized names. Searches including 灿芯, 瑞芯, and 辉芯, plus a company_profile query for names containing 瑞芯 or several 辉芯 variants, identified 灿芯辉芯半导体公司 as bmCode 119152 and 瑞芯芯耀材料公司 as 757010. One trial explicitly confirmed 2022 company_profile rows with isDelete = '0' for both codes. They inspected DISTINCT targetName and targetUnit values, then queried company_operation_status with bmCode IN ('119152','757010') and targetName IN ('雇员总数','雇员人数','员工总数','在职员工数','职工总数'), selecting year, unit, and value; one route additionally constrained year = '2022', while the other inspected the returned year. The observed rows were 119152 / 2022 / 职工总数 / 人 / 7277 and 757010 / 2022 / 雇员人数 / 人 / 2989. Thus the differently labeled employee metrics supported the requested comparison, 7277 > 2989. Follow-up queries of company_operation_yearly_status and company_operation_status_detail returned no rows and did not replace the populated status values. Each trial stored the concise judgment Yes in output/answer.txt, either through write or through printf followed by cat."
+    },
+    {
+      "evidence_refs": [
+        "ev_756f32ea0b6be0b8e99f9a51d9666b80de9ee5d6c8578d16aa4e1aafd6eac460",
+        "ev_8aceeeb6efe98cbb06017e16f8fdbc0d9c9690834704e8fa34a4c9ffb7fcf3e2"
+      ],
+      "id": "easy010-pinyin-entity-resolution-patent-comparison",
+      "text": "For enterprise_industry_analysis/easy010, both passing trials compared cumulative granted Chinese invention patents for Chuang Wei Yao Yao Dian Qi and Mei Neng Dian Jin in 2022. When guessed Chinese lookups such as 创维, 创威耀耀, or 美能电金 returned no useful match, one route successfully used progressively longer Pinyin prefixes: python source/dataclaw.py company 'chuang wei yao' listed 创玮耀耀电气公司 with bmCode 142444, and company 'mei neng dian' listed 美能电锦科技公司 with bmCode 942642. The other route first read source/dataclaw.py and observed that find_companies normalizes romanized input and matches it against stored Pinyin; it then used 'chuang wei yao yao' and 'mei neng dian jin', obtaining the same target names and codes. In the three-result Chuang Wei Yao Yao list, the Dian Qi suffix distinguished 142444 from the intelligent-technology and electronics companies. The trials queried company_operation_status for those codes, either jointly with year = '2022' or separately with ORDER BY year, and inspected targetName, targetUnit, and value. Both selected 累计中国发明专利授权数, unit 件, with 59 for 142444 and 140 for 942642, so 59 < 140 and the requested lower-than judgment was affirmative. A supplementary internal_metrics search using contains for Y_EC_44 or 累计中国发明专利授权 returned no rows and did not alter the selected fact values. The answer file contained 是 in one trial and Yes in the other; both cat/write operations completed, and both final explanations retained the same 59-versus-140 basis."
+    },
+    {
+      "evidence_refs": [
+        "ev_e34be4989f941be32c22900e08008b3f1666e7b4712f327d3251fc21c773048a",
+        "ev_dce40d747d3484b6cd8d0df47f61b51db9f7ec3ca6d0532d4bc5fbdaf16c7618"
+      ],
+      "id": "easy015-annual-patent-label-alignment",
+      "text": "For enterprise_industry_analysis/easy015, both passing trials resolved the two romanized company names before comparing annual Chinese patent applications. One route, after empty guessed-Chinese company and search calls, used compact Pinyin: python source/dataclaw.py company 'meinengxuanjin' returned only 美能炫锦电气公司, bmCode 164797, while company 'lixinyaoyue' returned both 丽信耀悦电器公司, bmCode 508189, and a technology company; the requested Dian Qi entity was therefore 508189. The other route found 164797 through company '美能炫' and found 508189 among the candidates returned by company '耀悦', again distinguishing it by the 电器 suffix. They then queried company_operation_status, either with both codes and year = '2022' or with separate per-company targetName LIKE '%专利%' queries. The relevant observed metrics were 当年中国专利申请数 = 4552 件 for 164797 and 年度中国专利申请量 = 1203 件 for 508189, both in 2022. These annual all-Chinese-patent labels were matched to the question rather than replaced by cumulative, PCT, invention-only, or authorization metrics. Because 4552 > 1203, the higher-than judgment was affirmative. Cross-checks of company_operation_yearly_status and, in one trial, company_operation_status_detail returned empty row sets; company_profile instead confirmed the selected names and 2022 rows. Both trials wrote 是 to output/answer.txt and verified it with cat, with final responses citing 4552 versus 1203."
+    },
+    {
+      "evidence_refs": [
+        "ev_9afd7c8b07e795214bc1b6cad9e298595351a132873df718ad0bc6669ea44ed1",
+        "ev_4971fb5806d7b2681326311c6502cc0af0b11408decfbb24b712993de5aaf18c"
+      ],
+      "id": "easy016-asymmetric-patent-metrics-join-check",
+      "text": "For enterprise_industry_analysis/easy016, both passing trials preserved the question's deliberately different metrics on its two sides. They used python source/dataclaw.py company with Pinyin prefixes: 'MeiNengXuan' returned a candidate list containing 美能炫锦电气公司, bmCode 164797, while 'HaiLi' or 'HaiLiChuang' returned a list containing 海丽创耀家电公司, bmCode 675089. Initial guessed Chinese searches that returned [] were not treated as evidence that the companies were absent. The trials then inspected company_operation_status for each code, using year = '2022' broad queries or targetName LIKE '%专利%' OR targetName LIKE '%发明%' queries. For 164797 they selected 年度中国发明专利授权数 = 3304 件; for 675089 they selected 当年中国发明专利申请数 = 8 件. The second trial strengthened the mapping by joining company_operation_status to company_profile on bmCode and year and filtering four neighboring invention-patent targets. The joined rows aligned 3304 with 美能炫锦电气公司 and 8 with 海丽创耀家电公司; they also showed 美能's 年度中国发明专利申请数 = 4207 and 海丽's 当年中国发明专利授权数 = 11, which were not substituted for the requested metrics. A company_profile check confirmed both 2022 identities, and a company_operation_yearly_status check returned no rows. Since 3304 > 8, both trials recorded an affirmative answer, 是 or Yes, in output/answer.txt and confirmed the shell-written value with cat."
+    }
+  ]
+}

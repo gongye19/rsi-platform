@@ -1,0 +1,74 @@
+{
+  "coverage": {
+    "baseline_experience_ids": [
+      "easy008-exact-pct-metric-signed-difference",
+      "easy009-employee-synonyms-and-confirmed-identities",
+      "easy010-pinyin-entity-resolution-patent-comparison",
+      "easy015-annual-patent-label-alignment",
+      "easy016-asymmetric-patent-metrics-join-check",
+      "easy017-compare-progress-awards-with-metric-variants",
+      "easy021-compare-total-patent-citations",
+      "easy022-select-annual-chinese-patent-applications",
+      "easy026-compare-employee-count-name-variants",
+      "easy027-compare-cumulative-invalid-invention-patents",
+      "easy055-cli-company-pinyin-success",
+      "easy055-sql-profile-fallback-success",
+      "easy053-pinyin-company-resolution",
+      "easy053-sql-name-discovery",
+      "easy097-alternate-name-and-suffix-search",
+      "easy098-distinctive-company-fragments",
+      "easy098-sql-category-candidates",
+      "easy104-pinyin-lookup-and-bmcode-recovery",
+      "easy107-exact-pinyin-profile-check",
+      "easy117-broad-ledger-fallback",
+      "easy117-pinyin-prefix-confirmation",
+      "employee-yoy-industry-minimum-difference",
+      "jilin-comprehensive-employee-share-status-tables",
+      "company-industry-rd-minimum-precomputed",
+      "company-industry-rd-minimum-ledger-check",
+      "company-industry-patent-citation-median-precomputed",
+      "company-industry-patent-citation-median-canonical-code",
+      "medium068-directed-regional-national-difference",
+      "medium089-national-core-patent-minimum-difference",
+      "local-industry-pct-difference-with-readback",
+      "medium001-company-policy-gap",
+      "medium002-industry-policy-difference",
+      "medium005-drc-shenzhen-policy-comparison",
+      "medium007-policy-difference-confirmed-counts",
+      "medium019-signed-policy-count-difference",
+      "medium025-anhui-guangdong-local-policy-difference",
+      "medium031-company-policy-count-difference",
+      "medium035-company-industry-policy-difference",
+      "medium040-scoped-local-policy-difference",
+      "medium058-industry-scoped-province-policy-gap"
+    ],
+    "channel_usage_reviewed": true,
+    "comparison_experience_ids": [
+      "reuse-medium019-signed-policy-difference",
+      "reuse-medium058-industry-scoped-policy-count",
+      "reuse-medium015-direct-industry-minimum",
+      "reuse-medium015-recomputed-industry-minimum",
+      "easy111-pinyin-profile-resolution",
+      "easy069-matching-industry-status-tables"
+    ],
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium019",
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_analysis/medium015",
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_analysis/easy069"
+    ]
+  },
+  "preservation": {
+    "attributable_regressions": [],
+    "candidate_recommendation": "uncertain",
+    "preserved_task_ids": [
+      "enterprise_industry_policy_analysis/medium019",
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_analysis/medium015",
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_analysis/easy069"
+    ],
+    "rationale": "The instructions_rules artifact was materialized and referenced as a startup-visible instruction; the empty channel_usage list does not negate that exposure. The rollout shows successful behavior: medium015 and easy111 remained 2/2, medium058 improved to 2/2 with the industry-scoped 1−1=0 route, and medium019 gained a correct signed -1 branch. It also shows shared baseline/candidate failures: medium019 retained an absolute-value 1 branch, and the failing easy069 `0%` representation already existed in direct parent candidate-02. Nevertheless, easy069 has a candidate-only loss of the parent's passing branch, falling from 1/2 to 0/2. Both candidate branches preserved industryId 24, operands 0 and 439485, and arithmetic 0/439485×100=0; the decisive contrast was `0%` versus bare `0`. The company-identity instruction neither requires percentage formatting nor applies to a company-recovery detour on this aggregate task, so the visible change is not attributable to instructions_rules. Overall pass_at_1=0.7, trial_success_rate=0.7 with 7/10 successful trials, pass_at_2=0.8, and mean_reward=0.7; medium019 remained only 1/2 and easy069 was 0/2. Thus no attributable changed-channel regression is established, but the mixed recovery and diagnostic collapse are too weak to justify promotion as a parent version without stronger evidence."
+  }
+}

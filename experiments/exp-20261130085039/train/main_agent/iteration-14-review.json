@@ -1,0 +1,35 @@
+{
+  "budget_disposition": {
+    "iteration_possible": true,
+    "minimum_next_iteration_creations": 20,
+    "minimum_next_rollout_creations": 10,
+    "remaining_creations_after_this_decision": 29,
+    "rollout_possible": true
+  },
+  "decision": "reject_delta",
+  "evidence": {
+    "attributable_regression_task_ids": [],
+    "preserved_task_ids": [
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_policy_analysis/medium030",
+      "enterprise_industry_policy_analysis/medium054",
+      "enterprise_industry_policy_analysis/medium064",
+      "enterprise_industry_policy_analysis/medium066"
+    ],
+    "recovered_task_ids": [],
+    "uncertain_recovery_task_ids": [],
+    "unresolved_findings": [
+      "enterprise_industry_policy_analysis/medium030 remains failing at 0/2 for both candidate and reference; the completed comparison and answer write preserve parent behavior, while spelling-variant and aggregate-count alternatives remain unresolved.",
+      "enterprise_industry_policy_analysis/medium054 remains failing at 0/2 for both candidate and reference; candidate branches still terminated with fragments and did not write output/answer.txt, so the targeted completion failure persists.",
+      "enterprise_industry_policy_analysis/medium064 remains failing at 0/2 for both candidate and reference; both sides already completed the same comparison and answer write, with no new recovery.",
+      "enterprise_industry_policy_analysis/medium066 remains failing at 0/2 for both candidate and reference; one candidate branch switched indicator scope, reached the step limit, and omitted the answer-file write, but this weakness is only possibly_related to the changed channel and is not an attributable regression."
+    ]
+  },
+  "patch_digest": "722cd7f6216330ebd07b2b51e05158423efdbc18eb96aecd0fd1779579acb523",
+  "rationale": "Candidate-14's sole instructions_rules completion gate produced no attributable recorded-pass recovery: medium030, medium054, medium064, and medium066 remained at 0/2 passes in both candidate and reference, while medium030, medium064, and easy111 only preserved behavior already present in candidate-07. The preservation Analyzer found no attributable regression. medium066's candidate-only step-limit/no-file branch is only possibly_related, so it neither establishes a caused regression nor provides sufficient causal grounds for another revision of the completion gate. With no attributed benefit to retain and no localized harmful changed channel to remove, keep candidate-07 and reject candidate-14.",
+  "rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-14-candidate-14.json",
+  "selected_version": "candidate-07",
+  "snapshot_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout_evidence/exp-20261130085039-7df0d172/versions_percell/dataclaw/candidate-07",
+  "tested_candidate_version": "candidate-14",
+  "workspace_digest": "7579f457d3202a728ec76d6881f9c239b077b48ef19308834141da48ef007e9a"
+}

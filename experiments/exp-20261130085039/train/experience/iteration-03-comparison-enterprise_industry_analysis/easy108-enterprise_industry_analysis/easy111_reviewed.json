@@ -1,0 +1,82 @@
+{
+  "coverage": {
+    "baseline_refs": [
+      "ev_harnesslens_70d52cfcc969cf94dd89a9b53a63c2adf6ef36e5c0dca33a46940feec72c0d8a",
+      "ev_harnesslens_2a63c7b9099a18bc8c3c935e5a7fb7afa608ef404c631d1d4429f55658c2babd",
+      "ev_harnesslens_cec6daa892e80e587520b3a6bb7c71091e55a9fded17269a394422727f589a27",
+      "ev_harnesslens_c3676a72185dbcb687f8dac4570d76137c5d2e6c469f8c603cd41f6383d0f778"
+    ],
+    "candidate_refs": [
+      "ev_harnesslens_8bbe187c637721270a2393debdbd1923d88ceabfebf9ef4f039b8f4036417498",
+      "ev_harnesslens_fd01790ff484e384702326311733dfa9079172daa3863debf4740f37c7e02f6e",
+      "ev_harnesslens_7b0cf83bdc448b7e33cf5377543deb16375aaaea62ecd678539323f0177be505",
+      "ev_harnesslens_aa75fe28da2018f14c1d3ce49b315edd9c3add4075bde0f55f0b5cc0742ac294"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy108",
+      "enterprise_industry_analysis/easy111"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_fd01790ff484e384702326311733dfa9079172daa3863debf4740f37c7e02f6e",
+        "ev_harnesslens_8bbe187c637721270a2393debdbd1923d88ceabfebf9ef4f039b8f4036417498"
+      ],
+      "id": "easy108_unexplained_failed_branch",
+      "text": "Unresolved: one easy108 candidate branch received passed=false and reward 0.0 despite termination=completed, successful entity and registration queries for bmCode 214320, and a write/read showing No in output/answer.txt. Its earlier workdir-based bash calls returned NotFound, but later dataclaw calls succeeded without workdir. The passing candidate contrast resolved the same company and wrote the same judgment, so it does not establish a specific correction for the failed grade. No supplied tool result or grader diagnostic identifies the cause; do not infer a hidden file-format, final-response, or evaluator rule."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_2a63c7b9099a18bc8c3c935e5a7fb7afa608ef404c631d1d4429f55658c2babd",
+        "ev_harnesslens_8bbe187c637721270a2393debdbd1923d88ceabfebf9ef4f039b8f4036417498",
+        "ev_harnesslens_7b0cf83bdc448b7e33cf5377543deb16375aaaea62ecd678539323f0177be505",
+        "ev_harnesslens_aa75fe28da2018f14c1d3ce49b315edd9c3add4075bde0f55f0b5cc0742ac294"
+      ],
+      "id": "romanized_company_registration_lookup",
+      "text": "For a Romanized enterprise-name registration question, a shared successful procedure is: run python source/dataclaw.py tables; call python source/dataclaw.py company with a compact distinctive Pinyin prefix taken directly from the supplied Romanization; choose the returned entity whose full Pinyin and name match the question; query company_profile by its returned bmCode for bmCompanyName, province, city, and area; compare that stored province with the province in the question; and write the requested short judgment to output/answer.txt. The supporting successful branches all used this core sequence. Their extra policy searches, guessed-Chinese lookups, duplicate profile queries, broad name-fragment scans, and regional-table checks are omitted because they were not shared by every supporting successful branch."
+    }
+  ],
+  "task_comparisons": [
+    {
+      "baseline_refs": [
+        "ev_harnesslens_70d52cfcc969cf94dd89a9b53a63c2adf6ef36e5c0dca33a46940feec72c0d8a",
+        "ev_harnesslens_2a63c7b9099a18bc8c3c935e5a7fb7afa608ef404c631d1d4429f55658c2babd"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_8bbe187c637721270a2393debdbd1923d88ceabfebf9ef4f039b8f4036417498",
+        "ev_harnesslens_fd01790ff484e384702326311733dfa9079172daa3863debf4740f37c7e02f6e"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 1,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "mixed",
+      "task_id": "enterprise_industry_analysis/easy108",
+      "text": "Reference candidate-02 completed and passed both branches, with reward 1.0 each and 13 and 7 tool calls. Both resolved the Romanized name to 众聚悦饮食品公司, bmCode 214320, queried company_profile, found registration in 海南省海口市秀英区 rather than Chongqing, and wrote No to output/answer.txt. One candidate branch reproduced this result in 7 calls: company 'zhongjuyue' returned the exact entity, two bmCode queries confirmed the single 2022 Hainan record, and a bash write/read showed No; it terminated completed, passed, and received reward 1.0. The other candidate branch also terminated completed and visibly obtained the same entity, location, and answer, including a write followed by a read showing No, but its authoritative result was passed=false with reward 0.0. That branch initially received two NotFound results from bash calls supplying workdir, then used pwd/ls and glob and successfully ran subsequent dataclaw commands without workdir; it also checked other profile tables and found no additional rows. Neither set recorded an infrastructure error or verifier timeout. The candidate therefore passed 1/2 branches rather than candidate-02's 2/2. The first candidate branch still passed, so pass_at_1 remained 1.0, but the authoritative second-branch failure makes the set-level outcome mixed; the matching visible answer cannot relabel that failed branch as successful."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_cec6daa892e80e587520b3a6bb7c71091e55a9fded17269a394422727f589a27",
+        "ev_harnesslens_c3676a72185dbcb687f8dac4570d76137c5d2e6c469f8c603cd41f6383d0f778"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_7b0cf83bdc448b7e33cf5377543deb16375aaaea62ecd678539323f0177be505",
+        "ev_harnesslens_aa75fe28da2018f14c1d3ce49b315edd9c3add4075bde0f55f0b5cc0742ac294"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/easy111",
+      "text": "Reference candidate-02 completed and passed both branches, with reward 1.0 each and 11 tool calls per branch. After empty searches based on guessed Chinese spellings, the reference branches used company_profile name-fragment SQL, including 泽昌 and 泽昌新材料, to identify 花新泽昌新材料公司, bmCode 484603. Exact company lookup and bmCode queries confirmed 广东省佛山市南海区, not Hebei, and both branches wrote No. Both candidate branches also completed and passed with reward 1.0, using 6 and 7 tool calls. Following empty guessed-Chinese lookups, each called company 'huaxin', selected the result whose full returned Pinyin matched the question, and queried company_profile by bmCode 484603 to obtain the same Guangdong/Foshan/Nanhai registration. One candidate additionally unioned the main and regional profile tables and saw only the main Guangdong row. Both wrote and displayed No in output/answer.txt. All four branches had completed verifiers and no recorded infrastructure errors. Thus successful completion was retained in every candidate branch, with fewer observed tool calls than candidate-02; this is stable_success rather than a recovery because the reference already had completed passing branches."
+    }
+  ]
+}

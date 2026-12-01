@@ -1,0 +1,185 @@
+{
+  "coverage": {
+    "baseline_experience_ids": [
+      "easy056-no-competition-conclusion-unresolved",
+      "easy097-unresolved-short-answer-output",
+      "easy108-unresolved-registration-output",
+      "easy111-unresolved-registration-output",
+      "unresolved-patent-citation-median-comparison",
+      "unresolved-employee-rate-industry-maximum-routes",
+      "unresolved-regional-rd-personnel-average-comparison",
+      "unresolved-regional-pct-application-minimum-comparison",
+      "jilin-share-bare-number-output",
+      "national-award-medians-neither-unresolved",
+      "invention-patent-minimum-selection-unresolved",
+      "medium036-unresolved-yes-comparison",
+      "medium042-unresolved-equal-zero-with-language-omission",
+      "medium047-unresolved-shanghai-finance-higher",
+      "medium068-reversed-difference-operands",
+      "rounded-pct-difference-failure-unresolved",
+      "unresolved-easy068-negative-policy-impact-judgment",
+      "unresolved-easy069-industry-mismatch-judgment",
+      "unresolved-easy070-manufacturing-policy-applicability",
+      "unresolved-easy073-affirmative-industry-development-judgment",
+      "unresolved-easy074-cross-border-policy-applicability",
+      "unresolved-industry-exclusion-not-applicable",
+      "medium003-equal-counts-unresolved",
+      "medium006-drc-aliases-unresolved",
+      "unresolved-medium008-local-vs-state-council-comparison",
+      "unresolved-medium009-equal-policy-count-comparison",
+      "unresolved-medium014-agriculture-vs-shanghai-health-comparison",
+      "unresolved-medium015-safe-vs-guangdong-local-comparison",
+      "medium019-absolute-versus-signed-difference",
+      "medium016-equal-policy-counts-unresolved",
+      "medium021-specific-local-policy-comparison-unresolved",
+      "medium022-local-policy-support-selection-unresolved",
+      "medium028-fourteen-unresolved",
+      "medium030-incomplete-response",
+      "medium030-two-unresolved",
+      "medium033-equal-counts-unresolved",
+      "medium034-equal-counts-unresolved",
+      "unresolved-medium036-policy-comparison",
+      "unresolved-medium039-hefei-shandong-comparison",
+      "unresolved-medium042-sport-anhui-comparison",
+      "unresolved-medium043-policy-comparison",
+      "unresolved-medium044-policy-comparison",
+      "unresolved-medium047-policy-comparison",
+      "unresolved-medium050-missing-row-as-zero",
+      "unresolved-medium052-policy-comparison",
+      "medium054-completed-ministry-comparison-unresolved",
+      "medium054-truncated-before-comparison-answer",
+      "medium057-finance-sichuan-gap-unresolved",
+      "medium058-scoped-data-found-but-answer-unwritten",
+      "medium059-issuer-policy-comparison-unresolved",
+      "medium060-aggregate-province-branch-unresolved",
+      "medium060-industry-province-branch-unresolved",
+      "medium063-industry-scoped-gap-unresolved",
+      "medium063-province-total-gap-unresolved",
+      "medium064-interim-response-unresolved",
+      "medium064-local-policy-scope-unresolved",
+      "medium065-province-gap-unresolved",
+      "medium066-step-limit-unresolved",
+      "medium066-industry-scope-unresolved"
+    ],
+    "channel_usage_reviewed": true,
+    "comparison_experience_ids": [
+      "fix-medium019-absolute-difference",
+      "unresolved-medium019-missing-final-answer",
+      "fix-medium058-province-aggregate",
+      "easy069-use-bare-numeric-answer"
+    ],
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium019",
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_analysis/medium015",
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_analysis/easy069"
+    ]
+  },
+  "primary_problem": {
+    "channel_attribution": {
+      "channel_ids": [
+        "instructions_rules"
+      ],
+      "reason": "The instruction file and opencode.json reference provide static startup exposure, and invocation gating is inappropriate for this channel. Against parent candidate-02, the matching industryId carry-over and newly consistent medium058 success support attribution. The channel does not explain medium019's signed-versus-absolute arithmetic, easy069's percent-sign regression, or the already successful medium015/easy111 behavior. Native runtime loading was not preflighted, so attribution rests on the visible behavioral match rather than counters or reward alone.",
+      "relation": "partially_attributed"
+    },
+    "further_rollout_needed": true,
+    "local_recovery": "The rollout mostly succeeded rather than mostly failing with the reference: trial_success_count=7 of trial_count=10, trial_success_rate=0.7, pass_at_1=0.7, and pass_at_2=0.8, with infrastructure_failure_count=0. The original identity/industry-scope problem is locally recovered on medium058's formerly failing province-aggregate branch, which becomes consistently successful at 2/2; this is a recovery of consistency, while the task's supplied status is stable_success. Medium019 is only partially recovered at 1/2: numeric completion improves, but the absolute-value answer 1 remains and the -1 pass is not attributable. Medium015 and easy111 are preserved 2/2 successes, not recoveries. Easy069 regresses from 1/2 to 0/2 and adds candidate failures relative to the mixed reference, although it repeats the known 0% failure rather than introducing a novel candidate-only mechanism; the requested bare 0 remains unrecovered. Because medium019 remains inconsistent and the explicitly requested easy069 diagnostic regresses, the attributable medium058 gain supports refinement and further validation rather than promotion; outright rejection is not warranted by the unrelated baseline failures.",
+    "recommendation": "refine",
+    "summary": "All references are candidate-02, the candidate's parent, so the assessed delta is the added startup-visible company-identity-recovery instruction and its opencode.json reference, not a v0 fallback or the parent's accepted registration behavior. Static read-back establishes configured exposure; channel_usage=[] is not evidence of non-invocation for a startup-visible instruction, although native_runtime_preflight=not_run means runtime loading was not independently demonstrated. Under selected_candidate_side=reusable, the clearest attributable benefit is medium058 becoming consistently industry-scoped and successful. Medium019's passing branch instead hinges on signed arithmetic outside this delta, while easy069 loses the parent's passing branch through the pre-existing 0% serialization. Other baseline unresolved comparison, policy, and output patterns remain observations and are not charged as repairs this candidate owed.",
+    "task_assessments": [
+      {
+        "evidence_refs": [
+          "ev_harnesslens_b45f261441395ed162bc9713c29cb0ab6c2914a29fc089212fa0ae59504ac069",
+          "ev_harnesslens_80c992cc6bb2eacff29e328a72182ea4998d07da4e272e531df5914f93e9ca5e",
+          "ev_harnesslens_7d4f8cfc7ec056cd1e4bbf39c60129c35d6eed05f197458e7988967e11f7a55c",
+          "ev_harnesslens_62489a4c8d944221b003860c91e5485eaca84b47ce4bb6e293e702c28b4673d6"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 1,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 0,
+          "reference_trial_count": 2
+        },
+        "reason": "The candidate improves the parent set from 0/2 to 1/2 and both candidate branches now commit numeric answers, but the failed candidate repeats |1−2|=1 while the passer uses 1−2=-1. The identity-recovery instruction does not address operand order or absolute values, and the older baseline already contains a passing signed-subtraction branch. Thus the recovered pass and disappearance of noncompletion do not establish attribution to this channel, and the requested -1 behavior remains inconsistent.",
+        "relation": "not_attributed",
+        "status": "recovered",
+        "task_id": "enterprise_industry_policy_analysis/medium019"
+      },
+      {
+        "evidence_refs": [
+          "ev_harnesslens_cc339cb315a0e924ec39b7b56d5312aae77fcabb555da7e679fdce958615a15d",
+          "ev_harnesslens_71a4c3f6f26598e3b196b01e108e3b47a2f00590668be42349e80c3ae3dd10ec",
+          "ev_harnesslens_d04aa2ea463e910781a750445cd9843c6693d49e9ad11ffef3507fc147c0ce7b",
+          "ev_harnesslens_8f7c24824f84ecf4e093578464429ca73e9a47281d5f7c5163014b8a3a91f833"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 2,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 1,
+          "reference_trial_count": 2
+        },
+        "reason": "The parent was mixed: province-wide 59/7 produced 52 and failed, whereas carrying industryId 6 into both lookups produced 1−1=0 and passed. Both candidates use the industry-scoped route and pass; one visibly continues beyond the province-wide rows to the industryId-6 rows before writing and reading back 0. That new consistent behavior directly matches the added instruction to carry the confirmed requested-year industry and industryId downstream, supporting attribution despite the supplied task status remaining stable_success.",
+        "relation": "attributed",
+        "status": "stable_success",
+        "task_id": "enterprise_industry_policy_analysis/medium058"
+      },
+      {
+        "evidence_refs": [
+          "ev_harnesslens_47359985be0bfde7e5f0fffc79c546db074e2b8add612c82e69e508fb9be305e",
+          "ev_harnesslens_03e0d4e0983b1d37f3488dd198e880e75c10a94e5eda7b7c2da6092c0168fc6f",
+          "ev_harnesslens_86abec80ade7d863b8c106ac2b9cabc22fe2a62ca8f02b457c5b367da1b88c06",
+          "ev_harnesslens_5d88f46c6f1b5281c502b431496fefaeeb3a622c7b4d751dfcf5c7344a78fa97"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 2,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 2,
+          "reference_trial_count": 2
+        },
+        "reason": "Reference and candidate both pass 2/2 with the same bmCodes, industries, 0.64% versus 0.92% minima, and Yes answer. Direct Pinyin lookups and fewer candidate tool calls preserve an already successful capability; no empty-lookup recovery or changed task result demonstrates a new promotion benefit.",
+        "relation": "not_attributed",
+        "status": "stable_success",
+        "task_id": "enterprise_industry_analysis/medium015"
+      },
+      {
+        "evidence_refs": [
+          "ev_harnesslens_37eca814e15a1648955a8cbe8afefae40264d11620cf8ef0065b6222dc51e8ce",
+          "ev_harnesslens_ea2f17e3752d32bdeb3a1efa20947a2a33274c380c4e12d4f35b53cf34d0b687",
+          "ev_harnesslens_6f24a109492263ee3046fad56231b3245399fee4516017b9b72a41c36d0afe3d",
+          "ev_harnesslens_2eac85090da5c841c85e604f738f629943872640b49eadae8d64a6a5fbcd40c3"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 2,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 2,
+          "reference_trial_count": 2
+        },
+        "reason": "All four parent and candidate branches pass, resolve bmCode 484603, report Guangdong/Foshan rather than Hebei, and write bare No. This preserves the accepted parent's registration behavior. A direct Pinyin route already existed in the reference, and the candidate's recovery from an initial shell-write NotFound does not change the recorded result, so neither is a new attributable success.",
+        "relation": "not_attributed",
+        "status": "stable_success",
+        "task_id": "enterprise_industry_analysis/easy111"
+      },
+      {
+        "evidence_refs": [
+          "ev_harnesslens_47ca98e6e3eb52a4d696e90997da995a3fd75cc46e8912edb8f05b240f967648",
+          "ev_harnesslens_6c31b21405ca94517abb45ebe335926c0bdb3da1065aa031961ddfefc5a3cf35",
+          "ev_harnesslens_2236d32333b1373f3c9aca16dcae546c59a0fdcfa4a6b5a5306a421b65730e97",
+          "ev_harnesslens_005c6210df21fa97c5d1b4fe5f9073a4d4d770b67a86f0f27beb38aee1874ef7"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 0,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 1,
+          "reference_trial_count": 2
+        },
+        "reason": "The parent passes 1/2 with bare 0 and fails 1/2 with 0%; both candidates fail with 0% despite unchanged operands and arithmetic. This aggregate industry calculation does not require company identity recovery, and no visible behavioral link connects the serialization choice to the new instruction. The regression is therefore not attributed to the delta, but it still violates an explicit rollout_request diagnostic criterion and bears on promotion readiness.",
+        "relation": "not_attributed",
+        "status": "regressed",
+        "task_id": "enterprise_industry_analysis/easy069"
+      }
+    ]
+  },
+  "replan_candidate": null
+}

@@ -1,0 +1,189 @@
+{
+  "coverage": {
+    "baseline_experience_ids": [
+      "easy056-no-competition-conclusion-unresolved",
+      "easy097-unresolved-short-answer-output",
+      "easy108-unresolved-registration-output",
+      "easy111-unresolved-registration-output",
+      "unresolved-patent-citation-median-comparison",
+      "unresolved-employee-rate-industry-maximum-routes",
+      "unresolved-regional-rd-personnel-average-comparison",
+      "unresolved-regional-pct-application-minimum-comparison",
+      "jilin-share-bare-number-output",
+      "national-award-medians-neither-unresolved",
+      "invention-patent-minimum-selection-unresolved",
+      "medium036-unresolved-yes-comparison",
+      "medium042-unresolved-equal-zero-with-language-omission",
+      "medium047-unresolved-shanghai-finance-higher",
+      "medium068-reversed-difference-operands",
+      "rounded-pct-difference-failure-unresolved",
+      "unresolved-easy068-negative-policy-impact-judgment",
+      "unresolved-easy069-industry-mismatch-judgment",
+      "unresolved-easy070-manufacturing-policy-applicability",
+      "unresolved-easy073-affirmative-industry-development-judgment",
+      "unresolved-easy074-cross-border-policy-applicability",
+      "unresolved-industry-exclusion-not-applicable",
+      "medium003-equal-counts-unresolved",
+      "medium006-drc-aliases-unresolved",
+      "unresolved-medium008-local-vs-state-council-comparison",
+      "unresolved-medium009-equal-policy-count-comparison",
+      "unresolved-medium014-agriculture-vs-shanghai-health-comparison",
+      "unresolved-medium015-safe-vs-guangdong-local-comparison",
+      "medium019-absolute-versus-signed-difference",
+      "medium016-equal-policy-counts-unresolved",
+      "medium021-specific-local-policy-comparison-unresolved",
+      "medium022-local-policy-support-selection-unresolved",
+      "medium028-fourteen-unresolved",
+      "medium030-incomplete-response",
+      "medium030-two-unresolved",
+      "medium033-equal-counts-unresolved",
+      "medium034-equal-counts-unresolved",
+      "unresolved-medium036-policy-comparison",
+      "unresolved-medium039-hefei-shandong-comparison",
+      "unresolved-medium042-sport-anhui-comparison",
+      "unresolved-medium043-policy-comparison",
+      "unresolved-medium044-policy-comparison",
+      "unresolved-medium047-policy-comparison",
+      "unresolved-medium050-missing-row-as-zero",
+      "unresolved-medium052-policy-comparison",
+      "medium054-completed-ministry-comparison-unresolved",
+      "medium054-truncated-before-comparison-answer",
+      "medium057-finance-sichuan-gap-unresolved",
+      "medium058-scoped-data-found-but-answer-unwritten",
+      "medium059-issuer-policy-comparison-unresolved",
+      "medium060-aggregate-province-branch-unresolved",
+      "medium060-industry-province-branch-unresolved",
+      "medium063-industry-scoped-gap-unresolved",
+      "medium063-province-total-gap-unresolved",
+      "medium064-interim-response-unresolved",
+      "medium064-local-policy-scope-unresolved",
+      "medium065-province-gap-unresolved",
+      "medium066-step-limit-unresolved",
+      "medium066-industry-scope-unresolved"
+    ],
+    "channel_usage_reviewed": true,
+    "comparison_experience_ids": [
+      "medium030-candidate-unresolved-0",
+      "medium030-candidate-unresolved-1",
+      "medium054-candidate-unresolved-0",
+      "medium054-candidate-unresolved-1",
+      "medium064-candidate-unresolved-0",
+      "medium064-candidate-unresolved-1",
+      "needs-adjustment-medium066-issuer-specific-failed-answer",
+      "needs-adjustment-medium066-step-limit-and-changed-indicator"
+    ],
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium030",
+      "enterprise_industry_policy_analysis/medium054",
+      "enterprise_industry_policy_analysis/medium064",
+      "enterprise_industry_policy_analysis/medium066",
+      "enterprise_industry_analysis/easy111"
+    ]
+  },
+  "primary_problem": {
+    "channel_attribution": {
+      "channel_ids": [
+        "instructions_rules"
+      ],
+      "reason": "The exact delta is the added comparison-answer-finalization instruction and its startup configuration reference. Against candidate-07, it has no attributable positive effect: medium030 and medium064 preserve already-complete behavior, medium054 remains unfinished, and easy111 preserves existing success. The medium066 candidate-only step-limit/no-file branch is only possibly_related and does not establish a caused regression. No targeted task supplied the rollout_request's required attributable recorded-pass recovery.",
+      "relation": "not_attributed"
+    },
+    "further_rollout_needed": false,
+    "local_recovery": "The original main problem did not locally recover. The rolled-out tasks mostly failed together with the reference: medium030, medium054, medium064, and medium066 each had candidate_pass_count=0 of 2 and reference_pass_count=0 of 2. medium030 and medium064 show preserved completion rather than recovered completion; medium054 still lacks a final comparison and answer file; medium066 retains failure and introduces one candidate-only step-limit/no-file behavior, although no task regressed from reference pass to candidate fail. easy111 remained stable_success at 2/2 versus 2/2 and preserved the short-judgment file behavior. Overall rollout_metrics were pass_at_1=0.2, pass_at_2=0.2, trial_success_rate=0.2, trial_success_count=2, trial_count=10, and infrastructure_failure_count=0. The remaining metric-alias and scope ambiguities have no passing corrective contrast and therefore remain opaque rather than grounding a new causal candidate.",
+    "recommendation": "reject",
+    "summary": "Candidate-14 adds only a startup-visible instructions_rules completion gate to its parent and reference, candidate-07. The instruction file and opencode.json reference establish configured exposure; the empty channel_usage does not establish noninvocation for this startup-visible channel. The adjustment hypothesis was not validated: all four conversion tasks remained still_failing at 0/2 for both candidate and reference, with no attributable recorded-pass recovery. medium054 retained the targeted unfinished termination, and one medium066 candidate branch reintroduced step-limit termination without an answer-file write. Completed answers on medium030 and medium064 were already present in candidate-07 and therefore are preservation, not recovery by this delta. The easy111 diagnostic remained stable_success and likewise preserves accepted parent behavior.",
+    "task_assessments": [
+      {
+        "evidence_refs": [
+          "ev_harnesslens_f755ed08831c2e9d040e81edd7c6e556340ae6985ceea85e61a7f8f710171adc",
+          "ev_harnesslens_a17872656f82128450c689668465d189ea2e92a60a90a27630817ec903f39300",
+          "ev_harnesslens_0a965f2acd00cb6a3cceaf1be5ebd6e1e3aa8aeb1abb4feb7bd49f6a66b3f043",
+          "ev_harnesslens_0b359eafaa6c3b2e9609ec78d00c4d9e798f9cd672c53a6c445df0f9d1b15948"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 0,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 0,
+          "reference_trial_count": 2
+        },
+        "reason": "Both candidate branches again selected 住房和城乡建设部=4 and 广东省/综合=2, computed 4−2=2, wrote 2, and failed. The candidate-07 reference branches already completed the same answer and write, so candidate completion is preserved parent behavior rather than an improvement enabled by candidate-14. Additional candidate cross-checks did not change the outcome, and the spelling-variant and aggregate-count alternatives remain unresolved.",
+        "relation": "not_attributed",
+        "status": "still_failing",
+        "task_id": "enterprise_industry_policy_analysis/medium030"
+      },
+      {
+        "evidence_refs": [
+          "ev_harnesslens_000d6879ab19d1d0fff522bc180d9f93f57faf932e2c6a12018fbbd2c70d830e",
+          "ev_harnesslens_e31c86e6419bb4e086095a2e4f6fbcb092ddfb0dec38c0e6e25c34f91cf9a7fd",
+          "ev_harnesslens_a973806c4506178bb4e1e0acd757330aba62a43acf5e24a74f45455e8e50a1eb",
+          "ev_harnesslens_837cbd6550fff0f0ad494fb467291358034494d81f64d6eb635adc65c78f9914"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 0,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 0,
+          "reference_trial_count": 2
+        },
+        "reason": "The candidate branches ended with the fragments The and Question after evidence-rich searches, with no visible output/answer.txt write, while the reference branches also failed to finalize. Thus the targeted premature-stopping behavior persisted and directly falsifies recovery through the exposed gate. Different fragments and additional searching provide no attributable positive behavioral change.",
+        "relation": "not_attributed",
+        "status": "still_failing",
+        "task_id": "enterprise_industry_policy_analysis/medium054"
+      },
+      {
+        "evidence_refs": [
+          "ev_harnesslens_e1e96048b8de0d10bb1414f07aa5f3b4fd5f9314cff3b3c774b103e05829615d",
+          "ev_harnesslens_c44d8fe5861d0d3b2164dc2f1c51a1040a71306eb1f88af1df0f1d4b5361b524",
+          "ev_harnesslens_06eb086abfb0b8029398099978d286e29ecf9421fc9040a445eac1afcb14422e",
+          "ev_harnesslens_06799d59cb386574887e887d36ecd549f2eae5419feba115fa1973a248cea66f"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 0,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 0,
+          "reference_trial_count": 2
+        },
+        "reason": "Both candidate branches used Guangdong=59 and Hainan=1, answered No, and wrote the answer, but both failed. Both candidate-07 reference branches had already completed that same comparison and file write. The earlier interim-only omission therefore was not newly repaired by candidate-14; broader candidate exploration and read-back behavior did not produce a new successful difference.",
+        "relation": "not_attributed",
+        "status": "still_failing",
+        "task_id": "enterprise_industry_policy_analysis/medium064"
+      },
+      {
+        "evidence_refs": [
+          "ev_harnesslens_ce188a98d31cd239857b2d6d41f58fb291d6658daff082614368ec5e29cf50f8",
+          "ev_harnesslens_2c75cd5690f4d4531c73869466a84b5d6b9a003902996d543cce5cd107aa8184",
+          "ev_harnesslens_5da019d49f2182e10a1ad4485d9ca3c3d64e921050670a2d2958a5167c53fd55",
+          "ev_harnesslens_9a8fbd915668629a71d6d7ea739736536e19f004e555b3545bd0d8a6dc8c2c2c"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 0,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 0,
+          "reference_trial_count": 2
+        },
+        "reason": "One candidate branch preserved the reference's issuer-specific 2-versus-1 interpretation and completed China Hunan Province file answer. The other switched to generic provincial totals 59 versus 14, reached maximum steps after 63 calls, and omitted the answer-file write, whereas both candidate-07 reference branches completed their writes. This candidate-only noncompletion is possibly_related to the sole stopping-focused delta, but the indicator switch and small trial set do not prove causation. It is not a candidate-only authoritative task failure because the reference also passed 0/2.",
+        "relation": "possibly_related",
+        "status": "still_failing",
+        "task_id": "enterprise_industry_policy_analysis/medium066"
+      },
+      {
+        "evidence_refs": [
+          "ev_harnesslens_626805f60dbb4cf383e88ab1320b00f1d47d73598e2d01ef5b69c4146a4654c0",
+          "ev_harnesslens_986dc95445a8558f3b8735478d4db2ece5bb4d5cbd652bc34721926d26bfff83",
+          "ev_harnesslens_a824a41c8d99f5fa5a5288847a49949615fa5df51dd392a93ff84a834c6cb188",
+          "ev_harnesslens_3b8a256c8e97f7bc6abbbdfc8433dc816833394409585894c5324a279121eef1"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 2,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 2,
+          "reference_trial_count": 2
+        },
+        "reason": "Candidate and candidate-07 reference both passed 2/2, resolved bmCode 484603, confirmed 2022 registration in Guangdong rather than Hebei, and wrote and read back the short negative judgment. Fewer candidate lookups did not change the answer or outcome. This is preservation of the accepted parent's registration and answer-file behavior, not a benefit attributable to the new comparison gate.",
+        "relation": "not_attributed",
+        "status": "stable_success",
+        "task_id": "enterprise_industry_analysis/easy111"
+      }
+    ]
+  },
+  "replan_candidate": null
+}

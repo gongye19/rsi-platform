@@ -1,0 +1,50 @@
+diff --git a/harnesslens/evolution/baseline.py b/harnesslens/evolution/baseline.py
+index 1d54bb8..99864ea 100644
+--- a/harnesslens/evolution/baseline.py
++++ b/harnesslens/evolution/baseline.py
+@@ -26,6 +26,12 @@ _BASELINE_EQUIVALENT_RUNTIME_HASHES = {
+         "0662381e90901111796667e2910f8b8f4ecb994f833870806d1e2cfb50157f0f": "codex-hook-candidate-only-v1",
+         "74f449eb9eff2868a5057d14b8a0ab42af3b62945dfec3dfdf7234077c1e88cd": "codex-hook-candidate-only-v1",
+     },
++    # 修复版把阿里云 429 Throttling.ResourceExhausted 归入可重试，仅影响瞬态退避，
++    # 不改变轨迹生成语义；两版哈希声明等价，保证旧 baseline 事件仍可复用。
++    "harnesslens/infrastructure/chat_completions_proxy.py": {
++        "2568a3bd50073fd38b2948b9d418f2cb84ddcafe55a7435181448a1d505a4596": "proxy-429-retry-fix-v1",
++        "4a7d68d99e20cc82481e85d7abe630cc730a85e6084ad11754b97bf89062cb64": "proxy-429-retry-fix-v1",
++    },
+ }
+ 
+ # DataClaw adds registry entries without changing FDA execution or grading.
+@@ -207,6 +213,18 @@ def _semantic_fingerprint(fingerprint: Mapping[str, Any]) -> dict[str, Any]:
+             if digest in aliases:
+                 runtime_files[path] = aliases[digest]
+         normalized["runtime_file_sha256"] = runtime_files
++    environment = normalized.get("benchmark_environment")
++    if isinstance(environment, Mapping) and isinstance(environment.get("source"), Mapping):
++        # 等价声明同样覆盖适配器记录的 benchmark_environment.source（如 dataclaw
++        # 会把代理文件哈希记入 source），否则语义无关的源码修复仍会拒绝事件复用。
++        normalized["benchmark_environment"] = {
++            **environment,
++            "source": {
++                path: aliases.get(str(digest), digest)
++                for path, digest in environment["source"].items()
++                for aliases in (_BASELINE_EQUIVALENT_RUNTIME_HASHES.get(path, {}),)
++            },
++        }
+     if normalized.get("cell") == "fdabench":
+         files = normalized.get("runtime_file_sha256")
+         if isinstance(files, Mapping):
+diff --git a/harnesslens/infrastructure/chat_completions_proxy.py b/harnesslens/infrastructure/chat_completions_proxy.py
+index ea48e2b..b507f4e 100644
+--- a/harnesslens/infrastructure/chat_completions_proxy.py
++++ b/harnesslens/infrastructure/chat_completions_proxy.py
+@@ -48,7 +48,8 @@ _log_lock = threading.Lock()
+ _active_requests = 0
+ _active_cond = threading.Condition()
+ # Provider-specific meanings verified against https://docs.bigmodel.cn/cn/faq/api-code.
+-_RETRYABLE_429_CODES = {"limit_burst_rate", "rate_limit_exceeded", "rate_limit_error", "too_many_requests", "1302", "1305"}
++# "throttling.resourceexhausted"：阿里云网关 QPS 突发限流（可退避重试），漏配会导致 429 被直接透传、整组实验判 incomplete_trace 失败。
++_RETRYABLE_429_CODES = {"limit_burst_rate", "rate_limit_exceeded", "rate_limit_error", "too_many_requests", "throttling.resourceexhausted", "1302", "1305"}
+ _PERMANENT_QUOTA_CODES = {"insufficient_quota", "billing_disabled", "quota_exhausted", "insufficient_balance",
+                           "1113", "1308", "1309", "1310", "1311", *map(str, range(1313, 1322))}
+ _TRANSIENT_UPSTREAM_STATUSES = {500, 502, 503, 504}

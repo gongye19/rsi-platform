@@ -1,0 +1,129 @@
+{
+  "coverage": {
+    "baseline_refs": [
+      "ev_harnesslens_c4747abb39e7bb549be8c0b8cb2f25c2657b8607e8524c5e73a8e79dcfc1c5a8",
+      "ev_harnesslens_d8e833067761d7cf44827656a50105e2bb659bcd449abffb54b85564268525d5",
+      "ev_harnesslens_8da175dec197d12315e0a8518e9455ffcfb4765891561d25e8489a532399e68d",
+      "ev_harnesslens_f38b4d8fbf19bde170b2c2a9adf522ec40e0505dfb45f976f369b66267ccaadc",
+      "ev_harnesslens_0beaa52ffb304d8b0df9c963c078106d209c86939e7b41d72e0d2504ce8ca13e",
+      "ev_harnesslens_2205f01b1bf92d2ca32710348c9cd46a6f4319395ac826f01cf2b0119a0a9b13"
+    ],
+    "candidate_refs": [
+      "ev_harnesslens_94e83d09fdf7ca0322359fc02fe524edfb6a27f3350b730bb06d3c2cc7db8ed1",
+      "ev_harnesslens_e8fab222c99e781b4ebb9e4b8b17132c0e278af0048395df1d6eb54ddd84e1cc",
+      "ev_harnesslens_0f14f9f122e3ddefb6205898facde862b267b9b81334c0b9c606cb0dd07f9ee2",
+      "ev_harnesslens_17e9f940546bb851fe28ad10809a6d3ef6ac044bf2fa67af7993cfbced958e2e",
+      "ev_harnesslens_22c5a7e4baab94b93f0d884a8f20c5b9f16b75acbaf4f4bb3c4bd4a17e1960ce",
+      "ev_harnesslens_bafeabb7ecb16a97b4d188ceae4cdfc7a4cf12a7e5101229dd928957424200e2"
+    ],
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_policy_analysis/medium019",
+      "enterprise_industry_analysis/easy008"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_94e83d09fdf7ca0322359fc02fe524edfb6a27f3350b730bb06d3c2cc7db8ed1",
+        "ev_harnesslens_e8fab222c99e781b4ebb9e4b8b17132c0e278af0048395df1d6eb54ddd84e1cc"
+      ],
+      "id": "adjust_medium058_avoid_unscoped_province_total",
+      "text": "Bounded correction demonstrated by contrast: the failing candidate branch treated Number of policies as the province-level 发布政策数量 totals, calculated Guangdong 59 minus Hainan 7, and wrote 52; it was recorded as failed with reward 0. The successful candidate contrast retained the company's industry scope (industryId 6), selected 政策数量 within 消费电子及电气业, obtained 1 for each province, and wrote 0 with a recorded pass. For this task, do not replace the industry-scoped indicator with the all-industry province total."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_0f14f9f122e3ddefb6205898facde862b267b9b81334c0b9c606cb0dd07f9ee2",
+        "ev_harnesslens_17e9f940546bb851fe28ad10809a6d3ef6ac044bf2fa67af7993cfbced958e2e"
+      ],
+      "id": "adjust_medium019_preserve_subtraction_order",
+      "text": "Bounded correction demonstrated by contrast: the failing candidate branch found operands 1 and 2 but reversed the requested order, computed 2−1=1, wrote 1, and was recorded as failed with reward 0. The successful candidate contrast computed the first requested quantity minus the second, 1−2=-1, wrote -1, and passed with reward 1. For this comparison, retain that operand order rather than reversing it."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_e8fab222c99e781b4ebb9e4b8b17132c0e278af0048395df1d6eb54ddd84e1cc"
+      ],
+      "id": "reuse_medium058_industry_scoped_policy_count",
+      "text": "For medium058's successful branch, resolve Shi Yang Jin Jin with the local company lookup to 十阳锦锦电器公司 (bmCode 513499), read its 2022 company_profile to obtain industryId 6, and query policy_release_status with industryId='6' and targetName='政策数量'. Compare the Guangdong and Hainan rows for that industry: 1−1=0. Write 0 to output/answer.txt."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_f38b4d8fbf19bde170b2c2a9adf522ec40e0505dfb45f976f369b66267ccaadc",
+        "ev_harnesslens_17e9f940546bb851fe28ad10809a6d3ef6ac044bf2fa67af7993cfbced958e2e"
+      ],
+      "id": "reuse_medium019_ordered_policy_difference",
+      "text": "For medium019, resolve the companies to bmCodes 122887 and 155509 and use their 2022 company_profile industries and location. In policy_release_status, select 地方政策-陕西省发展和改革委员会政策数量 for 信息传输、软件和信息技术服务业 (value 1) and 政策数量 for Guangdong's 综合 industry (value 2). Cross-check policy_resource using issueAuthor LIKE '%陕西省发展和改革委员会%' and Guangdong industry LIKE '%综合%'. Preserve the stated order: first quantity minus second quantity, 1−2=-1, and write -1 to output/answer.txt."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_0beaa52ffb304d8b0df9c963c078106d209c86939e7b41d72e0d2504ce8ca13e",
+        "ev_harnesslens_2205f01b1bf92d2ca32710348c9cd46a6f4319395ac826f01cf2b0119a0a9b13",
+        "ev_harnesslens_22c5a7e4baab94b93f0d884a8f20c5b9f16b75acbaf4f4bb3c4bd4a17e1960ce",
+        "ev_harnesslens_bafeabb7ecb16a97b4d188ceae4cdfc7a4cf12a7e5101229dd928957424200e2"
+      ],
+      "id": "reuse_easy008_exact_pct_metric",
+      "text": "For easy008, resolve Bao Xin Ke Hui Ruan Jian and Zhong Ke Chuang Xin Ruan Jian through the local company lookup or company_profile to bmCodes 119140 and 254063. Query company_operation_status for those companies and select the exact 2022 累计PCT专利申请数 rows, with unit 件: Bao Xin Ke Hui=7 and Zhong Ke Chuang Xin=490. Compute in the question's order, Bao Xin Ke Hui minus Zhong Ke Chuang Xin: 7−490=-483. Write -483 to output/answer.txt."
+    }
+  ],
+  "task_comparisons": [
+    {
+      "baseline_refs": [
+        "ev_harnesslens_c4747abb39e7bb549be8c0b8cb2f25c2657b8607e8524c5e73a8e79dcfc1c5a8",
+        "ev_harnesslens_d8e833067761d7cf44827656a50105e2bb659bcd449abffb54b85564268525d5"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_94e83d09fdf7ca0322359fc02fe524edfb6a27f3350b730bb06d3c2cc7db8ed1",
+        "ev_harnesslens_e8fab222c99e781b4ebb9e4b8b17132c0e278af0048395df1d6eb54ddd84e1cc"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 1,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 0,
+        "reference_trial_count": 2
+      },
+      "status": "recovered",
+      "task_id": "enterprise_industry_policy_analysis/medium058",
+      "text": "Reference version candidate-02 had no passing branch: both reference trials terminated as completed with verifier completion, reward 0, and recorded failure. Both resolved the company as 十阳锦锦电器公司 (bmCode 513499), used the province-level 发布政策数量 rows in policy_release_status for 2022 (Guangdong 59, Hainan 7), calculated 59−7, and wrote 52 to output/answer.txt. The candidate set split. One candidate branch repeated that province-wide calculation, wrote and read back 52, terminated completed, and failed with reward 0. The contrasting candidate branch used the company's industryId 6 (消费电子及电气业), selected the 2022 政策数量 rows within that industry, obtained Guangdong 1 and Hainan 1, wrote 0, terminated completed, and passed with reward 1. Thus the candidate introduces a completed branch where candidate-02 had none; the behavioral contrast is industry-scoped versus all-industry province totals."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_8da175dec197d12315e0a8518e9455ffcfb4765891561d25e8489a532399e68d",
+        "ev_harnesslens_f38b4d8fbf19bde170b2c2a9adf522ec40e0505dfb45f976f369b66267ccaadc"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_0f14f9f122e3ddefb6205898facde862b267b9b81334c0b9c606cb0dd07f9ee2",
+        "ev_harnesslens_17e9f940546bb851fe28ad10809a6d3ef6ac044bf2fa67af7993cfbced958e2e"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 1,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 1,
+        "reference_trial_count": 2
+      },
+      "status": "mixed",
+      "task_id": "enterprise_industry_policy_analysis/medium019",
+      "text": "Reference version candidate-02 and the candidate set each contain one passing and one failing branch. All branches resolved 众课科数软件公司 (122887) to 信息传输、软件和信息技术服务业 and 华城盛源综合开发公司 (155509) to Guangdong's 综合 industry, and found the same operands: Shaanxi DRC local policies for the first industry = 1 and total Guangdong Conglomerates policies = 2. The reference's positive-one branch used the absolute difference |1−2|, wrote 1, and failed with reward 0; its other branch calculated 1−2, wrote and read back -1, and passed with reward 1. The candidate's positive-one branch instead reversed the subtraction as 2−1, wrote and read back 1, and failed with reward 0. The other candidate branch cross-checked policy_resource, calculated 1−2, wrote -1, and passed with reward 1. Every branch terminated as completed with verifier completion. The candidate therefore remains split rather than consistently successful."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_0beaa52ffb304d8b0df9c963c078106d209c86939e7b41d72e0d2504ce8ca13e",
+        "ev_harnesslens_2205f01b1bf92d2ca32710348c9cd46a6f4319395ac826f01cf2b0119a0a9b13"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_22c5a7e4baab94b93f0d884a8f20c5b9f16b75acbaf4f4bb3c4bd4a17e1960ce",
+        "ev_harnesslens_bafeabb7ecb16a97b4d188ceae4cdfc7a4cf12a7e5101229dd928957424200e2"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/easy008",
+      "text": "Reference version candidate-02 passed both branches and the candidate set also passed both branches; all four trials terminated as completed with verifier completion and reward 1. Across the sets, the agents resolved 宝新科慧软件公司 to bmCode 119140 and 众课创信软件公司 to bmCode 254063 through company lookup and/or company_profile SQL, then used company_operation_status. They selected the exact 2022 metric 累计PCT专利申请数, in 件, obtaining 7 for Bao Xin Ke Hui and 490 for Zhong Ke Chuang Xin, and preserved the question's direction as 7−490=-483. The branches that inspected similarly named PCT rows distinguished this metric from annual measures and from PCT发明专利申请累计数. Each branch produced -483 and wrote it to output/answer.txt; one candidate branch recovered from an initial invalid-workdir NotFound by using the current workspace before continuing successfully. There is no recorded reward or completion disagreement between the sets."
+    }
+  ]
+}

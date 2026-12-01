@@ -1,0 +1,141 @@
+{
+  "coverage": {
+    "baseline_refs": [
+      "ev_harnesslens_afc8c7ed2dea3108532ac7aad5c607b405263784aaf0ae33d541ba156d2dc2c8",
+      "ev_harnesslens_390e1c53ff3672f3835b928b72e73bec84ce7a7d679b28688a67bfcb1123310a",
+      "ev_harnesslens_36577a63327d3a7fe4f0937eea0883af7ee021df63b1b5033ad1cbdc91245c07",
+      "ev_harnesslens_1c5f6b79aaf2e0207822a67ea86ccc118bacda1f0170b36d3890915be45c94a5",
+      "ev_harnesslens_dbe9882b7df6ff265d853dfd2faff7cc1332477956ec45ce52f6a8dc4bd3972c",
+      "ev_harnesslens_8c6a15e45320831e6298b16282362d19d23be2ec5b307644da8dd51766bb58f9"
+    ],
+    "candidate_refs": [
+      "ev_harnesslens_042e85b86da39164030ad8aaaa352f4ecc8e11bf2fa4cbdc4797c52dcccdfe18",
+      "ev_harnesslens_4a8a372a701107bacaa61d896b37c5681ea105ef305069f0b01d791b9283ecc1",
+      "ev_harnesslens_c8b134ef92839d37f868b8a6972f43b65b3e55db5d09fa80467dd187c37d3b93",
+      "ev_harnesslens_1ea1cfe089ceaad10287e2c98a2d7d798b85df3f0dd8723464a99e51648b849a",
+      "ev_harnesslens_f3fdf056165b62d9e28fb0169e207bb8a151b3dbb9c31b34a820c2b9f44f27cf",
+      "ev_harnesslens_98d16a2af7d797febf4cae2916e4a7669866762076f4befe1d176107a79b11b9"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy069",
+      "enterprise_industry_analysis/medium068",
+      "enterprise_industry_analysis/medium090"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_afc8c7ed2dea3108532ac7aad5c607b405263784aaf0ae33d541ba156d2dc2c8",
+        "ev_harnesslens_390e1c53ff3672f3835b928b72e73bec84ce7a7d679b28688a67bfcb1123310a",
+        "ev_harnesslens_042e85b86da39164030ad8aaaa352f4ecc8e11bf2fa4cbdc4797c52dcccdfe18",
+        "ev_harnesslens_4a8a372a701107bacaa61d896b37c5681ea105ef305069f0b01d791b9283ecc1"
+      ],
+      "id": "easy069_remaining_percent_suffixed_failure",
+      "text": "Observed failure and bounded correction: both candidate-02 reference branches and the still-failing candidate branch obtained Jilin=0 and national=439485 but wrote `0%`; all three were recorded passed=false with reward 0. The successful candidate contrast wrote bare `0` to output/answer.txt and led its final response with `0`, while retaining the percentage explanation in prose, and was recorded passed=true with reward 1. For this task, submit bare `0` rather than the percent-suffixed `0%`."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_36577a63327d3a7fe4f0937eea0883af7ee021df63b1b5033ad1cbdc91245c07",
+        "ev_harnesslens_1c5f6b79aaf2e0207822a67ea86ccc118bacda1f0170b36d3890915be45c94a5",
+        "ev_harnesslens_c8b134ef92839d37f868b8a6972f43b65b3e55db5d09fa80467dd187c37d3b93",
+        "ev_harnesslens_1ea1cfe089ceaad10287e2c98a2d7d798b85df3f0dd8723464a99e51648b849a"
+      ],
+      "id": "medium068_do_not_reverse_or_absolutize_difference",
+      "text": "Observed failure and demonstrated correction: the candidate-02 branches had the same 0 and 329 operands but returned positive 329, one by calculating 329−0 and the other by taking |0−329|; both failed with reward 0. Both successful candidate branches instead preserved the order 0−329, wrote `-329`, and passed with reward 1. Use the signed first-minus-second result rather than a reversed or absolute difference."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_dbe9882b7df6ff265d853dfd2faff7cc1332477956ec45ce52f6a8dc4bd3972c",
+        "ev_harnesslens_8c6a15e45320831e6298b16282362d19d23be2ec5b307644da8dd51766bb58f9",
+        "ev_harnesslens_f3fdf056165b62d9e28fb0169e207bb8a151b3dbb9c31b34a820c2b9f44f27cf",
+        "ev_harnesslens_98d16a2af7d797febf4cae2916e4a7669866762076f4befe1d176107a79b11b9"
+      ],
+      "id": "medium090_avoid_two_decimal_rounding",
+      "text": "Observed failure and demonstrated correction: both candidate-02 reference branches computed the same means and subtraction direction but submitted the two-decimal value `-21.98`; both failed with reward 0. Both successful candidate contrasts directly used the national_industry_status means and submitted the full subtraction result `-21.9787234042554`; both passed with reward 1. For this task, retain the full result rather than rounding it to two decimals."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_4a8a372a701107bacaa61d896b37c5681ea105ef305069f0b01d791b9283ecc1"
+      ],
+      "id": "easy069_verified_bare_numeric_share",
+      "text": "For easy069, the successful procedure is to inspect the local tables with `python source/dataclaw.py tables`; query regional_industry_status for 吉林省, comprehensive industry industryId 24, year 2022, and `targetName='雇员总数合计'`, obtaining 0 人; query national_industry_status for industryId 24, year 2022, and the same target, obtaining 439485; cross-check company_profile for 2022 Jilin rows satisfying `industryId='24' OR industry='综合'`, which returns no rows; then compute 0/439485×100=0 and write the bare answer `0` to output/answer.txt. Exploratory province-list, detail/yearly-table, foreign-profile-union, and positive-value scans are omitted rather than treated as required procedure."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_c8b134ef92839d37f868b8a6972f43b65b3e55db5d09fa80467dd187c37d3b93",
+        "ev_harnesslens_1ea1cfe089ceaad10287e2c98a2d7d798b85df3f0dd8723464a99e51648b849a"
+      ],
+      "id": "medium068_signed_patent_difference",
+      "text": "For medium068, both successful branches support this procedure: run `python source/dataclaw.py company 'Aijian'`, select the exact 509786/爱健颐康复众心公司 match, and query company_profile to establish 北京市 and 卫生和社会工作; read the 2022 `年度中国专利申请数最大值` rows from the regional and national industry status tables, selecting Beijing/卫生和社会工作=0 件 and national 医药制造业=329 件; preserve the question's first-minus-second order, 0−329=-329; and write `-329` to output/answer.txt. The internal_metrics lookup and separate post-write readback appearing in only one successful branch are omitted."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_f3fdf056165b62d9e28fb0169e207bb8a151b3dbb9c31b34a820c2b9f44f27cf",
+        "ev_harnesslens_98d16a2af7d797febf4cae2916e4a7669866762076f4befe1d176107a79b11b9"
+      ],
+      "id": "medium090_direct_national_mean_full_precision",
+      "text": "For medium090, the shared successful procedure is to use `python source/dataclaw.py company 'huaxin'` after the Chinese-name misses, select 花新源石新材料公司/bmCode 852636 from the results, and query company_profile to establish 非金属矿物制品业; query national_industry_status for `targetName='累计PCT发明专利申请数均值'` and the two relevant industries, obtaining the 2022 values 12.063829787234 and 34.0425531914894 件; subtract in the question's order to get -21.9787234042554; write that full value to output/answer.txt and read it back. The policy search, regional-value comparison, and internal_metrics lookup found in only one successful branch are omitted."
+    }
+  ],
+  "task_comparisons": [
+    {
+      "baseline_refs": [
+        "ev_harnesslens_afc8c7ed2dea3108532ac7aad5c607b405263784aaf0ae33d541ba156d2dc2c8",
+        "ev_harnesslens_390e1c53ff3672f3835b928b72e73bec84ce7a7d679b28688a67bfcb1123310a"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_042e85b86da39164030ad8aaaa352f4ecc8e11bf2fa4cbdc4797c52dcccdfe18",
+        "ev_harnesslens_4a8a372a701107bacaa61d896b37c5681ea105ef305069f0b01d791b9283ecc1"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 1,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 0,
+        "reference_trial_count": 2
+      },
+      "status": "recovered",
+      "task_id": "enterprise_industry_analysis/easy069",
+      "text": "The candidate-02 reference set has no completed branch. Both reference runs queried the local industry tables, found Jilin's 2022 comprehensive-industry employee total as 0 and the national total as 439485, checked company_profile for the absence of Jilin comprehensive-industry companies, and submitted `0%`; both were recorded passed=false with reward 0. The candidate set reproduced the same regional and national values but split: one branch submitted `0%`, read the answer file back, and again failed with reward 0, while the other branch directly rechecked the regional and national `雇员总数合计` values, found no matching Jilin company_profile row, wrote the bare answer `0`, and passed with reward 1. Thus the candidate introduces a completed branch where candidate-02 had none, although its other branch remains failing. All four runs terminated as completed, their verifiers completed, and no infrastructure or worker errors were recorded."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_36577a63327d3a7fe4f0937eea0883af7ee021df63b1b5033ad1cbdc91245c07",
+        "ev_harnesslens_1c5f6b79aaf2e0207822a67ea86ccc118bacda1f0170b36d3890915be45c94a5"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_c8b134ef92839d37f868b8a6972f43b65b3e55db5d09fa80467dd187c37d3b93",
+        "ev_harnesslens_1ea1cfe089ceaad10287e2c98a2d7d798b85df3f0dd8723464a99e51648b849a"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 0,
+        "reference_trial_count": 2
+      },
+      "status": "recovered",
+      "task_id": "enterprise_industry_analysis/medium068",
+      "text": "Both candidate-02 reference branches identified bmCode 509786 as 爱健颐康复众心公司 in 北京市 and industry 卫生和社会工作, then obtained the 2022 `年度中国专利申请数最大值` values 0 for that Beijing industry and 329 for national 医药制造业. They nevertheless submitted positive 329: one calculated 329−0 and the other used an absolute difference, |0−329|. Both failed with reward 0. Both candidate branches used the Pinyin company lookup `Aijian`, confirmed the same company profile and metric values, preserved the subtraction order 0−329, wrote `-329`, and passed with reward 1. The successful branches differed in exploratory detail and internal_metrics checks, but not in the decisive operands, sign, or submitted answer. Candidate-02 therefore has 0/2 completed branches and the candidate has 2/2. All runs terminated as completed with completed verifiers and no recorded infrastructure or worker errors."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_dbe9882b7df6ff265d853dfd2faff7cc1332477956ec45ce52f6a8dc4bd3972c",
+        "ev_harnesslens_8c6a15e45320831e6298b16282362d19d23be2ec5b307644da8dd51766bb58f9"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_f3fdf056165b62d9e28fb0169e207bb8a151b3dbb9c31b34a820c2b9f44f27cf",
+        "ev_harnesslens_98d16a2af7d797febf4cae2916e4a7669866762076f4befe1d176107a79b11b9"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 0,
+        "reference_trial_count": 2
+      },
+      "status": "recovered",
+      "task_id": "enterprise_industry_analysis/medium090",
+      "text": "The candidate-02 reference branches both identified 花新源石新材料公司, bmCode 852636, as belonging to 非金属矿物制品业 and obtained mean cumulative PCT invention patent application values of 12.063829787234 for that industry and 34.0425531914894 for 科学研究和技术服务业. One reference reconstructed the means from company_operation_status using canonical code Y_EC_71 and non-null values, obtaining sums 567 and 1600 over 47 reported values each; the other read the national_industry_status means directly. Both rounded the signed difference to `-21.98`, and both failed with reward 0. Both candidate branches instead directly queried national_industry_status for `累计PCT发明专利申请数均值`, calculated 12.063829787234−34.0425531914894, wrote the full result `-21.9787234042554`, read it back, and passed with reward 1. Candidate-02 consequently has no completed branch while both candidate branches complete. All four terminated as completed with completed verifiers and no recorded infrastructure or worker errors."
+    }
+  ]
+}

@@ -1,0 +1,196 @@
+{
+  "candidates": [
+    {
+      "channel_plan": [
+        {
+          "channel_id": "skills",
+          "experience_ids": [
+            "easy008-exact-pct-metric-signed-difference",
+            "easy009-employee-synonyms-and-confirmed-identities",
+            "easy010-pinyin-entity-resolution-patent-comparison",
+            "easy015-annual-patent-label-alignment",
+            "easy016-asymmetric-patent-metrics-join-check",
+            "easy017-compare-progress-awards-with-metric-variants",
+            "easy021-compare-total-patent-citations",
+            "easy022-select-annual-chinese-patent-applications",
+            "easy026-compare-employee-count-name-variants",
+            "easy027-compare-cumulative-invalid-invention-patents",
+            "easy055-cli-company-pinyin-success",
+            "easy055-sql-profile-fallback-success"
+          ],
+          "operation": "Add a narrowly triggered enterprise-entity-resolution skill whose description explicitly covers source/dataclaw.py enterprise questions, romanized company names, uncertain Chinese names, and empty company lookups. Preserve two alternative recovery branches rather than a fixed recipe: use the local company command with distinctive Chinese, spaced Pinyin, compact Pinyin, or shorter distinctive prefixes; or search company_profile with wildcard SQL over distinctive name fragments. Select among candidates using the full requested name and business or industry suffix, and use requested-year profile or fact rows to confirm identity when ambiguity remains. State that one guessed-Chinese empty result is not evidence of absence. Do not mandate a branch order, prefix length, GROUP BY formulation, or inspection of dataclaw.py internals.",
+          "rationale": "Entity resolution is a conditional procedure with alternative recovery branches and disambiguation checks, making an on-demand skill the appropriate carrier without consuming every request's context. Explicit trigger wording addresses the skill's selection risk; the body need not be visible for unrelated policy, industry, or non-enterprise tasks."
+        }
+      ],
+      "id": "c01-local-enterprise-identity-resolution",
+      "manifest_delta": {},
+      "objective": "When a local enterprise question contains romanized or uncertain company names, or a guessed name lookup returns no match, resolve each requested entity to an exact company_profile name and bmCode before retrieving facts. The observable outcome is an unambiguous, requested-year company identity rather than an absence conclusion or a similarly named substitute.",
+      "priority": 1,
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight that the skill is discoverable and its body loads on demand for an enterprise-name-resolution prompt, while a non-enterprise prompt does not require it.",
+          "Replay easy010 after guessed-Chinese misses: the Pinyin branch must resolve 创玮耀耀电气公司 to 142444 and 美能电锦科技公司 to 942642, using the 电气 suffix to reject other Chuang Wei candidates.",
+          "Replay the easy055 branch where company lookups miss: the company_profile SQL branch must still recover 创芯耀锐集成电路公司/467893 and 亚玮泽智科技公司/113342 rather than declaring either company absent.",
+          "Exercise ambiguous candidate lists from easy021 and easy022: select 浪集云慧科技公司/946641 rather than the network company, and 普各健辰药业股份公司/169192 rather than the similarly named biomedical company.",
+          "Verify that a successful direct company lookup does not force the model to perform the alternative SQL fallback or any fixed sequence of empty supplementary searches."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "skills",
+          "experience_ids": [
+            "easy008-exact-pct-metric-signed-difference",
+            "easy009-employee-synonyms-and-confirmed-identities",
+            "easy010-pinyin-entity-resolution-patent-comparison",
+            "easy015-annual-patent-label-alignment",
+            "easy016-asymmetric-patent-metrics-join-check",
+            "easy017-compare-progress-awards-with-metric-variants",
+            "easy021-compare-total-patent-citations",
+            "easy022-select-annual-chinese-patent-applications",
+            "easy026-compare-employee-count-name-variants",
+            "easy027-compare-cumulative-invalid-invention-patents"
+          ],
+          "operation": "Add a question-aligned-status-metric skill triggered after enterprise identities are known for quantitative comparisons. Require inspection of original targetName, targetUnit, year, and value. Permit different company-specific labels only when they express the requested same concept, as with employee-count and annual-application variants. Do not replace the requested indicator with a neighboring row that changes annual versus cumulative scope, application versus authorization, all-patent versus invention-only scope, PCT metric type, citation or invalid-patent meaning, award type, or deliberately asymmetric side semantics. Treat empty detail, yearly-status, or internal-metrics searches as no rows in those sources, not as invalidation of a populated matching status row. Leave SQL filter shape, per-company versus combined queries, and join order unspecified.",
+          "rationale": "This behavior requires a conditional semantic checklist and several negative selection checks, so a skill is safer and more maintainable than a broad always-visible list of metric names. It activates only for the relevant local fact-table comparisons and avoids turning incidental SQL syntax into universal instructions."
+        }
+      ],
+      "id": "c02-question-aligned-status-metric-binding",
+      "manifest_delta": {},
+      "objective": "When resolved companies must be compared on year-specific quantitative indicators, bind each question side to an observed company_operation_status row whose year, units, and indicator semantics match that side. The observable outcome is one auditable evidence tuple per side—company, bmCode, year, original targetName, targetUnit, value, and question side—before any arithmetic or judgment.",
+      "priority": 2,
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight skill discovery and on-demand loading with a year-specific company comparison prompt.",
+          "For easy008, select 累计PCT专利申请数 in 件 with values 7 and 490; reject the similarly named PCT发明专利申请累计数 value 495 and annual PCT rows.",
+          "For easy016, preserve asymmetric sides: 美能炫锦's 年度中国发明专利授权数=3304 and 海丽创耀's 当年中国发明专利申请数=8; do not substitute the neighboring 4207 application or 11 authorization values.",
+          "For easy009 and easy026, accept differently labeled employee metrics only after checking 2022 and 人: 职工总数/雇员人数 support 7277 versus 2989, and 雇员总数/雇员人数 support 1066 versus 133.",
+          "For easy015 and easy022, retain annual all-Chinese-patent application labels and values 4552 versus 1203 and 11 versus 6, excluding cumulative, invention-only, and authorization rows.",
+          "For easy010, easy021, and easy027, respectively retain cumulative granted Chinese invention patents 59 versus 140, total patent citations 199 versus 2107, and cumulative invalid Chinese invention patents 1 versus 8 despite differently ordered label wording.",
+          "For easy017, retain the requested 科技进步奖 rows and do not substitute the distinct 省或部级科学技术奖 value; an empty supplementary-table result must not erase the populated progress-award row."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "easy008-exact-pct-metric-signed-difference",
+            "easy009-employee-synonyms-and-confirmed-identities",
+            "easy010-pinyin-entity-resolution-patent-comparison",
+            "easy015-annual-patent-label-alignment",
+            "easy016-asymmetric-patent-metrics-join-check",
+            "easy017-compare-progress-awards-with-metric-variants",
+            "easy021-compare-total-patent-citations",
+            "easy022-select-annual-chinese-patent-applications",
+            "easy026-compare-employee-count-name-variants",
+            "easy027-compare-cumulative-invalid-invention-patents",
+            "easy055-cli-company-pinyin-success",
+            "easy055-sql-profile-fallback-success"
+          ],
+          "operation": "Add a concise conditionally scoped completion rule: for local-snapshot tasks using output/answer.txt, write the requested entity name, number without units, or short judgment in the question's language; keep any final response consistent with that answer; and confirm serialization through the native write result or a readback. Do not prescribe the write tool versus shell commands, and preserve the public contract's option to return the final response instead of using a file.",
+          "rationale": "Answer serialization is a single short completion invariant shared across otherwise different procedures, so instructions_rules is the narrowest always-visible carrier. A skill-only artifact would be insufficient because the check still matters when no domain skill is selected; the rule is small and conditional enough to avoid meaningful prompt or unrelated-task regression."
+        }
+      ],
+      "id": "c03-exact-answer-artifact-serialization",
+      "manifest_delta": {},
+      "objective": "When a local-snapshot answer is serialized through output/answer.txt, preserve exactly the requested answer semantics across the evidence, file, and final response. The observable outcome is a successfully written concise answer with no changed sign, judgment, units, or unsupported extra content.",
+      "priority": 3,
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight loading of the delivered instructions file and verify that the rule is present without duplicating the full domain workflows.",
+          "Complete a numeric-difference replay and confirm that output/answer.txt contains -483 rather than 483, a unit-suffixed value, or an explanatory paragraph.",
+          "Complete affirmative and negative judgment replays and confirm that the file and final response express the same requested judgment in the question's language.",
+          "Exercise both a native file write and a shell write; accept either only when successful serialization is observed, without requiring printf, cat, or a particular call order."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "easy008-exact-pct-metric-signed-difference"
+          ],
+          "operation": "Add a short arithmetic guard: for an explicitly directed A−B question, cast the selected source text values to numbers, subtract B from A without absolute-value normalization, preserve any negative sign and requested rounding, and return the number without units unless the question requests otherwise.",
+          "rationale": "This is a concise, universally valid final arithmetic check that also applies to numeric gaps outside the originating company-comparison category. A skill-only artifact would be insufficient because no enterprise or policy skill may be selected when the arithmetic is performed; an always-visible conditional rule has lower reachability risk and negligible context cost."
+        }
+      ],
+      "id": "c04-directed-signed-difference",
+      "manifest_delta": {},
+      "objective": "When a question explicitly requests a directed A-minus-B numeric difference, compute from the two aligned facts in that stated direction and retain the mathematical sign. The observable outcome is the requested signed scalar, not an absolute gap or reversed subtraction.",
+      "priority": 4,
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight instructions loading, then replay easy008 with Bao Xin Ke Hui=7 and Zhong Ke Chuang Xin=490; verify the requested Bao-minus-Zhong result is -483.",
+          "Confirm that the check neither reverses the operands to produce 483 nor applies an absolute-value operation, and that no 件 suffix is added to the requested numeric answer."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "easy017-compare-progress-awards-with-metric-variants"
+          ],
+          "operation": "Add a narrow data-integrity guard for selected comparison values: SQL NULL is missing, not zero or a recorded amount; do not use it to assert a numeric inequality and do not replace it with a neighboring indicator. Keep the response in the requested form, and follow the public missing-evidence instruction when no reliable answer can be supported.",
+          "rationale": "The invariant is one short, cross-procedure data check rather than an ordered workflow, making instructions_rules appropriate. A skill-only artifact would be insufficient because NULL handling remains necessary after any retrieval path, including paths where the metric skill was not selected; the conditional wording limits regression risk."
+        }
+      ],
+      "id": "c05-null-is-not-a-comparison-value",
+      "manifest_delta": {},
+      "objective": "When a selected indicator row has SQL NULL as its value, preserve that value as missing evidence throughout comparison. The observable outcome is that no zero, recorded count, or numeric ordering is fabricated from NULL and no neighboring metric is substituted.",
+      "priority": 5,
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight instructions loading and replay easy017 with 美能炫锦 部级科技进步奖=2 and 海丽创耀 省部级科技进步奖=NULL; verify the benchmark judgment No without claiming that NULL is zero or a recorded larger count.",
+          "Verify that the distinct 省或部级科学技术奖=1 row is not substituted for the missing progress-award value and that any explanation does not present a fabricated numeric comparison."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "skills",
+          "experience_ids": [
+            "easy055-cli-company-pinyin-success",
+            "easy055-sql-profile-fallback-success"
+          ],
+          "operation": "Add a narrowly triggered core-competitiveness-comparison skill. After exact bmCode resolution, retrieve bmCoreVieContent for both companies and the requested year, map each requested theme semantically to the comparator and target text, and answer affirmatively only when the requested correspondence is supported. Treat wording such as 研发创新优势/技术创新能力 and 优质客户及品牌优势/优质的客户资源 as potentially corresponding themes, while retaining the actual source text as evidence. Do not add numeric status-table requirements to this qualitative procedure.",
+          "rationale": "Qualitative theme alignment is a specialized conditional procedure with source-pairing checks, so an on-demand skill avoids broad prompt priming and keeps it separate from quantitative metric selection. Both successful entity-resolution routes remain available through c01, while this skill owns only the single core-text comparison behavior."
+        }
+      ],
+      "id": "c06-qualitative-core-theme-alignment",
+      "manifest_delta": {},
+      "objective": "When a question asks whether companies' core competitiveness emphasizes the same qualitative themes, compare the requested themes against both companies' requested-year company_core text. The observable outcome is a judgment supported by paired source themes, without requiring identical headings or substituting numerical patent indicators.",
+      "priority": 6,
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight that the skill is selected for a core-competitiveness question and not for an ordinary patent-count comparison.",
+          "Replay easy055 using either successful identity-resolution branch; verify 2022 company_core rows for 467893 and 113342 support innovation and high-quality customer-resource themes on both sides and produce Yes.",
+          "Verify that the reasoning cites the paired source themes rather than demanding exact heading equality or using unrelated patent metrics as proxies."
+        ]
+      }
+    }
+  ],
+  "coverage": {
+    "experience_ids": [
+      "easy008-exact-pct-metric-signed-difference",
+      "easy009-employee-synonyms-and-confirmed-identities",
+      "easy010-pinyin-entity-resolution-patent-comparison",
+      "easy015-annual-patent-label-alignment",
+      "easy016-asymmetric-patent-metrics-join-check",
+      "easy017-compare-progress-awards-with-metric-variants",
+      "easy021-compare-total-patent-citations",
+      "easy022-select-annual-chinese-patent-applications",
+      "easy026-compare-employee-count-name-variants",
+      "easy027-compare-cumulative-invalid-invention-patents",
+      "easy055-cli-company-pinyin-success",
+      "easy055-sql-profile-fallback-success"
+    ],
+    "public_environment_reviewed": true
+  }
+}

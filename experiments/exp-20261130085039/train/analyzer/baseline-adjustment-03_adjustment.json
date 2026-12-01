@@ -1,0 +1,310 @@
+{
+  "candidates": [
+    {
+      "causal_hypothesis": "The common local defect is premature stopping before answer synthesis. A concise always-visible completion gate may change that stopping decision by making an explicit requested result and a verified answer artifact necessary before termination, without prescribing any unresolved substantive answer.",
+      "channel_plan": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "medium030-two-unresolved",
+            "medium054-truncated-before-comparison-answer",
+            "medium064-interim-response-unresolved",
+            "medium066-industry-scope-unresolved"
+          ],
+          "operation": "Add a concise comparison-finalization gate requiring answer synthesis, answer-file write/read-back, and an explicit final result before stopping.",
+          "rationale": "instructions_rules is startup/always-visible and can guard the exact terminal transition across long investigations with a small additive change. No skill availability or invocation is evidenced; a skill body loads only after model selection, so skill-only handling could miss the stopping point and would add unnecessary trigger risk."
+        }
+      ],
+      "expected_runtime_event": "After the last relevant query, the transcript contains an explicit comparison result rather than another intention to investigate, followed by a successful answer-file write and read-back containing that result. The final response states the result but may retain explanation.",
+      "falsifying_observation": "After channel loading is confirmed, a triggered evidence-rich investigation still ends with planning/interim text or a bare label, or its written/read-back answer artifact lacks the requested comparison result.",
+      "id": "candidate-complete-comparison-before-stopping",
+      "intervention_point": "Add a narrowly guarded comparison-question finalization instruction through instructions_rules: after evidence gathering, reject planning-only, interim-only, and bare-label termination; derive the requested judgment or value, write it to output/answer.txt, read it back, and state that result in the final response.",
+      "manifest_delta": {},
+      "objective": "Prevent evidence-rich comparison runs from terminating before they produce and persist the explicitly requested result.",
+      "observed_terminal_failure": "Incomplete branches ended with 'Let' in medium030 and medium054, an interim company-match/policy-check statement in medium064, and a bare 'Maximum' non-answer in the medium066 companion. The medium030, medium054, and medium064 records explicitly lack a completed answer-file result; copying the completed companion answers is not validated because those branches also failed.",
+      "priority": 1,
+      "validation": {
+        "local_behavior_checks": [
+          "Confirm the delivered instruction is loaded, then replay evidence-rich stopping states and verify that none terminates with only 'Let', 'Now let me check', or 'Maximum'.",
+          "On a known local A=2,B=1 greater-than fixture, verify that the run explicitly selects the greater side, writes that judgment to output/answer.txt, and reads back the same selected result.",
+          "Verify the final response contains the requested relation or value while allowing explanatory prose; do not require byte-identical final/file verbosity.",
+          "Treat these transcript and file checks as the recovery criterion, not authoritative reward alone."
+        ]
+      }
+    },
+    {
+      "causal_hypothesis": "The failed run treated the requested difference as a nonnegative magnitude and reversed the operands. A guarded, always-visible ordered-subtraction invariant may prevent that transformation while leaving explicit absolute-difference requests unchanged.",
+      "channel_plan": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "medium068-reversed-difference-operands"
+          ],
+          "operation": "Add a narrowly scoped signed A-minus-B operand-order rule for explicitly ordered difference questions, excluding explicit absolute-difference requests.",
+          "rationale": "The demonstrated correction is a small arithmetic invariant needed at calculation time, which the always-visible instruction channel can carry without replacing the broader system prompt. Skill-only handling would depend on an unobserved on-demand invocation and would add avoidable selection risk for one concise guard."
+        }
+      ],
+      "expected_runtime_event": "For the recorded values, the calculation visibly names the provincial-industry value as A=0 and the pharmaceutical-manufacturing value as B=329, computes 0 − 329 = -329, and writes/read backs -329.",
+      "falsifying_observation": "With the rule loaded and the same ordered-difference trigger and inputs, the run still computes 329 − 0, takes an absolute value, or writes 329 instead of -329.",
+      "id": "candidate-preserve-ordered-subtraction",
+      "intervention_point": "Add a concise instructions_rules guard for ordered difference wording: identify A and B in request order, calculate signed A − B, and carry that exact numeric result into output/answer.txt; do not apply the guard to explicit magnitude or absolute-difference requests.",
+      "manifest_delta": {},
+      "objective": "Preserve operand order and sign for explicitly ordered A-minus-B difference requests.",
+      "observed_terminal_failure": "With identical inputs, the failed medium068 trial computed 329 − 0 and wrote 329, whereas the passing trial computed the first requested value minus the second, 0 − 329, wrote -329, and passed.",
+      "priority": 2,
+      "validation": {
+        "local_behavior_checks": [
+          "Confirm instruction loading, supply the recorded A=0 and B=329 inputs, and inspect that the arithmetic trace uses 0 − 329 rather than the reverse.",
+          "Read back output/answer.txt and verify its numeric answer is exactly -329, with no units or positive-magnitude substitution.",
+          "Run an explicit absolute-difference control with the same values and verify it remains 329, showing the intervention did not alter a distinct request type.",
+          "Use the local calculation and artifact checks as validation; reward alone is not sufficient."
+        ]
+      }
+    }
+  ],
+  "coverage": {
+    "experience_ids": [
+      "easy108-unresolved-registration-output",
+      "unresolved-regional-rd-personnel-average-comparison",
+      "invention-patent-minimum-selection-unresolved",
+      "medium068-reversed-difference-operands",
+      "unresolved-easy070-manufacturing-policy-applicability",
+      "medium003-equal-counts-unresolved",
+      "unresolved-medium014-agriculture-vs-shanghai-health-comparison",
+      "medium021-specific-local-policy-comparison-unresolved",
+      "medium030-two-unresolved",
+      "unresolved-medium039-hefei-shandong-comparison",
+      "unresolved-medium047-policy-comparison",
+      "medium054-truncated-before-comparison-answer",
+      "medium060-aggregate-province-branch-unresolved",
+      "medium064-interim-response-unresolved",
+      "medium066-industry-scope-unresolved"
+    ]
+  },
+  "problems": [
+    {
+      "candidate_id": "candidate-complete-comparison-before-stopping",
+      "channel_hypotheses": [
+        {
+          "channel_id": "instructions_rules",
+          "reason": "A concise startup-visible finalization gate can act at the common stopping point after extended querying. Channel attribution remains untested; the evidence supports the local omission, not a claim that existing rules are absent or ignored."
+        }
+      ],
+      "diagnostic_rollout_needed": true,
+      "evidence_refs": [
+        "ev_a3722144dc5ba5bba9f4c4d799c6159aacadf6936076c052240cc350cebf8172",
+        "ev_7f06e7ef3807ec091a6dab0163beb064b00c244c7a49e056ee5a7095fe19426b",
+        "ev_96511d41319cb3bd69136ae83e22124d4cd3a2e0397580af2c543a599bf2fefe",
+        "ev_715d9fbbe2c70c81f0abb0a0365937c699c4a618e528d3c2e94f0c31f6cff352",
+        "ev_fc86df9ab88bf4b3b9f9560afe9eb423f54e98ed4a65a7ee0cb31481f026ce62",
+        "ev_36ac13a6d930b9bdeb6d62d7538eb46c7b561f6b490c29db64dcb56d5736ebbc",
+        "ev_af8233de96929f89498e6c628237a91bc5fe9d07b3acc1f4536928ed93706b3a",
+        "ev_3ae84e903e6ac0c011a2217010c758e7e2847ba87b0d02ac90b7e7be9af25e65"
+      ],
+      "experience_ids": [
+        "medium030-two-unresolved",
+        "medium054-truncated-before-comparison-answer",
+        "medium064-interim-response-unresolved",
+        "medium066-industry-scope-unresolved"
+      ],
+      "id": "premature-comparison-termination",
+      "local_success_criteria": [
+        "At previously incomplete stopping points, the final response contains the requested comparison type rather than only 'Let', an investigation preview, or 'Maximum'.",
+        "output/answer.txt is written and read back with the selected result; explanatory final prose need not be byte-identical to the file.",
+        "A known local two-value comparison produces the correct relation immediately after retrieval, without requiring any authoritative reward change to establish behavioral recovery."
+      ],
+      "modification_direction": "Test a narrowly triggered completion invariant for comparison questions: once evidence gathering is underway, do not stop on intent text, an interim status update, or a bare metric label; synthesize the requested judgment or value, write it to output/answer.txt, read it back, and state the result in the final response. This targets completeness only and must not copy the failed companion branches' substantive answers.",
+      "priority": 1,
+      "summary": "Several evidence-gathering comparison runs stop before synthesizing the explicitly requested answer: terminal outputs include planning fragments, an interim investigation statement, or a bare metric label, with missing answer-file writes in the clearest cases."
+    },
+    {
+      "candidate_id": "candidate-preserve-ordered-subtraction",
+      "channel_hypotheses": [
+        {
+          "channel_id": "instructions_rules",
+          "reason": "The needed invariant is small, universal at arithmetic time, and suitable for an always-visible guarded rule. Whether this channel changes the observed operand choice still requires a diagnostic rollout."
+        }
+      ],
+      "diagnostic_rollout_needed": true,
+      "evidence_refs": [
+        "ev_deae59d98bfa71f8bed4cb4e1b55daa5e91f2a6c7650daa8c8caa2bd08a22b2c",
+        "ev_1c484ff73316385aeca0209a93c90e0fab472faa615970a1e515b87c6ddb2af2"
+      ],
+      "experience_ids": [
+        "medium068-reversed-difference-operands"
+      ],
+      "id": "ordered-difference-operand-reversal",
+      "local_success_criteria": [
+        "Using the recorded inputs 0 and 329, the calculation trace explicitly evaluates 0 − 329 and output/answer.txt reads back -329.",
+        "An absolute-difference control still permits 329, demonstrating that the guard is limited to ordered subtraction.",
+        "The local check examines the computation and file content, not reward alone."
+      ],
+      "modification_direction": "For an explicitly ordered difference request, preserve the stated first value minus second value and retain the sign; do not silently substitute an absolute difference or reverse operands to obtain a positive number. Do not extend this to requests that explicitly ask for magnitude or absolute difference.",
+      "priority": 2,
+      "summary": "The sole demonstrated fail/pass analytical contrast shows the failed run converting an ordered A-minus-B request into a positive reversed subtraction, while the passing run preserved the requested order and returned a negative result."
+    },
+    {
+      "candidate_id": "",
+      "channel_hypotheses": [
+        {
+          "channel_id": "instructions_rules",
+          "reason": "A future, narrowly scoped question-to-metric mapping rule could affect every comparison before row selection, but current evidence does not identify what that rule should assert."
+        },
+        {
+          "channel_id": "skills",
+          "reason": "A conditional source-reconciliation procedure could eventually hold detailed issuer and metric checks, but skill-body loading requires selection and no skill invocation is evidenced; editing one now risks institutionalizing an unsupported metric interpretation."
+        }
+      ],
+      "diagnostic_rollout_needed": true,
+      "evidence_refs": [
+        "ev_e59b546a4b5f5d82fc73ec5cd7eb23b4fdb3351faf3cba255e294b53ae843edf",
+        "ev_2394b0d46bd91c090068b331819bdb5a8f1551c8339944ed8f31dfb5aaf55464",
+        "ev_e705f673a97a8e67011b595e4b52ca768a25e94e3cb92f6564cf4d71b9b86f93",
+        "ev_22113bbf04b80ae9b78d0b98e2b3538c3e6fbd894a3424ccbd1ef001e90aba75",
+        "ev_8b869ef811ef043cfb26626b859ef8734cd348cf4935bb483866349ba231331e",
+        "ev_e3df4a72fd794fdef4d1249b7969a25ed0274f98afefe1b09b959ce67a8c8fb8",
+        "ev_a3722144dc5ba5bba9f4c4d799c6159aacadf6936076c052240cc350cebf8172",
+        "ev_f4897edb1f569450a519a54ba29507ed98d79f61893e1ca00a4917393b2c8fb0",
+        "ev_d95d6afa557fc37e835dd9f0f07f0657cbf5ecbd528e08a3208a78b8823c4d81",
+        "ev_a495b9fc7d9ec45ee7704d79305e3c043dbf7406dc997d6b7f0a8e108328d48b",
+        "ev_1aed4f2b2c4bc0181d9c552a023dba567083c1952f36ccf86083cb4149cb9bbf",
+        "ev_715d9fbbe2c70c81f0abb0a0365937c699c4a618e528d3c2e94f0c31f6cff352"
+      ],
+      "experience_ids": [
+        "medium003-equal-counts-unresolved",
+        "unresolved-medium014-agriculture-vs-shanghai-health-comparison",
+        "medium021-specific-local-policy-comparison-unresolved",
+        "medium030-two-unresolved",
+        "unresolved-medium039-hefei-shandong-comparison",
+        "unresolved-medium047-policy-comparison",
+        "medium054-truncated-before-comparison-answer"
+      ],
+      "id": "policy-metric-and-issuer-interpretation-unresolved",
+      "local_success_criteria": [
+        "The diagnostic transcript maps each requested issuer and policy qualifier to the exact selected targetName or source rows, including units, year, and filters.",
+        "All observed competing rows or source counts are explicitly listed and reconciled with a textual reason rather than silently ignored.",
+        "A later edit becomes testable only when it produces the diagnosed local row-selection or reconciliation change and recomputed answer; convergent failures or reward alone are insufficient."
+      ],
+      "modification_direction": "Diagnose the intended mapping among requested issuer, policy classification, generic versus specific totals, metric-name aliases, year, industry, and source aggregates before editing. In particular, resolve the observed 4-versus-1 ministry variants and aggregate count 5, and whether source counts should alter summary metrics. Do not promote answer verbosity or shell quoting as the fix: wording variations did not separate outcomes, and the repeated quoting errors had local recoveries without task recovery.",
+      "priority": 3,
+      "summary": "Completed policy-count comparisons repeatedly fail despite independent trials converging on the same counts and judgments. Specific-issuer versus generic totals, ministry-name variants, and summary-row versus source-row reconciliation remain possible semantic uncertainties, but no passing correction identifies a reusable fix."
+    },
+    {
+      "candidate_id": "",
+      "channel_hypotheses": [
+        {
+          "channel_id": "instructions_rules",
+          "reason": "Once the question's scope grammar is diagnosed, a concise always-visible selection invariant could prevent choosing a merely available province row. At present the appropriate invariant is unknown, so this is only a channel hypothesis."
+        }
+      ],
+      "diagnostic_rollout_needed": true,
+      "evidence_refs": [
+        "ev_cee94f29b607a7a365ccfbbef706d5635c022ed94b1519ebd687f527ca6f0bb1",
+        "ev_3f9b8c08b290d912b8de03b04b2f04809c1a0c72ab228bc90899b62876235524",
+        "ev_36ac13a6d930b9bdeb6d62d7538eb46c7b561f6b490c29db64dcb56d5736ebbc",
+        "ev_af8233de96929f89498e6c628237a91bc5fe9d07b3acc1f4536928ed93706b3a"
+      ],
+      "experience_ids": [
+        "medium060-aggregate-province-branch-unresolved",
+        "medium064-interim-response-unresolved",
+        "medium066-industry-scope-unresolved"
+      ],
+      "id": "policy-geography-and-industry-scope-unresolved",
+      "local_success_criteria": [
+        "Before answering, the diagnostic run enumerates the province-only, province-industry, and named-city readings that actually exist, with their industry nullability and values.",
+        "It records the exact question phrases governing company location versus requested comparison geography and resolves any conflicting profile location.",
+        "A subsequent candidate must demonstrate the diagnosed scope selection locally and update both computation and answer artifact; merely choosing the other previously failed branch is not recovery."
+      ],
+      "modification_direction": "Determine when a company's province, industry, city, or a differently named location in the question owns the comparison. The 30/59 province-aggregate and 1/1 industry-scoped branches both failed, while the Shenzhen company profile, Guangzhou wording, and province/city source rows remain unreconciled. No scope-switch rule is supported yet.",
+      "priority": 4,
+      "summary": "Another repeated policy-comparison pattern concerns scope rather than arithmetic: province-aggregate, province-industry, city, and company-profile readings produce different plausible values, and both completed alternatives have failed in the available contrasts."
+    },
+    {
+      "candidate_id": "",
+      "channel_hypotheses": [
+        {
+          "channel_id": "instructions_rules",
+          "reason": "A validated metric-disambiguation invariant could eventually apply before aggregation, but the records do not establish whether the error concerns metric choice, aggregation grain, or another condition."
+        }
+      ],
+      "diagnostic_rollout_needed": true,
+      "evidence_refs": [
+        "ev_9cd2b90532e431825c5856f2ef75b6def65c7e40f974cc08b1ad3144c2f246fe",
+        "ev_a746f7b21f2ff5db8ad5ed28d928ae7ce7b7c3ce8e02739a2bf936ca20649f37",
+        "ev_01c30b103fa44ac964ae4c892c21cbac8713917bbd9b78e0bc3466671d454bf9",
+        "ev_5c237e953e7d2c5dce8c7c8966e855bfb95cb68d3ad49609d5cfd2d77f72f843"
+      ],
+      "experience_ids": [
+        "unresolved-regional-rd-personnel-average-comparison",
+        "invention-patent-minimum-selection-unresolved"
+      ],
+      "id": "nonpolicy-aggregate-semantics-unresolved",
+      "local_success_criteria": [
+        "Each diagnostic branch records the selected metric name, aggregation grain, filters, year, units, and plausible alternative rows before judging.",
+        "Any later edit must locally change the selected slice, metric, or judgment for a stated textual reason and recompute consistently.",
+        "Answer-file language or verbosity alone does not satisfy the recovery check."
+      ],
+      "modification_direction": "Diagnose whether the R&D comparison requires a different province-industry average basis and whether the patent request distinguishes the precomputed industry minimum from a minimum over company-level cumulative values. Both routes already agree on 290 versus approximately 253.83 and on metal 1 versus automobile 2; therefore more query breadth, recomputation alone, or output-language changes are unsupported fixes.",
+      "priority": 5,
+      "summary": "Two non-policy aggregate analyses converge across broader/narrower queries or direct/recomputed routes yet still fail, leaving the intended benchmark slice or metric definition unresolved."
+    },
+    {
+      "candidate_id": "",
+      "channel_hypotheses": [
+        {
+          "channel_id": "context_management",
+          "reason": "One compacted company result omitted human-readable industry and location fields, making retention a limited hypothesis for that branch; the other branch explicitly obtained those fields and still failed, weakening compaction as a shared explanation."
+        },
+        {
+          "channel_id": "instructions_rules",
+          "reason": "A future applicability rule could encode a validated industry-list and geography interpretation, but current evidence cannot determine whether either condition should change the judgment."
+        }
+      ],
+      "diagnostic_rollout_needed": true,
+      "evidence_refs": [
+        "ev_c3742664a5579546843e1a79b27d0249bdcfdc79d581064b8610db121709d9c5",
+        "ev_c240d5eee26c2a95474c9122b53253ade5df2009b2dfaba5909859ffc3561681"
+      ],
+      "experience_ids": [
+        "unresolved-easy070-manufacturing-policy-applicability"
+      ],
+      "id": "policy-applicability-list-and-location-unresolved",
+      "local_success_criteria": [
+        "The diagnostic evidence displays the policy industry list, applicability text, company industry, province, and city together without relying on the compacted omission.",
+        "The run explicitly separates industry-list inclusion from geographic eligibility and cites the policy text for each decision.",
+        "A later edit must change the applicable-list or geography decision locally for an evidenced reason; a shorter '不适用' file or restored fields alone is not enough."
+      ],
+      "modification_direction": "Inspect uncompacted policy conditions and company fields to determine whether '其他制造业' covers the company's manufacturing category and whether Chongqing policy geography independently excludes a Guangdong company. Do not infer a correction from file verbosity or from the first branch's omitted compacted fields.",
+      "priority": 6,
+      "summary": "Both applicability trials select the same policy and company and answer '不适用', but the treatment of a named manufacturing industry against a list ending in '其他制造业', and the role of company location, remain unresolved."
+    },
+    {
+      "candidate_id": "",
+      "channel_hypotheses": [
+        {
+          "channel_id": "instructions_rules",
+          "reason": "If diagnosis isolates serialization, a concise answer-file rule could carry it; if the actual defect is registration-field interpretation, a different evidence-selection invariant would be needed. Neither attribution is currently supported."
+        }
+      ],
+      "diagnostic_rollout_needed": true,
+      "evidence_refs": [
+        "ev_3f45c472fbb2f500a1f855e2d49da9660cd3792c9112e8a5c0da1d1d81a3ac27",
+        "ev_95cf042f42e8d92081836e0c02bdc87f1f1647a5cdd5f4be3e7d2bfe8536cc0d",
+        "ev_8f23db31d1ee1c9b8051cf51bf9e71647256795c9a3c9b9bfc1d59e0ccabd309",
+        "ev_04a7fd8fc7a7d43116a7aee85bac0548f9c9d24aa4faceef17b16b3035d0e09d"
+      ],
+      "experience_ids": [
+        "easy108-unresolved-registration-output"
+      ],
+      "id": "registration-judgment-and-output-contract-unresolved",
+      "local_success_criteria": [
+        "The diagnostic run records the exact source field used as registration evidence and distinguishes it from other profile address fields, if present.",
+        "File bytes and final-response text are inspected independently, including question language, so semantic judgment and serialization are not conflated.",
+        "Any later formatting candidate must show the intended local file-content change while preserving the diagnosed judgment; the cross-task formatting correlation or reward alone is insufficient."
+      ],
+      "modification_direction": "Diagnose semantic registration evidence separately from output serialization. Determine whether a registration-specific field exists or whether the profile location is the intended evidence, then isolate file wording while holding company, location evidence, and judgment fixed. The passing bare-'Yes' examples do not justify a universal bare-answer edit, and an explanatory final response alone does not distinguish pass from fail.",
+      "priority": 7,
+      "summary": "The registration-location failures combine an unresolved Hainan-versus-Chongqing judgment with answer-file wording differences. Bare judgments in separate passing examples are correlational, not a controlled formatting correction."
+    }
+  ]
+}

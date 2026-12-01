@@ -1,0 +1,22 @@
+{
+  "coverage": {
+    "evidence_refs": [
+      "ev_197918ed1a893440ff831f9b349a778aa47bf15b2b061bb6a65b9eafcc3ab13c",
+      "ev_e0c4e58c116dae4a0f180fd322255b21640297416a8949db38c223040cca482c"
+    ],
+    "task_ids": [
+      "enterprise_industry_policy_analysis/easy076"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_197918ed1a893440ff831f9b349a778aa47bf15b2b061bb6a65b9eafcc3ab13c",
+        "ev_e0c4e58c116dae4a0f180fd322255b21640297416a8949db38c223040cca482c"
+      ],
+      "id": "unresolved-industry-exclusion-not-applicable",
+      "text": "Unresolved failure-only pattern: for the question of whether “四部门关于公布农业、建筑、医疗、矿山领域机器人典型应用场景名单的通知” applies to the industry of 以山泽辰医疗器械公司, both trials used the local dataclaw snapshot, ran `python source/dataclaw.py company '山泽辰'`, distinguished the exact company from two similarly named companies, and selected code `174307`. Both also ran `python source/dataclaw.py search '机器人典型应用场景'`, which returned policy_resource id `30`, and ultimately concluded “不适用” by treating the company's pharmaceutical-manufacturing industry as outside the policy's listed industries. In trial 0, an initial `company_profile` query using `WHERE name = '以山泽辰医疗器械公司'` produced a SQL Traceback; the assistant then inspected `tables`, successfully queried explicit profile columns with `bmCompanyName`, and observed `医药制造业`, `制药`, year `2022`. It also selected the full policy id `30` row, `internal_metrics`, and `company_core`. In trial 1, the assistant instead queried `company_profile` directly with `bmCode='174307'` and observed the exact 2022 company row, although some fields are omitted from the compact packet. It explicitly queried policy id `30` metadata and observed industry `农、林、牧、渔业；建筑业；卫生和社会工作；采矿业`, then retrieved `clearContent` and `machineSummary`; additional queries covered `internal_metrics`, `company_core`, `national_industry_status`, `policy_release_status` (which returned zero rows), and `company_operation_status`. Both trials created `output/answer.txt` and received the exact tool result `Wrote file successfully.` Trial 0 wrote only `不适用` but returned a longer final rationale; trial 1 wrote a detailed rationale and returned a substantively equivalent explanation. Despite completed termination and these successful local lookups and writes, both trials have authoritative `fail` outcomes. No passing comparison or demonstrated corrected applicability determination is available, so the evidence does not establish whether the shared conclusion, evidence interpretation, or another part of the trajectories caused failure. The extra lookups and wording differences are recorded only as trajectory differences, not as proven causes or fixes."
+    }
+  ],
+  "reusable": []
+}

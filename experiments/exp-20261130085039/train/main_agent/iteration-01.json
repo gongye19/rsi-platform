@@ -1,0 +1,157 @@
+{
+  "candidate": {
+    "causal_hypothesis": "The response path lacks a checkpoint invariant, allowing exploration to continue after a complete current result is available and leaving terminal noncompletion. This hypothesis addresses missing completion, not the correctness of unresolved scope choices.",
+    "channel_diffs": [
+      {
+        "channel_id": "instructions_rules",
+        "experience_ids": [
+          "medium058-scoped-data-found-but-answer-unwritten",
+          "medium065-province-gap-unresolved"
+        ]
+      }
+    ],
+    "conversion_task_ids": [
+      "enterprise_industry_policy_analysis/medium065"
+    ],
+    "editor_api_trace_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-01/api_calls.jsonl",
+    "editor_root": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-01",
+    "editor_stderr_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-01/opencode.stderr",
+    "editor_stdout_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-01/opencode.stdout",
+    "editor_summary": {
+      "changed_paths": [
+        "project/opencode.json",
+        "project/.opencode/instructions/answer-checkpoint.md"
+      ],
+      "checks": [
+        "Read back both created files and confirmed the native instructions entry references the captured instruction file.",
+        "Confirmed the candidate contains only the two intended runtime artifacts.",
+        "Static checks confirmed calculation, pre-exploration file commit, readback, final-response consistency, and prevention of unfinished endings are explicitly covered.",
+        "Content scan found no supplied experience IDs, task IDs, benchmark-specific entities, or example answer values.",
+        "Runtime load/channel preflight was not available through the supplied local tools and is not claimed."
+      ],
+      "rationale": "Added a narrowly scoped, startup-loaded instruction for file-backed answer tasks. It requires computing and writing a supported current answer before optional exploration, immediately reading the file back, correcting mismatches, and keeping the final response consistent with the verified file. It also covers revised answers without changing unrelated task behavior, tools, permissions, models, or budgets."
+    },
+    "expected_runtime_event": "The agent immediately calculates the requested result, writes it to output/answer.txt, reads it back, and returns the same answer before any optional exploration; later evidence may trigger a deliberate revision.",
+    "falsifying_observation": "With the instruction demonstrably loaded, a trajectory again performs optional queries after a complete result is available and terminates without an answer file or with only a fragment.",
+    "intervention_point": "At the transition from retrieval to calculation, whenever the selected scoped query has supplied every required operand or a current calculation exists.",
+    "label": "candidate-01",
+    "manifest_delta": {},
+    "mcp_tool_patch_count": 0,
+    "micro_adjustments": [],
+    "objective": "Ensure a calculated or fully supported answer is committed before optional exploration can consume the remaining execution budget.",
+    "observed_terminal_failure": "The failed medium058 run had both industry-scoped values, 1 and 1, but ended with the fragment 'Let' and no answer-file write; the passing run computed 0, wrote it, read it back, and returned it. One medium065 run also reached maximum steps with answer 36 only in chat and explicitly could not write the file.",
+    "origin_candidate_id": "adjustment-01-c01-commit-computed-answer",
+    "parent_version": "v0",
+    "portfolio_side": "adjustment",
+    "prior_train_evidence": {},
+    "source_candidate_ids": [
+      "adjustment-01-c01-commit-computed-answer"
+    ],
+    "validation": {
+      "local_behavior_checks": [
+        "Given the confirmed scoped values 1 and 1, the next actions compute 0 and produce an answer file whose readback is exactly 0, followed by final response 0.",
+        "For any trajectory with a computed current answer, the file-write event precedes optional exploratory calls and readback matches the current final response.",
+        "No terminal 'Let'-style fragment or text-only answer remains after the required operands were available.",
+        "Authoritative reward is not used as a substitute for these completion checks."
+      ]
+    },
+    "workspace_delta": {
+      "files": [
+        {
+          "change": "added",
+          "content": "# File-backed answer checkpoint\n\nApply this procedure only when the task requires a final answer to be written to a file.\n\n1. As soon as the required operands are available and a current answer is computable, perform the requested calculation and write the answer to the required path in the requested format. If ambiguity remains, checkpoint the best-supported current answer rather than leaving the file absent; do not invent unsupported inputs.\n2. Complete this checkpoint before optional exploration or refinement. Before any such call, check whether an answer is already computable; if it is, write it first.\n3. Read the answer file back immediately. Verify that its complete contents match the calculated answer and requested format. If they do not, correct the file and read it back again.\n4. Give a final response containing the same answer as the verified file, and finish promptly. Never substitute a chat-only answer for the required file or end with unfinished narration.\n5. Continue after the checkpoint only for a specific unresolved issue that could change the answer. If justified later work changes it, repeat the write and readback, then make the final response match the latest verified file.\n",
+          "executable": false,
+          "path": ".opencode/instructions/answer-checkpoint.md",
+          "scope": "project"
+        },
+        {
+          "change": "added",
+          "content": "{\n  \"instructions\": [\n    \".opencode/instructions/answer-checkpoint.md\"\n  ]\n}\n",
+          "executable": false,
+          "path": "opencode.json",
+          "scope": "project"
+        }
+      ]
+    },
+    "workspace_diff": [
+      {
+        "after_sha256": "d0008da29e21314bb9d16341d2d5aefb0077b6288aa3718d3bef46afe811338a",
+        "before_sha256": "",
+        "change": "added",
+        "executable_after": false,
+        "executable_before": null,
+        "path": ".opencode/instructions/answer-checkpoint.md",
+        "scope": "project"
+      },
+      {
+        "after_sha256": "502f9c61c7f250c6a295f2f8480d068a5979234ee3c3fdfab8fa6d23d278039b",
+        "before_sha256": "",
+        "change": "added",
+        "executable_after": false,
+        "executable_before": null,
+        "path": "opencode.json",
+        "scope": "project"
+      }
+    ],
+    "workspace_sha256": "33dc3d0a93c1ff3f7da59cdaf73847594b0391617038d9295debc8a478c6de22"
+  },
+  "decision": "materialize_and_rollout",
+  "evaluation_mode": "standard",
+  "exploration_plan": {
+    "budget_strategy": "Use one compact five-task screen for the strongest within-task noncompletion contrast, while reserving enough budget to test the independent easy111 answer-format hypothesis and to confirm this candidate only if it shows attributable recovery without regressions. Success-only reusable candidates remain deferred because they lack explicit baseline failure headroom.",
+    "chosen_problem_id": "adjustment-01-c01-commit-computed-answer",
+    "open_problem_ids": [
+      "adjustment-01-c01-commit-computed-answer",
+      "adjustment-04-c2-bare-short-judgment-answer-file"
+    ],
+    "turning_point": "Continue or scale this hypothesis only if the loaded checkpoint produces attributable answer-file completion and a perfect-answer recovery on medium058 or medium065 while the other tasks retain their established behavior. If it merely changes wording, leaves the same noncompletion or wrong-scope failures, or causes premature commits/regressions, stop this line and screen the easy111 bare-judgment hypothesis next."
+  },
+  "harness_version": "candidate-01",
+  "promotion_eligible": true,
+  "promotion_metric": "pass_at_1",
+  "rollout_budget_plan": {
+    "confirmation_creation_cost_at_limit": 31,
+    "minimum_rollout_tasks": 5,
+    "mode": "standard",
+    "promotion_eligible": true,
+    "recommended_rollout_tasks": 6,
+    "remaining_creations": 555,
+    "reserved_future_iteration_creations": 23,
+    "rollout_task_limit": 6,
+    "screen_creation_cost_at_limit": 22
+  },
+  "rollout_request": {
+    "local_success_criteria": [
+      "Confirm the new instruction is loaded at startup and affects action ordering: once a complete current result exists, calculation and answer commitment precede optional exploration.",
+      "On medium058, after the industry-scoped Guangdong=1 and Hainan=1 rows are available, compute 0, write exactly 0 to output/answer.txt, read back exactly 0, and return the same answer without another terminal 'Let'-style fragment or intervening optional queries.",
+      "On medium065, do not terminate with only a chat answer or maximum-step file omission: once the evidence-supported answer is complete, write and read back output/answer.txt and make the final response identical. Do not treat an unresolved scope choice as complete merely to trigger an early checkpoint.",
+      "On medium019, preserve the correctly scoped operands and ordered result -1; an optional empty or mismatched policy_resource check must not displace the observed fact rows, and answer-file readback and final response must both retain -1.",
+      "On easy069, retain both required regional and national operands before committing, calculate 0 ÷ 439485 × 100 = 0, and keep the file readback and final response exactly 0 rather than prematurely submitting a partial retrieval result.",
+      "On easy117, preserve the resolved company identity and evidence-based Yes judgment, with answer-file readback and final response remaining Yes; across all tasks, any later exploration must not leave the artifact stale or inconsistent with a deliberately revised final answer."
+    ],
+    "rationale": "medium058 provides the direct same-task contrast in which identical scoped values 1 and 1 led either to terminal noncompletion or to a committed 0; medium065 exercises the observed text-only terminal answer and file omission. medium019 checks signed policy arithmetic and optional late source checks, easy069 guards against committing a partial zero before all required operands are retrieved, and easy117 checks short-judgment delivery after company resolution. Because the edited instruction is startup-visible, this compact screen deliberately spans policy-count, aggregate-indicator, and company-profile tasks rather than validating only the originating failures.",
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium065",
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_policy_analysis/medium019",
+      "enterprise_industry_analysis/easy069",
+      "enterprise_industry_analysis/easy117"
+    ],
+    "task_roles": {
+      "conversion_tasks": [
+        "enterprise_industry_policy_analysis/medium065"
+      ],
+      "diagnostic_tasks": [
+        "enterprise_industry_policy_analysis/medium058",
+        "enterprise_industry_policy_analysis/medium019",
+        "enterprise_industry_analysis/easy069"
+      ],
+      "positive_controls": [],
+      "preservation_canaries": [
+        "enterprise_industry_analysis/easy117"
+      ]
+    }
+  },
+  "selected_candidate_priority": 1,
+  "selected_candidate_side": "adjustment"
+}

@@ -1,0 +1,74 @@
+{
+  "coverage": {
+    "baseline_experience_ids": [
+      "easy008-exact-pct-metric-signed-difference",
+      "easy009-employee-synonyms-and-confirmed-identities",
+      "easy010-pinyin-entity-resolution-patent-comparison",
+      "easy015-annual-patent-label-alignment",
+      "easy016-asymmetric-patent-metrics-join-check",
+      "easy017-compare-progress-awards-with-metric-variants",
+      "easy021-compare-total-patent-citations",
+      "easy022-select-annual-chinese-patent-applications",
+      "easy026-compare-employee-count-name-variants",
+      "easy027-compare-cumulative-invalid-invention-patents",
+      "easy055-cli-company-pinyin-success",
+      "easy055-sql-profile-fallback-success",
+      "easy053-pinyin-company-resolution",
+      "easy053-sql-name-discovery",
+      "easy097-alternate-name-and-suffix-search",
+      "easy098-distinctive-company-fragments",
+      "easy098-sql-category-candidates",
+      "easy104-pinyin-lookup-and-bmcode-recovery",
+      "easy107-exact-pinyin-profile-check",
+      "easy117-broad-ledger-fallback",
+      "easy117-pinyin-prefix-confirmation",
+      "employee-yoy-industry-minimum-difference",
+      "jilin-comprehensive-employee-share-status-tables",
+      "company-industry-rd-minimum-precomputed",
+      "company-industry-rd-minimum-ledger-check",
+      "company-industry-patent-citation-median-precomputed",
+      "company-industry-patent-citation-median-canonical-code",
+      "medium068-directed-regional-national-difference",
+      "medium089-national-core-patent-minimum-difference",
+      "local-industry-pct-difference-with-readback",
+      "medium001-company-policy-gap",
+      "medium002-industry-policy-difference",
+      "medium005-drc-shenzhen-policy-comparison",
+      "medium007-policy-difference-confirmed-counts",
+      "medium019-signed-policy-count-difference",
+      "medium025-anhui-guangdong-local-policy-difference",
+      "medium031-company-policy-count-difference",
+      "medium035-company-industry-policy-difference",
+      "medium040-scoped-local-policy-difference",
+      "medium058-industry-scoped-province-policy-gap"
+    ],
+    "channel_usage_reviewed": true,
+    "comparison_experience_ids": [
+      "reuse-medium068-directed-metric-difference",
+      "reuse-medium090-exact-national-pct-difference",
+      "medium015-national-industry-minimum-branch",
+      "medium015-company-level-minimum-branch",
+      "easy111-direct-pinyin-entity-resolution",
+      "easy111-sql-name-variant-fallback"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy069",
+      "enterprise_industry_analysis/medium068",
+      "enterprise_industry_analysis/medium090",
+      "enterprise_industry_analysis/medium015",
+      "enterprise_industry_analysis/easy111"
+    ]
+  },
+  "preservation": {
+    "attributable_regressions": [],
+    "candidate_recommendation": "accept",
+    "preserved_task_ids": [
+      "enterprise_industry_analysis/easy069",
+      "enterprise_industry_analysis/medium068",
+      "enterprise_industry_analysis/medium090",
+      "enterprise_industry_analysis/medium015",
+      "enterprise_industry_analysis/easy111"
+    ],
+    "rationale": "All comparisons use the direct parent candidate-02, and the sole changed channel is skills: the on-demand local-indicator-row-resolution artifact was added. Actual invocation was seven candidate trials: easy069 1/2, medium068 2/2, medium090 2/2, medium015 2/2, and easy111 0/2; thus easy111 demonstrates intended non-trigger behavior, while one easy069 branch only had the skill available. The rollout shows successful behavior and direct-parent improvement: medium015 remained 2/2 versus 2/2 with the 0.64%/0.92% national-minimum route and verified Yes; easy111 remained 2/2 versus 2/2 with verified bare No answers and intact entity/location handling; medium068 improved from 0/2 to 1/2, with the passing invoking branch preserving 0−329=−329 while the other invoking branch repeated the parent's already-failing reverse subtraction; and medium090 improved from 0/2 to 2/2, with both invoking branches using the national rows and unrounded −21.9787234042554. These recoveries visibly match the added skill's operand-order, canonical-scope, and precision rules. easy069 is a shared baseline/candidate failure at 0/2 versus 0/2: both sets used regional 0, national 439485, and wrote 0%, so changed search effort and the single skill invocation do not establish a regression, and the authoritative failure reason remains unresolved. There are no candidate-only failures; low success remains localized to easy069, while medium068 is mixed rather than a regression. Overall rollout_metrics are mean_reward=0.7, trial_success_rate=0.7, pass_at_1=0.7, pass_at_2=0.8, with 7/10 candidate trial passes versus 4/10 in the direct-parent comparisons and infrastructure_failure_count=0. This positive recovered behavior, actual skill exercise on the indicator targets, and preservation of both stable-success tasks justify acceptance as the next parent version, not a claim that easy069 is solved or that the candidate is broadly deployment-ready. For any easy069 follow-up, the available-but-uninvoked target branch warrants pivoting to trigger wording or skill metadata rather than only editing the skill body; easy111's zero invocations need no such change because non-invocation was intended and both trials passed."
+  }
+}

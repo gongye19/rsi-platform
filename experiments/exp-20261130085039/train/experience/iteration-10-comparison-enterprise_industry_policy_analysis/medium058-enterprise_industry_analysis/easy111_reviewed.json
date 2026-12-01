@@ -1,0 +1,102 @@
+{
+  "coverage": {
+    "baseline_refs": [
+      "ev_harnesslens_7c3f90c4c1f96580513699568725ae1a88f1e46d6df71f1245d11018c0962c27",
+      "ev_harnesslens_a0b52b24243b2ade54ae4d00b7c498da7900b51f26286572121e1565a8f60aa4",
+      "ev_harnesslens_6dcc7b8ae2320f02fcf29372270d758e7fef29339d160ea8486615bb22035268",
+      "ev_harnesslens_f59813ee0733098c684a96353a062d3839d6111dcc6a6a7f44e577ea62b721bb"
+    ],
+    "candidate_refs": [
+      "ev_harnesslens_940e69ab39183e6dadc3992d4fc71b74462fd49fa3c6cabce106f0bb8a5fdaae",
+      "ev_harnesslens_75371c981f6c01b3becdaeb5eb35ab61801ff7c7147b4ecbcbc59fee3b890077",
+      "ev_harnesslens_6059570158d15540d0f8478e32d43fa1fb610558dbe1a29470bbdf8549d9e067",
+      "ev_harnesslens_4a44aacb219b0aac43ab9cc9f5cb5f660846c86b67dbebc4535fb55bcf9cfc01"
+    ],
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_analysis/easy111"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_a0b52b24243b2ade54ae4d00b7c498da7900b51f26286572121e1565a8f60aa4",
+        "ev_harnesslens_7c3f90c4c1f96580513699568725ae1a88f1e46d6df71f1245d11018c0962c27",
+        "ev_harnesslens_940e69ab39183e6dadc3992d4fc71b74462fd49fa3c6cabce106f0bb8a5fdaae",
+        "ev_harnesslens_75371c981f6c01b3becdaeb5eb35ab61801ff7c7147b4ecbcbc59fee3b890077"
+      ],
+      "id": "needs_adjustment_medium058_indicator_selection",
+      "text": "In the failed candidate-07 reference branch, the agent had already verified industryId 6 but queried targetName='发布政策数量' without retaining that industry scope. The tool returned null-industryId province-level values 59 and 7, leading to the failed answer 52. The demonstrated correction in the passing candidate-07 reference branch and both candidate branches is to select exact targetName='政策数量' on the industryId-6 rows for Guangdong and Hainan. Those rows return 1 and 1, and the resulting answer 0 passes."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_f59813ee0733098c684a96353a062d3839d6111dcc6a6a7f44e577ea62b721bb",
+        "ev_harnesslens_6dcc7b8ae2320f02fcf29372270d758e7fef29339d160ea8486615bb22035268",
+        "ev_harnesslens_6059570158d15540d0f8478e32d43fa1fb610558dbe1a29470bbdf8549d9e067",
+        "ev_harnesslens_4a44aacb219b0aac43ab9cc9f5cb5f660846c86b67dbebc4535fb55bcf9cfc01"
+      ],
+      "id": "needs_adjustment_easy111_unresolved_recorded_failure",
+      "text": "Unresolved: the failed candidate-07 reference branch received passed=false and reward 0.0 despite resolving bmCode 484603, observing 广东省、佛山市 in company_profile, and writing and rereading output/answer.txt as No. The passing reference and candidate branches show the same substantive entity, province, judgment, and file content, so no visible successful contrast establishes a behavioral correction. The recorded failure must not be relabeled as a pass."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_7c3f90c4c1f96580513699568725ae1a88f1e46d6df71f1245d11018c0962c27",
+        "ev_harnesslens_940e69ab39183e6dadc3992d4fc71b74462fd49fa3c6cabce106f0bb8a5fdaae",
+        "ev_harnesslens_75371c981f6c01b3becdaeb5eb35ab61801ff7c7147b4ecbcbc59fee3b890077"
+      ],
+      "id": "reusable_medium058_industry_policy_difference",
+      "text": "For this company-policy comparison, resolve Shi Yang Jin Jin Electrical Appliances Co., Ltd. through the local company search and/or company_profile name fragments, and verify the selected 十阳锦锦电器公司 record (bmCode 513499) in company_profile. Carry its verified industryId 6 into policy_release_status and inspect the 2022 rows for 广东省 and 海南省 with exact targetName='政策数量'. The successful branches show value 1 for each province; compute 1 − 1 and write 0 to output/answer.txt."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_6dcc7b8ae2320f02fcf29372270d758e7fef29339d160ea8486615bb22035268",
+        "ev_harnesslens_6059570158d15540d0f8478e32d43fa1fb610558dbe1a29470bbdf8549d9e067",
+        "ev_harnesslens_4a44aacb219b0aac43ab9cc9f5cb5f660846c86b67dbebc4535fb55bcf9cfc01"
+      ],
+      "id": "reusable_easy111_verified_registration_judgment",
+      "text": "Resolve the supplied company name with the local company search using its spaced Pinyin or a distinctive prefix. If several candidates appear, use the full returned Pinyin to identify hua xin ze chang xin cai liao gong si as 花新泽昌新材料公司 (bmCode 484603), then query company_profile by that bmCode. Its 2022 profile records 广东省、佛山市, so the requested Hebei-registration judgment is No. Write exactly No to output/answer.txt; the successful branches used either write/read or printf/cat for this final step."
+    }
+  ],
+  "task_comparisons": [
+    {
+      "baseline_refs": [
+        "ev_harnesslens_7c3f90c4c1f96580513699568725ae1a88f1e46d6df71f1245d11018c0962c27",
+        "ev_harnesslens_a0b52b24243b2ade54ae4d00b7c498da7900b51f26286572121e1565a8f60aa4"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_940e69ab39183e6dadc3992d4fc71b74462fd49fa3c6cabce106f0bb8a5fdaae",
+        "ev_harnesslens_75371c981f6c01b3becdaeb5eb35ab61801ff7c7147b4ecbcbc59fee3b890077"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 1,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_policy_analysis/medium058",
+      "text": "The candidate-07 reference set was mixed: one branch passed with reward 1.0 and termination completed, while the other failed with reward 0.0 and termination completed. Both candidate branches passed with reward 1.0 and termination completed, making the candidate set consistently successful, but the overall comparison remains mixed because the reference set retained a recorded failure. The passing reference branch and both candidate branches resolved the company to 十阳锦锦电器公司 (bmCode 513499), verified its 2022 company_profile record as 广东省 and 消费电子及电气业 with industryId 6, and used the industry-scoped policy_release_status indicator targetName='政策数量'. Guangdong and Hainan each had value 1, so these branches wrote 0 to output/answer.txt. The failed reference branch resolved the same company and industry but instead queried targetName='发布政策数量' for the two provinces; the returned rows had null industryId and values 59 for Guangdong and 7 for Hainan, and it wrote 52 before being recorded as failed. One candidate branch also inspected those province-level 59/7 values but ultimately used the industryId-6 政策数量 rows and answered 0. The other candidate's query for 发布政策数量 with industryId 6 returned no rows; querying all industryId-6 rows for the two provinces then exposed 政策数量=1 for each."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_6dcc7b8ae2320f02fcf29372270d758e7fef29339d160ea8486615bb22035268",
+        "ev_harnesslens_f59813ee0733098c684a96353a062d3839d6111dcc6a6a7f44e577ea62b721bb"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_6059570158d15540d0f8478e32d43fa1fb610558dbe1a29470bbdf8549d9e067",
+        "ev_harnesslens_4a44aacb219b0aac43ab9cc9f5cb5f660846c86b67dbebc4535fb55bcf9cfc01"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 1,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/easy111",
+      "text": "The candidate-07 reference set contained one recorded pass with reward 1.0 and one recorded failure with reward 0.0; both candidate branches were recorded passes with reward 1.0. Every branch terminated completed, but the authoritative reference failure keeps the overall comparison mixed. Across the sets, the agents resolved Hua Xin Ze Chang Xin Cai Liao Co., Ltd. to 花新泽昌新材料公司 (bmCode 484603), obtained company_profile evidence placing it in 广东省、佛山市 rather than Hebei, and wrote No to output/answer.txt. The passing reference branch used company search prefix 'Hua Xin Ze', verified bmCode 484603 in company_profile, and reread the file containing No. One candidate recovered from an empty guessed-Chinese lookup by searching 'Huaxin', selecting the result whose full Pinyin was hua xin ze chang xin cai liao gong si, verifying the 2022 profile, and writing and rereading No. The other candidate encountered a NotFound result with an explicit workdir, ran pwd without that workdir, repeated the full spaced-Pinyin company search successfully, confirmed the profile and province, and wrote No using printf followed by cat. Notably, the failed candidate-07 reference branch also resolved bmCode 484603, observed 广东省、佛山市, and wrote and reread No; its recorded failure therefore remains authoritative even though the visible answer and core evidence match the passing branches. No hidden explanation is inferred."
+    }
+  ]
+}

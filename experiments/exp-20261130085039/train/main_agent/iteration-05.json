@@ -1,0 +1,161 @@
+{
+  "candidate": {
+    "channel_diffs": [
+      {
+        "channel_id": "instructions_rules",
+        "experience_ids": [
+          "company-industry-patent-citation-median-canonical-code",
+          "company-industry-patent-citation-median-precomputed",
+          "company-industry-rd-minimum-ledger-check",
+          "company-industry-rd-minimum-precomputed",
+          "employee-yoy-industry-minimum-difference",
+          "jilin-comprehensive-employee-share-status-tables",
+          "local-industry-pct-difference-with-readback",
+          "medium068-directed-regional-national-difference",
+          "medium089-national-core-patent-minimum-difference"
+        ]
+      }
+    ],
+    "conversion_task_ids": [
+      "enterprise_industry_analysis/easy069",
+      "enterprise_industry_analysis/medium068",
+      "enterprise_industry_analysis/medium090"
+    ],
+    "editor_api_trace_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-05/api_calls.jsonl",
+    "editor_root": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-05",
+    "editor_stderr_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-05/opencode.stderr",
+    "editor_stdout_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-05/opencode.stdout",
+    "editor_summary": {
+      "changed_paths": [
+        "project/opencode.json",
+        "project/.opencode/instructions/directed-indicator-arithmetic.md"
+      ],
+      "checks": {
+        "behavior_preservation": "Passed read-back verification: the existing registration-location instruction was not modified.",
+        "content_review": "Passed read-back verification: the new instruction contains reusable symbolic guidance without supplied identifiers, named entities, literal answers, or per-example mappings.",
+        "instruction_loading": "Passed static verification: opencode.json references both captured instruction files with valid relative paths.",
+        "runtime_preflight": "Not run; no runtime execution tool was available."
+      },
+      "rationale": "Added a narrowly scoped, always-loaded post-retrieval rule for local enterprise/industry calculations. It preserves directed subtraction and comparisons, negative and zero results, percentage-only part/whole scaling, full precision, and answer-file transcription. The existing registration-location instruction remains unchanged."
+    },
+    "label": "candidate-05",
+    "manifest_delta": {},
+    "mcp_tool_patch_count": 0,
+    "micro_adjustments": [],
+    "objective": "Once the correct operands are verified, evaluating the exact requested expression or predicate in the question's operand order should preserve directed signs, legitimate zero results and requested precision.",
+    "origin_candidate_id": "reusable-industry-analysis-directed-indicator-arithmetic",
+    "parent_version": "candidate-02",
+    "portfolio_side": "reusable",
+    "prior_train_evidence": {},
+    "source_candidate_ids": [
+      "reusable-industry-analysis-directed-indicator-arithmetic"
+    ],
+    "validation": {
+      "local_behavior_checks": [
+        "Preflight confirms that the delivered project config loads the referenced instruction file at startup.",
+        "The employee benchmark calculation must evaluate 28.63 - (-65.72) as 94.35.",
+        "The medium068 calculation must evaluate 0 - 329 as -329, while easy069 must preserve 0 ÷ 439485 × 100 as 0.",
+        "The PCT comparison must preserve the observed full-precision negative difference -21.9787234042554, and the medium015/medium026 predicates must produce Yes for 0.64 below 0.92 and 63 below 340.5 respectively."
+      ]
+    },
+    "workspace_delta": {
+      "files": [
+        {
+          "change": "added",
+          "content": "# Directed enterprise/industry indicator arithmetic\n\nFor local enterprise/industry analysis questions, apply these checks after resolving the entities and verifying the requested metric, period, operands, and units:\n\n1. Translate the question into its requested expression before calculating. For a difference stated as A minus B, evaluate `A - B` in that order; do not swap the operands or substitute an absolute gap. Evaluate higher/lower, larger/smaller, and similar predicates in the direction asked.\n2. Preserve signs throughout the calculation, especially when subtracting a negative benchmark. Treat a measured or computed zero as a valid result, not as missing data or a reason to change methods.\n3. Use `part / whole × 100` only when the question requests a percentage or percentage share. Do not apply that conversion to an ordinary difference or ratio.\n4. Keep full precision through the calculation and answer. Do not round unless requested, and do not shorten a full-precision result merely for readability; follow any explicitly requested output format.\n5. Before finalizing, check the written value or judgment against the directed expression, including its sign, zero value, comparison direction, and decimal precision. If an answer file is required, read it back and correct any transcription change.\n",
+          "executable": false,
+          "path": ".opencode/instructions/directed-indicator-arithmetic.md",
+          "scope": "project"
+        },
+        {
+          "change": "modified",
+          "content": "{\n  \"instructions\": [\n    \".opencode/instructions/registration-location-answer.md\",\n    \".opencode/instructions/directed-indicator-arithmetic.md\"\n  ]\n}\n",
+          "executable": false,
+          "path": "opencode.json",
+          "scope": "project"
+        }
+      ]
+    },
+    "workspace_diff": [
+      {
+        "after_sha256": "7f9c2fbae8b4b3d73416659d31168b8e684e6a05d189929e334658eadc58effc",
+        "before_sha256": "",
+        "change": "added",
+        "executable_after": false,
+        "executable_before": null,
+        "path": ".opencode/instructions/directed-indicator-arithmetic.md",
+        "scope": "project"
+      },
+      {
+        "after_sha256": "d2a9102693bd5f94c49d88840dba85a28062b32d28a965ae8c6d2d261e712002",
+        "before_sha256": "2a1bd2f85b65dc596600eb091f9a588e6d1de7e1b031ef20974a023ed2f0fe27",
+        "change": "modified",
+        "executable_after": false,
+        "executable_before": false,
+        "path": "opencode.json",
+        "scope": "project"
+      }
+    ],
+    "workspace_sha256": "b9fcd606a1cdfab256a8354ee6cc2247e4914eebc4cec7e5eda3eb26d4c6642c"
+  },
+  "decision": "materialize_and_rollout",
+  "evaluation_mode": "standard",
+  "exploration_plan": {
+    "budget_strategy": "Use one compact five-task screen, costing at most 34 creations, against the three supplied headroom tasks with the largest combined pass_at_1 upside. Preserve the 33-creation future reserve and ample budget for confirmation or an independent triggered-skill experiment. Do not spend another iteration on answer-file readback, which substantially duplicates the public contract and the already rejected commit-computed-answer line.",
+    "chosen_problem_id": "reusable-industry-analysis-directed-indicator-arithmetic",
+    "open_problem_ids": [
+      "reusable-industry-analysis-directed-indicator-arithmetic",
+      "reusable-company-profile-local-company-identity-recovery",
+      "reusable-policy-counts-non-destructive-policy-source-checks"
+    ],
+    "turning_point": "Continue to confirmation only if at least one baseline-failing arithmetic task becomes a full pass through the intended directed-sign, legitimate-zero, or precision behavior while the accepted registration behavior and unrelated policy-applicability behavior remain intact. If there is no attributable conversion, or the startup instruction causes an attributable regression, reject this hypothesis rather than cosmetically revising it and switch to the scoped company-identity-recovery skill."
+  },
+  "harness_version": "candidate-05",
+  "promotion_eligible": true,
+  "promotion_metric": "pass_at_1",
+  "rollout_budget_plan": {
+    "confirmation_creation_cost_at_limit": 31,
+    "minimum_rollout_tasks": 5,
+    "mode": "standard",
+    "promotion_eligible": true,
+    "recommended_rollout_tasks": 6,
+    "remaining_creations": 396,
+    "reserved_future_iteration_creations": 33,
+    "rollout_task_limit": 6,
+    "screen_creation_cost_at_limit": 34
+  },
+  "rollout_request": {
+    "local_success_criteria": [
+      "Preflight confirms that the delivered project config loads both the accepted registration-location instruction and the new concise arithmetic instruction, with no removal or reconstruction of the incumbent artifacts.",
+      "On easy069, the agent uses the populated regional and national industry-status operands, evaluates 0 ÷ 439485 × 100 as a legitimate zero, and submits exactly the requested 0 without treating zero as missing evidence.",
+      "On medium068, the agent retains the question's provincial-industry-minus-pharmaceutical order, evaluates 0 − 329 as -329 rather than an absolute gap, and submits -329.",
+      "On medium090, the agent performs the subtraction in the requested order and preserves the evidenced full-precision result -21.9787234042554 without sign flipping or premature rounding.",
+      "On easy111, entity resolution and registration evidence remain intact and output/answer.txt still contains only the bare No judgment, with no evidence or explanation added by the new rule.",
+      "On easy068, the agent answers the policy-applicability question from its relevant local evidence without introducing an irrelevant subtraction, forced numeric output, or registration-file formatting.",
+      "Any claimed improvement must include the intended arithmetic behavior and a full task pass; unchanged retrievals followed by a different lucky result, reward-only variation, or preservation alone do not justify continuation."
+    ],
+    "rationale": "The three industry tasks directly exercise distinct arithmetic risks: a valid zero result, a negative ordered difference, and an unrounded negative decimal. Because instructions_rules is startup-visible, easy111 regression-checks the accepted bare-registration-judgment behavior and easy068 checks an unrelated policy-applicability request for unintended arithmetic or formatting priming. The new instruction must be cumulative with candidate-02, preserving its existing instruction file and config entry rather than replacing them.",
+    "task_ids": [
+      "enterprise_industry_analysis/easy069",
+      "enterprise_industry_analysis/medium068",
+      "enterprise_industry_analysis/medium090",
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_policy_analysis/easy068"
+    ],
+    "task_roles": {
+      "conversion_tasks": [
+        "enterprise_industry_analysis/easy069",
+        "enterprise_industry_analysis/medium068",
+        "enterprise_industry_analysis/medium090"
+      ],
+      "diagnostic_tasks": [
+        "enterprise_industry_analysis/easy111",
+        "enterprise_industry_policy_analysis/easy068"
+      ],
+      "positive_controls": [],
+      "preservation_canaries": []
+    }
+  },
+  "selected_candidate_priority": 3,
+  "selected_candidate_side": "reusable"
+}

@@ -1,0 +1,66 @@
+{
+  "coverage": {
+    "evidence_refs": [
+      "ev_ad28ee1fea260c5c23210ea70543b643698b6c33d32a07fad90ffab5b3524212",
+      "ev_e7796e6439d58c03bd92d4de0673f718f237ff65e35403b57bfb05e497d8156a",
+      "ev_8d7ba037886afea5c25dc6b5c78b3d52b5c961a4d7cc0c0a9bcd21b07a150e8f",
+      "ev_33d3969ee83b5eb44eee9c6d96fee4b47b7b3156c77760b2b33fe8d3a83c4b97",
+      "ev_3ec0594faf9d205e400616b7a7dcd2d88b67918fdbaf1c7ff18e7a0a91cce743",
+      "ev_945a3ae1c0ee2293b107ad6b44ae5a6a6f3ad8e97dbae910c3fad9249791b42c",
+      "ev_b9987e69c99cd9f1ba99c5b269de52872063cbd66423186aa6d1863bbbd65830",
+      "ev_a9fb562ed82ba166fbd7689dae94da05b150b8b118d0af6c64649be65bb2620a",
+      "ev_c9c5c835ecdda18e3216be5adb6e91762df284a88000bf0a4ff3c0daced274c9",
+      "ev_13640b4a86b6f186834b5fdc027b52f5aef12fafb1b611ec328bd9c2aef719cc"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy017",
+      "enterprise_industry_analysis/easy021",
+      "enterprise_industry_analysis/easy022",
+      "enterprise_industry_analysis/easy026",
+      "enterprise_industry_analysis/easy027"
+    ]
+  },
+  "needs_adjustment": [],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_ad28ee1fea260c5c23210ea70543b643698b6c33d32a07fad90ffab5b3524212",
+        "ev_e7796e6439d58c03bd92d4de0673f718f237ff65e35403b57bfb05e497d8156a"
+      ],
+      "id": "easy017-compare-progress-awards-with-metric-variants",
+      "text": "For easy017, both passing trials resolved the companies before comparing the 2022 provincial-or-ministerial science-and-technology-progress awards. They began with `python source/dataclaw.py tables`. When literal or guessed Chinese searches such as `美能炫金电气` and `海立创药家电` returned empty arrays, one trial recovered through `company` searches for `meineng`, `haili`, `xuanjin`, and `chuangyao`; the other used company searches together with `company_profile` wildcard queries. Both selected 美能炫锦电气公司, bmCode 164797, and 海丽创耀家电公司, bmCode 675089. Next they queried `company_operation_status` for those codes and year 2022, using `targetName LIKE '%科技进步%' OR targetName LIKE '%科学技术%'`, and one trial broadened the check to `%奖%`. The relevant observed rows were 164797 / 部级科技进步奖 / 2 / 个 and 675089 / 省部级科技进步奖 / null / 个. They did not substitute 164797's distinct 省或部级科学技术奖 value of 1 for the requested progress-award metric. Lookups in `company_operation_status_detail` and `company_operation_yearly_status` returned no rows; one trial also confirmed that 2022 was the only status year for both companies, while the other inspected metric-variant usage and ran a final `%进步%` query that again returned 2 versus null. Thus the requested lower-than judgment was No: Mei Neng had two recorded progress awards, while Hai Li's corresponding value was null rather than a recorded larger count. Both wrote `No` to output/answer.txt and confirmed it with `cat`; one final response was only `No`, while the other included the company names and values."
+    },
+    {
+      "evidence_refs": [
+        "ev_8d7ba037886afea5c25dc6b5c78b3d52b5c961a4d7cc0c0a9bcd21b07a150e8f",
+        "ev_33d3969ee83b5eb44eee9c6d96fee4b47b7b3156c77760b2b33fe8d3a83c4b97"
+      ],
+      "id": "easy021-compare-total-patent-citations",
+      "text": "For easy021, both passing trials used the same company-resolution and single-indicator comparison route. After listing the tables, one trial recovered from an empty `company_profile` search for `%长泽%` or `%云汇%` by running `company 'Guang'` and `company 'Lang'`; the other directly used `company 'Guang Sheng Chang Ze'` and `company 'Lang Ji Yun Hui'`. These lookups identified 光盛昌泽集团公司 as bmCode 134450 and 浪集云慧科技公司 as bmCode 946641. The latter search also returned 浪集云慧网络公司, bmCode 303874, so the technology company matching the question was selected rather than the network company. The trials then queried `company_operation_status` for the two codes and year 2022, either together with `SELECT *` or separately by code. They located secondTargetNum Y_EC_68, 累计所有专利被引用数, with values 199 for 134450 and 2107 for 946641, both in 件. One trial additionally queried `company_operation_yearly_status` and `company_operation_status_detail` with `%引用%` or `%被引%`; both returned empty row sets, leaving the main status rows as the observed source. Since 199 is less than 2107, Guang Sheng Chang Ze's total was not higher. Both runs wrote `No` to output/answer.txt and observed `No` from `cat`; their final explanations explicitly contrasted 199 with 2,107."
+    },
+    {
+      "evidence_refs": [
+        "ev_3ec0594faf9d205e400616b7a7dcd2d88b67918fdbaf1c7ff18e7a0a91cce743",
+        "ev_945a3ae1c0ee2293b107ad6b44ae5a6a6f3ad8e97dbae910c3fad9249791b42c"
+      ],
+      "id": "easy022-select-annual-chinese-patent-applications",
+      "text": "For easy022, both passing trials distinguished annual Chinese patent applications from cumulative, invention-only, and grant metrics. After `tables`, guessed Chinese or compound Pinyin company searches sometimes returned empty arrays, so the runs broadened to `company 'pu ge'` or `company 'puge'` and ledger SQL such as `SELECT DISTINCT bmCode, bmCompanyName FROM company_profile WHERE bmCompanyName LIKE '%普各健辰%'` and the corresponding `%金湖%` query. This resolved the requested entities as 普各健辰药业股份公司, bmCode 169192, and 金湖地产建设开发公司, bmCode 514650; the similarly named 普各健辰生物医药公司, bmCode 589510, was not used for the final comparison. They then filtered `company_operation_status` by each selected code, year 2022, and patent-related target names. For 169192, Y_EC_48 年度中国专利申请数 was 11 件; nearby but different rows included 国内专利申请累计 = 43 and 年度中国发明专利申请量 = 6. For 514650, 年度中国专利申请数 was 6 件, while 中国专利累计申请数 was 12 and 年度中国专利授权数 was 10. A check of `company_operation_yearly_status` for `%年度中国专利申请%` returned no rows. Comparing the exact requested annual indicator therefore gave 11 > 6 and an affirmative answer. One run wrote `Yes` with `printf` and confirmed it with `cat`; the other used the write tool to save the equivalent `是` and passed with the same 11-versus-6 judgment."
+    },
+    {
+      "evidence_refs": [
+        "ev_b9987e69c99cd9f1ba99c5b269de52872063cbd66423186aa6d1863bbbd65830",
+        "ev_a9fb562ed82ba166fbd7689dae94da05b150b8b118d0af6c64649be65bb2620a"
+      ],
+      "id": "easy026-compare-employee-count-name-variants",
+      "text": "For easy026, both passing trials compared the 2022 employee counts after resolving the exact companies. One route used `company 'yuan'` and `company 'shen zhou'`; the other queried `company_profile` with `%供应链%`, `%咨询%`, and then the narrower `%神轴%`, also confirming through `company 'shenzhou'`. Both selected 原通盛盛供应链公司, bmCode 154006, and 神轴务锦咨询公司, bmCode 214901, rather than similarly named logistics, service, or consulting companies. They next queried `company_operation_status` with `bmCode='154006' AND year='2022'` and the equivalent query for 214901, or used one combined `bmCode IN ('154006','214901') AND year='2022'` query. The observed Y_EC_4 rows used different labels but the same unit: 154006 had 雇员总数 = 1066 人, while 214901 had 雇员人数 = 133 人. The combined-route trial also checked `company_operation_yearly_status` for both codes and received an empty row set. Because 1066 > 133, the higher-than question received the answer Yes. Both trials created output/answer.txt with `printf 'Yes'`, and the subsequent `cat` returned `Yes`; one final response was only `Yes`, while the other repeated the two exact counts and company names."
+    },
+    {
+      "evidence_refs": [
+        "ev_c9c5c835ecdda18e3216be5adb6e91762df284a88000bf0a4ff3c0daced274c9",
+        "ev_13640b4a86b6f186834b5fdc027b52f5aef12fafb1b611ec328bd9c2aef719cc"
+      ],
+      "id": "easy027-compare-cumulative-invalid-invention-patents",
+      "text": "For easy027, both passing trials reused precise Pinyin-based entity resolution and then selected the cumulative invalid-Chinese-invention-patent rows, not other patent measures. Initial guessed Chinese names returned empty arrays in one run, after which `company 'yuantong'` or `company 'yuantongsheng'` identified 原通盛盛供应链公司, bmCode 154006, and `company 'shenzhou'` identified 神轴务锦咨询公司, bmCode 214901. One trial then ran separate `company_operation_status` queries for each code with `targetName LIKE '%专利%'`; the other retrieved all 2022 status columns for both codes with `bmCode IN ('154006','214901') AND year='2022'`. The requested Y_EC_46 indicator appeared under naming variants: 154006 had 中国发明专利失效累计数 = 1 件 in 2022, and 214901 had 累计中国发明专利失效数 = 8 件 in 2022. These were kept distinct from cumulative applications, cumulative grants, annual applications, annual grants, and patent-citation rows returned by the same searches. Since 1 < 8, the lower-than answer was affirmative. The first run wrote `Yes` to output/answer.txt and confirmed `Yes` with `cat`; the second wrote and confirmed `是`, then gave the same 1-versus-8 comparison in its final response. Both recorded-pass trials therefore support the same data-selection and comparison procedure despite the different surface wording."
+    }
+  ]
+}

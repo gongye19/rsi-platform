@@ -1,0 +1,74 @@
+{
+  "coverage": {
+    "baseline_experience_ids": [
+      "easy008-exact-pct-metric-signed-difference",
+      "easy009-employee-synonyms-and-confirmed-identities",
+      "easy010-pinyin-entity-resolution-patent-comparison",
+      "easy015-annual-patent-label-alignment",
+      "easy016-asymmetric-patent-metrics-join-check",
+      "easy017-compare-progress-awards-with-metric-variants",
+      "easy021-compare-total-patent-citations",
+      "easy022-select-annual-chinese-patent-applications",
+      "easy026-compare-employee-count-name-variants",
+      "easy027-compare-cumulative-invalid-invention-patents",
+      "easy055-cli-company-pinyin-success",
+      "easy055-sql-profile-fallback-success",
+      "easy053-pinyin-company-resolution",
+      "easy053-sql-name-discovery",
+      "easy097-alternate-name-and-suffix-search",
+      "easy098-distinctive-company-fragments",
+      "easy098-sql-category-candidates",
+      "easy104-pinyin-lookup-and-bmcode-recovery",
+      "easy107-exact-pinyin-profile-check",
+      "easy117-broad-ledger-fallback",
+      "easy117-pinyin-prefix-confirmation",
+      "employee-yoy-industry-minimum-difference",
+      "jilin-comprehensive-employee-share-status-tables",
+      "company-industry-rd-minimum-precomputed",
+      "company-industry-rd-minimum-ledger-check",
+      "company-industry-patent-citation-median-precomputed",
+      "company-industry-patent-citation-median-canonical-code",
+      "medium068-directed-regional-national-difference",
+      "medium089-national-core-patent-minimum-difference",
+      "local-industry-pct-difference-with-readback",
+      "medium001-company-policy-gap",
+      "medium002-industry-policy-difference",
+      "medium005-drc-shenzhen-policy-comparison",
+      "medium007-policy-difference-confirmed-counts",
+      "medium019-signed-policy-count-difference",
+      "medium025-anhui-guangdong-local-policy-difference",
+      "medium031-company-policy-count-difference",
+      "medium035-company-industry-policy-difference",
+      "medium040-scoped-local-policy-difference",
+      "medium058-industry-scoped-province-policy-gap"
+    ],
+    "channel_usage_reviewed": true,
+    "comparison_experience_ids": [
+      "reuse-verified-company-then-scoped-facts",
+      "reuse-medium090-exact-signed-decimal",
+      "reuse-medium015-direct-national-ratio",
+      "reuse-medium015-company-level-ratio-crosscheck",
+      "reusable-medium058-industry-policy-difference",
+      "reusable-easy111-verified-registration-judgment"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/medium068",
+      "enterprise_industry_analysis/medium090",
+      "enterprise_industry_analysis/medium015",
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_analysis/easy111"
+    ]
+  },
+  "preservation": {
+    "attributable_regressions": [],
+    "candidate_recommendation": "accept",
+    "preserved_task_ids": [
+      "enterprise_industry_analysis/medium068",
+      "enterprise_industry_analysis/medium090",
+      "enterprise_industry_analysis/medium015",
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_analysis/easy111"
+    ],
+    "rationale": "Against direct parent candidate-07, successful behavior was preserved and expanded: medium015, medium058, and easy111 each moved from 1/2 to 2/2 passes with the accepted entity-resolution, profile-verification, and appropriately scoped fact-selection behavior intact, while medium090 recovered to 1/2. rollout_metrics report trial_success_count=7, trial_count=10, trial_success_rate=0.7, mean_reward=0.7, pass_at_1=0.7, pass_at_2=0.8, and infrastructure_failure_count=0. Thus the rollout shows substantial successful behavior rather than generally low success metrics. medium068 remains 0/2 in both parent and candidate with the same incorrect 329 answer; this is a shared baseline/candidate failure, not a current skills-channel regression, and the earlier passing medium068 baseline experience does not override the direct-parent comparison. The remaining medium090 candidate failure repeats the parent's rounded -21.98 failure, whereas the pass preserves the full signed decimal -21.9787234042554; this is an output-precision recovery, not evidence that the company-resolution skill caused the arithmetic change. No candidate-only failure or other visible behavior change is attributable to the skills diff. The on-demand skill was actually invoked in both easy111 trials and in one trial each of medium015, medium090, and medium058; availability with invocations=0 is not invocation. Consequently, medium068 never loaded the skill and remains unvalidated, and the successful noninvoking medium015/medium058 branches cannot be credited to it. For that uninvoked failing target, the unresolved layer is trigger wording/skill metadata or concise earlier-visible instruction exposure, not further body-only editing. Acceptance is supported by the broader direct-parent outcome gains and preservation evidence, not merely by the empty regression list. Inclusion of medium068 in preserved_task_ids means only that no current-delta regression was found, not that it succeeded. easy111's reference failure remains authoritative despite its matching visible No answer, and no hidden mechanism is inferred."
+  }
+}

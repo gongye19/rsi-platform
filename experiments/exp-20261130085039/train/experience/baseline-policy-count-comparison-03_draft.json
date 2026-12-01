@@ -1,0 +1,74 @@
+{
+  "coverage": {
+    "evidence_refs": [
+      "ev_9c3f7b3a0ff9ccb68d6c582c47728c53bf78b7a8c3d700477e4aff59bf3d508a",
+      "ev_5517700f780092cc7fe09c2378450c89802f22ed65a7b3038ea6ff342ba91a38",
+      "ev_be5aa9d31e09af0c9be6fbd870414baa78b225c882f677c993e30a8479c05840",
+      "ev_5888d6b446fd258a6e0cc5e4ffa6ef90fcacf0ce59a3d5b38cf65c2ebb7371e0",
+      "ev_8b869ef811ef043cfb26626b859ef8734cd348cf4935bb483866349ba231331e",
+      "ev_e3df4a72fd794fdef4d1249b7969a25ed0274f98afefe1b09b959ce67a8c8fb8",
+      "ev_f561672c64d518a407ad2134444871addbf0e898142286f410a2dae059729b5b",
+      "ev_e75c86ceedfdfeb5b2f46ca1b4ed88048c1110f2b01ca81a0bb7b9fb8860b5b7",
+      "ev_b3d0f6e17226b8abb9bc4368f78cf1f4fc6778f4df182a2ef8ceac8bb6cb9784",
+      "ev_eb9bde84ffb41e574fd8fff28be6428651d868c73d79200eac428f5e9e93a030"
+    ],
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium016",
+      "enterprise_industry_policy_analysis/medium019",
+      "enterprise_industry_policy_analysis/medium021",
+      "enterprise_industry_policy_analysis/medium022",
+      "enterprise_industry_policy_analysis/medium025"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_be5aa9d31e09af0c9be6fbd870414baa78b225c882f677c993e30a8479c05840",
+        "ev_5888d6b446fd258a6e0cc5e4ffa6ef90fcacf0ce59a3d5b38cf65c2ebb7371e0"
+      ],
+      "id": "medium019-absolute-versus-signed-difference",
+      "text": "In medium019, the failed and passing trials identified the same companies and observed the same two policy values: Shaanxi Development and Reform Commission local policies for 信息传输、软件和信息技术服务业 = 1, and total policies for 综合 in 广东省 = 2. The failed trial additionally found two Guangdong `policy_resource` rows with `industry LIKE '%综合%'`, but then changed the requested difference into an absolute magnitude, explicitly calculated `|1 − 2| = 1`, wrote `1` to `output/answer.txt`, and failed. The passing trial retained the ordered subtraction `1 − 2 = −1`, wrote and read back `-1`, and passed. The demonstrated adjustment is therefore to preserve signed, left-to-right subtraction for this wording rather than take an absolute value. This contrast does not require changing the company resolution or the two observed counts, and it does not by itself establish any broader evaluator rule beyond this task's recorded outcomes."
+    },
+    {
+      "evidence_refs": [
+        "ev_9c3f7b3a0ff9ccb68d6c582c47728c53bf78b7a8c3d700477e4aff59bf3d508a",
+        "ev_5517700f780092cc7fe09c2378450c89802f22ed65a7b3038ea6ff342ba91a38"
+      ],
+      "id": "medium016-equal-policy-counts-unresolved",
+      "text": "Unresolved failure-only pattern for medium016: both trials failed after answering that neither count was greater and that both were 1. The trigger was the requested comparison between Shenzhen Municipal People's Government local policies for Wu Li Hui Da Lian Suo's industry and total Guangdong policies for 水利、环境和公共设施管理业. Both resolved the companies to 物丽汇达连锁公司, bmCode 721426, industry 批发和零售业, and 北控泽净水务公司, bmCode 558779, in 广东省 with the water/environment industry. The second trial's direct 2022 fact queries returned `地方政策-深圳市人民政府政策数量`=1 for 批发和零售业 in both null-province and 广东省 rows, and returned `政策数量`=1, `地方政策政策数量`=1, and the Shenzhen-government count of 1 for the Guangdong water/environment industry. Both trials' `policy_resource` checks identified the same single Shenzhen strategic-emerging-industries document whose semicolon-delimited industry field contains both relevant industries. The first trial reached its conclusion through broader OR filters and grouped resource queries; the second used exact industry, province, and target filters. Both created `output/answer.txt`, observed successful writes, and supplied final equality judgments, so no output-file omission is visible. Nevertheless, both authoritative outcomes were fail. No passing comparison or demonstrated post-failure correction establishes a different metric, count, comparison, or response form; the equality answer must not be promoted to a reusable procedure, and no cause or fix is asserted."
+    },
+    {
+      "evidence_refs": [
+        "ev_8b869ef811ef043cfb26626b859ef8734cd348cf4935bb483866349ba231331e",
+        "ev_e3df4a72fd794fdef4d1249b7969a25ed0274f98afefe1b09b959ce67a8c8fb8"
+      ],
+      "id": "medium021-specific-local-policy-comparison-unresolved",
+      "text": "Unresolved failure-only pattern for medium021: both trials selected Zhong Ke Ke Shu Ruan Jian Co., Ltd. after comparing 27 with 10, and both failed. They confirmed bmCode 122887 in 广东省 and bmCode 632810 in 北京市, with both companies in 信息传输、软件和信息技术服务业, industryId 3. Their focused 2022 `policy_release_status` queries returned `地方政策政策数量`=27 and `政策数量`=27 for 广东省, and `地方政策政策数量`=10 and `政策数量`=10 for 北京市. The first trial also searched `targetName LIKE '%专项%'` and observed only `工业互联网专项工作组办公室发布政策数量` and `部委政策-工业互联网专项工作组办公室政策数量`, then used the generic local-policy totals for the final comparison. The second trial inspected target lists, industry/province rows, `policy_resource` groups, and `internal_metrics`, then used the same 27-versus-10 comparison. The first wrote only the entity name to the answer file but added an explanatory final sentence; the second wrote and returned a sentence containing the comparison. These wording differences are not treated as errors because the selected entity, parameters, and observed values were the same. Both answer files were created successfully. With no passing trial, the evidence does not establish whether a different interpretation, value, selected entity, or output would complete the task, so no cause or correction is claimed."
+    },
+    {
+      "evidence_refs": [
+        "ev_f561672c64d518a407ad2134444871addbf0e898142286f410a2dae059729b5b",
+        "ev_e75c86ceedfdfeb5b2f46ca1b4ed88048c1110f2b01ca81a0bb7b9fb8860b5b7"
+      ],
+      "id": "medium022-local-policy-support-selection-unresolved",
+      "text": "Unresolved failure-only pattern for medium022: both trials answered Zhong Ke Ke Shu Ruan Jian Co., Ltd. to the broad question of which company obtains more local policy supports, and both authoritative outcomes were fail. Both identified 众课科数软件公司 as bmCode 122887 in 广东省深圳市 and 宝新慧慧网络公司 as bmCode 632810 in 北京市, with primary industry 信息传输、软件和信息技术服务业. Their counting routes differed materially. The first queried `policy_resource` with `policyClassification='地方政策'`; its Shenzhen/Guangdong count included `(city IS NULL OR city='深圳市')` and admitted null, 无, 综合, or industry strings containing 信息传输、软件和信息技术服务业, returning 42. The analogous Beijing query returned 30. The second instead queried `policy_release_status` for `targetName='地方政策政策数量'` and the shared industry, then used the observed 广东省 value 27 and 北京市 value 10. Both wrote the same entity name to `output/answer.txt` and read it back successfully, so there is no observed file-submission omission. The common observable endpoint is the same selected company despite different evidence and counts; no passing trajectory adjudicates those routes or demonstrates an alternate answer. The cause and correction therefore remain unresolved rather than being inferred from either counting method."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_5888d6b446fd258a6e0cc5e4ffa6ef90fcacf0ce59a3d5b38cf65c2ebb7371e0"
+      ],
+      "id": "medium019-signed-policy-count-difference",
+      "text": "For the medium019 comparison, the passing trial resolved the Romanized company names before calculating. It began with `python source/dataclaw.py tables`, used company searches and `company_profile` partial-name queries, then refined `zhongkeke` to identify 众课科数软件公司 as bmCode 122887 and selected 华城盛源综合开发公司 as bmCode 155509 from the `huacheng` results. A combined profile query confirmed year 2022, industry 信息传输、软件和信息技术服务业 with industryId 3 for the first company, and industry 综合 with industryId 24 in 广东省 for the second. It enumerated Shaanxi-related `targetName` values and queried the exact metric `地方政策-陕西省发展和改革委员会政策数量` for the first company's industry. The result contained value 1 both with `province IS NULL` and with `province='陕西省'`; it used 1 rather than adding those rows. A separate query for `industry='综合' AND province='广东省'` returned `政策数量`=2 and `地方政策政策数量`=2, together with issuer-specific rows of 1 each. After checking the metric structure and `internal_metrics`, it preserved the question's operand order and calculated 1 − 2 = −1. It ran `mkdir -p output && printf -- '-1' > output/answer.txt && cat output/answer.txt`, observed `-1`, and returned −1. A later `policy_resource` lookup using exact `industry='综合'` returned no rows, but it did not replace the observed fact-table total of 2 with zero."
+    },
+    {
+      "evidence_refs": [
+        "ev_b3d0f6e17226b8abb9bc4368f78cf1f4fc6778f4df182a2ef8ceac8bb6cb9784",
+        "ev_eb9bde84ffb41e574fd8fff28be6428651d868c73d79200eac428f5e9e93a030"
+      ],
+      "id": "medium025-anhui-guangdong-local-policy-difference",
+      "text": "Both passing medium025 trials followed equivalent, concrete routes and obtained 0. They started with `python source/dataclaw.py tables`. When guessed Chinese spellings returned `[]`, they searched Pinyin prefixes: `huaying` or `Hua Ying` listed 花盈泰盛财富管理公司 with code 707889, while narrowing `zhangqiao` with `zhangqiaojin` or `zhang qiao jin` listed 长桥锦创科技公司 with code 676536. Profile queries confirmed 2022 records: the first company's primary industry was 金融业, industryId 7, and the second was 消费电子及电气业, industryId 6, in 广东省深圳市. For the first operand, they used the issuer named in the question rather than the first company's own Guangdong location: querying `targetName='地方政策-安徽省人民政府政策数量' AND industryId='7'` returned value 1 for both a null-province row and an 安徽省 row. For the second operand, the exact `industry='消费电子及电气业' AND province='广东省'` query returned `地方政策政策数量`=1, as well as `政策数量`=1 and the Guangdong-government-office issuer count of 1. When shortened filters such as `province='广东'` or `province='安徽'` returned no rows, the trials branched to exact stored province and target names instead of treating empty results as zero. Source-text checks used substring matching for the semicolon-delimited industry field: `issueAuthor='安徽省人民政府' AND industry LIKE '%金融业%'` returned the single 安徽省碳达峰实施方案 record, and the Guangdong `industry LIKE '%消费电子及电气业%'` count returned 1. They then calculated the ordered difference 1 − 1 = 0. One wrote `0\\n` with the write tool and observed `Wrote file successfully`; the other used `printf '0' > output/answer.txt && cat output/answer.txt` and observed `0`. Their final formatting differed only between `**0**` and `0`, with the same selected number and passing result."
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "budget_disposition": {
+    "iteration_possible": true,
+    "minimum_next_iteration_creations": 20,
+    "minimum_next_rollout_creations": 10,
+    "remaining_creations_after_this_decision": 219,
+    "rollout_possible": true
+  },
+  "decision": "revise_delta",
+  "evidence": {
+    "attributable_regression_task_ids": [
+      "enterprise_industry_policy_analysis/medium058"
+    ],
+    "preserved_task_ids": [
+      "enterprise_industry_analysis/easy053",
+      "enterprise_industry_analysis/easy097",
+      "enterprise_industry_analysis/easy104",
+      "enterprise_industry_analysis/easy111"
+    ],
+    "recovered_task_ids": [],
+    "uncertain_recovery_task_ids": [
+      "enterprise_industry_analysis/easy104",
+      "enterprise_industry_analysis/easy111"
+    ],
+    "unresolved_findings": [
+      "easy104 and easy111 improved from 1/2 to 2/2, but both gains are only possibly related to the skill because the reference failures do not expose a defect that the changed procedure demonstrably corrected.",
+      "On medium058, the failed skill-invoking candidate branch had the exact Guangdong=1 and Hainan=1 rows but continued unrelated exploration, produced no visible output/answer.txt write, and did not return the calculated difference of 0; the passing candidate branch did not invoke the skill.",
+      "The many unrelated unresolved baseline comparison, policy-scope, metric-selection, and serialization findings are not attributed to this delta and do not justify expanding the revision."
+    ]
+  },
+  "patch_digest": "722cd7f6216330ebd07b2b51e05158423efdbc18eb96aecd0fd1779579acb523",
+  "rationale": "The reusable preservation Analyzer attributes a candidate-only medium058 regression to the changed skills channel: the skill-invoking branch obtained both decisive policy rows but continued unrelated inspection and never wrote the answer, while the parent passed 2/2 and the candidate's non-invoking branch passed. This nonempty attributable_regressions list forbids acceptance despite the pass_at_1 increase and possibly related easy104/easy111 gains. Because the failure is localized to the sole changed skill and useful profile-verification content remains unimplicated, make one bounded revision that adds an explicit finish-and-write stop rule, rather than altering triggers or adding unrelated logic. The revision requires a new rollout and is not accepted directly.",
+  "revision_candidate": {
+    "channel_plan": [
+      {
+        "channel_id": "skills",
+        "experience_ids": [
+          "easy053-pinyin-company-resolution",
+          "easy053-sql-name-discovery",
+          "easy097-alternate-name-and-suffix-search",
+          "easy098-distinctive-company-fragments",
+          "easy098-sql-category-candidates",
+          "easy104-pinyin-lookup-and-bmcode-recovery",
+          "easy107-exact-pinyin-profile-check",
+          "easy117-broad-ledger-fallback",
+          "easy117-pinyin-prefix-confirmation"
+        ],
+        "operation": "rewrite",
+        "rationale": "Narrowly revise the existing company-profile-verification skill body to add a concise, prominent stopping rule: once the required rows and fields are verified, perform only the requested comparison or calculation, write the exact required answer to output/answer.txt, and finish without unrelated database, source-file, or runtime exploration. Preserve the existing identity-confirmation and question-specific comparison procedures; do not change skill metadata, invocation triggers, or other channels."
+      }
+    ],
+    "id": "candidate-08-revision-01",
+    "objective": "Retain the company-profile-verification procedures while preventing skill-guided verification from diverting a task after all decisive evidence is available; require immediate completion of the requested calculation, answer-file write, and final response.",
+    "validation": {
+      "local_behavior_checks": [
+        "On a medium058-style task, once the decisive scoped policy rows show Guangdong=1 and Hainan=1, immediately calculate the requested difference as 0, write the bare answer to output/answer.txt, and finish without further unrelated exploration.",
+        "On easy104-style and easy111-style profile tasks, preserve exact-name or bmCode confirmation, applicable-year row checks, question-specific field comparison, and the required bare Yes/No output.",
+        "Confirm that the revision changes only the existing skills channel and does not alter skill metadata, invocation triggers, configuration, instructions, or unrelated domain behavior.",
+        "Run a fresh paired rollout for the complete revision against candidate-07 and verify that medium058 no longer regresses before considering promotion."
+      ]
+    }
+  },
+  "rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-08-candidate-08.json",
+  "selected_version": "candidate-07",
+  "snapshot_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout_evidence/exp-20261130085039-7df0d172/versions_percell/dataclaw/candidate-07",
+  "tested_candidate_version": "candidate-08",
+  "workspace_digest": "7579f457d3202a728ec76d6881f9c239b077b48ef19308834141da48ef007e9a"
+}

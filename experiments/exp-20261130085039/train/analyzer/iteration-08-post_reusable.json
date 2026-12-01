@@ -1,0 +1,84 @@
+{
+  "coverage": {
+    "baseline_experience_ids": [
+      "easy008-exact-pct-metric-signed-difference",
+      "easy009-employee-synonyms-and-confirmed-identities",
+      "easy010-pinyin-entity-resolution-patent-comparison",
+      "easy015-annual-patent-label-alignment",
+      "easy016-asymmetric-patent-metrics-join-check",
+      "easy017-compare-progress-awards-with-metric-variants",
+      "easy021-compare-total-patent-citations",
+      "easy022-select-annual-chinese-patent-applications",
+      "easy026-compare-employee-count-name-variants",
+      "easy027-compare-cumulative-invalid-invention-patents",
+      "easy055-cli-company-pinyin-success",
+      "easy055-sql-profile-fallback-success",
+      "easy053-pinyin-company-resolution",
+      "easy053-sql-name-discovery",
+      "easy097-alternate-name-and-suffix-search",
+      "easy098-distinctive-company-fragments",
+      "easy098-sql-category-candidates",
+      "easy104-pinyin-lookup-and-bmcode-recovery",
+      "easy107-exact-pinyin-profile-check",
+      "easy117-broad-ledger-fallback",
+      "easy117-pinyin-prefix-confirmation",
+      "employee-yoy-industry-minimum-difference",
+      "jilin-comprehensive-employee-share-status-tables",
+      "company-industry-rd-minimum-precomputed",
+      "company-industry-rd-minimum-ledger-check",
+      "company-industry-patent-citation-median-precomputed",
+      "company-industry-patent-citation-median-canonical-code",
+      "medium068-directed-regional-national-difference",
+      "medium089-national-core-patent-minimum-difference",
+      "local-industry-pct-difference-with-readback",
+      "medium001-company-policy-gap",
+      "medium002-industry-policy-difference",
+      "medium005-drc-shenzhen-policy-comparison",
+      "medium007-policy-difference-confirmed-counts",
+      "medium019-signed-policy-count-difference",
+      "medium025-anhui-guangdong-local-policy-difference",
+      "medium031-company-policy-count-difference",
+      "medium035-company-industry-policy-difference",
+      "medium040-scoped-local-policy-difference",
+      "medium058-industry-scoped-province-policy-gap"
+    ],
+    "channel_usage_reviewed": true,
+    "comparison_experience_ids": [
+      "company-profile-industry-judgment-procedure",
+      "registration-location-profile-check",
+      "company-industry-policy-difference"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy097",
+      "enterprise_industry_analysis/easy053",
+      "enterprise_industry_analysis/easy104",
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_policy_analysis/medium058"
+    ]
+  },
+  "preservation": {
+    "attributable_regressions": [
+      {
+        "channel_ids": [
+          "skills"
+        ],
+        "evidence_refs": [
+          "ev_harnesslens_19b4e91037a1d480f72e6308fe292b785884f58cd77130c5fcf6bbcee87be06e",
+          "ev_harnesslens_2cdaacafed355d15278423f7e552a7ddc9da80f3fbdf09538be2ee1391122a11",
+          "ev_harnesslens_ddd4c3882e626f27d39db8dde2f8cdbf02c4adad70f05c35de17a6704fc519e0",
+          "ev_harnesslens_d5300fb5ea404c0329339469c8ec76b6a40de78ada4fa98db5e4a197d5640428"
+        ],
+        "reason": "Direct parent candidate-07 passed both trials, whereas the candidate passed only the trial that did not invoke company-profile-verification. The failed candidate trial did invoke the newly added skill and, after twice obtaining the decisive Guangdong=1 and Hainan=1 rows, continued broad database, source-file, and runtime inspection instead of completing the requested calculation. It produced no visible write to output/answer.txt and ended with an unfinished search statement. This skill-associated detour and absent final answer are a visible candidate-only behavioral regression; the operand selection itself remained correct.",
+        "task_id": "enterprise_industry_policy_analysis/medium058"
+      }
+    ],
+    "candidate_recommendation": "reject",
+    "preserved_task_ids": [
+      "enterprise_industry_analysis/easy097",
+      "enterprise_industry_analysis/easy053",
+      "enterprise_industry_analysis/easy104",
+      "enterprise_industry_analysis/easy111"
+    ],
+    "rationale": "Against direct parent candidate-07, easy053 and easy097 remained successful at 2/2, and easy104 and easy111 improved from 1/2 to 2/2. The skill was actually invoked in every candidate trial on those four profile-focused tasks, preserving the successful profile-verification behavior. The improvements are recorded outcomes, not proven skill-caused corrections: the failed easy104 reference branch showed the same visible profile facts and answer, and final-response verbosity was not established as the cause of the easy111 reference failure. Overall the rollout shows substantial successful behavior but not consistent success: trial_success_count=9, trial_count=10, trial_success_rate=0.9, pass_at_1=0.9, pass_at_2=1.0, and mean_reward=0.9. There were no shared baseline/candidate failures, and infrastructure_failure_count=0. However, medium058 contains a candidate-only failure after a 2/2 parent result: the skill-invoking branch already had both correct policy operands but diverged into unrelated inspection and never visibly wrote an answer, while the non-invoking candidate branch completed successfully. That attributable partial branch outweighs the otherwise high success metrics and prevents promotion of this candidate as the next parent version."
+  }
+}

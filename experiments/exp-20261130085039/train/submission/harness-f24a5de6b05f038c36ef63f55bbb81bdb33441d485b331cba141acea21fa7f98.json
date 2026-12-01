@@ -1,0 +1,533 @@
+{
+  "component_protocol": {
+    "components": [
+      {
+        "edit_surfaces": [
+          "AGENTS.md",
+          "instructions"
+        ],
+        "id": "instructions_rules",
+        "name": "常驻规则",
+        "number": 1
+      },
+      {
+        "edit_surfaces": [
+          "agent.<name>.prompt",
+          "experimental.chat.system.transform"
+        ],
+        "id": "system_prompt",
+        "name": "系统提示词",
+        "number": 2
+      },
+      {
+        "edit_surfaces": [
+          ".opencode/skills/*/SKILL.md",
+          "skills.paths",
+          "skills.urls",
+          "skill companion files"
+        ],
+        "id": "skills",
+        "name": "Skill",
+        "number": 3
+      },
+      {
+        "edit_surfaces": [
+          "agent role",
+          "agent description",
+          "agent mode"
+        ],
+        "id": "agent_definitions",
+        "name": "Agent 定义",
+        "number": 4
+      },
+      {
+        "edit_surfaces": [
+          "default_agent",
+          "agent.<name>.steps",
+          "subagent_depth"
+        ],
+        "id": "execution_policy",
+        "name": "执行与调度",
+        "number": 5
+      },
+      {
+        "edit_surfaces": [
+          "tool definition description"
+        ],
+        "id": "tool_description",
+        "name": "工具描述",
+        "number": 6
+      },
+      {
+        "edit_surfaces": [
+          "parameter descriptions",
+          "compatible parameter schema"
+        ],
+        "id": "tool_parameter_description",
+        "name": "工具参数指导",
+        "number": 7
+      },
+      {
+        "edit_surfaces": [
+          "tools",
+          "agent.<name>.tools",
+          "normalized tool visibility"
+        ],
+        "id": "tool_availability",
+        "name": "工具可用性",
+        "number": 8
+      },
+      {
+        "edit_surfaces": [
+          "permission",
+          "agent.<name>.permission"
+        ],
+        "id": "permissions",
+        "name": "权限规则",
+        "number": 9
+      },
+      {
+        "edit_surfaces": [
+          "command",
+          ".opencode/commands/*.md"
+        ],
+        "id": "commands",
+        "name": "Command",
+        "number": 10
+      },
+      {
+        "edit_surfaces": [
+          "references",
+          "reference documentation and loading paths"
+        ],
+        "id": "reference_sources",
+        "name": "参考资料接入",
+        "number": 11
+      },
+      {
+        "edit_surfaces": [
+          "compaction",
+          "tool_output",
+          "attachment processing"
+        ],
+        "id": "context_management",
+        "name": "上下文管理",
+        "number": 12
+      },
+      {
+        "edit_surfaces": [
+          ".opencode/tools",
+          "tool implementations and helper scripts"
+        ],
+        "id": "custom_tools",
+        "name": "自定义工具",
+        "number": 13
+      },
+      {
+        "edit_surfaces": [
+          "plugin",
+          ".opencode/plugins",
+          "hooks without another semantic owner"
+        ],
+        "id": "plugin_tool_system",
+        "name": "插件执行逻辑",
+        "number": 14
+      },
+      {
+        "edit_surfaces": [
+          "mcp"
+        ],
+        "id": "mcp_servers",
+        "name": "MCP 接入",
+        "number": 15
+      },
+      {
+        "edit_surfaces": [
+          "explicitly admitted experimental behavior fields"
+        ],
+        "id": "experimental_policies",
+        "name": "实验性策略",
+        "number": 16
+      }
+    ],
+    "legacy_aliases": {
+      "agent_tool_config": "tool_availability",
+      "agents": "agent_definitions",
+      "builtin_tools": "tool_availability",
+      "compaction_config": "context_management",
+      "context": "context_management",
+      "experimental": "experimental_policies",
+      "instructions": "instructions_rules",
+      "mcp": "mcp_servers",
+      "plugins": "plugin_tool_system",
+      "project_instructions": "instructions_rules",
+      "references": "reference_sources",
+      "tool_parameters": "tool_parameter_description"
+    },
+    "opencode_version": "1.18.32",
+    "proposal_only": [
+      "diagnostic",
+      "file_attachments",
+      "model_provider",
+      "runtime_env",
+      "tool_return"
+    ],
+    "schema": "harnesslens.opencode-components.v1"
+  },
+  "experiment_contract": {
+    "captured_scopes": [
+      {
+        "runtime_mapping": "XDG_CONFIG_HOME/opencode",
+        "scope": "home"
+      },
+      {
+        "runtime_mapping": "the isolated task working directory",
+        "scope": "project"
+      }
+    ],
+    "conditional_surface_ids": [],
+    "fixed_dimensions": [
+      "model and provider",
+      "reasoning level and inference budget",
+      "task tool authority and permissions",
+      "evaluation and hidden task state"
+    ],
+    "forbidden_surface_ids": [
+      "diagnostic",
+      "file_attachments",
+      "model_provider",
+      "runtime_env",
+      "tool_return"
+    ],
+    "not_writable": [
+      "process invocation arguments",
+      "process environment and credentials",
+      "legacy manifest fields without a corresponding captured workspace file",
+      "host or global harness configuration"
+    ],
+    "runtime_loading": {
+      "conditional_surface_ids": [],
+      "config_paths": [
+        "home/config.json",
+        "home/opencode.json",
+        "project/opencode.json"
+      ],
+      "disabled_behavior": [],
+      "execution_contract": {
+        "component_policy": {
+          "admission": "Model discovery plus candidate runtime preflight; an allowed component is not automatically selected or verified.",
+          "allowed": [
+            "agent_definitions",
+            "commands",
+            "context_management",
+            "custom_tools",
+            "execution_policy",
+            "experimental_policies",
+            "instructions_rules",
+            "mcp_servers",
+            "permissions",
+            "plugin_tool_system",
+            "reference_sources",
+            "skills",
+            "system_prompt",
+            "tool_availability",
+            "tool_description",
+            "tool_parameter_description"
+          ],
+          "declaration_rule": "Only selected proposal_only categories may receive declarative recommendations. These categories must never be automatically edited or materialized. Unselected categories remain fixed and must not receive change proposals.",
+          "denied": [],
+          "effective_allowed": [
+            "agent_definitions",
+            "commands",
+            "context_management",
+            "custom_tools",
+            "execution_policy",
+            "experimental_policies",
+            "instructions_rules",
+            "mcp_servers",
+            "permissions",
+            "plugin_tool_system",
+            "reference_sources",
+            "skills",
+            "system_prompt",
+            "tool_availability",
+            "tool_description",
+            "tool_parameter_description"
+          ],
+          "experimental_fields": [
+            "batch_tool",
+            "continue_loop_on_deny",
+            "disable_paste_summary",
+            "mcp_timeout",
+            "primary_tools"
+          ],
+          "proposal_only": [
+            "diagnostic",
+            "file_attachments",
+            "model_provider",
+            "runtime_env",
+            "tool_return"
+          ]
+        },
+        "component_protocol": {
+          "components": [
+            {
+              "edit_surfaces": [
+                "AGENTS.md",
+                "instructions"
+              ],
+              "id": "instructions_rules",
+              "name": "常驻规则",
+              "number": 1
+            },
+            {
+              "edit_surfaces": [
+                "agent.<name>.prompt",
+                "experimental.chat.system.transform"
+              ],
+              "id": "system_prompt",
+              "name": "系统提示词",
+              "number": 2
+            },
+            {
+              "edit_surfaces": [
+                ".opencode/skills/*/SKILL.md",
+                "skills.paths",
+                "skills.urls",
+                "skill companion files"
+              ],
+              "id": "skills",
+              "name": "Skill",
+              "number": 3
+            },
+            {
+              "edit_surfaces": [
+                "agent role",
+                "agent description",
+                "agent mode"
+              ],
+              "id": "agent_definitions",
+              "name": "Agent 定义",
+              "number": 4
+            },
+            {
+              "edit_surfaces": [
+                "default_agent",
+                "agent.<name>.steps",
+                "subagent_depth"
+              ],
+              "id": "execution_policy",
+              "name": "执行与调度",
+              "number": 5
+            },
+            {
+              "edit_surfaces": [
+                "tool definition description"
+              ],
+              "id": "tool_description",
+              "name": "工具描述",
+              "number": 6
+            },
+            {
+              "edit_surfaces": [
+                "parameter descriptions",
+                "compatible parameter schema"
+              ],
+              "id": "tool_parameter_description",
+              "name": "工具参数指导",
+              "number": 7
+            },
+            {
+              "edit_surfaces": [
+                "tools",
+                "agent.<name>.tools",
+                "normalized tool visibility"
+              ],
+              "id": "tool_availability",
+              "name": "工具可用性",
+              "number": 8
+            },
+            {
+              "edit_surfaces": [
+                "permission",
+                "agent.<name>.permission"
+              ],
+              "id": "permissions",
+              "name": "权限规则",
+              "number": 9
+            },
+            {
+              "edit_surfaces": [
+                "command",
+                ".opencode/commands/*.md"
+              ],
+              "id": "commands",
+              "name": "Command",
+              "number": 10
+            },
+            {
+              "edit_surfaces": [
+                "references",
+                "reference documentation and loading paths"
+              ],
+              "id": "reference_sources",
+              "name": "参考资料接入",
+              "number": 11
+            },
+            {
+              "edit_surfaces": [
+                "compaction",
+                "tool_output",
+                "attachment processing"
+              ],
+              "id": "context_management",
+              "name": "上下文管理",
+              "number": 12
+            },
+            {
+              "edit_surfaces": [
+                ".opencode/tools",
+                "tool implementations and helper scripts"
+              ],
+              "id": "custom_tools",
+              "name": "自定义工具",
+              "number": 13
+            },
+            {
+              "edit_surfaces": [
+                "plugin",
+                ".opencode/plugins",
+                "hooks without another semantic owner"
+              ],
+              "id": "plugin_tool_system",
+              "name": "插件执行逻辑",
+              "number": 14
+            },
+            {
+              "edit_surfaces": [
+                "mcp"
+              ],
+              "id": "mcp_servers",
+              "name": "MCP 接入",
+              "number": 15
+            },
+            {
+              "edit_surfaces": [
+                "explicitly admitted experimental behavior fields"
+              ],
+              "id": "experimental_policies",
+              "name": "实验性策略",
+              "number": 16
+            }
+          ],
+          "legacy_aliases": {
+            "agent_tool_config": "tool_availability",
+            "agents": "agent_definitions",
+            "builtin_tools": "tool_availability",
+            "compaction_config": "context_management",
+            "context": "context_management",
+            "experimental": "experimental_policies",
+            "instructions": "instructions_rules",
+            "mcp": "mcp_servers",
+            "plugins": "plugin_tool_system",
+            "project_instructions": "instructions_rules",
+            "references": "reference_sources",
+            "tool_parameters": "tool_parameter_description"
+          },
+          "opencode_version": "1.18.32",
+          "proposal_only": [
+            "diagnostic",
+            "file_attachments",
+            "model_provider",
+            "runtime_env",
+            "tool_return"
+          ],
+          "schema": "harnesslens.opencode-components.v1"
+        },
+        "declared_channels": null,
+        "fixed": [
+          "model",
+          "provider",
+          "budget",
+          "task inputs",
+          "host grading"
+        ],
+        "loader_facts": {
+          "config_loading": "Candidate JSON configs and flat patches are merged into the prepared bundle; a business service must explicitly load delivered files.",
+          "disabled_features": [],
+          "fixed_config": [
+            "model",
+            "small_model",
+            "provider"
+          ],
+          "implemented_lane": "All 16 component payloads can be delivered. The receiving service must load them (shared receiver helper available) and return actual native callbacks/model-request evidence.",
+          "tool_transport": "Defined by the configured business service; inspect its actual runtime evidence.",
+          "validation": "Unimplemented config/file mechanisms fail before execution; every candidate needs channel preflight."
+        },
+        "note": "The explorer must infer effective edits from loader facts and evidence. No benchmark-owned component whitelist.",
+        "proposal_only": [
+          "diagnostic",
+          "file_attachments",
+          "model_provider",
+          "runtime_env",
+          "tool_return"
+        ]
+      },
+      "fixed_overrides": [
+        "model",
+        "provider",
+        "budget",
+        "task inputs",
+        "host grading",
+        "small_model"
+      ],
+      "fixed_surface_ids": [
+        "diagnostic",
+        "file_attachments",
+        "model_provider",
+        "runtime_env",
+        "tool_return"
+      ],
+      "preserved_behavior": [
+        "candidate native agent prompt stays in agent.<name>.prompt; it is not flattened into AGENTS.md",
+        "candidate instructions and skills load from the delivered versioned workspace"
+      ]
+    },
+    "runtime_loading_evidence_ref": "runtime:candidate-workspace-loader",
+    "submission_rule": "Only UTF-8 files captured under home/ and project/ are submitted."
+  },
+  "manifest": {
+    "config_patch": {},
+    "files": [],
+    "instructions": [],
+    "prompt_appends": [],
+    "removals": [],
+    "replace_channels": [],
+    "tool_desc_patches": {}
+  },
+  "schema": "harnesslens.opencode-package.v1",
+  "version": "candidate-07",
+  "workspace": {
+    "files": [
+      {
+        "content": "# Company identity recovery\n\nApply this when a local enterprise analysis must resolve a company before using its profile, industry, policy, or comparison data.\n\n1. If a direct lookup already resolves the company unambiguously, including a successful Chinese-name or full spaced-Pinyin lookup, continue with it; no fallback is required. Otherwise, treat an empty or ambiguous result—especially one based on a guessed Chinese spelling—as inconclusive, never as proof that the enterprise is absent or that a downstream value is zero.\n2. Recover as needed by trying `company` with a distinctive compact or spaced Pinyin prefix, or by searching `company_profile` with informative Chinese or Pinyin name fragments and inspecting the candidates. No failed lookup is required before using these alternatives.\n3. Confirm the selected `bmCompanyName` and `bmCode` in `company_profile`; do not select solely by string similarity. Carry the confirmed record's requested-year `industry` and `industryId` into downstream lookups and comparisons.\n",
+        "executable": false,
+        "path": ".opencode/instructions/company-identity-recovery.md",
+        "scope": "project"
+      },
+      {
+        "content": "# Registration-location answer files\n\nWhen a question asks only for a yes/no judgment about whether a named entity was registered in a specified location and requires `output/answer.txt`:\n\n1. Resolve the entity and determine the judgment from the registration evidence as usual; this formatting rule does not change the lookup or verification process.\n2. Write only the requested short affirmative or negative judgment, in the question's language, to `output/answer.txt`, with at most one trailing newline. Do not include the entity, any location, evidence, citations, reasoning, or an explanatory sentence.\n3. Read the file back and verify that it contains nothing beyond that judgment. The final chat response may still explain the resolved entity and supporting evidence when appropriate, but that explanation must not be added to the answer file.\n\nIf the question explicitly requests an explanation or supporting details in the answer file, follow that request instead of applying the bare-judgment restriction.\n",
+        "executable": false,
+        "path": ".opencode/instructions/registration-location-answer.md",
+        "scope": "project"
+      },
+      {
+        "content": "{\n  \"instructions\": [\n    \".opencode/instructions/registration-location-answer.md\",\n    \".opencode/instructions/company-identity-recovery.md\"\n  ]\n}\n",
+        "executable": false,
+        "path": "opencode.json",
+        "scope": "project"
+      }
+    ],
+    "schema": 1
+  }
+}

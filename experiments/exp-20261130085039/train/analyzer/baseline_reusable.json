@@ -1,0 +1,632 @@
+{
+  "candidates": [
+    {
+      "channel_plan": [
+        {
+          "channel_id": "skills",
+          "experience_ids": [
+            "easy008-exact-pct-metric-signed-difference",
+            "easy009-employee-synonyms-and-confirmed-identities",
+            "easy010-pinyin-entity-resolution-patent-comparison",
+            "easy015-annual-patent-label-alignment",
+            "easy016-asymmetric-patent-metrics-join-check",
+            "easy017-compare-progress-awards-with-metric-variants",
+            "easy021-compare-total-patent-citations",
+            "easy022-select-annual-chinese-patent-applications",
+            "easy026-compare-employee-count-name-variants",
+            "easy027-compare-cumulative-invalid-invention-patents",
+            "easy055-cli-company-pinyin-success",
+            "easy055-sql-profile-fallback-success"
+          ],
+          "operation": "Add a narrowly triggered enterprise-entity-resolution skill whose description explicitly covers source/dataclaw.py enterprise questions, romanized company names, uncertain Chinese names, and empty company lookups. Preserve two alternative recovery branches rather than a fixed recipe: use the local company command with distinctive Chinese, spaced Pinyin, compact Pinyin, or shorter distinctive prefixes; or search company_profile with wildcard SQL over distinctive name fragments. Select among candidates using the full requested name and business or industry suffix, and use requested-year profile or fact rows to confirm identity when ambiguity remains. State that one guessed-Chinese empty result is not evidence of absence. Do not mandate a branch order, prefix length, GROUP BY formulation, or inspection of dataclaw.py internals.",
+          "rationale": "Entity resolution is a conditional procedure with alternative recovery branches and disambiguation checks, making an on-demand skill the appropriate carrier without consuming every request's context. Explicit trigger wording addresses the skill's selection risk; the body need not be visible for unrelated policy, industry, or non-enterprise tasks."
+        }
+      ],
+      "compilation_group_id": "company-comparison",
+      "id": "reusable-company-comparison-c01-local-enterprise-identity-resolution",
+      "manifest_delta": {},
+      "objective": "When a local enterprise question contains romanized or uncertain company names, or a guessed name lookup returns no match, resolve each requested entity to an exact company_profile name and bmCode before retrieving facts. The observable outcome is an unambiguous, requested-year company identity rather than an absence conclusion or a similarly named substitute.",
+      "priority": 1,
+      "source_candidate_id": "c01-local-enterprise-identity-resolution",
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight that the skill is discoverable and its body loads on demand for an enterprise-name-resolution prompt, while a non-enterprise prompt does not require it.",
+          "Replay easy010 after guessed-Chinese misses: the Pinyin branch must resolve 创玮耀耀电气公司 to 142444 and 美能电锦科技公司 to 942642, using the 电气 suffix to reject other Chuang Wei candidates.",
+          "Replay the easy055 branch where company lookups miss: the company_profile SQL branch must still recover 创芯耀锐集成电路公司/467893 and 亚玮泽智科技公司/113342 rather than declaring either company absent.",
+          "Exercise ambiguous candidate lists from easy021 and easy022: select 浪集云慧科技公司/946641 rather than the network company, and 普各健辰药业股份公司/169192 rather than the similarly named biomedical company.",
+          "Verify that a successful direct company lookup does not force the model to perform the alternative SQL fallback or any fixed sequence of empty supplementary searches."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "skills",
+          "experience_ids": [
+            "easy008-exact-pct-metric-signed-difference",
+            "easy009-employee-synonyms-and-confirmed-identities",
+            "easy010-pinyin-entity-resolution-patent-comparison",
+            "easy015-annual-patent-label-alignment",
+            "easy016-asymmetric-patent-metrics-join-check",
+            "easy017-compare-progress-awards-with-metric-variants",
+            "easy021-compare-total-patent-citations",
+            "easy022-select-annual-chinese-patent-applications",
+            "easy026-compare-employee-count-name-variants",
+            "easy027-compare-cumulative-invalid-invention-patents"
+          ],
+          "operation": "Add a question-aligned-status-metric skill triggered after enterprise identities are known for quantitative comparisons. Require inspection of original targetName, targetUnit, year, and value. Permit different company-specific labels only when they express the requested same concept, as with employee-count and annual-application variants. Do not replace the requested indicator with a neighboring row that changes annual versus cumulative scope, application versus authorization, all-patent versus invention-only scope, PCT metric type, citation or invalid-patent meaning, award type, or deliberately asymmetric side semantics. Treat empty detail, yearly-status, or internal-metrics searches as no rows in those sources, not as invalidation of a populated matching status row. Leave SQL filter shape, per-company versus combined queries, and join order unspecified.",
+          "rationale": "This behavior requires a conditional semantic checklist and several negative selection checks, so a skill is safer and more maintainable than a broad always-visible list of metric names. It activates only for the relevant local fact-table comparisons and avoids turning incidental SQL syntax into universal instructions."
+        }
+      ],
+      "compilation_group_id": "company-comparison",
+      "id": "reusable-company-comparison-c02-question-aligned-status-metric-binding",
+      "manifest_delta": {},
+      "objective": "When resolved companies must be compared on year-specific quantitative indicators, bind each question side to an observed company_operation_status row whose year, units, and indicator semantics match that side. The observable outcome is one auditable evidence tuple per side—company, bmCode, year, original targetName, targetUnit, value, and question side—before any arithmetic or judgment.",
+      "priority": 2,
+      "source_candidate_id": "c02-question-aligned-status-metric-binding",
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight skill discovery and on-demand loading with a year-specific company comparison prompt.",
+          "For easy008, select 累计PCT专利申请数 in 件 with values 7 and 490; reject the similarly named PCT发明专利申请累计数 value 495 and annual PCT rows.",
+          "For easy016, preserve asymmetric sides: 美能炫锦's 年度中国发明专利授权数=3304 and 海丽创耀's 当年中国发明专利申请数=8; do not substitute the neighboring 4207 application or 11 authorization values.",
+          "For easy009 and easy026, accept differently labeled employee metrics only after checking 2022 and 人: 职工总数/雇员人数 support 7277 versus 2989, and 雇员总数/雇员人数 support 1066 versus 133.",
+          "For easy015 and easy022, retain annual all-Chinese-patent application labels and values 4552 versus 1203 and 11 versus 6, excluding cumulative, invention-only, and authorization rows.",
+          "For easy010, easy021, and easy027, respectively retain cumulative granted Chinese invention patents 59 versus 140, total patent citations 199 versus 2107, and cumulative invalid Chinese invention patents 1 versus 8 despite differently ordered label wording.",
+          "For easy017, retain the requested 科技进步奖 rows and do not substitute the distinct 省或部级科学技术奖 value; an empty supplementary-table result must not erase the populated progress-award row."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "easy008-exact-pct-metric-signed-difference",
+            "easy009-employee-synonyms-and-confirmed-identities",
+            "easy010-pinyin-entity-resolution-patent-comparison",
+            "easy015-annual-patent-label-alignment",
+            "easy016-asymmetric-patent-metrics-join-check",
+            "easy017-compare-progress-awards-with-metric-variants",
+            "easy021-compare-total-patent-citations",
+            "easy022-select-annual-chinese-patent-applications",
+            "easy026-compare-employee-count-name-variants",
+            "easy027-compare-cumulative-invalid-invention-patents",
+            "easy055-cli-company-pinyin-success",
+            "easy055-sql-profile-fallback-success"
+          ],
+          "operation": "Add a concise conditionally scoped completion rule: for local-snapshot tasks using output/answer.txt, write the requested entity name, number without units, or short judgment in the question's language; keep any final response consistent with that answer; and confirm serialization through the native write result or a readback. Do not prescribe the write tool versus shell commands, and preserve the public contract's option to return the final response instead of using a file.",
+          "rationale": "Answer serialization is a single short completion invariant shared across otherwise different procedures, so instructions_rules is the narrowest always-visible carrier. A skill-only artifact would be insufficient because the check still matters when no domain skill is selected; the rule is small and conditional enough to avoid meaningful prompt or unrelated-task regression."
+        }
+      ],
+      "compilation_group_id": "company-comparison",
+      "id": "reusable-company-comparison-c03-exact-answer-artifact-serialization",
+      "manifest_delta": {},
+      "objective": "When a local-snapshot answer is serialized through output/answer.txt, preserve exactly the requested answer semantics across the evidence, file, and final response. The observable outcome is a successfully written concise answer with no changed sign, judgment, units, or unsupported extra content.",
+      "priority": 3,
+      "source_candidate_id": "c03-exact-answer-artifact-serialization",
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight loading of the delivered instructions file and verify that the rule is present without duplicating the full domain workflows.",
+          "Complete a numeric-difference replay and confirm that output/answer.txt contains -483 rather than 483, a unit-suffixed value, or an explanatory paragraph.",
+          "Complete affirmative and negative judgment replays and confirm that the file and final response express the same requested judgment in the question's language.",
+          "Exercise both a native file write and a shell write; accept either only when successful serialization is observed, without requiring printf, cat, or a particular call order."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "easy008-exact-pct-metric-signed-difference"
+          ],
+          "operation": "Add a short arithmetic guard: for an explicitly directed A−B question, cast the selected source text values to numbers, subtract B from A without absolute-value normalization, preserve any negative sign and requested rounding, and return the number without units unless the question requests otherwise.",
+          "rationale": "This is a concise, universally valid final arithmetic check that also applies to numeric gaps outside the originating company-comparison category. A skill-only artifact would be insufficient because no enterprise or policy skill may be selected when the arithmetic is performed; an always-visible conditional rule has lower reachability risk and negligible context cost."
+        }
+      ],
+      "compilation_group_id": "company-comparison",
+      "id": "reusable-company-comparison-c04-directed-signed-difference",
+      "manifest_delta": {},
+      "objective": "When a question explicitly requests a directed A-minus-B numeric difference, compute from the two aligned facts in that stated direction and retain the mathematical sign. The observable outcome is the requested signed scalar, not an absolute gap or reversed subtraction.",
+      "priority": 4,
+      "source_candidate_id": "c04-directed-signed-difference",
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight instructions loading, then replay easy008 with Bao Xin Ke Hui=7 and Zhong Ke Chuang Xin=490; verify the requested Bao-minus-Zhong result is -483.",
+          "Confirm that the check neither reverses the operands to produce 483 nor applies an absolute-value operation, and that no 件 suffix is added to the requested numeric answer."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "easy017-compare-progress-awards-with-metric-variants"
+          ],
+          "operation": "Add a narrow data-integrity guard for selected comparison values: SQL NULL is missing, not zero or a recorded amount; do not use it to assert a numeric inequality and do not replace it with a neighboring indicator. Keep the response in the requested form, and follow the public missing-evidence instruction when no reliable answer can be supported.",
+          "rationale": "The invariant is one short, cross-procedure data check rather than an ordered workflow, making instructions_rules appropriate. A skill-only artifact would be insufficient because NULL handling remains necessary after any retrieval path, including paths where the metric skill was not selected; the conditional wording limits regression risk."
+        }
+      ],
+      "compilation_group_id": "company-comparison",
+      "id": "reusable-company-comparison-c05-null-is-not-a-comparison-value",
+      "manifest_delta": {},
+      "objective": "When a selected indicator row has SQL NULL as its value, preserve that value as missing evidence throughout comparison. The observable outcome is that no zero, recorded count, or numeric ordering is fabricated from NULL and no neighboring metric is substituted.",
+      "priority": 5,
+      "source_candidate_id": "c05-null-is-not-a-comparison-value",
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight instructions loading and replay easy017 with 美能炫锦 部级科技进步奖=2 and 海丽创耀 省部级科技进步奖=NULL; verify the benchmark judgment No without claiming that NULL is zero or a recorded larger count.",
+          "Verify that the distinct 省或部级科学技术奖=1 row is not substituted for the missing progress-award value and that any explanation does not present a fabricated numeric comparison."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "skills",
+          "experience_ids": [
+            "easy055-cli-company-pinyin-success",
+            "easy055-sql-profile-fallback-success"
+          ],
+          "operation": "Add a narrowly triggered core-competitiveness-comparison skill. After exact bmCode resolution, retrieve bmCoreVieContent for both companies and the requested year, map each requested theme semantically to the comparator and target text, and answer affirmatively only when the requested correspondence is supported. Treat wording such as 研发创新优势/技术创新能力 and 优质客户及品牌优势/优质的客户资源 as potentially corresponding themes, while retaining the actual source text as evidence. Do not add numeric status-table requirements to this qualitative procedure.",
+          "rationale": "Qualitative theme alignment is a specialized conditional procedure with source-pairing checks, so an on-demand skill avoids broad prompt priming and keeps it separate from quantitative metric selection. Both successful entity-resolution routes remain available through c01, while this skill owns only the single core-text comparison behavior."
+        }
+      ],
+      "compilation_group_id": "company-comparison",
+      "id": "reusable-company-comparison-c06-qualitative-core-theme-alignment",
+      "manifest_delta": {},
+      "objective": "When a question asks whether companies' core competitiveness emphasizes the same qualitative themes, compare the requested themes against both companies' requested-year company_core text. The observable outcome is a judgment supported by paired source themes, without requiring identical headings or substituting numerical patent indicators.",
+      "priority": 6,
+      "source_candidate_id": "c06-qualitative-core-theme-alignment",
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight that the skill is selected for a core-competitiveness question and not for an ordinary patent-count comparison.",
+          "Replay easy055 using either successful identity-resolution branch; verify 2022 company_core rows for 467893 and 113342 support innovation and high-quality customer-resource themes on both sides and produce Yes.",
+          "Verify that the reasoning cites the paired source themes rather than demanding exact heading equality or using unrelated patent metrics as proxies."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "skills",
+          "experience_ids": [
+            "easy053-pinyin-company-resolution",
+            "easy053-sql-name-discovery",
+            "easy097-alternate-name-and-suffix-search",
+            "easy098-distinctive-company-fragments",
+            "easy098-sql-category-candidates",
+            "easy104-pinyin-lookup-and-bmcode-recovery",
+            "easy107-exact-pinyin-profile-check",
+            "easy117-broad-ledger-fallback",
+            "easy117-pinyin-prefix-confirmation"
+          ],
+          "operation": "Add a project-native company-identity-recovery skill whose frontmatter description explicitly mentions unresolved or ambiguous dataclaw company names, Chinese/Pinyin lookup, and company_profile LIKE recovery. Its on-demand body should contain only the alternative recovery branches, corroboration checks, and empty-result handling in this hypothesis.",
+          "rationale": "This is a conditional, branchy recovery procedure with parameter choices and selection checks, so an on-demand native skill is the narrowest suitable carrier. Precise startup metadata provides reachability without placing the full procedure in every request or priming unrelated policy-count and aggregate-indicator tasks. No earlier-visible instructions artifact is justified because the supplied evidence shows lookup failures, not a skill-selection failure. Tool-description and tool-parameter surfaces are unavailable, while executable, permission, and configuration surfaces cannot express this guidance."
+        }
+      ],
+      "compilation_group_id": "company-profile",
+      "id": "reusable-company-profile-local-company-identity-recovery",
+      "manifest_delta": {},
+      "objective": "Trigger: a local dataclaw company-named task has not yet bound each requested entity to an exact company_profile identity, because lookups are empty, exploratory, or return near matches. Hypothesis: distinctive local name-fragment recovery, followed by full-name or Pinyin corroboration, prevents premature missing-company conclusions and wrong-entity selection. Outcome: every requested entity has a defensible full Chinese name and bmCode before profile analysis. Preserve two alternative recovery branches rather than a fixed trajectory: use dataclaw company lookups with distinctive Chinese fragments, plausible orthographic variants, or distinctive Pinyin prefixes, refining a prefix when needed; or enumerate company_profile candidates with bmCompanyName LIKE filters over distinctive name, suffix, or category fragments and then narrow by exact names or codes. Select among near matches using the complete requested Chinese name or the returned full Pinyin, including its company suffix; Romanized input need not correspond to the initially guessed Chinese characters. Empty search, metric, policy, or unrelated resource results are not company evidence and must not terminate ledger recovery. Schema inspection with tables is available when useful but is not a mandatory first step, and neither recovery branch nor a particular Pinyin spacing is universally required. Keep resolution within the local snapshot and do not use the web.",
+      "priority": 1,
+      "source_candidate_id": "local-company-identity-recovery",
+      "validation": {
+        "local_behavior_checks": [
+          "Exercise both easy053 recovery branches: Pinyin refinement and SQL name discovery must independently converge on 保禾华昌建设开发公司/bmCode 534355 and 丽群通通电子商务公司/bmCode 782103, while empty metric and policy searches do not end recovery.",
+          "On easy097 and easy098, begin with the documented unsuccessful guesses and verify that orthographic variants, distinctive fragments, suffix/category LIKE searches, or their combination recover 绿山置锦房地产开发公司/979108 and 环丘泰锦智能电气公司/973410, and 瑞芯耀澜集成电路公司/909277 and 晶芯锐辉微电子公司/723927, respectively.",
+          "On easy104 and easy107, verify that Chinese or Pinyin recovery followed by near-match disambiguation selects exactly 万会盛置建设开发公司/843091 and 三三工机科技公司/230129, rather than a phonetically similar company.",
+          "On easy117, verify that both the broad %智云% ledger branch and the company 'zhiyun' branch recover 众课智云数据服务公司/560548; the Pinyin branch must corroborate the complete returned Pinyin zhong ke zhi yun shu ju fu wu gong si rather than rejecting it because 众课 differs from the guessed Chinese transliteration.",
+          "Preflight the delivered workspace with the skill tool available and permission.skill not denying the skill: the metadata must be discoverable, the body must load for an unresolved company entity, and an unrelated policy-count request must not trigger it. A directly resolved exact name should not force exploratory searches or execution of both branches."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "skills",
+          "experience_ids": [
+            "easy053-pinyin-company-resolution",
+            "easy053-sql-name-discovery",
+            "easy097-alternate-name-and-suffix-search",
+            "easy098-distinctive-company-fragments",
+            "easy098-sql-category-candidates",
+            "easy104-pinyin-lookup-and-bmcode-recovery",
+            "easy107-exact-pinyin-profile-check",
+            "easy117-broad-ledger-fallback",
+            "easy117-pinyin-prefix-confirmation"
+          ],
+          "operation": "Add a separate project-native company-profile-verification skill with trigger wording for company_profile industry or registration checks and code/bmCode SQL recovery. Its body should preserve exact-name and bmCode query alternatives, conditional Traceback recovery, row-completeness checks, and question-specific field comparison without absorbing the independent identity-recovery procedure.",
+          "rationale": "Exact-row verification is independently triggered after candidate discovery and contains conditional query forms, field selection, completeness checks, and error recovery, making a scoped on-demand skill safer and clearer than a broad always-visible rule. A skill-only artifact is sufficient here because company_profile and industry/registration wording provide an explicit startup trigger; no reachability failure supports an additional instructions edit. Keeping it separate also avoids converting one complete company-resolution trajectory into a universal recipe."
+        }
+      ],
+      "compilation_group_id": "company-profile",
+      "id": "reusable-company-profile-exact-company-profile-verification",
+      "manifest_delta": {},
+      "objective": "Trigger: company candidates have been identified and a question requires an industry-membership, shared-industry, or registration-location judgment. Hypothesis: grounding the judgment in exact company_profile rows and checking only the requested comparison dimensions prevents schema-driven failures and unsupported conclusions. Outcome: a requested judgment supported by the correct entity names, applicable year, and profile fields. Preserve two successful query forms: an exact-full-Chinese-name SQL query may directly return the required profile rows and bmCodes, while a code-based confirmation must predicate on bmCode, not code; if a code predicate raises a Traceback, retry with bmCode without changing the selected entity. Retain bmCode, bmCompanyName, and year alongside the fields needed for the question: the relevant primary or secondary industry and any needed classification or industry IDs, or the requested registration geography and status/type fields. For multiple entities, verify that every expected target row is present for the applicable year before comparing. Compare the industry level actually requested rather than requiring every industry field to match. Empty supplemental regional or company_profile_as results do not by themselves overturn an exact confirmed company_profile row. Do not hard-code 2022, SELECT *, ORDER BY, a single-query layout, shell quoting, or an answer-file readback as universal requirements.",
+      "priority": 2,
+      "source_candidate_id": "exact-company-profile-verification",
+      "validation": {
+        "local_behavior_checks": [
+          "Run easy053 through both the bmCode confirmation route and the exact-full-name SQL route. Both must establish the two 2022 rows and their industries/secondary industries—房地产业/住宅 and 批发和零售业/零售业—and support No because the requested secondary industries differ, without forcing the exact-name route to add a redundant code query.",
+          "On easy097 and easy098, confirm that all expected bmCode rows are returned before judgment: easy097 supports No from 房地产业/住宅 versus 商业电气机械和器材制造业/光纤电缆制造业, while easy098 supports Yes from matching 2022 半导体业 profiles with industryId 19 and secondIndustryId 12.",
+          "Reproduce the easy104 and easy107 failing code predicates and verify recovery with bmCode. The recovered exact 2022 rows must support Yes for 万会盛置建设开发公司's 房地产业 reading and No for 三三工机科技公司's membership in Non-metallic Mineral Products based on 专用设备制造业/其他专用设备制造业; the easy107 regional union returning rows: [] must not replace the ledger evidence.",
+          "On easy117, confirm bmCode 560548 against company_profile and base the registration judgment on 广东省/深圳市/南山区, producing Yes; an empty company_profile_as lookup must not negate that exact row.",
+          "Preflight this skill independently of the identity-recovery skill: its metadata must load for a company-profile verification request even when no name recovery is needed, must not trigger for unrelated aggregate-only analysis, and must leave the applicable year and query shape driven by the question rather than fixed examples."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "skills",
+          "experience_ids": [
+            "employee-yoy-industry-minimum-difference",
+            "company-industry-rd-minimum-precomputed",
+            "company-industry-rd-minimum-ledger-check",
+            "company-industry-patent-citation-median-precomputed",
+            "company-industry-patent-citation-median-canonical-code",
+            "medium068-directed-regional-national-difference",
+            "medium089-national-core-patent-minimum-difference",
+            "local-industry-pct-difference-with-readback"
+          ],
+          "operation": "Add a narrowly triggered native skill for named-company resolution in the local dataclaw snapshot. Its body should permit either company search or SQL as the entry point, require fallback after empty lookups to distinctive Pinyin or alternative Chinese name/business fragments, and require verification of canonical name, bmCode, target year, industry and industryId in company_profile, plus secondIndustry when the question needs it. For multi-company questions, verify every entity before metric retrieval. Do not prescribe a fixed search order or reuse evidence-specific bmCodes as universal mappings.",
+          "rationale": "Eight experiences share the same causal invariant: an empty first lookup is recoverable, but the resolved entity must be verified in the enterprise ledger. The branching search and verification procedure fits an on-demand skill; always-visible instructions would prime unrelated tasks, while an explicitly invoked command would not reliably trigger."
+        }
+      ],
+      "compilation_group_id": "industry-analysis",
+      "id": "reusable-industry-analysis-verified-company-resolution",
+      "manifest_delta": {},
+      "objective": "When a local enterprise-analysis task names a company, or an initial company lookup returns no rows, resilient local-name fallback followed by company_profile verification should produce the canonical bmCode and required year/industry scope instead of an unsupported missing-entity conclusion.",
+      "priority": 1,
+      "source_candidate_id": "verified-company-resolution",
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight confirms that the skill metadata is discoverable, its body loads on demand, and permission.skill does not deny it.",
+          "On medium015, empty searches for 汇金金瑞 and 中科智云 must lead to continued fallback searches and verified bmCodes 530531 and 560548 with 2022 industryIds 7 and 3.",
+          "On medium026, unsuccessful guessed Chinese fragments must not prevent Pinyin or other fallback resolution of bmCodes 557516 and 632810 with their verified 2022 industries.",
+          "A local policy-count task without a named company should not trigger this skill."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "skills",
+          "experience_ids": [
+            "employee-yoy-industry-minimum-difference",
+            "jilin-comprehensive-employee-share-status-tables",
+            "company-industry-rd-minimum-precomputed",
+            "company-industry-patent-citation-median-precomputed",
+            "medium068-directed-regional-national-difference",
+            "medium089-national-core-patent-minimum-difference",
+            "local-industry-pct-difference-with-readback"
+          ],
+          "operation": "Add a separate on-demand skill for local indicator-row resolution. Enumerate targetName, targetUnit and year using question keywords, then lock the exact statistic and qualifiers: employee change versus headcount or R&D, all-patent versus core-patent, annual versus cumulative, and minimum/median/mean as requested. Query company_operation_status for a company metric and regional_industry_status or national_industry_status for explicit regional/national aggregates, constrained by the resolved scope and year. When detail/yearly variants are empty, continue with populated status tables. When company-level values are NULL, do not coerce them to zero; seek the explicit aggregate row. Treat zero as observed only when a relevant row explicitly contains zero, and report missing evidence if no reliable source exists.",
+          "rationale": "These successful branches share exact metric identity plus use of populated canonical rows, not a common SQL call sequence. A conditional skill can carry the necessary table and metric checks without occupying every prompt. Keeping it separate from entity resolution and ledger reconstruction avoids turning any single trajectory into a universal recipe."
+        }
+      ],
+      "compilation_group_id": "industry-analysis",
+      "id": "reusable-industry-analysis-exact-populated-indicator-rows",
+      "manifest_delta": {},
+      "objective": "When entity, industry, province and year scopes are known, selecting the exact requested indicator row from the populated canonical status tables should prevent nearby-metric substitution and prevent empty detail/yearly tables or company-level NULLs from being misreported as zero or missing evidence.",
+      "priority": 2,
+      "source_candidate_id": "exact-populated-indicator-rows",
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight confirms startup skill discovery and successful on-demand loading.",
+          "On medium015, the precomputed route must select 研发人员占比最小值 with unit % and obtain 0.92 for industryId 3 and 0.64 for industryId 7, despite empty detail/yearly matches.",
+          "On medium026, the selected aggregate must be 累计所有专利被引用数中位数, yielding 63 and 340.5, rather than a core-patent metric.",
+          "On medium089, all-NULL company core-patent values must not become zero; the explicit national rows for 累计核心专利被引次数最小值 supply the observed zeros.",
+          "On easy069 and medium068, populated regional/national status rows must remain usable when detail/yearly variants have no relevant rows."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "employee-yoy-industry-minimum-difference",
+            "jilin-comprehensive-employee-share-status-tables",
+            "company-industry-rd-minimum-precomputed",
+            "company-industry-rd-minimum-ledger-check",
+            "company-industry-patent-citation-median-precomputed",
+            "company-industry-patent-citation-median-canonical-code",
+            "medium068-directed-regional-national-difference",
+            "medium089-national-core-patent-minimum-difference",
+            "local-industry-pct-difference-with-readback"
+          ],
+          "operation": "Add a concise captured UTF-8 instruction file, referenced through project opencode.json instructions and guarded for local enterprise/industry calculations. Require subtraction in the stated A-minus-B order rather than an absolute gap, retention of negative benchmarks and negative results, part/whole×100 only for a requested percentage, and evaluation of higher/lower predicates in the stated direction. Do not round unless requested or prematurely shorten a full-precision result.",
+          "rationale": "This is a short, universal post-retrieval check shared by both precomputed and ledger branches. Skill-only delivery would be insufficient because the check must apply regardless of which retrieval skill was selected; the narrowly guarded always-visible rule has low context and regression cost."
+        }
+      ],
+      "compilation_group_id": "industry-analysis",
+      "id": "reusable-industry-analysis-directed-indicator-arithmetic",
+      "manifest_delta": {},
+      "objective": "Once the correct operands are verified, evaluating the exact requested expression or predicate in the question's operand order should preserve directed signs, legitimate zero results and requested precision.",
+      "priority": 3,
+      "source_candidate_id": "directed-indicator-arithmetic",
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight confirms that the delivered project config loads the referenced instruction file at startup.",
+          "The employee benchmark calculation must evaluate 28.63 - (-65.72) as 94.35.",
+          "The medium068 calculation must evaluate 0 - 329 as -329, while easy069 must preserve 0 ÷ 439485 × 100 as 0.",
+          "The PCT comparison must preserve the observed full-precision negative difference -21.9787234042554, and the medium015/medium026 predicates must produce Yes for 0.64 below 0.92 and 63 below 340.5 respectively."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "employee-yoy-industry-minimum-difference",
+            "jilin-comprehensive-employee-share-status-tables",
+            "company-industry-rd-minimum-precomputed",
+            "company-industry-rd-minimum-ledger-check",
+            "company-industry-patent-citation-median-precomputed",
+            "company-industry-patent-citation-median-canonical-code",
+            "medium068-directed-regional-national-difference",
+            "medium089-national-core-patent-minimum-difference",
+            "local-industry-pct-difference-with-readback"
+          ],
+          "operation": "Add a concise startup instruction for local data-answer tasks: materialize only the requested number without units, entity name, or short judgment in output/answer.txt using available native file mechanisms, read the artifact back, and ensure the final response contains the same requested answer without unsolicited derivation. Do not mandate the incidental printf, echo or cat syntax used by individual trials.",
+          "rationale": "Every supplied success independently exhibits the same final artifact-and-readback invariant. A skill-only artifact could remain unloaded after an otherwise correct analysis, whereas this concise instructions_rules guard is visible at startup and agrees with the public answer-only and output/answer.txt contract."
+        }
+      ],
+      "compilation_group_id": "industry-analysis",
+      "id": "reusable-industry-analysis-answer-file-readback",
+      "manifest_delta": {},
+      "objective": "When a final local-data answer has been determined, writing the exact requested answer to output/answer.txt and reading it back should make the submitted artifact observably identical to the final response.",
+      "priority": 4,
+      "source_candidate_id": "answer-file-readback",
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight confirms startup loading of the captured instruction and its project-config reference.",
+          "Parameterized checks for 94.35, Yes, -329, 0 and -21.9787234042554 must show identical answer-file readback and final response, with no added units or derivation.",
+          "A non-data conversation must not acquire an answer-file requirement because the instruction is explicitly scoped to local data-answer tasks."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "skills",
+          "experience_ids": [
+            "company-industry-rd-minimum-ledger-check",
+            "company-industry-patent-citation-median-canonical-code"
+          ],
+          "operation": "Add a distinct, narrowly triggered skill for ledger reconstruction; do not make it a mandatory replacement for an available explicit aggregate. Enumerate semantically matching targetName aliases and, when needed, confirm canonical secondTargetNum identity while excluding different families such as core-patent metrics. Join company_profile to company_operation_status on bmCode, constrain the resolved industries and target year, cast values numerically, check alias duplication or non-numeric values where relevant, group by industry, and compute the requested MIN or median over non-null reported values. Use metric-rule lookups, lowest-row inspection, secondIndustry calculations or null-coalesced calculations only as consistency checks; never let a null-coalesced sensitivity result replace the primary reported-values aggregate.",
+          "rationale": "The two ledger successes share canonical metric-family selection, bmCode joining, numeric conversion and requested aggregation, while their specific statistics and alias checks remain conditional. A separate on-demand skill preserves this successful alternative branch without merging it with the precomputed route or imposing complex SQL guidance on unrelated tasks."
+        }
+      ],
+      "compilation_group_id": "industry-analysis",
+      "id": "reusable-industry-analysis-canonical-ledger-reconstruction",
+      "manifest_delta": {},
+      "objective": "When an industry aggregate is intentionally reconstructed or independently checked from the company ledger, exact metric-family resolution and numeric aggregation over non-null reported values should reproduce the requested industry minimum or median without mixing metrics or converting NULLs to zero.",
+      "priority": 5,
+      "source_candidate_id": "canonical-ledger-reconstruction",
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight confirms independent skill discoverability and on-demand loading; running the explicit-aggregate route alone must not require this skill.",
+          "On medium015, the ledger route must aggregate only R&D-personnel ratio variants and obtain non-null financial and IT minima approximately 0.64 and 0.92, preserving the Yes result rather than introducing null-derived zeros.",
+          "On medium026, the all-patent aliases must resolve to Y_EC_68 and exclude Y_EC_69; reported-value medians must be 63.0 for 房地产业 and 340.5 for 信息传输、软件和信息技术服务业, with null-coalesced medians retained only as sensitivity checks."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "skills",
+          "experience_ids": [
+            "medium001-company-policy-gap",
+            "medium002-industry-policy-difference",
+            "medium005-drc-shenzhen-policy-comparison",
+            "medium007-policy-difference-confirmed-counts",
+            "medium019-signed-policy-count-difference",
+            "medium025-anhui-guangdong-local-policy-difference",
+            "medium031-company-policy-count-difference",
+            "medium035-company-industry-policy-difference",
+            "medium040-scoped-local-policy-difference",
+            "medium058-industry-scoped-province-policy-gap"
+          ],
+          "operation": "Add a narrowly triggered native skill for Dataclaw policy-count gaps, comparisons, and Yes/No judgments. After any needed company-to-industry resolution, inspect available tables, columns, and actual targetName values rather than assuming labels. For each operand, constrain the requested year and industry/industryId and select the targetName implementing the question: issuer-and-class-specific 部委政策/地方政策 rows for issuer measures, or an industry-and-province 政策数量 row only when the question requests that broader total. Do not substitute unscoped 发布政策数量 aggregates, a company's own location for a requested issuer's jurisdiction, or similarly named offices/issuers. Keep issuer variants such as 发展改革委 and 国家发展改革委 separate rather than inventing a combined total. When otherwise matching province-null and named-province rows have the same value, use that value once; if they disagree, inspect scope instead of summing. Treat empty abbreviated province/issuer filters as discovery failures, enumerate full stored names, and retry. Recover from unknown-column errors using discovered fields. Numeric-cast the two selected values, preserve operand order and requested Yes/No or numeric form, and emit the same answer through the permitted answer-file or final-response contract.",
+          "rationale": "This is an ordered, conditional metric-discovery procedure with schema recovery and several scope checks, making an on-demand skill the narrowest effective carrier without spending every request's context. Its description should trigger on policy-count/support comparisons, not unrelated policy-applicability or ordinary industry-indicator tasks. Existing CLI and file tools are sufficient, so agent, command, executable-tool, permission, and system-prompt changes would add selection or regression risk without new capability."
+        }
+      ],
+      "compilation_group_id": "policy-counts",
+      "id": "reusable-policy-counts-scoped-policy-operand-selection",
+      "manifest_delta": {},
+      "objective": "When a local Dataclaw task compares policy counts or support volumes, select one policy_release_status operand matching each requested industry, year, jurisdiction, issuer, policy class, and metric scope, so coexisting aggregates and duplicate representations cannot corrupt the ordered difference or judgment.",
+      "priority": 1,
+      "source_candidate_id": "scoped-policy-operand-selection",
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight the isolated workspace and confirm that the skill is discoverable, permitted, and selected for a representative policy-count comparison.",
+          "On the medium002 pattern, select Gansu General Office/industry 9 = 1 and Ministry of Transport/industry 41 = 1, ignore the unscoped Gansu aggregate 2, count matching province representations once, and obtain 0.",
+          "On the medium005 pattern, keep 发展改革委 = 2 and 国家发展改革委 = 5 unmerged, compare the requested ministerial operand with Shenzhen Commerce = 1, and return Yes without an unsupported alias sum.",
+          "On the medium058 pattern, use company industryId 6 to select Guangdong = 1 and Hainan = 1 rather than province-wide 59 and 7, obtaining 0.",
+          "On the medium019 pattern, preserve 1 - 2 = -1; when output/answer.txt is used, verify that its readback and the reported answer retain the negative sign."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "medium001-company-policy-gap",
+            "medium005-drc-shenzhen-policy-comparison",
+            "medium007-policy-difference-confirmed-counts",
+            "medium019-signed-policy-count-difference",
+            "medium025-anhui-guangdong-local-policy-difference",
+            "medium031-company-policy-count-difference",
+            "medium035-company-industry-policy-difference",
+            "medium040-scoped-local-policy-difference",
+            "medium058-industry-scoped-province-policy-gap"
+          ],
+          "operation": "Add a concise guarded instruction for local enterprise tasks: an empty guessed-Chinese company lookup is inconclusive, not proof of absence. Try company with a distinctive compact or spaced Pinyin prefix, or search company_profile with informative Chinese/Pinyin name fragments and inspect candidates. Confirm the selected bmCompanyName and bmCode in company_profile, then carry its requested-year industry and industryId downstream; do not select solely by string similarity. Direct successful Chinese or full spaced-Pinyin resolution remains valid, and no failed lookup is required before using these fallbacks.",
+          "rationale": "This short guard must be visible before the first lookup and also benefits company comparison, profile verification, and benchmarking tasks outside the policy skill's trigger. A skill-only artifact could remain unselected precisely when an empty lookup causes premature abandonment or a guessed identity. The available tool-description and parameter-description surfaces are unsupported, while a concise conditional instruction preserves both successful Pinyin and SQL fallback branches with low prompt and regression cost."
+        }
+      ],
+      "compilation_group_id": "policy-counts",
+      "id": "reusable-policy-counts-confirmed-company-identity-fallback",
+      "manifest_delta": {},
+      "objective": "When a company lookup is empty or ambiguous in a company-mediated local analysis, recover through alternate name matching and confirm the selected profile, yielding a reliable bmCode and requested-year industry/industryId before any downstream comparison.",
+      "priority": 2,
+      "source_candidate_id": "confirmed-company-identity-fallback",
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight instruction loading, then verify that a direct spaced-Pinyin success and an empty guessed-Chinese lookup followed by compact Pinyin both reach confirmed company_profile records.",
+          "For the medium001 fallback, wulihui and xingku expose candidates containing bmCodes 721426 and 486823, and profile confirmation supplies industryIds 9 and 41 rather than choosing by similarity alone.",
+          "For the medium035 SQL branch, a 健康制药 fragment identifies 瑞行健康制药公司/bmCode 133791 and confirms 医药制造业; for the medium040 branch, a 软件 fragment leads to confirmed 众课科数软件公司/bmCode 122887.",
+          "Verify that an empty lookup never directly becomes a zero policy operand or a conclusion that the enterprise is absent."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "medium001-company-policy-gap",
+            "medium002-industry-policy-difference",
+            "medium005-drc-shenzhen-policy-comparison",
+            "medium007-policy-difference-confirmed-counts",
+            "medium019-signed-policy-count-difference",
+            "medium025-anhui-guangdong-local-policy-difference",
+            "medium031-company-policy-count-difference",
+            "medium040-scoped-local-policy-difference"
+          ],
+          "operation": "Add a short conditional rule: source-text cross-checks are optional when scoped fact rows are already clear. If policy_resource is queried, retain the requested industry, issuer/policy-class, and applicable year scope using available fields; use substring matching for industry because stored values can contain semicolon-separated industry lists, and discover full issuer names when abbreviated patterns miss. Do not use exact industry equality as an absence test. An empty result from exact-equality, abbreviated, or otherwise mismatched source filters is not a zero and must not by itself replace a nonempty scoped fact operand; inspect distinct stored values and correct the filters. Never add source-row counts to the fact-table metric.",
+          "rationale": "The reusable behavior is a compact guard against a specific late-stage failure during improvised SQL, not a mandatory additional workflow. Always-visible conditional wording remains available even if the agent did not load a separate source-checking skill; a skill-only artifact could therefore miss the exact empty-result recovery it is meant to prevent. Native parameter guidance is unavailable for free-form SQL, and a custom tool or permission change is unnecessary."
+        }
+      ],
+      "compilation_group_id": "policy-counts",
+      "id": "reusable-policy-counts-non-destructive-policy-source-checks",
+      "manifest_delta": {},
+      "objective": "When optionally corroborating a policy_release_status operand with policy_resource, preserve the requested source scope and diagnose filter mismatches, so semicolon-delimited industries or abbreviated filters cannot create false zero counts or displace an observed fact operand.",
+      "priority": 3,
+      "source_candidate_id": "non-destructive-policy-source-checks",
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight instruction loading and verify that the rule does not force a policy_resource query on the successful fact-only branches.",
+          "On the medium002 source pattern, industry LIKE checks retain the multi-industry Gansu and Ministry of Transport records that exact industry equality misses, while the selected fact operands remain 1 and 1.",
+          "On the medium005 pattern, removing the industry predicate exposes irrelevant 无/null-industry records, whereas retaining 租赁和商务服务业 and 深圳市商务局 isolates the relevant local policy.",
+          "On the medium019 and medium031 patterns, an empty exact-industry source lookup does not convert the observed fact totals 2 or 1 into zero and does not change the final arithmetic."
+        ]
+      }
+    }
+  ],
+  "compilation_plan": {
+    "groups": [
+      {
+        "experience_ids": [
+          "easy008-exact-pct-metric-signed-difference",
+          "easy009-employee-synonyms-and-confirmed-identities",
+          "easy010-pinyin-entity-resolution-patent-comparison",
+          "easy015-annual-patent-label-alignment",
+          "easy016-asymmetric-patent-metrics-join-check",
+          "easy017-compare-progress-awards-with-metric-variants",
+          "easy021-compare-total-patent-citations",
+          "easy022-select-annual-chinese-patent-applications",
+          "easy026-compare-employee-count-name-variants",
+          "easy027-compare-cumulative-invalid-invention-patents",
+          "easy055-cli-company-pinyin-success",
+          "easy055-sql-profile-fallback-success"
+        ],
+        "id": "company-comparison"
+      },
+      {
+        "experience_ids": [
+          "easy053-pinyin-company-resolution",
+          "easy053-sql-name-discovery",
+          "easy097-alternate-name-and-suffix-search",
+          "easy098-distinctive-company-fragments",
+          "easy098-sql-category-candidates",
+          "easy104-pinyin-lookup-and-bmcode-recovery",
+          "easy107-exact-pinyin-profile-check",
+          "easy117-broad-ledger-fallback",
+          "easy117-pinyin-prefix-confirmation"
+        ],
+        "id": "company-profile"
+      },
+      {
+        "experience_ids": [
+          "employee-yoy-industry-minimum-difference",
+          "jilin-comprehensive-employee-share-status-tables",
+          "company-industry-rd-minimum-precomputed",
+          "company-industry-rd-minimum-ledger-check",
+          "company-industry-patent-citation-median-precomputed",
+          "company-industry-patent-citation-median-canonical-code",
+          "medium068-directed-regional-national-difference",
+          "medium089-national-core-patent-minimum-difference",
+          "local-industry-pct-difference-with-readback"
+        ],
+        "id": "industry-analysis"
+      },
+      {
+        "experience_ids": [
+          "medium001-company-policy-gap",
+          "medium002-industry-policy-difference",
+          "medium005-drc-shenzhen-policy-comparison",
+          "medium007-policy-difference-confirmed-counts",
+          "medium019-signed-policy-count-difference",
+          "medium025-anhui-guangdong-local-policy-difference",
+          "medium031-company-policy-count-difference",
+          "medium035-company-industry-policy-difference",
+          "medium040-scoped-local-policy-difference",
+          "medium058-industry-scoped-province-policy-gap"
+        ],
+        "id": "policy-counts"
+      }
+    ]
+  },
+  "coverage": {
+    "experience_ids": [
+      "easy008-exact-pct-metric-signed-difference",
+      "easy009-employee-synonyms-and-confirmed-identities",
+      "easy010-pinyin-entity-resolution-patent-comparison",
+      "easy015-annual-patent-label-alignment",
+      "easy016-asymmetric-patent-metrics-join-check",
+      "easy017-compare-progress-awards-with-metric-variants",
+      "easy021-compare-total-patent-citations",
+      "easy022-select-annual-chinese-patent-applications",
+      "easy026-compare-employee-count-name-variants",
+      "easy027-compare-cumulative-invalid-invention-patents",
+      "easy055-cli-company-pinyin-success",
+      "easy055-sql-profile-fallback-success",
+      "easy053-pinyin-company-resolution",
+      "easy053-sql-name-discovery",
+      "easy097-alternate-name-and-suffix-search",
+      "easy098-distinctive-company-fragments",
+      "easy098-sql-category-candidates",
+      "easy104-pinyin-lookup-and-bmcode-recovery",
+      "easy107-exact-pinyin-profile-check",
+      "easy117-broad-ledger-fallback",
+      "easy117-pinyin-prefix-confirmation",
+      "employee-yoy-industry-minimum-difference",
+      "jilin-comprehensive-employee-share-status-tables",
+      "company-industry-rd-minimum-precomputed",
+      "company-industry-rd-minimum-ledger-check",
+      "company-industry-patent-citation-median-precomputed",
+      "company-industry-patent-citation-median-canonical-code",
+      "medium068-directed-regional-national-difference",
+      "medium089-national-core-patent-minimum-difference",
+      "local-industry-pct-difference-with-readback",
+      "medium001-company-policy-gap",
+      "medium002-industry-policy-difference",
+      "medium005-drc-shenzhen-policy-comparison",
+      "medium007-policy-difference-confirmed-counts",
+      "medium019-signed-policy-count-difference",
+      "medium025-anhui-guangdong-local-policy-difference",
+      "medium031-company-policy-count-difference",
+      "medium035-company-industry-policy-difference",
+      "medium040-scoped-local-policy-difference",
+      "medium058-industry-scoped-province-policy-gap"
+    ],
+    "public_environment_reviewed": true
+  }
+}

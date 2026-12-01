@@ -1,0 +1,81 @@
+{
+  "coverage": {
+    "baseline_refs": [
+      "ev_harnesslens_d495ad5697a5925f7e3cbe8c9979bbd3d444ebab4f773a5a848473a64806752a",
+      "ev_harnesslens_efcc80ba62918792b641c15380b3275d6c16daee41252196d8c9ac77ba944e86",
+      "ev_harnesslens_85062ad857c85705166720733c801130907ed55411a48d4cece47d92dd4eeacb",
+      "ev_harnesslens_c043bc24b334b266630ea5fd7dd996b9fd2707d92a5af93df136b257b13a75a9"
+    ],
+    "candidate_refs": [
+      "ev_harnesslens_9767aadf9a8d93c3290879b07a659a89f6a74688abf17951fcb9fb06aa23da10",
+      "ev_harnesslens_d7a6544591a108907f0bda644005f32f7e5b73fcf2abf87eb10ed84a4340c2ad",
+      "ev_harnesslens_573f8b1dea8efada93bc043b71146dc34f5a01ebd140b1060a92069b36d1c30b",
+      "ev_harnesslens_526112b721ce29aa3d7a5ba708d13a6c1a876d01973f632dceea784aeb008889"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy053",
+      "enterprise_industry_analysis/medium001"
+    ]
+  },
+  "needs_adjustment": [],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_efcc80ba62918792b641c15380b3275d6c16daee41252196d8c9ac77ba944e86",
+        "ev_harnesslens_d7a6544591a108907f0bda644005f32f7e5b73fcf2abf87eb10ed84a4340c2ad"
+      ],
+      "id": "easy053-pinyin-profile-comparison",
+      "text": "Shared direct branch for the two-company industry judgment: run python source/dataclaw.py tables, then use dataclaw.py company with distinctive Pinyin queries derived from each requested entity name. Select the results whose complete Chinese names and full Pinyin correspond to the requested entities, yielding bmCodes 534355 and 782103. Query company_profile for those codes and inspect the 2022 year, industry, and secondIndustry fields. The rows show 住宅 under 房地产业 and 零售业 under 批发和零售业, so the secondary industries do not belong to the same industry. Write exactly No to output/answer.txt and verify the file by reading or printing it."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_85062ad857c85705166720733c801130907ed55411a48d4cece47d92dd4eeacb",
+        "ev_harnesslens_c043bc24b334b266630ea5fd7dd996b9fd2707d92a5af93df136b257b13a75a9",
+        "ev_harnesslens_573f8b1dea8efada93bc043b71146dc34f5a01ebd140b1060a92069b36d1c30b",
+        "ev_harnesslens_526112b721ce29aa3d7a5ba708d13a6c1a876d01973f632dceea784aeb008889"
+      ],
+      "id": "medium001-company-to-national-industry-difference",
+      "text": "Common successful table-routing procedure: use dataclaw.py tables and dataclaw.py company to establish the exact Chinese company name and bmCode; query company_profile for its 2022 industry and industryId; inspect company_operation_status for that company and year's stored employee-change target; then query national_industry_status for the same industryId and year and the target 雇员同比增减幅最小值. Empty yearly/detail-table results in these trajectories did not remove the relevant rows from the main status tables. For this task, the main tables give company 雇员数量同比变动 = 28.63% and industry 雇员同比增减幅最小值 = -65.72%. Preserve the negative sign in 28.63 - (-65.72), write only 94.35 to output/answer.txt, and verify the saved content."
+    }
+  ],
+  "task_comparisons": [
+    {
+      "baseline_refs": [
+        "ev_harnesslens_d495ad5697a5925f7e3cbe8c9979bbd3d444ebab4f773a5a848473a64806752a",
+        "ev_harnesslens_efcc80ba62918792b641c15380b3275d6c16daee41252196d8c9ac77ba944e86"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_9767aadf9a8d93c3290879b07a659a89f6a74688abf17951fcb9fb06aa23da10",
+        "ev_harnesslens_d7a6544591a108907f0bda644005f32f7e5b73fcf2abf87eb10ed84a4340c2ad"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/easy053",
+      "text": "The reference_version is candidate-02. Both candidate-02 reference trials and both candidate trials recorded completed=true, passed=true, reward=1.0, and termination=completed, with completed verifiers and no infrastructure errors or verifier timeouts. Thus both sets have full recorded success and there is no completion recovery or regression. All branches identified 保禾华昌建设开发公司 as bmCode 534355 and 丽群通通电子商务公司 as bmCode 782103, then used company_profile's 2022 rows to find 住宅 under 房地产业 for the first company and 零售业 under 批发和零售业 for the second. Every branch wrote the requested short judgment No to output/answer.txt and verified its contents. The candidate-02 reference contained two 13-call branches: one used Chinese-name searches and several classification/profile cross-checks, while the other inspected dataclaw.py and companies.json before successful distinctive-Pinyin company lookups and additional industry checks. The candidate set contained a 16-call exploratory branch, including unsuccessful Chinese guesses, empty policy searches, and one SQL-quoting traceback followed by corrected double-quoted SQL and successful profile lookups, and a six-call direct branch using Pinyin prefixes, two 2022 profile queries, and a combined write/cat command. One candidate final response was only No; the other candidate and both reference final responses added explanations even though their answer files contained only No. The candidate listed dataclaw-scoped-policy-counts with zero calls and invoked no skill; no cause is attributed to channel or harness differences."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_85062ad857c85705166720733c801130907ed55411a48d4cece47d92dd4eeacb",
+        "ev_harnesslens_c043bc24b334b266630ea5fd7dd996b9fd2707d92a5af93df136b257b13a75a9"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_573f8b1dea8efada93bc043b71146dc34f5a01ebd140b1060a92069b36d1c30b",
+        "ev_harnesslens_526112b721ce29aa3d7a5ba708d13a6c1a876d01973f632dceea784aeb008889"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/medium001",
+      "text": "The reference_version is candidate-02. Both candidate-02 reference trials and both candidate trials recorded completed=true, passed=true, reward=1.0, and termination=completed, with completed verifiers and no infrastructure errors or verifier timeouts. All four branches resolved the requested entity to 康盛康健药业股份公司, bmCode 113654, and obtained industryId 1 for 医药制造业 from company_profile. They used company_operation_status for the company's 2022 雇员数量同比变动 value of 28.63% and national_industry_status for the industry's 2022 雇员同比增减幅最小值 of -65.72%, then calculated 28.63 - (-65.72) = 94.35. Each wrote the bare value 94.35 to output/answer.txt and verified it. The candidate-02 reference branches used 13 and 23 tool calls. One explicitly inspected regional data, where 山西省 showed a different industry minimum of -10.42%, checked internal_metrics, and used the national industry figure for the unqualified question. The other recovered from an initial workdir NotFound result and a later SQL traceback before reaching the same main-table values. The candidate branches used 19 and 14 calls. The more exploratory candidate branch's 员工-oriented predicates and a %康健%医药% profile pattern did not return the target, but inspecting the company's 48 company_operation_status rows and switching to the stored 雇员 terminology recovered the required values. The other candidate branch reached the national employee statistics directly, confirmed the company metric with a 雇员 filter, and checked that only 2022 company data were present. Candidate final responses included explanatory calculations, while the answer files remained numeric only. The candidate listed dataclaw-scoped-policy-counts with zero calls and invoked no skill; no channel or harness cause is inferred."
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "coverage": {
+    "baseline_refs": [
+      "ev_0fdf64ad3d617921d9e69c8d026ae9e797f25fd58d1db4893e9df7f64a66ed79",
+      "ev_ce43afda6f1d01bcae6b1eb2fe5b36a0de4303396b5e8328f446ce8aea9a29a2",
+      "ev_8f23db31d1ee1c9b8051cf51bf9e71647256795c9a3c9b9bfc1d59e0ccabd309",
+      "ev_04a7fd8fc7a7d43116a7aee85bac0548f9c9d24aa4faceef17b16b3035d0e09d"
+    ],
+    "candidate_refs": [
+      "ev_harnesslens_4219b7965a25714c83098d2364fd87d67a9d0d2a965bd62fa9b64a5a1d22032e",
+      "ev_harnesslens_b8161b28c41cdf4ae3b04e4d0157833c1aff677fb0d29962be1fb4147470ca65",
+      "ev_harnesslens_3227725c11c0478da998db4c901f879cfa353f482150382b85bc9176987f042d",
+      "ev_harnesslens_6c0773e31368879bd8c48bcdab4e9516aa0570a459d7b29b85a41f76a35b92a7"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy069",
+      "enterprise_industry_analysis/easy117"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_4219b7965a25714c83098d2364fd87d67a9d0d2a965bd62fa9b64a5a1d22032e",
+        "ev_harnesslens_b8161b28c41cdf4ae3b04e4d0157833c1aff677fb0d29962be1fb4147470ca65",
+        "ev_ce43afda6f1d01bcae6b1eb2fe5b36a0de4303396b5e8328f446ce8aea9a29a2",
+        "ev_0fdf64ad3d617921d9e69c8d026ae9e797f25fd58d1db4893e9df7f64a66ed79"
+      ],
+      "id": "adjust_easy069_answer_format",
+      "text": "Both candidate branches and one v0 branch found Jilin=0 and nationwide=439485 but wrote and returned `0%`; all three were recorded as failed with reward 0.0. The successful v0 contrast used the same values, wrote `0` to output/answer.txt, began its final response with `0`, and passed with reward 1.0. The demonstrated correction for this task is to use bare numeric `0`, not `0%`, for the answer file and the answer token in the final response."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_0fdf64ad3d617921d9e69c8d026ae9e797f25fd58d1db4893e9df7f64a66ed79"
+      ],
+      "id": "reuse_easy069_employee_share",
+      "text": "For this employee-share task, identify 综合 as industryId 24 and use the exact measure 雇员总数合计. Read the 吉林省 row from regional_industry_status and the nationwide row from national_industry_status, checking the returned year and unit: the visible values are 2022, 0 人 and 2022, 439485 人. Compute 0/439485 × 100 = 0, write the requested bare numeric answer `0` to output/answer.txt, and use `0` as the final answer token."
+    },
+    {
+      "evidence_refs": [
+        "ev_8f23db31d1ee1c9b8051cf51bf9e71647256795c9a3c9b9bfc1d59e0ccabd309",
+        "ev_04a7fd8fc7a7d43116a7aee85bac0548f9c9d24aa4faceef17b16b3035d0e09d",
+        "ev_harnesslens_3227725c11c0478da998db4c901f879cfa353f482150382b85bc9176987f042d",
+        "ev_harnesslens_6c0773e31368879bd8c48bcdab4e9516aa0570a459d7b29b85a41f76a35b92a7"
+      ],
+      "id": "reuse_easy117_company_registration",
+      "text": "For this transliterated company-registration question, the exact lookup `company '中科智云'` returned `[]` in every successful branch. Broaden the search with a company_profile SQL query using a partial bmCompanyName filter containing 智云, then identify 众课智云数据服务公司 (bmCode 560548) and read its ledger location: 广东省, 深圳市, 南山区. Write `Yes` to output/answer.txt and return the requested Yes judgment."
+    }
+  ],
+  "task_comparisons": [
+    {
+      "baseline_refs": [
+        "ev_0fdf64ad3d617921d9e69c8d026ae9e797f25fd58d1db4893e9df7f64a66ed79",
+        "ev_ce43afda6f1d01bcae6b1eb2fe5b36a0de4303396b5e8328f446ce8aea9a29a2"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_4219b7965a25714c83098d2364fd87d67a9d0d2a965bd62fa9b64a5a1d22032e",
+        "ev_harnesslens_b8161b28c41cdf4ae3b04e4d0157833c1aff677fb0d29962be1fb4147470ca65"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 0,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 1,
+        "reference_trial_count": 2
+      },
+      "status": "regressed",
+      "task_id": "enterprise_industry_analysis/easy069",
+      "text": "Reference version v0 was mixed: one branch passed with reward 1.0 and the other failed with reward 0.0, while both candidate branches failed with reward 0.0. The passing v0 branch identified 综合 as industryId 24, obtained 吉林省 2022 雇员总数合计 = 0 人 and the national 2022 total = 439485 人, wrote bare `0` to output/answer.txt, and began its final response with `0`. The failed v0 branch found the same values but wrote and returned `0%`. Both candidate branches also established the same numerator and denominator and calculated 0/439485 × 100 = 0, but each wrote and returned `0%`; their additional detail, yearly, and company-ledger checks did not change the recorded failures. Thus the candidate set has no completed branch despite v0 having one, and the visible answer contrast is bare `0` versus `0%`. All branches had termination `completed`, verifier_completed=true, and infrastructure_error=false."
+    },
+    {
+      "baseline_refs": [
+        "ev_8f23db31d1ee1c9b8051cf51bf9e71647256795c9a3c9b9bfc1d59e0ccabd309",
+        "ev_04a7fd8fc7a7d43116a7aee85bac0548f9c9d24aa4faceef17b16b3035d0e09d"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_3227725c11c0478da998db4c901f879cfa353f482150382b85bc9176987f042d",
+        "ev_harnesslens_6c0773e31368879bd8c48bcdab4e9516aa0570a459d7b29b85a41f76a35b92a7"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/easy117",
+      "text": "Reference version v0 completed both branches with reward 1.0, and the candidate also completed both branches with reward 1.0. All four branches converged on 众课智云数据服务公司, bmCode 560548, whose company_profile row shows 广东省, 深圳市, 南山区, wrote `Yes` to output/answer.txt, and returned a Yes judgment. The successful routes varied without changing completion: v0 used broad partial-name SQL and, in its other branch, a `company 'zhiyun'` fallback; one candidate combined partial-name SQL with `company 'zhongkez'` and a bmCode confirmation, while the other used a shorter broad SQL search followed by `company '众课智云'`, which returned the matching pinyin. Both candidate final responses were exactly `Yes`; one v0 response included an explanatory parenthetical and still passed. No candidate branch remains incomplete. All branches had termination `completed`, verifier_completed=true, and infrastructure_error=false."
+    }
+  ]
+}

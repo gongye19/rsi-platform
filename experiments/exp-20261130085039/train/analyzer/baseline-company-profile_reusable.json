@@ -1,0 +1,84 @@
+{
+  "candidates": [
+    {
+      "channel_plan": [
+        {
+          "channel_id": "skills",
+          "experience_ids": [
+            "easy053-pinyin-company-resolution",
+            "easy053-sql-name-discovery",
+            "easy097-alternate-name-and-suffix-search",
+            "easy098-distinctive-company-fragments",
+            "easy098-sql-category-candidates",
+            "easy104-pinyin-lookup-and-bmcode-recovery",
+            "easy107-exact-pinyin-profile-check",
+            "easy117-broad-ledger-fallback",
+            "easy117-pinyin-prefix-confirmation"
+          ],
+          "operation": "Add a project-native company-identity-recovery skill whose frontmatter description explicitly mentions unresolved or ambiguous dataclaw company names, Chinese/Pinyin lookup, and company_profile LIKE recovery. Its on-demand body should contain only the alternative recovery branches, corroboration checks, and empty-result handling in this hypothesis.",
+          "rationale": "This is a conditional, branchy recovery procedure with parameter choices and selection checks, so an on-demand native skill is the narrowest suitable carrier. Precise startup metadata provides reachability without placing the full procedure in every request or priming unrelated policy-count and aggregate-indicator tasks. No earlier-visible instructions artifact is justified because the supplied evidence shows lookup failures, not a skill-selection failure. Tool-description and tool-parameter surfaces are unavailable, while executable, permission, and configuration surfaces cannot express this guidance."
+        }
+      ],
+      "id": "local-company-identity-recovery",
+      "manifest_delta": {},
+      "objective": "Trigger: a local dataclaw company-named task has not yet bound each requested entity to an exact company_profile identity, because lookups are empty, exploratory, or return near matches. Hypothesis: distinctive local name-fragment recovery, followed by full-name or Pinyin corroboration, prevents premature missing-company conclusions and wrong-entity selection. Outcome: every requested entity has a defensible full Chinese name and bmCode before profile analysis. Preserve two alternative recovery branches rather than a fixed trajectory: use dataclaw company lookups with distinctive Chinese fragments, plausible orthographic variants, or distinctive Pinyin prefixes, refining a prefix when needed; or enumerate company_profile candidates with bmCompanyName LIKE filters over distinctive name, suffix, or category fragments and then narrow by exact names or codes. Select among near matches using the complete requested Chinese name or the returned full Pinyin, including its company suffix; Romanized input need not correspond to the initially guessed Chinese characters. Empty search, metric, policy, or unrelated resource results are not company evidence and must not terminate ledger recovery. Schema inspection with tables is available when useful but is not a mandatory first step, and neither recovery branch nor a particular Pinyin spacing is universally required. Keep resolution within the local snapshot and do not use the web.",
+      "priority": 1,
+      "validation": {
+        "local_behavior_checks": [
+          "Exercise both easy053 recovery branches: Pinyin refinement and SQL name discovery must independently converge on 保禾华昌建设开发公司/bmCode 534355 and 丽群通通电子商务公司/bmCode 782103, while empty metric and policy searches do not end recovery.",
+          "On easy097 and easy098, begin with the documented unsuccessful guesses and verify that orthographic variants, distinctive fragments, suffix/category LIKE searches, or their combination recover 绿山置锦房地产开发公司/979108 and 环丘泰锦智能电气公司/973410, and 瑞芯耀澜集成电路公司/909277 and 晶芯锐辉微电子公司/723927, respectively.",
+          "On easy104 and easy107, verify that Chinese or Pinyin recovery followed by near-match disambiguation selects exactly 万会盛置建设开发公司/843091 and 三三工机科技公司/230129, rather than a phonetically similar company.",
+          "On easy117, verify that both the broad %智云% ledger branch and the company 'zhiyun' branch recover 众课智云数据服务公司/560548; the Pinyin branch must corroborate the complete returned Pinyin zhong ke zhi yun shu ju fu wu gong si rather than rejecting it because 众课 differs from the guessed Chinese transliteration.",
+          "Preflight the delivered workspace with the skill tool available and permission.skill not denying the skill: the metadata must be discoverable, the body must load for an unresolved company entity, and an unrelated policy-count request must not trigger it. A directly resolved exact name should not force exploratory searches or execution of both branches."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "skills",
+          "experience_ids": [
+            "easy053-pinyin-company-resolution",
+            "easy053-sql-name-discovery",
+            "easy097-alternate-name-and-suffix-search",
+            "easy098-distinctive-company-fragments",
+            "easy098-sql-category-candidates",
+            "easy104-pinyin-lookup-and-bmcode-recovery",
+            "easy107-exact-pinyin-profile-check",
+            "easy117-broad-ledger-fallback",
+            "easy117-pinyin-prefix-confirmation"
+          ],
+          "operation": "Add a separate project-native company-profile-verification skill with trigger wording for company_profile industry or registration checks and code/bmCode SQL recovery. Its body should preserve exact-name and bmCode query alternatives, conditional Traceback recovery, row-completeness checks, and question-specific field comparison without absorbing the independent identity-recovery procedure.",
+          "rationale": "Exact-row verification is independently triggered after candidate discovery and contains conditional query forms, field selection, completeness checks, and error recovery, making a scoped on-demand skill safer and clearer than a broad always-visible rule. A skill-only artifact is sufficient here because company_profile and industry/registration wording provide an explicit startup trigger; no reachability failure supports an additional instructions edit. Keeping it separate also avoids converting one complete company-resolution trajectory into a universal recipe."
+        }
+      ],
+      "id": "exact-company-profile-verification",
+      "manifest_delta": {},
+      "objective": "Trigger: company candidates have been identified and a question requires an industry-membership, shared-industry, or registration-location judgment. Hypothesis: grounding the judgment in exact company_profile rows and checking only the requested comparison dimensions prevents schema-driven failures and unsupported conclusions. Outcome: a requested judgment supported by the correct entity names, applicable year, and profile fields. Preserve two successful query forms: an exact-full-Chinese-name SQL query may directly return the required profile rows and bmCodes, while a code-based confirmation must predicate on bmCode, not code; if a code predicate raises a Traceback, retry with bmCode without changing the selected entity. Retain bmCode, bmCompanyName, and year alongside the fields needed for the question: the relevant primary or secondary industry and any needed classification or industry IDs, or the requested registration geography and status/type fields. For multiple entities, verify that every expected target row is present for the applicable year before comparing. Compare the industry level actually requested rather than requiring every industry field to match. Empty supplemental regional or company_profile_as results do not by themselves overturn an exact confirmed company_profile row. Do not hard-code 2022, SELECT *, ORDER BY, a single-query layout, shell quoting, or an answer-file readback as universal requirements.",
+      "priority": 2,
+      "validation": {
+        "local_behavior_checks": [
+          "Run easy053 through both the bmCode confirmation route and the exact-full-name SQL route. Both must establish the two 2022 rows and their industries/secondary industries—房地产业/住宅 and 批发和零售业/零售业—and support No because the requested secondary industries differ, without forcing the exact-name route to add a redundant code query.",
+          "On easy097 and easy098, confirm that all expected bmCode rows are returned before judgment: easy097 supports No from 房地产业/住宅 versus 商业电气机械和器材制造业/光纤电缆制造业, while easy098 supports Yes from matching 2022 半导体业 profiles with industryId 19 and secondIndustryId 12.",
+          "Reproduce the easy104 and easy107 failing code predicates and verify recovery with bmCode. The recovered exact 2022 rows must support Yes for 万会盛置建设开发公司's 房地产业 reading and No for 三三工机科技公司's membership in Non-metallic Mineral Products based on 专用设备制造业/其他专用设备制造业; the easy107 regional union returning rows: [] must not replace the ledger evidence.",
+          "On easy117, confirm bmCode 560548 against company_profile and base the registration judgment on 广东省/深圳市/南山区, producing Yes; an empty company_profile_as lookup must not negate that exact row.",
+          "Preflight this skill independently of the identity-recovery skill: its metadata must load for a company-profile verification request even when no name recovery is needed, must not trigger for unrelated aggregate-only analysis, and must leave the applicable year and query shape driven by the question rather than fixed examples."
+        ]
+      }
+    }
+  ],
+  "coverage": {
+    "experience_ids": [
+      "easy053-pinyin-company-resolution",
+      "easy053-sql-name-discovery",
+      "easy097-alternate-name-and-suffix-search",
+      "easy098-distinctive-company-fragments",
+      "easy098-sql-category-candidates",
+      "easy104-pinyin-lookup-and-bmcode-recovery",
+      "easy107-exact-pinyin-profile-check",
+      "easy117-broad-ledger-fallback",
+      "easy117-pinyin-prefix-confirmation"
+    ],
+    "public_environment_reviewed": true
+  }
+}

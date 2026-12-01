@@ -1,0 +1,66 @@
+{
+  "coverage": {
+    "evidence_refs": [
+      "ev_5fbdcc2162d815f0b646f990986261231f05a3f271ca17e623ce2f89a7dc286d",
+      "ev_e5a3c8273b29b15e870620b967db1ad657eacf3094b0d006b3bbfe81b97ef76e",
+      "ev_34b068cc73427c8976d343c841713e6acba4ea0feb054f5953f90e0ddfdd97b4",
+      "ev_65f8a023e24d028f72fa8c79b0c4d31210cb083c88ec1b91d7b70de0bd27cdfd",
+      "ev_c3742664a5579546843e1a79b27d0249bdcfdc79d581064b8610db121709d9c5",
+      "ev_c240d5eee26c2a95474c9122b53253ade5df2009b2dfaba5909859ffc3561681",
+      "ev_a82942190f809b54c455034a86f6eff6f28cc80830e2fb7505c7d8ecdcf55c4e",
+      "ev_afd128953874a562d178a12b44f312bed714b44de8a1471eb2d58a9b484f5916",
+      "ev_a9db11bdcce9a2f30af9dbc409602ba8d79b6595cf8af45915354886d79a8a16",
+      "ev_2a371a6c1c0f5201ca91a6e37c4cd9e9ab629f358a485aaeee84b8836e91ecd7"
+    ],
+    "task_ids": [
+      "enterprise_industry_policy_analysis/easy068",
+      "enterprise_industry_policy_analysis/easy069",
+      "enterprise_industry_policy_analysis/easy070",
+      "enterprise_industry_policy_analysis/easy073",
+      "enterprise_industry_policy_analysis/easy074"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_5fbdcc2162d815f0b646f990986261231f05a3f271ca17e623ce2f89a7dc286d",
+        "ev_e5a3c8273b29b15e870620b967db1ad657eacf3094b0d006b3bbfe81b97ef76e"
+      ],
+      "id": "unresolved-easy068-negative-policy-impact-judgment",
+      "text": "Unresolved authoritative failure for easy068. The trigger was the local-data-only question asking whether 大花表仪医疗科技公司's industry would be affected by 《合肥市促进“两强一增”行动若干政策》. Both trials selected company code 503659 and policy 608, returned a negative judgment, and nevertheless recorded passed:false. In ev_5fbdcc2162d815f0b646f990986261231f05a3f271ca17e623ce2f89a7dc286d, the full-title search returned no matches, so the assistant branched to search '两强一增', which found policy 608. Its policy query returned industry 农、林、牧、渔业 and location 安徽省合肥市； its company SELECT * confirmed the 2022 row but the compacted displayed result omitted later human-readable industry and location fields. The assistant then wrote and cat-verified a full '不受影响' answer based on industry mismatch and 成都 versus 合肥. In ev_e5a3c8273b29b15e870620b967db1ad657eacf3094b0d006b3bbfe81b97ef76e, an initial WHERE code = 503659 query returned a traceback; after running tables, an explicit bmCode query returned 仪器仪表制造业， 高端装备制造产业， 四川省成都市， and the policy query again returned 农、林、牧、渔业 and 合肥市. The write tool reported 'Wrote file successfully.' Thus the second trial makes the company fields directly visible and uses slightly different wording, but both preserve the same selected entities, negative conclusion, and industry-plus-geography rationale. Neither trajectory contains a visible grader explanation beyond failure, a user correction, or an alternative tested answer, so no deficient element or demonstrated correction can be established."
+    },
+    {
+      "evidence_refs": [
+        "ev_34b068cc73427c8976d343c841713e6acba4ea0feb054f5953f90e0ddfdd97b4",
+        "ev_65f8a023e24d028f72fa8c79b0c4d31210cb083c88ec1b91d7b70de0bd27cdfd"
+      ],
+      "id": "unresolved-easy069-industry-mismatch-judgment",
+      "text": "Unresolved authoritative failure for easy069. The trigger was the question asking whether 丽群汇通零售公司's industry would be affected by the '千校万企' policy. Both trials found company 597449 with the company command and policy 419 with search '千校万企', concluded '不会', wrote an answer, and recorded passed:false. In ev_34b068cc73427c8976d343c841713e6acba4ea0feb054f5953f90e0ddfdd97b4, the initial WHERE code='597449' query returned a traceback; retrying with bmCode returned the company row, although the compacted SELECT * display omitted the human-readable industry fields. The assistant also selected the full policy row and ran tables before writing and cat-verifying an explanation contrasting 批发和零售业 with 教育 and 科学研究和技术服务业. In ev_65f8a023e24d028f72fa8c79b0c4d31210cb083c88ec1b91d7b70de0bd27cdfd, the code-column query and a subsequent query using SQL double quotes around 597449 both returned tracebacks. An explicit policy query then returned industry '教育；科学研究和技术服务业'; a corrected company query returned 批发和零售业， 批发业， and 北京市； and separate queries confirmed year 2022 and inspected the policy-content prefix. This trial wrote and cat-verified a shorter answer without the first trial's final write-status sentence. The additional explicit field checks and more concise presentation still failed. No visible correction, successful comparator, or diagnostic identifies which part of the shared industry-mismatch judgment or supporting explanation requires adjustment."
+    },
+    {
+      "evidence_refs": [
+        "ev_c3742664a5579546843e1a79b27d0249bdcfdc79d581064b8610db121709d9c5",
+        "ev_c240d5eee26c2a95474c9122b53253ade5df2009b2dfaba5909859ffc3561681"
+      ],
+      "id": "unresolved-easy070-manufacturing-policy-applicability",
+      "text": "Unresolved authoritative failure for easy070. The trigger was whether 《重庆市促进大中小企业融通发展工作方案（2022—2025年）》 applied to 乐动乐博娱乐用品公司's industry. Both trials selected policy 96 and company 179940 and answered '不适用', but both recorded passed:false. The policy results listed industries from 信息传输、软件和信息技术服务业 through several manufacturing categories and ending with '其他制造业', with province 重庆市. Both final answers treated the company's '文教、工美、体育和娱乐用品制造业' as outside that list and also cited 广东省深圳市 versus 重庆市. In ev_c3742664a5579546843e1a79b27d0249bdcfdc79d581064b8610db121709d9c5, a code-column query failed before a bmCode SELECT * succeeded; the compacted company result omitted the human-readable industry and location fields. The assistant queried the policy title, industry, province, and content, then wrote a full explanation and received 'Wrote file successfully.' In ev_c240d5eee26c2a95474c9122b53253ade5df2009b2dfaba5909859ffc3561681, explicit queries returned the same policy industry list and the company industry, province, and city; the assistant also inspected clearContent and internal_metrics. It wrote exactly '不适用' to output/answer.txt and cat-verified it, while giving a longer final explanation. The meaningful differences are evidence visibility and file/final verbosity, not the selected records or judgment. The record shows, without resolving, the treatment of a named manufacturing industry as outside a list ending in '其他制造业'. No visible rationale, user follow-up, or alternative tested branch establishes a cause or correction."
+    },
+    {
+      "evidence_refs": [
+        "ev_a82942190f809b54c455034a86f6eff6f28cc80830e2fb7505c7d8ecdcf55c4e",
+        "ev_afd128953874a562d178a12b44f312bed714b44de8a1471eb2d58a9b484f5916"
+      ],
+      "id": "unresolved-easy073-affirmative-industry-development-judgment",
+      "text": "Unresolved authoritative failure for easy073. The trigger was whether 《商务部等14部门关于开展内外贸一体化试点的通知》 could advance the industry of 物丽昌源批发公司. Both trials selected company 129277 and policy 290, answered '可以' because 批发和零售业 was explicitly included and the policy described promotional trial tasks, and recorded passed:false. In ev_a82942190f809b54c455034a86f6eff6f28cc80830e2fb7505c7d8ecdcf55c4e, one query returned a filesystem NotFound and another returned a traceback before an explicit bmCode query returned 批发和零售业， 批发业， 广东省深圳市， and year 2022. The policy query returned an industry list beginning with 批发和零售业， policyClassification 部委政策， and province null. Summary and clearContent described pilots '在部分地区' and goals including 培育内外贸一体化经营企业 and 打造内外贸融合发展平台. A policy_release_status query returned aggregate policy counts, including 28 for 批发和零售业. The assistant wrote and cat-verified only '可以。', while its final response added the full rationale. In ev_afd128953874a562d178a12b44f312bed714b44de8a1471eb2d58a9b484f5916, the company SELECT * had compacted human-readable fields, but explicit policy metadata returned the industry list, dates, issueAuthor, and province null. A policy_release_status value search returned no rows; the assistant then inspected internal_metrics and policy content and successfully wrote the full explanation. Neither final rationale identifies a specific pilot location despite the '部分地区' wording; this is an observed feature of the reasoning, not a proven failure cause. The extra metadata and fuller file in the second trial did not change the failed outcome, and no visible correction or successful contrast demonstrates what should change."
+    },
+    {
+      "evidence_refs": [
+        "ev_a9db11bdcce9a2f30af9dbc409602ba8d79b6595cf8af45915354886d79a8a16",
+        "ev_2a371a6c1c0f5201ca91a6e37c4cd9e9ab629f358a485aaeee84b8836e91ecd7"
+      ],
+      "id": "unresolved-easy074-cross-border-policy-applicability",
+      "text": "Unresolved authoritative failure for easy074. The trigger was whether the 广东省 cross-border e-commerce policy for eight comprehensive pilot zones applied to 恒通达达信息技术公司's industry. Both trials selected company 855338 and policy 255, wrote '不适用', and recorded passed:false. In ev_a9db11bdcce9a2f30af9dbc409602ba8d79b6595cf8af45915354886d79a8a16, an initial tables call with an explicit workdir returned NotFound; pwd and ls exposed the usable workspace, after which the local commands ran. An explicit company query returned 通信传输设备业， 广东省深圳市南山区， and year 2022. Policy 255 returned industry 批发和零售业， province 广东省， classification 地方政策， and text naming 韶关、河源、汕尾、阳江、清远、潮州、揭阳、云浮. After several aggregate-policy queries, the assistant saved clearContent and ran a term search whose exact displayed result was '11 电子商'. It wrote and cat-verified '不适用'; the final response additionally cited industry mismatch, exclusion of 深圳 from the eight cities, and absence of communication-equipment content. In ev_2a371a6c1c0f5201ca91a6e37c4cd9e9ab629f358a485aaeee84b8836e91ecd7, the shorter route used a compacted company SELECT *, explicit policy metadata, and internal_metrics, then wrote and cat-verified the same short judgment. Its final explanation relied only on the industry mismatch. The first trial's additional geographic and content checks therefore distinguish the routes but did not produce a pass. No visible grader rationale, user correction, or demonstrated alternative answer establishes whether the shared conclusion or either supporting rationale is deficient."
+    }
+  ],
+  "reusable": []
+}

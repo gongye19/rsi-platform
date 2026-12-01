@@ -1,0 +1,34 @@
+{
+  "budget_disposition": {
+    "iteration_possible": true,
+    "minimum_next_iteration_creations": 20,
+    "minimum_next_rollout_creations": 10,
+    "remaining_creations_after_this_decision": 123,
+    "rollout_possible": true
+  },
+  "decision": "reject_delta",
+  "evidence": {
+    "attributable_regression_task_ids": [],
+    "preserved_task_ids": [
+      "enterprise_industry_analysis/easy008",
+      "enterprise_industry_analysis/easy053",
+      "enterprise_industry_analysis/medium001",
+      "enterprise_industry_analysis/medium090",
+      "enterprise_industry_policy_analysis/medium058"
+    ],
+    "recovered_task_ids": [],
+    "uncertain_recovery_task_ids": [],
+    "unresolved_findings": [
+      "Post-rollout adjustment attribution is unavailable after bounded retries; all five comparison task relations remain unresolved.",
+      "enterprise_industry_analysis/medium090 remains mixed at 1/2 in both candidate and reference; the candidate's regional-row lookup failure is not attributed to the formatting-only instructions_rules change.",
+      "enterprise_industry_policy_analysis/medium058 has an unexplained candidate-only recorded failure despite resolving the same entities, obtaining Guangdong=1 and Hainan=1, writing and reading back 0, and returning 0; the evaluator disagreement is not attributed to the changed channel."
+    ]
+  },
+  "patch_digest": "722cd7f6216330ebd07b2b51e05158423efdbc18eb96aecd0fd1779579acb523",
+  "rationale": "Keep candidate-07. Candidate-11 fails the mandatory promotion gate: pass_at_1 is 0.8 versus the paired reference's 0.9, rather than a strict improvement. The adjustment Analyzer could not establish causal attribution after bounded retries, and none of the stable-success tasks increased recorded pass counts, so there is no attributable positive evidence for acceptance. The preservation Analyzer reports no attributable regression, but medium058's candidate-only failure and medium090's persistent mixed result remain unresolved. Neither failure is localized to the changed instructions_rules channel, so a bounded revision would chase non-attributed or unresolved failures rather than repair an evidenced harmful change.",
+  "rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-11-confirm-candidate-11.json",
+  "selected_version": "candidate-07",
+  "snapshot_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout_evidence/exp-20261130085039-7df0d172/versions_percell/dataclaw/candidate-07",
+  "tested_candidate_version": "candidate-11",
+  "workspace_digest": "7579f457d3202a728ec76d6881f9c239b077b48ef19308834141da48ef007e9a"
+}

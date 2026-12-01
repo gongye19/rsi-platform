@@ -1,0 +1,73 @@
+{
+  "coverage": {
+    "baseline_experience_ids": [
+      "easy008-exact-pct-metric-signed-difference",
+      "easy009-employee-synonyms-and-confirmed-identities",
+      "easy010-pinyin-entity-resolution-patent-comparison",
+      "easy015-annual-patent-label-alignment",
+      "easy016-asymmetric-patent-metrics-join-check",
+      "easy017-compare-progress-awards-with-metric-variants",
+      "easy021-compare-total-patent-citations",
+      "easy022-select-annual-chinese-patent-applications",
+      "easy026-compare-employee-count-name-variants",
+      "easy027-compare-cumulative-invalid-invention-patents",
+      "easy055-cli-company-pinyin-success",
+      "easy055-sql-profile-fallback-success",
+      "easy053-pinyin-company-resolution",
+      "easy053-sql-name-discovery",
+      "easy097-alternate-name-and-suffix-search",
+      "easy098-distinctive-company-fragments",
+      "easy098-sql-category-candidates",
+      "easy104-pinyin-lookup-and-bmcode-recovery",
+      "easy107-exact-pinyin-profile-check",
+      "easy117-broad-ledger-fallback",
+      "easy117-pinyin-prefix-confirmation",
+      "employee-yoy-industry-minimum-difference",
+      "jilin-comprehensive-employee-share-status-tables",
+      "company-industry-rd-minimum-precomputed",
+      "company-industry-rd-minimum-ledger-check",
+      "company-industry-patent-citation-median-precomputed",
+      "company-industry-patent-citation-median-canonical-code",
+      "medium068-directed-regional-national-difference",
+      "medium089-national-core-patent-minimum-difference",
+      "local-industry-pct-difference-with-readback",
+      "medium001-company-policy-gap",
+      "medium002-industry-policy-difference",
+      "medium005-drc-shenzhen-policy-comparison",
+      "medium007-policy-difference-confirmed-counts",
+      "medium019-signed-policy-count-difference",
+      "medium025-anhui-guangdong-local-policy-difference",
+      "medium031-company-policy-count-difference",
+      "medium035-company-industry-policy-difference",
+      "medium040-scoped-local-policy-difference",
+      "medium058-industry-scoped-province-policy-gap"
+    ],
+    "channel_usage_reviewed": true,
+    "comparison_experience_ids": [
+      "medium068-directed-regional-national-difference",
+      "easy008-exact-pct-metric-and-signed-difference",
+      "easy053-profile-comparison",
+      "medium001-precomputed-industry-minimum",
+      "medium001-company-cohort-minimum"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy069",
+      "enterprise_industry_analysis/medium068",
+      "enterprise_industry_analysis/easy008",
+      "enterprise_industry_analysis/easy053",
+      "enterprise_industry_analysis/medium001"
+    ]
+  },
+  "preservation": {
+    "attributable_regressions": [],
+    "candidate_recommendation": "uncertain",
+    "preserved_task_ids": [
+      "enterprise_industry_analysis/easy069",
+      "enterprise_industry_analysis/medium068",
+      "enterprise_industry_analysis/easy008",
+      "enterprise_industry_analysis/easy053",
+      "enterprise_industry_analysis/medium001"
+    ],
+    "rationale": "All comparisons use direct parent candidate-02. Only instructions_rules changed: the directed-arithmetic instruction was added and opencode.json retained the registration-location instruction. Static instruction-loading verification passed, runtime_preflight was not run, and channel_usage is empty; because this channel is startup-visible, empty usage is not evidence of non-exposure, so attribution uses behavior. The rollout shows successful behavior: medium068 recovered from 0/2 to 2/2 by retaining the same operands and replacing reversed or absolute-gap arithmetic with directed 0 − 329 = -329, consistent with the added rule; easy008 and easy053 each remained 2/2 in reference and candidate, preserving -483 and No respectively. It also shows shared baseline/candidate failures on easy069, with 0/2 in both sets and pass_at_1 remaining 0 despite the same 0 and 439485 operands; the authoritative rejection cause is unknown. Medium001 contains a candidate-only failure, dropping from reference 2/2 to candidate 1/2, but the failed branch retrieved the same values, calculated 28.63 - (-65.72), wrote 94.35, and read it back like passing branches. No visible behavior change attributes that failure to instructions_rules, so it is not an attributable regression, although it weakens promotion confidence. rollout_metrics report pass_at_1=0.7, pass_at_2=0.8, trial_success_rate=0.7, trial_success_count=7, trial_count=10, mean_reward=0.7, and infrastructure_failure_count=0. The clear medium068 recovery is positive, but the unresolved easy069 failures, unexplained medium001 candidate-only failure, absent runtime preflight, and lack of supplied comparisons for the requested medium090, easy111, and easy068 checks make promotion evidence insufficiently clean. Uncertain is therefore preferable to accept; reject is not warranted because no changed-channel regression is established."
+  }
+}

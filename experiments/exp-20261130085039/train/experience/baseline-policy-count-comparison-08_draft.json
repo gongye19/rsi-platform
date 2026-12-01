@@ -1,0 +1,79 @@
+{
+  "coverage": {
+    "evidence_refs": [
+      "ev_08a02ff3b55bc0a71bf294fd5c6fc467a946eb45d13849fdf6db9489101ca1f3",
+      "ev_984ebf2793bc97b77392828d697642624648cd7eda76b44c8c035d2cbedf237a",
+      "ev_fc86df9ab88bf4b3b9f9560afe9eb423f54e98ed4a65a7ee0cb31481f026ce62",
+      "ev_36ac13a6d930b9bdeb6d62d7538eb46c7b561f6b490c29db64dcb56d5736ebbc",
+      "ev_14df0aabf5dae6e0f0f925ab9d8364bc43b85281cc180d7e35aba8df3af7fa87",
+      "ev_933e4747f96ae53bad54dacf6b1b51835547f3ebec9a482f8fc4a9104fa365f0",
+      "ev_3ae84e903e6ac0c011a2217010c758e7e2847ba87b0d02ac90b7e7be9af25e65",
+      "ev_af8233de96929f89498e6c628237a91bc5fe9d07b3acc1f4536928ed93706b3a"
+    ],
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium063",
+      "enterprise_industry_policy_analysis/medium064",
+      "enterprise_industry_policy_analysis/medium065",
+      "enterprise_industry_policy_analysis/medium066"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_08a02ff3b55bc0a71bf294fd5c6fc467a946eb45d13849fdf6db9489101ca1f3",
+        "ev_984ebf2793bc97b77392828d697642624648cd7eda76b44c8c035d2cbedf237a"
+      ],
+      "id": "medium063-industry-scoped-gap-unresolved",
+      "text": "Unresolved scope-selection route for enterprise_industry_policy_analysis/medium063. The question asked for the gap between the policy-count indicator for the province of Bi Yuan Zhi Ze Cheng Shi Development Co., Ltd. and China Transportation. The assistant resolved the company as 碧园置泽城市发展公司, bmCode 358112, in 广东省, with company_profile also showing 房地产业. It then selected the 2022 policy_release_status row with targetName='政策数量', province='广东省', and industry='交通运输、仓储和邮政业', whose observed value was 5, and the national row with province IS NULL and the same industry and targetName, whose observed value was 71. It calculated 71−5=66, returned 66, and received the exact write-tool result 'Wrote file successfully.' for output/answer.txt. It had also observed that a Guangdong/real-estate policy query returned no rows and that national 房地产业 had 政策数量=7, but those observations were not used in the final calculation. The other trial instead used Guangdong's industry-null 发布政策数量=59 and returned 12. Both trials failed and both supplied and wrote a numeric answer, so the visible difference is the selected provincial operand and indicator scope; neither trajectory demonstrates which interpretation would complete the task."
+    },
+    {
+      "evidence_refs": [
+        "ev_984ebf2793bc97b77392828d697642624648cd7eda76b44c8c035d2cbedf237a",
+        "ev_08a02ff3b55bc0a71bf294fd5c6fc467a946eb45d13849fdf6db9489101ca1f3"
+      ],
+      "id": "medium063-province-total-gap-unresolved",
+      "text": "Unresolved alternative scope-selection route for enterprise_industry_policy_analysis/medium063. After resolving 碧园置泽城市发展公司 to bmCode 358112 and 广东省, the assistant explicitly verified three 2022 policy_release_status rows in one query: 交通运输部发布政策数量=14, national 交通运输、仓储和邮政业 政策数量=71 with province IS NULL, and 广东省 发布政策数量=59 with industry IS NULL. A subsequent join of company_profile to policy_release_status again returned 59 for the company's province, while a separate national transportation query returned 政策数量=71, 地方政策政策数量=52, 部委政策政策数量=16, and 国务院政策政策数量=3. The assistant selected 59 and 71, calculated 71−59=12, wrote '12' successfully, and returned 12 with an explanatory parenthetical despite the request for only the requested answer. In contrast, the other trial selected the Guangdong transportation-industry value 5 and returned 66. Both recorded outcomes were failures. The observations establish exactly what each route queried and returned, but no passed comparison or visible confirmation resolves the scope difference or demonstrates a correction."
+    },
+    {
+      "evidence_refs": [
+        "ev_fc86df9ab88bf4b3b9f9560afe9eb423f54e98ed4a65a7ee0cb31481f026ce62",
+        "ev_36ac13a6d930b9bdeb6d62d7538eb46c7b561f6b490c29db64dcb56d5736ebbc"
+      ],
+      "id": "medium064-interim-response-unresolved",
+      "text": "Unresolved incomplete-response behavior for enterprise_industry_policy_analysis/medium064. The explicit trigger was a yes/no question asking whether the number of specific local policies in Bi Yuan Zhi Ze Cheng Shi Development Co., Ltd.'s province equaled the Hainan Province Department of Industry and Information Technology count for China's rubber and plastic products local policies. Across 26 recorded tool calls, the assistant found the exact company row bmCode 358112, 广东省, 深圳市, 房地产业, year 2022, and queried policy_release_status, policy_resource, and other indicator tables. Nevertheless, its final response was only the interim statement 'The company 碧园置泽城市发展公司 matches ... located in 广东省. Now let me check the policy tables.' It supplied no same/not-same judgment, and no output/answer.txt write appears in the recorded interactions. The observed omission after the explicit request is therefore the missing comparison answer; this does not establish what answer or metric scope would have passed. The companion trial did return and write 'No' using 59 versus 1, but it also failed, so it is not a successful corrective contrast."
+    },
+    {
+      "evidence_refs": [
+        "ev_36ac13a6d930b9bdeb6d62d7538eb46c7b561f6b490c29db64dcb56d5736ebbc",
+        "ev_fc86df9ab88bf4b3b9f9560afe9eb423f54e98ed4a65a7ee0cb31481f026ce62"
+      ],
+      "id": "medium064-local-policy-scope-unresolved",
+      "text": "Unresolved completed but failed comparison for enterprise_industry_policy_analysis/medium064. The assistant interpreted 'specific local policies' as Guangdong's industry-null aggregate 地方政策政策数量. Its final verification query returned id 4889 with value 59 for 广东省, industry IS NULL. For 橡胶和塑料制品业 and targetName='地方政策-海南省工业和信息化厅政策数量', it observed two rows: id 2956 with province IS NULL and value 1, and id 7234 with province='海南省' and value 1. Before choosing this route, it also searched 专项 and 特定, inspected policy_resource classifications, and observed 90 Guangdong policy_resource rows classified as 地方政策 but 88 distinct titles; those raw-resource counts were not used in the final comparison. It answered that 59 and 1 were not the same and successfully wrote exactly 'No, they are not the same.' to output/answer.txt. Unlike the companion trial, it did not omit the final judgment or file write, yet its authoritative outcome was still failure. No visible successful branch establishes whether the selected interpretation satisfied the question, and no demonstrated correction is available."
+    },
+    {
+      "evidence_refs": [
+        "ev_14df0aabf5dae6e0f0f925ab9d8364bc43b85281cc180d7e35aba8df3af7fa87",
+        "ev_933e4747f96ae53bad54dacf6b1b51835547f3ebec9a482f8fc4a9104fa365f0"
+      ],
+      "id": "medium065-province-gap-unresolved",
+      "text": "Unresolved shared comparison behavior for enterprise_industry_policy_analysis/medium065. Both trials resolved 'Zhong Ke Ke Shu Software Co., Ltd.' as 众课科数软件公司, bmCode 122887, in 广东省, with industry 信息传输、软件和信息技术服务业. Both ultimately selected the 2022 province-level 发布政策数量 values 广东省=59 and 四川省=23 and returned 59−23=36. The first trial made 13 tool calls, did not visibly settle the appended 'persons' token, and used bash to create output/answer.txt; reading the file back produced exactly '36'. The second trial searched 人数, 人力资源, and 人社 and observed, among other rows, 四川省人力资源和社会保障厅发布政策数量=1 with province IS NULL. Its final response also acknowledged an industry-level alternative of Guangdong 27 versus Sichuan 9, gap 18, but retained the province-level reading and answer 36. That trial then reached the maximum-step condition and explicitly stated that it could not write output/answer.txt, although it still returned 36 in text. Both trials failed. The common 59−23 selection, the treatment of 'persons', and the second trial's file-writing omission are visible facts, but the all-failed comparison does not identify a reward cause or demonstrate a corrected route."
+    },
+    {
+      "evidence_refs": [
+        "ev_3ae84e903e6ac0c011a2217010c758e7e2847ba87b0d02ac90b7e7be9af25e65",
+        "ev_af8233de96929f89498e6c628237a91bc5fe9d07b3acc1f4536928ed93706b3a"
+      ],
+      "id": "medium066-step-limit-unresolved",
+      "text": "Unresolved non-answer behavior for enterprise_industry_policy_analysis/medium066. The question explicitly asked which unit had the greater Number of policies indicator in a comparison involving Zhong Ke Ke Shu Software Co., Ltd., province/Guangzhou City/persons wording, and China Hunan Province/persons wording. The assistant resolved the company as 众课科数软件公司, bmCode 122887, but company_profile showed 广东省, 深圳市, 南山区 rather than 广州市. It then searched company metrics, regional and national indicators, insurance/personnel terms, and policy_release_status. Observable intermediate results included 湖南省 发布政策数量=14 and a province query containing 广东省 发布政策数量=59, followed by a final query returning multiple Hunan employee-count metrics rather than a settled policy comparison. After the maximum-step message, the assistant's entire final response was 'Maximum'. It did not provide the requested greater-than judgment, and no answer-file write appears in the recorded tool interactions. The companion trial did provide and write a company/industry judgment based on 27 versus 6, but also failed. Thus the missing judgment is directly observed, while any preferred scope or correction remains undemonstrated."
+    },
+    {
+      "evidence_refs": [
+        "ev_af8233de96929f89498e6c628237a91bc5fe9d07b3acc1f4536928ed93706b3a",
+        "ev_3ae84e903e6ac0c011a2217010c758e7e2847ba87b0d02ac90b7e7be9af25e65"
+      ],
+      "id": "medium066-industry-scope-unresolved",
+      "text": "Unresolved industry-and-geography selection for enterprise_industry_policy_analysis/medium066. The assistant resolved bmCode 122887 as 众课科数软件公司 in 广东省, 深圳市, industry 信息传输、软件和信息技术服务业, industryId 3. It queried policy_release_status for targetName='政策数量', industryId='3', and provinces 广东省 and 湖南省, obtaining exactly 广东省=27 and 湖南省=6. Separately, a policy_resource query grouping rows where industry LIKE '%信息传输%' by province and city returned 广东省/深圳市=11, 广东省/广州市=10, and 湖南省=6. The assistant selected the province-level industry values for its main answer, named Zhong Ke Ke Shu Software Co., Ltd. as greater because 27>6, and added that even a Guangzhou reading of 10 would exceed Hunan's 6. It successfully wrote 'Zhong Ke Ke Shu Software Co., Ltd. (its industry's Number of policies in Guangdong is 27, greater than Hunan's 6)' to output/answer.txt. Unlike the other trial's 'Maximum' non-answer, this trial did supply a judgment and file, but its recorded outcome was still failure. The visible record does not resolve the question's Guangzhou City/persons wording against the company's observed Shenzhen profile or demonstrate which geographic and indicator scope should have been selected."
+    }
+  ],
+  "reusable": []
+}

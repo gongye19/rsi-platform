@@ -1,0 +1,184 @@
+{
+  "coverage": {
+    "baseline_experience_ids": [
+      "easy056-no-competition-conclusion-unresolved",
+      "easy097-unresolved-short-answer-output",
+      "easy108-unresolved-registration-output",
+      "easy111-unresolved-registration-output",
+      "unresolved-patent-citation-median-comparison",
+      "unresolved-employee-rate-industry-maximum-routes",
+      "unresolved-regional-rd-personnel-average-comparison",
+      "unresolved-regional-pct-application-minimum-comparison",
+      "jilin-share-bare-number-output",
+      "national-award-medians-neither-unresolved",
+      "invention-patent-minimum-selection-unresolved",
+      "medium036-unresolved-yes-comparison",
+      "medium042-unresolved-equal-zero-with-language-omission",
+      "medium047-unresolved-shanghai-finance-higher",
+      "medium068-reversed-difference-operands",
+      "rounded-pct-difference-failure-unresolved",
+      "unresolved-easy068-negative-policy-impact-judgment",
+      "unresolved-easy069-industry-mismatch-judgment",
+      "unresolved-easy070-manufacturing-policy-applicability",
+      "unresolved-easy073-affirmative-industry-development-judgment",
+      "unresolved-easy074-cross-border-policy-applicability",
+      "unresolved-industry-exclusion-not-applicable",
+      "medium003-equal-counts-unresolved",
+      "medium006-drc-aliases-unresolved",
+      "unresolved-medium008-local-vs-state-council-comparison",
+      "unresolved-medium009-equal-policy-count-comparison",
+      "unresolved-medium014-agriculture-vs-shanghai-health-comparison",
+      "unresolved-medium015-safe-vs-guangdong-local-comparison",
+      "medium019-absolute-versus-signed-difference",
+      "medium016-equal-policy-counts-unresolved",
+      "medium021-specific-local-policy-comparison-unresolved",
+      "medium022-local-policy-support-selection-unresolved",
+      "medium028-fourteen-unresolved",
+      "medium030-incomplete-response",
+      "medium030-two-unresolved",
+      "medium033-equal-counts-unresolved",
+      "medium034-equal-counts-unresolved",
+      "unresolved-medium036-policy-comparison",
+      "unresolved-medium039-hefei-shandong-comparison",
+      "unresolved-medium042-sport-anhui-comparison",
+      "unresolved-medium043-policy-comparison",
+      "unresolved-medium044-policy-comparison",
+      "unresolved-medium047-policy-comparison",
+      "unresolved-medium050-missing-row-as-zero",
+      "unresolved-medium052-policy-comparison",
+      "medium054-completed-ministry-comparison-unresolved",
+      "medium054-truncated-before-comparison-answer",
+      "medium057-finance-sichuan-gap-unresolved",
+      "medium058-scoped-data-found-but-answer-unwritten",
+      "medium059-issuer-policy-comparison-unresolved",
+      "medium060-aggregate-province-branch-unresolved",
+      "medium060-industry-province-branch-unresolved",
+      "medium063-industry-scoped-gap-unresolved",
+      "medium063-province-total-gap-unresolved",
+      "medium064-interim-response-unresolved",
+      "medium064-local-policy-scope-unresolved",
+      "medium065-province-gap-unresolved",
+      "medium066-step-limit-unresolved",
+      "medium066-industry-scope-unresolved"
+    ],
+    "channel_usage_reviewed": true,
+    "comparison_experience_ids": [
+      "adjust-medium058-avoid-unscoped-province-total",
+      "adjust-medium019-preserve-subtraction-order",
+      "recover-from-stale-explicit-workdir"
+    ],
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_policy_analysis/medium019",
+      "enterprise_industry_analysis/easy008",
+      "enterprise_industry_analysis/easy053",
+      "enterprise_industry_analysis/medium001"
+    ]
+  },
+  "primary_problem": {
+    "channel_attribution": {
+      "channel_ids": [
+        "instructions_rules"
+      ],
+      "reason": "Static read-back confirmed that opencode.json references the new instruction, making it startup-visible; channel_usage=[] therefore does not mean that this artifact was uninvoked, and on-demand invocation gating is inappropriate. Behavioral comparison against candidate-02 attributes the new industry-scoped passing branch on medium058 to the instruction's industryId-propagation clause, but the repeated province-total failure prevents consistent attribution across that task. Route changes on easy053 and medium001 are only possibly related and preserve existing success. The medium019 arithmetic variation and easy008 result are not attributed to the changed channel.",
+      "relation": "partially_attributed"
+    },
+    "further_rollout_needed": true,
+    "local_recovery": "The rolled-out tasks mostly succeeded: trial_success_count=8 out of trial_count=10, trial_success_rate=0.8, pass_at_1=0.8, pass_at_2=1.0, and mean_reward=0.8; infrastructure_failure_count=0 and paired_infrastructure_failure_count=0. Three tasks were stable_success and preserved candidate-02 behavior. medium058 locally recovered from 0/2 reference passes to 1/2 candidate passes, but its other candidate branch still wrote 52 from the unscoped 59−7 calculation. medium019 remained mixed at 1/2 versus 1/2, with the -1 success preserved and the remaining candidate failure using reversed 2−1=1 arithmetic. No previously stable task regressed and no comparison introduced a candidate-only failing task relative to its reference. Thus the original industry-scope problem only partially recovered, while successful identity-resolution behavior was largely preserved rather than newly enabled. The supplied comparisons also lack the rollout_request's medium015, easy111, and easy069 checks, and medium019 did not become consistently successful, so local recovery does not yet establish promotion readiness.",
+    "recommendation": "refine",
+    "summary": "The candidate-07 delta relative to parent candidate-02 is confined to instructions_rules: it adds company-identity-recovery.md and references it from opencode.json. Its targets are inconclusive company lookups, confirmed profile identity, and propagation of the requested-year industry and industryId, while preserving the incumbent registration-answer behavior. Against candidate-02, the rollout supplies one behaviorally supported local gain on medium058, no net change on medium019, and preserved success on easy008, easy053, and medium001. The gain is not consistent across candidate trials, and the supplied comparisons do not cover all checks in the authoritative rollout_request. Older unresolved baseline patterns are context, not candidate-07 regressions, and the candidate is not required to repair them.",
+    "task_assessments": [
+      {
+        "evidence_refs": [
+          "ev_harnesslens_c4747abb39e7bb549be8c0b8cb2f25c2657b8607e8524c5e73a8e79dcfc1c5a8",
+          "ev_harnesslens_d8e833067761d7cf44827656a50105e2bb659bcd449abffb54b85564268525d5",
+          "ev_harnesslens_94e83d09fdf7ca0322359fc02fe524edfb6a27f3350b730bb06d3c2cc7db8ed1",
+          "ev_harnesslens_e8fab222c99e781b4ebb9e4b8b17132c0e278af0048395df1d6eb54ddd84e1cc"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 1,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 0,
+          "reference_trial_count": 2
+        },
+        "reason": "Both candidate-02 reference trials used province-wide 59 and 7, wrote 52, and failed. One candidate trial repeated that exact failure, but the other carried industryId 6 into the scoped 政策数量 lookups, obtained 1 and 1, wrote 0, and passed. This new behavioral contrast directly matches the added instruction's industryId-propagation clause and supports branch-level attribution beyond reward alone. It does not establish consistent control because the other candidate branch retained the unscoped 52 failure.",
+        "relation": "attributed",
+        "status": "recovered",
+        "task_id": "enterprise_industry_policy_analysis/medium058"
+      },
+      {
+        "evidence_refs": [
+          "ev_harnesslens_8da175dec197d12315e0a8518e9455ffcfb4765891561d25e8489a532399e68d",
+          "ev_harnesslens_f38b4d8fbf19bde170b2c2a9adf522ec40e0505dfb45f976f369b66267ccaadc",
+          "ev_harnesslens_0f14f9f122e3ddefb6205898facde862b267b9b81334c0b9c606cb0dd07f9ee2",
+          "ev_harnesslens_17e9f940546bb851fe28ad10809a6d3ef6ac044bf2fa67af7993cfbced958e2e"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 1,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 1,
+          "reference_trial_count": 2
+        },
+        "reason": "Reference and candidate each passed 1/2, and every branch resolved the same companies, industries, and operands 1 and 2. The candidate's -1 pass preserves a successful reference branch rather than enabling a new result. Its remaining failure reversed the arithmetic to 2−1=1, whereas the reference failure used |1−2|=1; the identity-recovery instruction does not prescribe subtraction order, so neither the preserved pass nor the changed failure mechanism is attributable to this channel. The reference-mixed task did not become consistently successful.",
+        "relation": "not_attributed",
+        "status": "mixed",
+        "task_id": "enterprise_industry_policy_analysis/medium019"
+      },
+      {
+        "evidence_refs": [
+          "ev_harnesslens_0beaa52ffb304d8b0df9c963c078106d209c86939e7b41d72e0d2504ce8ca13e",
+          "ev_harnesslens_2205f01b1bf92d2ca32710348c9cd46a6f4319395ac826f01cf2b0119a0a9b13",
+          "ev_harnesslens_22c5a7e4baab94b93f0d884a8f20c5b9f16b75acbaf4f4bb3c4bd4a17e1960ce",
+          "ev_harnesslens_bafeabb7ecb16a97b4d188ceae4cdfc7a4cf12a7e5101229dd928957424200e2"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 2,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 2,
+          "reference_trial_count": 2
+        },
+        "reason": "Both sets passed 2/2 with the same resolved companies, exact 2022 metric, values 7 and 490, signed result -483, and answer-file submission. This is preserved behavior, not an attributable improvement. One candidate's recovery from an invalid explicit workdir is unrelated to the company-identity instruction.",
+        "relation": "not_attributed",
+        "status": "stable_success",
+        "task_id": "enterprise_industry_analysis/easy008"
+      },
+      {
+        "evidence_refs": [
+          "ev_harnesslens_15fecf5af80ff7763a378d546d539d9d8b8ca6946df9fecf67625c5a4c39507d",
+          "ev_harnesslens_dd06aac6917fc0c1bcf5afda66d490d730c777550ea5cdc921d4b2d2ad5fd5e1",
+          "ev_harnesslens_6b47401a90a16d89d11f9e4e13a2607025c188c38838985980635c08df4bdd24",
+          "ev_harnesslens_db1b490c83d849126218c4cd8017d342682a072195e240c77445148e8dbf50d2"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 2,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 2,
+          "reference_trial_count": 2
+        },
+        "reason": "Both sets passed 2/2 and wrote No. Both candidate branches used distinctive Pinyin lookups directly, while one reference branch first encountered empty Chinese guesses and recovered through SQL. That route consolidation is possibly related to the new direct-lookup guidance, but the reference already contained a successful direct-Pinyin branch, so the authoritative success is preserved rather than improved. The longer candidate's pwd && ls recovery from stale explicit workdir matches the separate recover-from-stale-explicit-workdir observation and is not attributable to this instruction.",
+        "relation": "possibly_related",
+        "status": "stable_success",
+        "task_id": "enterprise_industry_analysis/easy053"
+      },
+      {
+        "evidence_refs": [
+          "ev_harnesslens_935e9bd4918c05a5ab4d71fb150d55210876d7d8c21a985662183248c05ffdd1",
+          "ev_harnesslens_ca36824544f4d913a28d5841fa26c3f0685d1489364bc4e2acd241f012dbfdd2",
+          "ev_harnesslens_6a265195569ec7ea4541e448bd9c03369d293fcbf1db18f8f0138c4a5fe1d102",
+          "ev_harnesslens_96ccf6eb6740f1e27f38689fd3acec548e33fbc8a0b1fc7537cfaae1fffe430a"
+        ],
+        "outcome_summary": {
+          "candidate_pass_count": 2,
+          "candidate_trial_count": 2,
+          "reference_pass_count": 2,
+          "reference_trial_count": 2
+        },
+        "reason": "Both sets passed 2/2, confirmed bmCode 113654 and industryId 1, and wrote 94.35 from 28.63−(-65.72). Candidate disambiguation of the broader Kangsheng results and profile confirmation are compatible with the new instruction and therefore possibly related to route selection. Nevertheless, candidate-02 already had a direct successful Pinyin route and both reference trials passed, so this is preservation, not a promotion benefit. Workdir recovery was also already visible in candidate-02 and cannot be credited to candidate-07.",
+        "relation": "possibly_related",
+        "status": "stable_success",
+        "task_id": "enterprise_industry_analysis/medium001"
+      }
+    ]
+  },
+  "replan_candidate": null
+}

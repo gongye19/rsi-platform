@@ -1,0 +1,72 @@
+{
+  "coverage": {
+    "baseline_experience_ids": [
+      "easy008-exact-pct-metric-signed-difference",
+      "easy009-employee-synonyms-and-confirmed-identities",
+      "easy010-pinyin-entity-resolution-patent-comparison",
+      "easy015-annual-patent-label-alignment",
+      "easy016-asymmetric-patent-metrics-join-check",
+      "easy017-compare-progress-awards-with-metric-variants",
+      "easy021-compare-total-patent-citations",
+      "easy022-select-annual-chinese-patent-applications",
+      "easy026-compare-employee-count-name-variants",
+      "easy027-compare-cumulative-invalid-invention-patents",
+      "easy055-cli-company-pinyin-success",
+      "easy055-sql-profile-fallback-success",
+      "easy053-pinyin-company-resolution",
+      "easy053-sql-name-discovery",
+      "easy097-alternate-name-and-suffix-search",
+      "easy098-distinctive-company-fragments",
+      "easy098-sql-category-candidates",
+      "easy104-pinyin-lookup-and-bmcode-recovery",
+      "easy107-exact-pinyin-profile-check",
+      "easy117-broad-ledger-fallback",
+      "easy117-pinyin-prefix-confirmation",
+      "employee-yoy-industry-minimum-difference",
+      "jilin-comprehensive-employee-share-status-tables",
+      "company-industry-rd-minimum-precomputed",
+      "company-industry-rd-minimum-ledger-check",
+      "company-industry-patent-citation-median-precomputed",
+      "company-industry-patent-citation-median-canonical-code",
+      "medium068-directed-regional-national-difference",
+      "medium089-national-core-patent-minimum-difference",
+      "local-industry-pct-difference-with-readback",
+      "medium001-company-policy-gap",
+      "medium002-industry-policy-difference",
+      "medium005-drc-shenzhen-policy-comparison",
+      "medium007-policy-difference-confirmed-counts",
+      "medium019-signed-policy-count-difference",
+      "medium025-anhui-guangdong-local-policy-difference",
+      "medium031-company-policy-count-difference",
+      "medium035-company-industry-policy-difference",
+      "medium040-scoped-local-policy-difference",
+      "medium058-industry-scoped-province-policy-gap"
+    ],
+    "channel_usage_reviewed": true,
+    "comparison_experience_ids": [
+      "direct-pinyin-company-profile-judgment",
+      "easy117-chinese-fragment-profile-recovery",
+      "easy111-company-registration-lookup",
+      "medium002-qualified-policy-count-difference"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy097",
+      "enterprise_industry_analysis/easy053",
+      "enterprise_industry_analysis/easy117",
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_policy_analysis/medium002"
+    ]
+  },
+  "preservation": {
+    "attributable_regressions": [],
+    "candidate_recommendation": "uncertain",
+    "preserved_task_ids": [
+      "enterprise_industry_analysis/easy097",
+      "enterprise_industry_analysis/easy053",
+      "enterprise_industry_analysis/easy117",
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_policy_analysis/medium002"
+    ],
+    "rationale": "All task comparisons use direct parent candidate-02. The rollout is predominantly successful rather than broadly low-success: easy097, easy053, easy117, and medium002 each preserved 2/2 passing, completed trials with reward 1.0, including the expected identity/profile judgments and medium002's industry- and issuer-qualified 1 − 1 = 0 calculation. There are no shared baseline/candidate failures and infrastructure_failure_count is 0. There is, however, a candidate-only failure on easy111: the candidate recorded 1/2 passes versus the parent's 2/2. Overall trial_success_count is 9 out of trial_count 10, while trial_success_rate, pass_at_1, and mean_reward are each 0.9 and pass_at_2 is 1.0. The failed easy111 branch invoked company-identity-recovery, but its visible behavior still resolved the same bmCode 484603, observed the same Guangdong registration, and wrote and read back the same negative judgment; no grader rationale or behavioral mechanism explains passed=false. The reward loss therefore cannot be attributed to the skills channel. easy111 appears in preserved_task_ids only in that narrow attribution sense, not as a claim that its success was preserved or that the candidate is deployment-ready. The skill was available in all 10 trials but invoked in only 3: one branch each of easy053, easy097, and easy111. Its invoking easy053 and easy097 branches passed, but neither showed a completion gain over the already-2/2 parent, and additional tool calls also occurred in non-invoking branches, so they do not establish an attributable efficiency regression or benefit. easy117's fewer calls occurred with zero invocations and cannot validate or be credited to the skill body; medium002's zero invocations were appropriate because no company recovery was needed. For recovery-relevant branches that leave the skill unloaded, future validation should pivot to trigger wording or skill metadata, or a concise earlier-visible instruction, rather than only further body edits. With no demonstrated conversion improvement over candidate-02, partial on-demand exercise, and an unexplained candidate-only easy111 failure, the evidence is insufficient to promote this candidate as the next parent, but it does not support a channel-attributed rejection either."
+  }
+}

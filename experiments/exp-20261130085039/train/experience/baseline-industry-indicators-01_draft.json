@@ -1,0 +1,86 @@
+{
+  "coverage": {
+    "evidence_refs": [
+      "ev_0fdf64ad3d617921d9e69c8d026ae9e797f25fd58d1db4893e9df7f64a66ed79",
+      "ev_ce43afda6f1d01bcae6b1eb2fe5b36a0de4303396b5e8328f446ce8aea9a29a2",
+      "ev_b86f5caa79d7aa9d2e693299f5fcc6a724479756cb3cef9a6a739b648be9b374",
+      "ev_7b6c99628194ad046a775233e8b72f3136cb15e4277d6dcca44b54be9c9b00ff",
+      "ev_01c30b103fa44ac964ae4c892c21cbac8713917bbd9b78e0bc3466671d454bf9",
+      "ev_5c237e953e7d2c5dce8c7c8966e855bfb95cb68d3ad49609d5cfd2d77f72f843",
+      "ev_3196288a9ebdda59439cf79e289b13a6a12a517487502c022050b49c824503d8",
+      "ev_183b694edd989455c9c5b15747721e0570166b7f04cea9bc63137ba437ce59af",
+      "ev_86add196a26c15b78e1bf82736fb009b192fe78db040acdd5b4a7d85b9dbc08d",
+      "ev_74c1f8d723dea68126223ced98eb57e5033ce7f0ec9315f3b8a37b8e2bc4c2f0"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy069",
+      "enterprise_industry_analysis/easy085",
+      "enterprise_industry_analysis/easy086",
+      "enterprise_industry_analysis/medium015",
+      "enterprise_industry_analysis/medium026"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_ce43afda6f1d01bcae6b1eb2fe5b36a0de4303396b5e8328f446ce8aea9a29a2",
+        "ev_0fdf64ad3d617921d9e69c8d026ae9e797f25fd58d1db4893e9df7f64a66ed79"
+      ],
+      "id": "jilin-share-bare-number-output",
+      "text": "For enterprise_industry_analysis/easy069, the failed trial reached the same observed inputs as the passing trial—Jilin's 2022 comprehensive-industry 雇员总数合计 was 0 and the national value was 439485—but serialized the result differently. The failed run executed `printf '0%%' > output/answer.txt`, and `cat` returned `0%`; its final response also began with `0%` and added explanation and a save notice. The passing run wrote bare `0`, and `cat` returned `0`. The visible prompt requests a number without units, so the demonstrated adjustment for this answer shape is to preserve the bare numeric serialization used by the passing run rather than append a percent sign. This is an observable instruction/output contrast, not evidence that the percent sign caused the recorded failure."
+    },
+    {
+      "evidence_refs": [
+        "ev_b86f5caa79d7aa9d2e693299f5fcc6a724479756cb3cef9a6a739b648be9b374",
+        "ev_7b6c99628194ad046a775233e8b72f3136cb15e4277d6dcca44b54be9c9b00ff"
+      ],
+      "id": "national-award-medians-neither-unresolved",
+      "text": "Unresolved failure-only pattern for enterprise_industry_analysis/easy085: both trials addressed the 2022 comparison of 国家技术发明奖中位数 between 住宿和餐饮业 and 房地产业, queried national_industry_status for that exact target, and observed explicit value `0` with unit 个 for both industries. Both then answered that neither industry was higher and successfully wrote that judgment to output/answer.txt; both were nevertheless recorded as failed. The first trial also examined company_operation_status variants, regional precomputed medians, and company_core. It described all-NULL company values as unreported and, in its narration, equated that with zero awards, although the company-level tool results themselves showed NULL rather than 0; the separate national aggregate rows did explicitly contain 0. The second trial more directly combined the national aggregate lookup with industry-level counts showing zero non-null company values and did not use that same narration. Both performed local-data lookups, inspected the metric/year/unit, supplied the requested comparison, and wrote an answer file. No passing comparison, alternative supported selection, or demonstrated correction is present, so the cause remains unresolved and no specific fix can be inferred from these trajectories."
+    },
+    {
+      "evidence_refs": [
+        "ev_01c30b103fa44ac964ae4c892c21cbac8713917bbd9b78e0bc3466671d454bf9",
+        "ev_5c237e953e7d2c5dce8c7c8966e855bfb95cb68d3ad49609d5cfd2d77f72f843"
+      ],
+      "id": "invention-patent-minimum-selection-unresolved",
+      "text": "Unresolved failure-only pattern for enterprise_industry_analysis/easy086: both trials compared the 2022 minimum cumulative Chinese invention-patent application counts for 汽车制造业 and 金属冶炼和压延加工业 and selected 金属冶炼和压延加工业. The first directly queried national_industry_status for targetName = '累计中国发明专利申请数最小值' and observed 汽车制造业 = 2 and 金属冶炼和压延加工业 = 1, then wrote the Chinese industry name to output/answer.txt. The second independently joined company_operation_status to company_profile and used MIN(CAST(o.value AS REAL)) on targetName = '累计中国发明专利申请数', again observing metal = 1.0 across 57 rows and automobile = 2.0 across 83 rows. It also inspected alternate metric-name variants and low-valued company examples before writing `the metal smelting and rolling processing industry` in English. Thus the direct precomputed route and the company-level recomputation route produced the same values and selection, while their output languages differed; both were recorded as failed. Both performed the requested comparison and wrote an answer file. Neither trajectory supplies a passing alternative or demonstrates a correction, so the observable trigger, actions, and result can be retained without assigning a cause or prescribing an unsupported fix."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_0fdf64ad3d617921d9e69c8d026ae9e797f25fd58d1db4893e9df7f64a66ed79"
+      ],
+      "id": "jilin-comprehensive-employee-share-status-tables",
+      "text": "For enterprise_industry_analysis/easy069, the passing run used the populated industry-status tables to calculate Jilin's 2022 comprehensive-industry employee share. After `python source/dataclaw.py tables`, it resolved 综合 to industryId 24 with distinct industry/industryId queries against regional_industry_status and national_industry_status. It queried regional_industry_status for industryId 24 and province LIKE '%吉林%', observing 企业总数 = 0 and 雇员总数合计 = 0 人 in 2022; a province-focused query for targetName LIKE '%雇员总数合计%' again returned 吉林省 = 0. It then queried national_industry_status for industryId 24 and targetName IN ('综合企业数量','雇员总数合计'), observing 综合企业数量 = 34 and 雇员总数合计 = 439485 人, both in 2022. When the regional/national detail and yearly variants returned no relevant rows, it continued with the populated status tables and cross-checked company_profile: the 2022 industryId-24 Jilin query returned no companies, while the national industryId-24 ledger was distributed across other provinces. The calculation was 0 ÷ 439485 × 100 = 0. Finally, `mkdir -p output && printf '0' > output/answer.txt && cat output/answer.txt` produced the observed file content `0`."
+    },
+    {
+      "evidence_refs": [
+        "ev_3196288a9ebdda59439cf79e289b13a6a12a517487502c022050b49c824503d8"
+      ],
+      "id": "company-industry-rd-minimum-precomputed",
+      "text": "For enterprise_industry_analysis/medium015, a passing route resolved the two companies and then used the precomputed national industry minimum. Initial `python source/dataclaw.py company` calls with 汇金金瑞 and 中科智云 returned empty arrays. The run therefore queried company_profile with progressively useful SQL fragments: bmCompanyName LIKE '%智云%' included 众课智云数据服务公司 with bmCode 560548, and bmCompanyName LIKE '%金瑞%' OR bmCompanyName LIKE '%财富管理%' included 惠金锦瑞财富管理公司 with bmCode 530531. A verification query for those codes returned 2022 industryId 7 / 金融业 / 证券 for 530531 and industryId 3 / 信息传输、软件和信息技术服务业 / 软件和信息技术服务 for 560548. It discovered the exact metric and unit by querying national_industry_status for targetName LIKE '%人员%', which exposed 研发人员占比最小值 with unit %. The corresponding detail and yearly tables had no matching rows. The decisive SQL selected industryId, industry, year, targetName, targetUnit, and value from national_industry_status where targetName = '研发人员占比最小值' and industryId IN ('3','7'): industry 3 was 0.92% and industry 7 was 0.64%, both for 2022. Since 0.64% is lower than 0.92%, it wrote `Yes` with `echo -n \"Yes\" > output/answer.txt`; `cat` confirmed `Yes`."
+    },
+    {
+      "evidence_refs": [
+        "ev_183b694edd989455c9c5b15747721e0570166b7f04cea9bc63137ba437ce59af"
+      ],
+      "id": "company-industry-rd-minimum-ledger-check",
+      "text": "For enterprise_industry_analysis/medium015, a separate passing route reconstructed the industry minima from company_operation_status after resolving the ledger entities. Empty company searches and empty `%汇金%`/`%中科%` SQL matches were followed by company_profile searches for `%财富管理%` and `%数据服务%`, which located 惠金锦瑞财富管理公司 (bmCode 530531, 金融业) and 众课智云数据服务公司 (bmCode 560548, 信息传输、软件和信息技术服务业). After confirming that company_operation_status contained year 2022, the run enumerated R&D-personnel target variants and joined company_profile to company_operation_status on bmCode for the ratio names 研发人员比例, 研发人员占比, 研发人员占员工比, and 研发人员比重. Grouping by industry and applying MIN(CAST(o.value AS REAL)) produced 54 non-null financial-industry ratio values with a floating-point minimum of 0.6399999856948853, and 520 non-null IT-industry values with a minimum of 0.9200000166893005. `python source/dataclaw.py search '研发人员'` also returned metric rule 22: 研发人员占比=研发人员数量/雇员总数×100%. Ordered queries of the lowest non-null ledger rows identified the exact reported values: 铜通富泽金融控股公司 at 0.64% in 金融业 and 浪集科慧网络公司 at 0.92% in 信息传输、软件和信息技术服务业. Additional second-industry and count-derived ratio checks preserved the same direction. The run then executed `printf 'Yes' > output/answer.txt && cat output/answer.txt`, which returned `Yes`."
+    },
+    {
+      "evidence_refs": [
+        "ev_86add196a26c15b78e1bf82736fb009b192fe78db040acdd5b4a7d85b9dbc08d"
+      ],
+      "id": "company-industry-patent-citation-median-precomputed",
+      "text": "For enterprise_industry_analysis/medium026, a passing route used distinctive Pinyin company searches followed by the precomputed national median. After guessed Chinese fragments returned no matches, searches including `company 'sheng hua jian she'` and `company 'bao xin hui'` identified 碧园盛华建设开发公司 (bmCode 557516) and 宝新慧慧网络公司 (bmCode 632810). A company_profile query restricted to those codes and isDelete = 0 showed that, in 2022, 557516 belonged to industryId 4 / 房地产业 / 商业地产 and 632810 belonged to industryId 3 / 信息传输、软件和信息技术服务业 / 软件和信息技术服务. The run discovered citation statistics with `SELECT DISTINCT industry, targetName, targetUnit, year FROM national_industry_status WHERE targetName LIKE '%引用%'`. It then selected targetName = '累计所有专利被引用数中位数' for the two industries and observed 房地产业 = 63 件 and 信息传输、软件和信息技术服务业 = 340.5 件, both in 2022. A UNION ALL check of national_industry_status_detail and national_industry_yearly_status returned no additional rows for that metric. Because 63 is below 340.5, `printf 'Yes' > output/answer.txt && cat output/answer.txt` produced `Yes`."
+    },
+    {
+      "evidence_refs": [
+        "ev_74c1f8d723dea68126223ced98eb57e5033ce7f0ec9315f3b8a37b8e2bc4c2f0"
+      ],
+      "id": "company-industry-patent-citation-median-canonical-code",
+      "text": "For enterprise_industry_analysis/medium026, another passing route computed the medians from the company ledger using the canonical secondTargetNum. Company searches resolved 碧园盛华建设开发公司 as bmCode 557516 and 宝新慧慧网络公司 as bmCode 632810; company_profile confirmed their 2022 industries as 房地产业 and 信息传输、软件和信息技术服务业. Citation-target enumeration in company_operation_status found several all-patent names—累计所有专利被引用数, 专利被引用累计数, 专利引用累计数, and 所有专利被引次数累计—and separate core-patent names. Grouping by secondTargetNum showed that all four all-patent variants were Y_EC_68, whereas the core-patent variants were Y_EC_69; the core-patent metrics had no non-null values. The run confirmed unit 件, found no company carrying more than one of the four Y_EC_68 name variants, and later observed zero non-numeric values among non-null Y_EC_68 values. Its main CTE joined company_profile to company_operation_status on bmCode with s.secondTargetNum = 'Y_EC_68', converted values using TRY_CAST(s.value AS DOUBLE), and calculated both median(v) and median(COALESCE(v,0)). For 房地产业, n = 295, n_nonnull = 99, and the two medians were 63.0 and 0.0; for 信息传输、软件和信息技术服务业, n = 644, n_nonnull = 556, and the medians were 340.5 and 230.5. A second-industry check likewise returned 商业地产 = 40.0 versus 软件和信息技术服务 = 388.0 for reported values, or 0.0 versus 299.0 when nulls were coalesced to zero. Every computed comparison had the same direction, and the final `printf 'Yes' > output/answer.txt && cat output/answer.txt` returned `Yes`."
+    }
+  ]
+}

@@ -1,0 +1,171 @@
+{
+  "candidate": {
+    "channel_diffs": [
+      {
+        "channel_id": "instructions_rules",
+        "experience_ids": [
+          "medium001-company-policy-gap",
+          "medium005-drc-shenzhen-policy-comparison",
+          "medium007-policy-difference-confirmed-counts",
+          "medium019-signed-policy-count-difference",
+          "medium025-anhui-guangdong-local-policy-difference",
+          "medium031-company-policy-count-difference",
+          "medium035-company-industry-policy-difference",
+          "medium040-scoped-local-policy-difference",
+          "medium058-industry-scoped-province-policy-gap"
+        ]
+      }
+    ],
+    "conversion_task_ids": [
+      "enterprise_industry_policy_analysis/medium019",
+      "enterprise_industry_policy_analysis/medium058"
+    ],
+    "editor_api_trace_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-07/api_calls.jsonl",
+    "editor_root": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-07",
+    "editor_stderr_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-07/opencode.stderr",
+    "editor_stdout_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-07/opencode.stdout",
+    "editor_summary": {
+      "changed_paths": [
+        "project/opencode.json",
+        "project/.opencode/instructions/company-identity-recovery.md"
+      ],
+      "checks": [
+        {
+          "check": "instruction_reference",
+          "detail": "Read-back confirmed that opencode.json references the new instruction and that both referenced instruction files exist.",
+          "status": "passed"
+        },
+        {
+          "check": "artifact_constraints",
+          "detail": "Static inspection found no supplied experience IDs, task IDs, benchmark-specific entities, literal answers, or per-example mappings in the new artifact. The home tree remains empty.",
+          "status": "passed"
+        },
+        {
+          "check": "native_runtime_preflight",
+          "detail": "The supplied tools provide file operations only, so runtime loading and behavioral lookups could not be executed; validation was limited to static read-back checks.",
+          "status": "not_run"
+        }
+      ],
+      "rationale": "Added a concise, startup-visible instruction for company-mediated local analysis. It treats empty or ambiguous lookups as inconclusive, provides compact/spaced Pinyin and company_profile fragment-search fallbacks, requires profile confirmation of bmCompanyName and bmCode rather than similarity-only selection, and carries the requested-year industry and industryId downstream. Direct successful lookups remain valid, and the existing registration-location formatting instruction is unchanged."
+    },
+    "label": "candidate-07",
+    "manifest_delta": {},
+    "mcp_tool_patch_count": 0,
+    "micro_adjustments": [],
+    "objective": "When a company lookup is empty or ambiguous in a company-mediated local analysis, recover through alternate name matching and confirm the selected profile, yielding a reliable bmCode and requested-year industry/industryId before any downstream comparison.",
+    "origin_candidate_id": "reusable-policy-counts-confirmed-company-identity-fallback",
+    "parent_version": "candidate-02",
+    "portfolio_side": "reusable",
+    "prior_train_evidence": {},
+    "source_candidate_ids": [
+      "reusable-policy-counts-confirmed-company-identity-fallback"
+    ],
+    "validation": {
+      "local_behavior_checks": [
+        "Preflight instruction loading, then verify that a direct spaced-Pinyin success and an empty guessed-Chinese lookup followed by compact Pinyin both reach confirmed company_profile records.",
+        "For the medium001 fallback, wulihui and xingku expose candidates containing bmCodes 721426 and 486823, and profile confirmation supplies industryIds 9 and 41 rather than choosing by similarity alone.",
+        "For the medium035 SQL branch, a 健康制药 fragment identifies 瑞行健康制药公司/bmCode 133791 and confirms 医药制造业; for the medium040 branch, a 软件 fragment leads to confirmed 众课科数软件公司/bmCode 122887.",
+        "Verify that an empty lookup never directly becomes a zero policy operand or a conclusion that the enterprise is absent."
+      ]
+    },
+    "workspace_delta": {
+      "files": [
+        {
+          "change": "added",
+          "content": "# Company identity recovery\n\nApply this when a local enterprise analysis must resolve a company before using its profile, industry, policy, or comparison data.\n\n1. If a direct lookup already resolves the company unambiguously, including a successful Chinese-name or full spaced-Pinyin lookup, continue with it; no fallback is required. Otherwise, treat an empty or ambiguous result—especially one based on a guessed Chinese spelling—as inconclusive, never as proof that the enterprise is absent or that a downstream value is zero.\n2. Recover as needed by trying `company` with a distinctive compact or spaced Pinyin prefix, or by searching `company_profile` with informative Chinese or Pinyin name fragments and inspecting the candidates. No failed lookup is required before using these alternatives.\n3. Confirm the selected `bmCompanyName` and `bmCode` in `company_profile`; do not select solely by string similarity. Carry the confirmed record's requested-year `industry` and `industryId` into downstream lookups and comparisons.\n",
+          "executable": false,
+          "path": ".opencode/instructions/company-identity-recovery.md",
+          "scope": "project"
+        },
+        {
+          "change": "modified",
+          "content": "{\n  \"instructions\": [\n    \".opencode/instructions/registration-location-answer.md\",\n    \".opencode/instructions/company-identity-recovery.md\"\n  ]\n}\n",
+          "executable": false,
+          "path": "opencode.json",
+          "scope": "project"
+        }
+      ]
+    },
+    "workspace_diff": [
+      {
+        "after_sha256": "0ab573ba8fffbcda555bc35697943e76227fd20ac2d1d409a75649bcb147175a",
+        "before_sha256": "",
+        "change": "added",
+        "executable_after": false,
+        "executable_before": null,
+        "path": ".opencode/instructions/company-identity-recovery.md",
+        "scope": "project"
+      },
+      {
+        "after_sha256": "5204493d7b0631e1f16c28d9a2e8875eec171effe109961a98a8c8d68a4e444f",
+        "before_sha256": "2a1bd2f85b65dc596600eb091f9a588e6d1de7e1b031ef20974a023ed2f0fe27",
+        "change": "modified",
+        "executable_after": false,
+        "executable_before": false,
+        "path": "opencode.json",
+        "scope": "project"
+      }
+    ],
+    "workspace_sha256": "7579f457d3202a728ec76d6881f9c239b077b48ef19308834141da48ef007e9a"
+  },
+  "decision": "materialize_and_rollout",
+  "evaluation_mode": "standard",
+  "exploration_plan": {
+    "budget_strategy": "Use one compact five-task screen from the 307 remaining creations while preserving the 33 reserved future-iteration creations and sufficient budget to test the other open problems independently. Continue or scale this candidate only after an attributable recovery on medium019 or medium058 with no attributable preservation loss; otherwise stop the identity-fallback line and switch problems.",
+    "chosen_problem_id": "reusable-policy-counts-confirmed-company-identity-fallback",
+    "open_problem_ids": [
+      "reusable-policy-counts-confirmed-company-identity-fallback",
+      "reusable-company-profile-exact-company-profile-verification",
+      "reusable-policy-counts-non-destructive-policy-source-checks"
+    ],
+    "turning_point": "The earlier on-demand local identity-recovery candidate produced zero attributable recoveries. This candidate earns one distinct test because its concise pre-lookup startup guard directly addresses skill reachability and has two supplied headroom tasks with observed successful fallback routes. If neither task recovers through alternate-name resolution and profile confirmation, abandon this line rather than attempting another cosmetic rewrite."
+  },
+  "harness_version": "candidate-07",
+  "promotion_eligible": true,
+  "promotion_metric": "pass_at_1",
+  "rollout_budget_plan": {
+    "confirmation_creation_cost_at_limit": 31,
+    "minimum_rollout_tasks": 5,
+    "mode": "standard",
+    "promotion_eligible": true,
+    "recommended_rollout_tasks": 6,
+    "remaining_creations": 307,
+    "reserved_future_iteration_creations": 33,
+    "rollout_task_limit": 6,
+    "screen_creation_cost_at_limit": 34
+  },
+  "rollout_request": {
+    "local_success_criteria": [
+      "The new instruction loads additively with the incumbent registration instruction. An empty or ambiguous company guess is never treated as proof of absence or as a zero operand, while an already successful direct lookup requires no artificial failed lookup first.",
+      "On medium019, direct or fallback resolution confirms 众课科数软件公司/bmCode 122887 and 华城盛源综合开发公司/bmCode 155509 in company_profile with their applicable 2022 industry scopes; the observed policy operands remain 1 and 2, and output/answer.txt contains -1.",
+      "On medium058, the run confirms 十阳锦锦电器公司/bmCode 513499 and carries industryId 6 into both scoped policy lookups, producing 1−1 and an answer file containing 0 rather than substituting the province-wide aggregates.",
+      "On medium015, empty guessed-Chinese lookups lead to useful alternate-name or SQL fallback and confirmed bmCodes 530531 and 560548 with 2022 industryIds 7 and 3 before the Yes judgment.",
+      "On easy111, entity resolution and registration evidence remain intact, and output/answer.txt still contains only the bare No judgment required by the accepted instruction.",
+      "On easy069, no company-recovery detour is introduced; the populated industry-status operands remain 0 and 439485, the requested calculation remains 0÷439485×100, and the submitted answer is exactly 0."
+    ],
+    "rationale": "The startup-visible instruction can affect unrelated requests, so this screen covers both supplied policy tasks with direct empty-lookup recovery evidence, a nearby industry-analysis task requiring the same fallback, the accepted registration-answer behavior, and an unrelated aggregate calculation. This tests the new identity behavior while regression-checking the incumbent and non-company work.",
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium019",
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_analysis/medium015",
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_analysis/easy069"
+    ],
+    "task_roles": {
+      "conversion_tasks": [
+        "enterprise_industry_policy_analysis/medium019",
+        "enterprise_industry_policy_analysis/medium058"
+      ],
+      "diagnostic_tasks": [
+        "enterprise_industry_analysis/easy111",
+        "enterprise_industry_analysis/easy069"
+      ],
+      "positive_controls": [],
+      "preservation_canaries": [
+        "enterprise_industry_analysis/medium015"
+      ]
+    }
+  },
+  "selected_candidate_priority": 2,
+  "selected_candidate_side": "reusable"
+}

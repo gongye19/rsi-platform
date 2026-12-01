@@ -1,0 +1,72 @@
+{
+  "coverage": {
+    "baseline_experience_ids": [
+      "easy008-exact-pct-metric-signed-difference",
+      "easy009-employee-synonyms-and-confirmed-identities",
+      "easy010-pinyin-entity-resolution-patent-comparison",
+      "easy015-annual-patent-label-alignment",
+      "easy016-asymmetric-patent-metrics-join-check",
+      "easy017-compare-progress-awards-with-metric-variants",
+      "easy021-compare-total-patent-citations",
+      "easy022-select-annual-chinese-patent-applications",
+      "easy026-compare-employee-count-name-variants",
+      "easy027-compare-cumulative-invalid-invention-patents",
+      "easy055-cli-company-pinyin-success",
+      "easy055-sql-profile-fallback-success",
+      "easy053-pinyin-company-resolution",
+      "easy053-sql-name-discovery",
+      "easy097-alternate-name-and-suffix-search",
+      "easy098-distinctive-company-fragments",
+      "easy098-sql-category-candidates",
+      "easy104-pinyin-lookup-and-bmcode-recovery",
+      "easy107-exact-pinyin-profile-check",
+      "easy117-broad-ledger-fallback",
+      "easy117-pinyin-prefix-confirmation",
+      "employee-yoy-industry-minimum-difference",
+      "jilin-comprehensive-employee-share-status-tables",
+      "company-industry-rd-minimum-precomputed",
+      "company-industry-rd-minimum-ledger-check",
+      "company-industry-patent-citation-median-precomputed",
+      "company-industry-patent-citation-median-canonical-code",
+      "medium068-directed-regional-national-difference",
+      "medium089-national-core-patent-minimum-difference",
+      "local-industry-pct-difference-with-readback",
+      "medium001-company-policy-gap",
+      "medium002-industry-policy-difference",
+      "medium005-drc-shenzhen-policy-comparison",
+      "medium007-policy-difference-confirmed-counts",
+      "medium019-signed-policy-count-difference",
+      "medium025-anhui-guangdong-local-policy-difference",
+      "medium031-company-policy-count-difference",
+      "medium035-company-industry-policy-difference",
+      "medium040-scoped-local-policy-difference",
+      "medium058-industry-scoped-province-policy-gap"
+    ],
+    "channel_usage_reviewed": true,
+    "comparison_experience_ids": [
+      "reuse-easy069-jilin-employee-share",
+      "reuse-medium090-pct-difference",
+      "easy111-shared-profile-judgment",
+      "medium058-shared-policy-difference"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy069",
+      "enterprise_industry_analysis/medium068",
+      "enterprise_industry_analysis/medium090",
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_policy_analysis/medium058"
+    ]
+  },
+  "preservation": {
+    "attributable_regressions": [],
+    "candidate_recommendation": "accept",
+    "preserved_task_ids": [
+      "enterprise_industry_analysis/easy069",
+      "enterprise_industry_analysis/medium068",
+      "enterprise_industry_analysis/medium090",
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_policy_analysis/medium058"
+    ],
+    "rationale": "All comparisons use direct parent candidate-07. The only changed channel is instructions_rules: opencode.json materializes the new startup-visible local-data answer-artifact instruction alongside the modified registration-location instruction, requiring bare answers, readback, and final-response parity without changing lookup procedures. channel_usage is empty, so there are no compact per-trial usage records to inspect; this does not negate exposure of startup-loaded instructions, and no invocation gating is appropriate. The rollout shows substantial successful behavior, not merely absence of regressions: easy069 remained 2/2 passing with correct 0 calculations and bare candidate responses; medium090 recovered from 0/2 to 2/2 by preserving -21.9787234042554 instead of submitting -21.98; and medium058 improved from 1/2 to 2/2 while preserving bmCode 513499, industryId 6, Guangdong=1, Hainan=1, and 1−1=0. These improvements are observed behavioral contrasts, not claims that every improvement was solely caused by the instruction. Shared baseline/candidate failures remain: medium068 stayed 0/2 because both versions used |0−329| and wrote 329. Although the older baseline experience documents a successful directed -329 route, candidate-07 already contained the failure, so the current delta cannot be blamed for it. easy111 remained mixed at 1/2 in both versions; its failing candidate reused a previously rejected absolute path, matching the visible failing-reference pattern, while correct No content and bare formatting do not establish an instructions_rules regression. No candidate-only failure pattern attributable to a changed channel is demonstrated. rollout_metrics reports trial_success_count=7, trial_count=10, trial_success_rate=0.7, pass_at_1=0.7, pass_at_2=0.8, mean_reward=0.7, and infrastructure_failure_count=0: these are mixed rather than uniformly successful metrics, but repeated passes and net recovered branches justify accepting this candidate as a parent for its scoped formatting behavior. Acceptance does not mean medium068 is solved, easy111 is reliable, or all preserved_task_ids passed; preservation here means no attributable changed-channel regression was found."
+  }
+}

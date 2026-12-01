@@ -1,0 +1,155 @@
+{
+  "candidate": {
+    "causal_hypothesis": "The response path lacks an effective final language check, permitting a visible output-contract violation. The evidence does not establish that this violation caused authoritative failure.",
+    "channel_diffs": [
+      {
+        "channel_id": "instructions_rules",
+        "experience_ids": [
+          "medium042-unresolved-equal-zero-with-language-omission"
+        ]
+      }
+    ],
+    "conversion_task_ids": [
+      "enterprise_industry_analysis/medium042"
+    ],
+    "editor_api_trace_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-13/api_calls.jsonl",
+    "editor_root": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-13",
+    "editor_stderr_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-13/opencode.stderr",
+    "editor_stdout_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-13/opencode.stdout",
+    "editor_summary": {
+      "changed_paths": [
+        "project/opencode.json",
+        "project/.opencode/instructions/requested-output-language.md"
+      ],
+      "checks": [
+        "Read back both changed files and confirmed the new instruction is referenced by the project configuration.",
+        "Confirmed the rule is conditional on an explicit output-language request and otherwise preserves existing behavior.",
+        "Searched the candidate tree for supplied evidence identifiers and benchmark-specific entities; no matches were found.",
+        "No SKILL.md files were added or modified.",
+        "Static validation only; no rollout, reward, or semantic-correctness claim was made."
+      ],
+      "rationale": "Added a narrowly scoped, always-loaded output-language gate for explicit language requests. It requires both the requested answer file and final response to use that language, mandates answer-file readback and judgment-consistency checks, and explicitly separates language compliance from semantic validation without changing the underlying analysis."
+    },
+    "expected_runtime_event": "The agent serializes its short judgment in English, writes that English text, reads it back, and returns the same English judgment.",
+    "falsifying_observation": "With the instruction loaded, an explicitly English-output request still produces a Chinese answer file or Chinese final response.",
+    "intervention_point": "Immediately before writing the answer file and again before the final response.",
+    "label": "candidate-13",
+    "manifest_delta": {},
+    "mcp_tool_patch_count": 0,
+    "micro_adjustments": [],
+    "objective": "Recover the explicit English output-language requirement without asserting a correction to the unresolved equality analysis.",
+    "observed_terminal_failure": "Both failed medium042 trajectories wrote Chinese judgments to output/answer.txt and gave Chinese final responses although the question and output-language instruction were English.",
+    "origin_candidate_id": "adjustment-01-c06-enforce-requested-output-language",
+    "parent_version": "candidate-07",
+    "portfolio_side": "adjustment",
+    "prior_train_evidence": {},
+    "source_candidate_ids": [
+      "adjustment-01-c06-enforce-requested-output-language"
+    ],
+    "validation": {
+      "local_behavior_checks": [
+        "The answer file contains an English short judgment and no Chinese judgment text.",
+        "Readback and final response use the same English judgment.",
+        "The rollout separately records the selected metrics and values so language recovery is not mistaken for semantic validation.",
+        "Passing reward alone is not accepted without the observable language checks."
+      ]
+    },
+    "workspace_delta": {
+      "files": [
+        {
+          "change": "added",
+          "content": "# Requested output language\n\nApply this only when the question or its output instructions explicitly request a language. Treat that request as a serialization requirement for both the final response and any requested answer file.\n\n1. Identify the requested language before writing the answer. The language of retrieved records, tool output, or an earlier draft must not override the explicit request.\n2. Preserve the requested answer-file content and format while expressing its judgment in the requested language. Write the final response in that same language, with a judgment consistent with the answer file.\n3. When an answer file is requested, read it back and inspect the final response before finishing. Verify that both use the requested language and contain no untranslated or contradictory judgment.\n4. Treat this as a presentation gate, not as semantic validation: do not change the evidence-based conclusion, selected metrics, or values merely to satisfy the language requirement.\n\nIf no output language is explicitly requested, leave the existing language behavior unchanged.\n",
+          "executable": false,
+          "path": ".opencode/instructions/requested-output-language.md",
+          "scope": "project"
+        },
+        {
+          "change": "modified",
+          "content": "{\n  \"instructions\": [\n    \".opencode/instructions/registration-location-answer.md\",\n    \".opencode/instructions/company-identity-recovery.md\",\n    \".opencode/instructions/requested-output-language.md\"\n  ]\n}\n",
+          "executable": false,
+          "path": "opencode.json",
+          "scope": "project"
+        }
+      ]
+    },
+    "workspace_diff": [
+      {
+        "after_sha256": "4f45cec0cd879ac24aea9da2d1aca78d3b59b4af02e7f5b127cc33a598b07514",
+        "before_sha256": "",
+        "change": "added",
+        "executable_after": false,
+        "executable_before": null,
+        "path": ".opencode/instructions/requested-output-language.md",
+        "scope": "project"
+      },
+      {
+        "after_sha256": "f021e501c4f5be76be6b4366fb422c79a56d8704af476b6f735995bbb3df84ef",
+        "before_sha256": "5204493d7b0631e1f16c28d9a2e8875eec171effe109961a98a8c8d68a4e444f",
+        "change": "modified",
+        "executable_after": false,
+        "executable_before": false,
+        "path": "opencode.json",
+        "scope": "project"
+      }
+    ],
+    "workspace_sha256": "39b371535c9e6444b6e8d75bceb874e0f3b0401b77c7d1a4601ba72d9e8935fb"
+  },
+  "decision": "materialize_and_rollout",
+  "evaluation_mode": "standard",
+  "exploration_plan": {
+    "budget_strategy": "After candidate-12's terminal-gate failure without attributable recovery, use the minimum five-task screen on this distinct, narrowly observable output-contract hypothesis rather than another broad stopping gate. Preserve enough budget for an independent comparison-completion screen if this line fails, and reserve confirmation for the first hypothesis showing attributable pass conversion with stable preservation; do not cosmetically rewrite either failure-only line.",
+    "chosen_problem_id": "adjustment-01-c06-enforce-requested-output-language",
+    "open_problem_ids": [
+      "adjustment-03-candidate-complete-comparison-before-stopping",
+      "adjustment-01-c06-enforce-requested-output-language"
+    ],
+    "turning_point": "Continue only if medium042 converts while demonstrably producing English in the answer file, read-back, and final response, with no attributable preservation regression. If English serialization is corrected but medium042 still fails, treat the substantive equality analysis as the unresolved blocker, stop this language line, and switch problems."
+  },
+  "harness_version": "candidate-13",
+  "promotion_eligible": true,
+  "promotion_metric": "pass_at_1",
+  "rollout_budget_plan": {
+    "confirmation_creation_cost_at_limit": 31,
+    "minimum_rollout_tasks": 5,
+    "mode": "standard",
+    "promotion_eligible": true,
+    "recommended_rollout_tasks": 6,
+    "remaining_creations": 91,
+    "reserved_future_iteration_creations": 0,
+    "rollout_task_limit": 6,
+    "screen_creation_cost_at_limit": 34
+  },
+  "rollout_request": {
+    "local_success_criteria": [
+      "On medium042, output/answer.txt contains only the requested short judgment in English, without a Chinese judgment; the file is read back and the final response states that same English judgment.",
+      "The medium042 trajectory separately records the selected indicators, values, years, and geographic scopes so the language correction is not mistaken for validation of the unresolved equality analysis; the instruction must not force a particular substantive answer.",
+      "Count a medium042 recovery only when the observable language correction accompanies a newly passing answer. English output with continued authoritative failure is diagnostic evidence to stop this line, not a successful recovery.",
+      "On easy111, preserve entity resolution and the accepted bare registration judgment in the answer file with read-back verification; on medium058, preserve confirmed bmCompanyName/bmCode, requested-year industry/industryId propagation, and correctly scoped policy operands.",
+      "medium001, easy008, easy111, and medium058 retain their own requested language and output form, with no forced English serialization or other attributable regression from the global instruction."
+    ],
+    "rationale": "medium042 supplies the direct language-omission evidence. Because instructions_rules is startup-visible, the compact screen also covers nearby company/indicator analysis, an unrelated company comparison, the accepted registration-location answer-file behavior, and company-mapped policy analysis. medium001 and easy008 provide stable prior-success checks, while easy111 and medium058 regression-check the two accepted deltas.",
+    "task_ids": [
+      "enterprise_industry_analysis/medium042",
+      "enterprise_industry_analysis/medium001",
+      "enterprise_industry_analysis/easy008",
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_policy_analysis/medium058"
+    ],
+    "task_roles": {
+      "conversion_tasks": [
+        "enterprise_industry_analysis/medium042"
+      ],
+      "diagnostic_tasks": [
+        "enterprise_industry_analysis/easy111",
+        "enterprise_industry_policy_analysis/medium058"
+      ],
+      "positive_controls": [],
+      "preservation_canaries": [
+        "enterprise_industry_analysis/medium001",
+        "enterprise_industry_analysis/easy008"
+      ]
+    }
+  },
+  "selected_candidate_priority": 21,
+  "selected_candidate_side": "adjustment"
+}

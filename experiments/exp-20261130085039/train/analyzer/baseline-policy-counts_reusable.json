@@ -1,0 +1,116 @@
+{
+  "candidates": [
+    {
+      "channel_plan": [
+        {
+          "channel_id": "skills",
+          "experience_ids": [
+            "medium001-company-policy-gap",
+            "medium002-industry-policy-difference",
+            "medium005-drc-shenzhen-policy-comparison",
+            "medium007-policy-difference-confirmed-counts",
+            "medium019-signed-policy-count-difference",
+            "medium025-anhui-guangdong-local-policy-difference",
+            "medium031-company-policy-count-difference",
+            "medium035-company-industry-policy-difference",
+            "medium040-scoped-local-policy-difference",
+            "medium058-industry-scoped-province-policy-gap"
+          ],
+          "operation": "Add a narrowly triggered native skill for Dataclaw policy-count gaps, comparisons, and Yes/No judgments. After any needed company-to-industry resolution, inspect available tables, columns, and actual targetName values rather than assuming labels. For each operand, constrain the requested year and industry/industryId and select the targetName implementing the question: issuer-and-class-specific 部委政策/地方政策 rows for issuer measures, or an industry-and-province 政策数量 row only when the question requests that broader total. Do not substitute unscoped 发布政策数量 aggregates, a company's own location for a requested issuer's jurisdiction, or similarly named offices/issuers. Keep issuer variants such as 发展改革委 and 国家发展改革委 separate rather than inventing a combined total. When otherwise matching province-null and named-province rows have the same value, use that value once; if they disagree, inspect scope instead of summing. Treat empty abbreviated province/issuer filters as discovery failures, enumerate full stored names, and retry. Recover from unknown-column errors using discovered fields. Numeric-cast the two selected values, preserve operand order and requested Yes/No or numeric form, and emit the same answer through the permitted answer-file or final-response contract.",
+          "rationale": "This is an ordered, conditional metric-discovery procedure with schema recovery and several scope checks, making an on-demand skill the narrowest effective carrier without spending every request's context. Its description should trigger on policy-count/support comparisons, not unrelated policy-applicability or ordinary industry-indicator tasks. Existing CLI and file tools are sufficient, so agent, command, executable-tool, permission, and system-prompt changes would add selection or regression risk without new capability."
+        }
+      ],
+      "id": "scoped-policy-operand-selection",
+      "manifest_delta": {},
+      "objective": "When a local Dataclaw task compares policy counts or support volumes, select one policy_release_status operand matching each requested industry, year, jurisdiction, issuer, policy class, and metric scope, so coexisting aggregates and duplicate representations cannot corrupt the ordered difference or judgment.",
+      "priority": 1,
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight the isolated workspace and confirm that the skill is discoverable, permitted, and selected for a representative policy-count comparison.",
+          "On the medium002 pattern, select Gansu General Office/industry 9 = 1 and Ministry of Transport/industry 41 = 1, ignore the unscoped Gansu aggregate 2, count matching province representations once, and obtain 0.",
+          "On the medium005 pattern, keep 发展改革委 = 2 and 国家发展改革委 = 5 unmerged, compare the requested ministerial operand with Shenzhen Commerce = 1, and return Yes without an unsupported alias sum.",
+          "On the medium058 pattern, use company industryId 6 to select Guangdong = 1 and Hainan = 1 rather than province-wide 59 and 7, obtaining 0.",
+          "On the medium019 pattern, preserve 1 - 2 = -1; when output/answer.txt is used, verify that its readback and the reported answer retain the negative sign."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "medium001-company-policy-gap",
+            "medium005-drc-shenzhen-policy-comparison",
+            "medium007-policy-difference-confirmed-counts",
+            "medium019-signed-policy-count-difference",
+            "medium025-anhui-guangdong-local-policy-difference",
+            "medium031-company-policy-count-difference",
+            "medium035-company-industry-policy-difference",
+            "medium040-scoped-local-policy-difference",
+            "medium058-industry-scoped-province-policy-gap"
+          ],
+          "operation": "Add a concise guarded instruction for local enterprise tasks: an empty guessed-Chinese company lookup is inconclusive, not proof of absence. Try company with a distinctive compact or spaced Pinyin prefix, or search company_profile with informative Chinese/Pinyin name fragments and inspect candidates. Confirm the selected bmCompanyName and bmCode in company_profile, then carry its requested-year industry and industryId downstream; do not select solely by string similarity. Direct successful Chinese or full spaced-Pinyin resolution remains valid, and no failed lookup is required before using these fallbacks.",
+          "rationale": "This short guard must be visible before the first lookup and also benefits company comparison, profile verification, and benchmarking tasks outside the policy skill's trigger. A skill-only artifact could remain unselected precisely when an empty lookup causes premature abandonment or a guessed identity. The available tool-description and parameter-description surfaces are unsupported, while a concise conditional instruction preserves both successful Pinyin and SQL fallback branches with low prompt and regression cost."
+        }
+      ],
+      "id": "confirmed-company-identity-fallback",
+      "manifest_delta": {},
+      "objective": "When a company lookup is empty or ambiguous in a company-mediated local analysis, recover through alternate name matching and confirm the selected profile, yielding a reliable bmCode and requested-year industry/industryId before any downstream comparison.",
+      "priority": 2,
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight instruction loading, then verify that a direct spaced-Pinyin success and an empty guessed-Chinese lookup followed by compact Pinyin both reach confirmed company_profile records.",
+          "For the medium001 fallback, wulihui and xingku expose candidates containing bmCodes 721426 and 486823, and profile confirmation supplies industryIds 9 and 41 rather than choosing by similarity alone.",
+          "For the medium035 SQL branch, a 健康制药 fragment identifies 瑞行健康制药公司/bmCode 133791 and confirms 医药制造业; for the medium040 branch, a 软件 fragment leads to confirmed 众课科数软件公司/bmCode 122887.",
+          "Verify that an empty lookup never directly becomes a zero policy operand or a conclusion that the enterprise is absent."
+        ]
+      }
+    },
+    {
+      "channel_plan": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "medium001-company-policy-gap",
+            "medium002-industry-policy-difference",
+            "medium005-drc-shenzhen-policy-comparison",
+            "medium007-policy-difference-confirmed-counts",
+            "medium019-signed-policy-count-difference",
+            "medium025-anhui-guangdong-local-policy-difference",
+            "medium031-company-policy-count-difference",
+            "medium040-scoped-local-policy-difference"
+          ],
+          "operation": "Add a short conditional rule: source-text cross-checks are optional when scoped fact rows are already clear. If policy_resource is queried, retain the requested industry, issuer/policy-class, and applicable year scope using available fields; use substring matching for industry because stored values can contain semicolon-separated industry lists, and discover full issuer names when abbreviated patterns miss. Do not use exact industry equality as an absence test. An empty result from exact-equality, abbreviated, or otherwise mismatched source filters is not a zero and must not by itself replace a nonempty scoped fact operand; inspect distinct stored values and correct the filters. Never add source-row counts to the fact-table metric.",
+          "rationale": "The reusable behavior is a compact guard against a specific late-stage failure during improvised SQL, not a mandatory additional workflow. Always-visible conditional wording remains available even if the agent did not load a separate source-checking skill; a skill-only artifact could therefore miss the exact empty-result recovery it is meant to prevent. Native parameter guidance is unavailable for free-form SQL, and a custom tool or permission change is unnecessary."
+        }
+      ],
+      "id": "non-destructive-policy-source-checks",
+      "manifest_delta": {},
+      "objective": "When optionally corroborating a policy_release_status operand with policy_resource, preserve the requested source scope and diagnose filter mismatches, so semicolon-delimited industries or abbreviated filters cannot create false zero counts or displace an observed fact operand.",
+      "priority": 3,
+      "validation": {
+        "local_behavior_checks": [
+          "Preflight instruction loading and verify that the rule does not force a policy_resource query on the successful fact-only branches.",
+          "On the medium002 source pattern, industry LIKE checks retain the multi-industry Gansu and Ministry of Transport records that exact industry equality misses, while the selected fact operands remain 1 and 1.",
+          "On the medium005 pattern, removing the industry predicate exposes irrelevant 无/null-industry records, whereas retaining 租赁和商务服务业 and 深圳市商务局 isolates the relevant local policy.",
+          "On the medium019 and medium031 patterns, an empty exact-industry source lookup does not convert the observed fact totals 2 or 1 into zero and does not change the final arithmetic."
+        ]
+      }
+    }
+  ],
+  "coverage": {
+    "experience_ids": [
+      "medium001-company-policy-gap",
+      "medium002-industry-policy-difference",
+      "medium005-drc-shenzhen-policy-comparison",
+      "medium007-policy-difference-confirmed-counts",
+      "medium019-signed-policy-count-difference",
+      "medium025-anhui-guangdong-local-policy-difference",
+      "medium031-company-policy-count-difference",
+      "medium035-company-industry-policy-difference",
+      "medium040-scoped-local-policy-difference",
+      "medium058-industry-scoped-province-policy-gap"
+    ],
+    "public_environment_reviewed": true
+  }
+}

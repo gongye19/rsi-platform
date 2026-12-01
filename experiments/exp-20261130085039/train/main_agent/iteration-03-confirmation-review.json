@@ -1,0 +1,35 @@
+{
+  "budget_disposition": {
+    "iteration_possible": true,
+    "minimum_next_iteration_creations": 20,
+    "minimum_next_rollout_creations": 10,
+    "remaining_creations_after_this_decision": 29,
+    "rollout_possible": true
+  },
+  "decision": "reject_delta",
+  "evidence": {
+    "attributable_regression_task_ids": [],
+    "preserved_task_ids": [
+      "enterprise_industry_analysis/easy008",
+      "enterprise_industry_analysis/easy053",
+      "enterprise_industry_analysis/medium001",
+      "enterprise_industry_policy_analysis/medium019",
+      "enterprise_industry_policy_analysis/medium058"
+    ],
+    "recovered_task_ids": [
+      "enterprise_industry_policy_analysis/medium019"
+    ],
+    "uncertain_recovery_task_ids": [],
+    "unresolved_findings": [
+      "enterprise_industry_analysis/easy008 dropped from 2/2 to 1/2, but the failed candidate branch produced and read back the same visible -483 answer as passing branches and did not invoke the changed skill; the authoritative failure remains unexplained and is not an attributable regression.",
+      "enterprise_industry_policy_analysis/medium058 showed possibly related efficiency gains, but its 2/2 success was already present in the reference, so this is diagnostic evidence rather than recovery or promotion evidence."
+    ]
+  },
+  "patch_digest": "722cd7f6216330ebd07b2b51e05158423efdbc18eb96aecd0fd1779579acb523",
+  "rationale": "candidate-03 has attributable positive evidence on medium019: the changed skill was invoked in both trials, ordered subtraction was preserved, and recorded passes increased from 1/2 to 2/2. The preservation Analyzer reports no attributable regressions, and easy008's candidate-only failure is unresolved rather than caused by the uninvoked skill. However, require_primary_metric_improvement is true and the authoritative pass_at_1 is tied at 0.9 for candidate and reference, so the candidate does not satisfy the mandatory strict-improvement gate. Keep candidate-02; no bounded revision is justified because neither Analyzer localized a failure to the changed skills channel.",
+  "rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout/iteration-03-confirm-candidate-03.json",
+  "selected_version": "candidate-02",
+  "snapshot_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/rollout_evidence/exp-20261130085039-7df0d172/versions_percell/dataclaw/candidate-02",
+  "tested_candidate_version": "candidate-03",
+  "workspace_digest": "b7706f0c9ea51ba78bb3fad01b77dcc7d745aa2f201d8a7bb80366a3a6243b55"
+}

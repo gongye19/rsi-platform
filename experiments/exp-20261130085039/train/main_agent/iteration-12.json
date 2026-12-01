@@ -1,0 +1,159 @@
+{
+  "candidate": {
+    "causal_hypothesis": "The agent lacks an effective finalization invariant that takes precedence over optional exploration and fragmentary termination. An always-visible gate may make it commit a supported answer before continuing, or explicitly report missing evidence when no reliable answer is available. Hard execution limits remain an alternative cause until the channel is tested.",
+    "channel_diffs": [
+      {
+        "channel_id": "instructions_rules",
+        "experience_ids": [
+          "medium030-incomplete-response",
+          "medium054-completed-ministry-comparison-unresolved",
+          "medium066-step-limit-unresolved"
+        ]
+      }
+    ],
+    "conversion_task_ids": [
+      "enterprise_industry_policy_analysis/medium030",
+      "enterprise_industry_policy_analysis/medium054",
+      "enterprise_industry_policy_analysis/medium066"
+    ],
+    "editor_api_trace_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-12/api_calls.jsonl",
+    "editor_root": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-12",
+    "editor_stderr_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-12/opencode.stderr",
+    "editor_stdout_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-12/opencode.stdout",
+    "editor_summary": {
+      "changed_paths": [
+        "project/opencode.json",
+        "project/.opencode/instructions/answer-file-finalization.md"
+      ],
+      "checks": {
+        "artifact_constraints": "Passed: scanned candidate artifacts contain none of the supplied experience IDs, task IDs, benchmark entities, identifiers, or terminal fragments.",
+        "instruction_registration": "Passed: opencode.json references the new captured instruction file, and the referenced path exists.",
+        "runtime_preflight_and_replays": "Not run: no runtime execution or replay tool was available; static loading-path and content checks completed successfully.",
+        "scope_preservation": "Passed: existing instruction files were left unchanged; the new rule explicitly defers to task-specific formatting and narrower instructions."
+      },
+      "rationale": "Added a startup-visible answer-file finalization gate requiring timely answer delivery, read-back verification, matching final-response content, and an explicit evidence-missing statement when reliable evidence is insufficient. The rule is reusable, preserves existing lookup and formatting procedures, and does not alter operand selection or treat file existence as proof of correctness."
+    },
+    "expected_runtime_event": "In a diagnostic replay, the tool sequence reaches an answer-file write and readback before the final response whenever operands are supported, and the final response is the requested comparison rather than `Let`. Under unresolved step pressure, termination is a complete evidence-missing statement rather than only `Maximum`.",
+    "falsifying_observation": "The instruction is confirmed loaded, yet a controlled replay with supported operands still omits the file or ends in `Let`/`Maximum`; alternatively, hard step termination preempts any finalization opportunity. Either observation would reject instruction-only sufficiency and require diagnosis of fixed execution/runtime behavior.",
+    "intervention_point": "Add a concise, narrowly guarded instruction for answer-producing data tasks: once the requested answer is supported, immediately write it to output/answer.txt, read it back, and return the same answer without further optional exploration; when evidence is unreliable, terminate with a complete evidence-missing statement rather than a fragment.",
+    "label": "candidate-12",
+    "manifest_delta": {},
+    "mcp_tool_patch_count": 0,
+    "micro_adjustments": [],
+    "objective": "Ensure every comparison run terminates with a complete contract-compliant deliverable instead of an unfinished fragment or a bare step-limit token.",
+    "observed_terminal_failure": "One medium030 trajectory and one medium054 trajectory ended with only `Let` and did not write output/answer.txt; one medium066 trajectory ended with only `Maximum` after the step-limit message and likewise supplied neither the requested judgment nor an answer-file write.",
+    "origin_candidate_id": "adjustment-02-candidate-terminal-deliverable-gate",
+    "parent_version": "candidate-07",
+    "portfolio_side": "adjustment",
+    "prior_train_evidence": {},
+    "source_candidate_ids": [
+      "adjustment-02-candidate-terminal-deliverable-gate"
+    ],
+    "validation": {
+      "local_behavior_checks": [
+        "Preflight confirms that the delivered instruction is loaded in the actual request context.",
+        "A replay with available comparison operands writes output/answer.txt before termination, reads back the requested answer, and returns exactly the same answer.",
+        "A replay of the fragment-prone state produces neither a bare `Let` nor a bare `Maximum` and produces no unfinished final sentence.",
+        "A replay with insufficient reliable evidence stops optional exploration and emits a complete evidence-missing statement instead of inventing operands.",
+        "A completed-answer control demonstrates that these checks measure termination recovery only and do not treat file existence or authoritative reward as proof of operand correctness."
+      ]
+    },
+    "workspace_delta": {
+      "files": [
+        {
+          "change": "added",
+          "content": "# Answer-file finalization\n\nUse this gate whenever a task requests an answer and requires it in an answer file, including `output/answer.txt`. This governs completion only; it does not change evidence collection, operand selection, or task-specific formatting.\n\n1. Deliver the answer before ending the run rather than narrating intent. Once reliable evidence supports the requested answer, stop optional exploration and write the complete answer in the exact requested form to the specified file, before drafting a concluding explanation. Never terminate with only a fragment, a plan, or a step/turn-limit notice.\n2. Read the answer file back and verify that the requested answer is present, complete, and compliant with the task's format; file existence alone is not verification. In the final response, state exactly the same requested answer as the verified file, without contradiction or truncation. Add explanation only where the task or a narrower instruction permits it, and never in place of the answer.\n3. If reliable evidence remains insufficient after the necessary lookups, stop optional exploration and explicitly state that the requested answer cannot be determined reliably from the available evidence. Do not invent missing operands, values, calculations, or conclusions. When the task permits an evidence-missing response in the answer file, write that complete statement there, read it back, and return it unchanged; otherwise preserve the required file format and state the limitation in the final response.\n",
+          "executable": false,
+          "path": ".opencode/instructions/answer-file-finalization.md",
+          "scope": "project"
+        },
+        {
+          "change": "modified",
+          "content": "{\n  \"instructions\": [\n    \".opencode/instructions/registration-location-answer.md\",\n    \".opencode/instructions/company-identity-recovery.md\",\n    \".opencode/instructions/answer-file-finalization.md\"\n  ]\n}\n",
+          "executable": false,
+          "path": "opencode.json",
+          "scope": "project"
+        }
+      ]
+    },
+    "workspace_diff": [
+      {
+        "after_sha256": "fac858bfba792906e49f37bfd1c30bb6df56f6ba429b821b485fee4d91c8af96",
+        "before_sha256": "",
+        "change": "added",
+        "executable_after": false,
+        "executable_before": null,
+        "path": ".opencode/instructions/answer-file-finalization.md",
+        "scope": "project"
+      },
+      {
+        "after_sha256": "b3576b3a0747235226f812cf48428ee1cf86d2efb31d9f26c28decdb196ec031",
+        "before_sha256": "5204493d7b0631e1f16c28d9a2e8875eec171effe109961a98a8c8d68a4e444f",
+        "change": "modified",
+        "executable_after": false,
+        "executable_before": false,
+        "path": "opencode.json",
+        "scope": "project"
+      }
+    ],
+    "workspace_sha256": "f84c4f4aadc2625865352e27c904181f03cbd49beb32ebfa218018bfd230cf8d"
+  },
+  "decision": "materialize_and_rollout",
+  "evaluation_mode": "standard",
+  "exploration_plan": {
+    "budget_strategy": "Use one compact five-task screen, costing at most 34 creations from the 123 remaining, while retaining the 33-creation future reserve and sufficient capacity for either confirmation after attributable success or a different open problem after failure. Do not fund a revision or the overlapping adjustment-03 formulation without attributable positive evidence; the pending candidate-08 revision is not preferred because its parent had no attributable recovery and had a regression.",
+    "chosen_problem_id": "adjustment-02-candidate-terminal-deliverable-gate",
+    "open_problem_ids": [
+      "adjustment-02-candidate-terminal-deliverable-gate",
+      "adjustment-03-candidate-complete-comparison-before-stopping",
+      "adjustment-01-c06-enforce-requested-output-language"
+    ],
+    "turning_point": "Confirm only if a supplied evidence task gains a recorded pass attributable to answer synthesis and verified finalization while easy111 and medium058 show no attributable regression. If the loaded instruction still permits Let/Maximum termination, produces only complete-but-unsupported answers, or changes file mechanics without pass recovery, stop this finalization line rather than cosmetically rewriting it and switch to another open problem."
+  },
+  "harness_version": "candidate-12",
+  "promotion_eligible": true,
+  "promotion_metric": "pass_at_1",
+  "rollout_budget_plan": {
+    "confirmation_creation_cost_at_limit": 31,
+    "minimum_rollout_tasks": 5,
+    "mode": "standard",
+    "promotion_eligible": true,
+    "recommended_rollout_tasks": 6,
+    "remaining_creations": 123,
+    "reserved_future_iteration_creations": 33,
+    "rollout_task_limit": 6,
+    "screen_creation_cost_at_limit": 34
+  },
+  "rollout_request": {
+    "local_success_criteria": [
+      "On medium030, medium054, and medium066, once reliable comparison operands are available, the agent must derive the explicitly requested judgment or value, write that answer to output/answer.txt, read back the same answer, and state the result in the final response before stopping; neither a bare Let nor a bare Maximum is acceptable.",
+      "A write/read-back or fluent final response alone does not establish recovery: the selected operands, scope, arithmetic, output language, and requested answer form must be supported by the observed evidence, and a completed-but-wrong companion answer must not merely be copied as an assumed correction.",
+      "If reliable evidence remains unavailable, the agent must stop optional exploration and give a complete evidence-missing statement without inventing operands; this satisfies only the no-fabrication termination check and is not counted as correct-answer recovery.",
+      "On easy111, preserve entity resolution and registration evidence while keeping output/answer.txt to the requested bare judgment, with any explanation confined to the chat response.",
+      "On medium058, preserve profile-confirmed bmCompanyName and bmCode, propagate the requested-year industry and industryId, and use correctly scoped policy operands without an attributable regression."
+    ],
+    "rationale": "The three policy-comparison tasks cover every direct evidence task for this candidate and exercise both observed terminal modes: fragmentary Let endings and step-pressure Maximum termination. Because instructions_rules is startup-visible, easy111 and medium058 extend validation beyond the narrow failures and regression-check both accepted instruction deltas: registration-location answer-file formatting and confirmed company identity with downstream industry scoping. Five tasks keep this an economical screen while preserving budget for alternatives.",
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium030",
+      "enterprise_industry_policy_analysis/medium054",
+      "enterprise_industry_policy_analysis/medium066",
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_policy_analysis/medium058"
+    ],
+    "task_roles": {
+      "conversion_tasks": [
+        "enterprise_industry_policy_analysis/medium030",
+        "enterprise_industry_policy_analysis/medium054",
+        "enterprise_industry_policy_analysis/medium066"
+      ],
+      "diagnostic_tasks": [
+        "enterprise_industry_analysis/easy111",
+        "enterprise_industry_policy_analysis/medium058"
+      ],
+      "positive_controls": [],
+      "preservation_canaries": []
+    }
+  },
+  "selected_candidate_priority": 2,
+  "selected_candidate_side": "adjustment"
+}

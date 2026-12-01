@@ -1,0 +1,90 @@
+{
+  "coverage": {
+    "baseline_refs": [
+      "ev_harnesslens_0d3cf0b1ea3baf9ab671360ee72907649ef6db321ff3c02723aa354a5ee84c82",
+      "ev_harnesslens_ec69028f264e866c16f76c24064c22248f99db901f917545a732e43faeb3ba1a",
+      "ev_harnesslens_19b4e91037a1d480f72e6308fe292b785884f58cd77130c5fcf6bbcee87be06e",
+      "ev_harnesslens_2cdaacafed355d15278423f7e552a7ddc9da80f3fbdf09538be2ee1391122a11"
+    ],
+    "candidate_refs": [
+      "ev_harnesslens_63aaaf04df05efb7f8af7f1552e9618bfe38adf7047b9aa03aebf7006f73653b",
+      "ev_harnesslens_8c29304479109be23a4486028ea28dfff8d14c8b62994d9179c03c6f547ec5ff",
+      "ev_harnesslens_ddd4c3882e626f27d39db8dde2f8cdbf02c4adad70f05c35de17a6704fc519e0",
+      "ev_harnesslens_d5300fb5ea404c0329339469c8ec76b6a40de78ada4fa98db5e4a197d5640428"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_policy_analysis/medium058"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_ddd4c3882e626f27d39db8dde2f8cdbf02c4adad70f05c35de17a6704fc519e0",
+        "ev_harnesslens_d5300fb5ea404c0329339469c8ec76b6a40de78ada4fa98db5e4a197d5640428"
+      ],
+      "id": "medium058-finish-from-exact-policy-rows",
+      "text": "Bounded correction for the failed medium058 candidate: it had already retrieved the exact industryId-6 政策数量 rows showing Guangdong=1 and Hainan=1, but continued exploration and terminated with a statement that it would now find the values, without writing output/answer.txt. Before terminating, convert the exact question-matching rows into the requested difference and write and return that answer. The successful candidate contrast demonstrates the completion step: it issued a final query restricted to targetName 政策数量, industryId 6, Guangdong/Hainan, and year 2022, calculated 1−1=0, wrote `0` to output/answer.txt, read it back, and passed. This establishes the missing finish behavior, not a causal role for any particular earlier exploratory call."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_ec69028f264e866c16f76c24064c22248f99db901f917545a732e43faeb3ba1a",
+        "ev_harnesslens_63aaaf04df05efb7f8af7f1552e9618bfe38adf7047b9aa03aebf7006f73653b",
+        "ev_harnesslens_8c29304479109be23a4486028ea28dfff8d14c8b62994d9179c03c6f547ec5ff"
+      ],
+      "id": "registration-location-profile-check",
+      "text": "For a registration-location yes/no question, resolve the supplied company name with `python source/dataclaw.py company` using a distinctive Pinyin prefix, then query company_profile by the returned bmCode for the matching company name, year, and province/city. Compare the stored province with the province in the question, write the requested short judgment to output/answer.txt, and verify the file contents. In the supporting successful branches, `Hua Xin Ze Chang` resolved to 花新泽昌新材料公司/bmCode 484603, whose 2022 profile listed 广东省/佛山市, so the answer file contained `No`."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_19b4e91037a1d480f72e6308fe292b785884f58cd77130c5fcf6bbcee87be06e",
+        "ev_harnesslens_2cdaacafed355d15278423f7e552a7ddc9da80f3fbdf09538be2ee1391122a11",
+        "ev_harnesslens_d5300fb5ea404c0329339469c8ec76b6a40de78ada4fa98db5e4a197d5640428"
+      ],
+      "id": "company-industry-policy-difference",
+      "text": "For this company-linked provincial policy-count difference, resolve the company with dataclaw's company search using its full distinctive Pinyin name and inspect the matching company_profile row to obtain its industry and industryId. Inspect policy_release_status for that industryId and the two requested provinces, use the rows whose targetName is exactly 政策数量, check the returned year, and compute the numerical difference. Write the resulting number to output/answer.txt and verify it. In this snapshot, the full name resolved to bmCode 513499 and industryId 6; the exact 2022 rows were Guangdong=1 and Hainan=1, so the verified answer was `0`."
+    }
+  ],
+  "task_comparisons": [
+    {
+      "baseline_refs": [
+        "ev_harnesslens_0d3cf0b1ea3baf9ab671360ee72907649ef6db321ff3c02723aa354a5ee84c82",
+        "ev_harnesslens_ec69028f264e866c16f76c24064c22248f99db901f917545a732e43faeb3ba1a"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_63aaaf04df05efb7f8af7f1552e9618bfe38adf7047b9aa03aebf7006f73653b",
+        "ev_harnesslens_8c29304479109be23a4486028ea28dfff8d14c8b62994d9179c03c6f547ec5ff"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 1,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/easy111",
+      "text": "Reference version candidate-07 had mixed recorded outcomes: one branch passed with reward 1 and one failed with reward 0, while both terminated as completed. Both candidate branches passed with reward 1 and completed termination, so the candidate set is consistently successful and the reference contains a completed branch. The failed reference branch initially received NotFound results from two commands using an invalid workdir, then recovered with pwd/ls, resolved the company as 花新泽昌新材料公司 (bmCode 484603), and found 广东省/佛山市 in company_profile. It wrote and read back `No` in output/answer.txt, but its final response was an explanatory sentence beginning with `No.` rather than only the file's short judgment. The passing reference branch used company and company_profile queries, wrote and displayed `No`, and returned only `No`. Both candidate branches likewise resolved bmCode 484603, queried its 2022 company_profile row, found Guangdong rather than Hebei, wrote `No`, and verified the file; both visibly invoked company-profile-verification. One candidate returned only `No`, while the other passed despite an explanatory final response. Thus the traces do not establish final-response verbosity as the cause of the reference failure; the authoritative improvement is simply from one of two reference passes to two of two candidate passes."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_19b4e91037a1d480f72e6308fe292b785884f58cd77130c5fcf6bbcee87be06e",
+        "ev_harnesslens_2cdaacafed355d15278423f7e552a7ddc9da80f3fbdf09538be2ee1391122a11"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_ddd4c3882e626f27d39db8dde2f8cdbf02c4adad70f05c35de17a6704fc519e0",
+        "ev_harnesslens_d5300fb5ea404c0329339469c8ec76b6a40de78ada4fa98db5e4a197d5640428"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 1,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "mixed",
+      "task_id": "enterprise_industry_policy_analysis/medium058",
+      "text": "Reference version candidate-07 had two recorded passes, each with reward 1 and completed termination. The candidate set split: one branch failed with reward 0 and one passed with reward 1, both terminating as completed. Because the reference has completed branches and the candidate retains one completed branch but is not consistent, the status is mixed rather than regressed. All successful branches resolved 十阳锦锦电器公司 (bmCode 513499), obtained industry 消费电子及电气业/industryId 6 from company_profile, and used the exact 政策数量 rows in policy_release_status: Guangdong=1 and Hainan=1 in 2022, giving 0. The failed candidate also obtained the company/profile evidence and twice received results containing those exact 1-and-1 rows, but continued broad database, source-file, and runtime inspection. It produced no visible write to output/answer.txt and ended with `Now let me find the ... indicator values`, so its recorded failure is accompanied by an visibly unfinished answer rather than an absence of the decisive rows. The successful candidate eventually reran the exact 2022/industry/province filter, wrote `0`, read it back, and returned an evidence-bearing final response."
+    }
+  ]
+}

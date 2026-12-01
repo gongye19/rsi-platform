@@ -1,0 +1,103 @@
+{
+  "coverage": {
+    "baseline_refs": [
+      "ev_harnesslens_33998f7e6967aee0af374dbdf20c067cc8c41a0f806e0177717acaf18f8ee04e",
+      "ev_harnesslens_1a275e89a5cbd3e6fb1b41478ee31ef59261951c6b347790eae383c109aa5b03",
+      "ev_harnesslens_4b7d5c7ba9b8899673c28d427b898857d3e10dd8dd34d50b43921ac25b0973f0",
+      "ev_harnesslens_ed105aba49543e6abf3eab4c45d6f0d49b844fd6b09200d5def99566f689861f"
+    ],
+    "candidate_refs": [
+      "ev_harnesslens_217e66856fb1213af8a0578661b609b23a6996ab03a5f9eb75f5546e02dda4fb",
+      "ev_harnesslens_42aaf962c3f3ab5110cb074a88e1eb3817ba7e11fd654dda9dd8175e8df7dd6e",
+      "ev_harnesslens_7702739060e63ee62a9f14a7cb2e0360909575d4e4f9d7156a4b7320271d476b",
+      "ev_harnesslens_7ea915e537aedecaef8c1f411043e750053f016751aad05b36f770ff3881c4fe"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy111",
+      "enterprise_industry_policy_analysis/medium058"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_33998f7e6967aee0af374dbdf20c067cc8c41a0f806e0177717acaf18f8ee04e",
+        "ev_harnesslens_1a275e89a5cbd3e6fb1b41478ee31ef59261951c6b347790eae383c109aa5b03",
+        "ev_harnesslens_217e66856fb1213af8a0578661b609b23a6996ab03a5f9eb75f5546e02dda4fb",
+        "ev_harnesslens_42aaf962c3f3ab5110cb074a88e1eb3817ba7e11fd654dda9dd8175e8df7dd6e"
+      ],
+      "id": "needs_adjustment_easy111_unresolved_reference_failure",
+      "text": "Unresolved: the failed candidate-07 reference trial has passed=false and reward 0.0 despite reaching the same supported No judgment and verifying output/answer.txt as the passing branches. Its invalid initial workdir and malformed read path were visibly corrected before termination. Successful contrasts do not isolate a grading correction: a passing candidate-07 trial and one passing candidate also included explanatory final text, while another passing candidate returned only No. Therefore neither terser final output nor the recovered path handling is established as the reason for the recorded failure; the failed branch must remain classified as failed."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_4b7d5c7ba9b8899673c28d427b898857d3e10dd8dd34d50b43921ac25b0973f0",
+        "ev_harnesslens_ed105aba49543e6abf3eab4c45d6f0d49b844fd6b09200d5def99566f689861f",
+        "ev_harnesslens_7702739060e63ee62a9f14a7cb2e0360909575d4e4f9d7156a4b7320271d476b",
+        "ev_harnesslens_7ea915e537aedecaef8c1f411043e750053f016751aad05b36f770ff3881c4fe"
+      ],
+      "id": "needs_adjustment_medium058_policy_table_columns",
+      "text": "Bounded SQL correction: in one candidate-07 trial and one candidate trial, SELECT DISTINCT targetName, targetUnit FROM policy_release_status ended in a traceback. Both recovered by querying targetName without targetUnit, and the other successful trials likewise used available fields such as province, industryId, industry, targetName, value, and year. For this snapshot, omit targetUnit from policy_release_status queries and use the exact targetName and industry/province filters demonstrated by the successful queries."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_1a275e89a5cbd3e6fb1b41478ee31ef59261951c6b347790eae383c109aa5b03",
+        "ev_harnesslens_217e66856fb1213af8a0578661b609b23a6996ab03a5f9eb75f5546e02dda4fb",
+        "ev_harnesslens_42aaf962c3f3ab5110cb074a88e1eb3817ba7e11fd654dda9dd8175e8df7dd6e"
+      ],
+      "id": "reusable_easy111_company_province_judgment",
+      "text": "For this enterprise-province judgment, use dataclaw company with distinctive Pinyin from the question, such as the observed Hua Xin Ze or Hua Xin Ze Chang lookups, and select the result whose complete Pinyin and Chinese name match the requested entity: 花新泽昌新材料公司, bmCode 484603. Query company_profile by that bmCode and use its 2022 province and city fields; the record shows 广东省 and Foshan, so the Hebei judgment is No. Write No to output/answer.txt and verify the file with read or cat. The additional search and regional-profile queries used by the passing candidate-07 trial are not required by the two successful candidate paths."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_4b7d5c7ba9b8899673c28d427b898857d3e10dd8dd34d50b43921ac25b0973f0",
+        "ev_harnesslens_ed105aba49543e6abf3eab4c45d6f0d49b844fd6b09200d5def99566f689861f",
+        "ev_harnesslens_7702739060e63ee62a9f14a7cb2e0360909575d4e4f9d7156a4b7320271d476b",
+        "ev_harnesslens_7ea915e537aedecaef8c1f411043e750053f016751aad05b36f770ff3881c4fe"
+      ],
+      "id": "reusable_medium058_policy_count_difference",
+      "text": "Resolve the company with dataclaw company using sufficiently distinctive Pinyin, then query company_profile for the returned bmCode 513499 to obtain its province, industryId, industry, and year. Use the resulting industryId 6 to query policy_release_status and inspect the rows for Guangdong and Hainan, selecting targetName exactly 政策数量 rather than similarly named release or local-policy indicators. For the observed 2022 rows, both provinces have text value 1, so their difference is 0. Write 0 to output/answer.txt and verify it with read or cat. Explorations of internal_metrics, regional_industry_status, and regional_industry_yearly_status are not common to all successful paths and are not part of this procedure."
+    }
+  ],
+  "task_comparisons": [
+    {
+      "baseline_refs": [
+        "ev_harnesslens_33998f7e6967aee0af374dbdf20c067cc8c41a0f806e0177717acaf18f8ee04e",
+        "ev_harnesslens_1a275e89a5cbd3e6fb1b41478ee31ef59261951c6b347790eae383c109aa5b03"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_217e66856fb1213af8a0578661b609b23a6996ab03a5f9eb75f5546e02dda4fb",
+        "ev_harnesslens_42aaf962c3f3ab5110cb074a88e1eb3817ba7e11fd654dda9dd8175e8df7dd6e"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 1,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/easy111",
+      "text": "The reference_version is candidate-07. Its two trials both terminated as completed with verifier completion, but their authoritative outcomes split: one received passed=false and reward 0.0, while the other received passed=true and reward 1.0. Both candidate trials terminated as completed with verifier completion, passed=true, and reward 1.0, so the recorded set-level result improved from 1/2 passing to 2/2 passing. The failed candidate-07 trial nevertheless resolved the Pinyin name to 花新泽昌新材料公司, bmCode 484603, queried company_profile and the regional profile variants, found only the 2022 广东省/Foshan record, wrote No to output/answer.txt, and eventually read that file successfully. It also made an initial bash call with a nonexistent workdir and later used a malformed duplicated read path, but recovered from both with pwd and a corrected read. The passing candidate-07 trial likewise found Guangdong and wrote No, using 6 tool calls rather than the failed trial's 9. Both candidates used the more direct sequence of Pinyin company lookup, company_profile query, answer write, and answer verification, taking 4 and 5 calls. One candidate's initial Chinese lookup for 华鑫泽昌 returned [], after which Hua Xin Ze Chang returned the exact entity. One candidate returned only No; the other returned No with supporting detail and still passed. Because explanatory final text also appears in the passing candidate-07 trial, the visible evidence does not establish verbosity or either recovered path error as the grading cause. Under the authoritative contract, this is a mixed reference becoming consistently successful in the candidate set, hence stable_success."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_4b7d5c7ba9b8899673c28d427b898857d3e10dd8dd34d50b43921ac25b0973f0",
+        "ev_harnesslens_ed105aba49543e6abf3eab4c45d6f0d49b844fd6b09200d5def99566f689861f"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_7702739060e63ee62a9f14a7cb2e0360909575d4e4f9d7156a4b7320271d476b",
+        "ev_harnesslens_7ea915e537aedecaef8c1f411043e750053f016751aad05b36f770ff3881c4fe"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_policy_analysis/medium058",
+      "text": "The reference_version is candidate-07. Both candidate-07 trials and both candidate trials terminated as completed with verifier completion, passed=true, and reward 1.0; there is no reward or completion disagreement. All four runs resolved Shi Yang Jin Jin Electrical Appliances to 十阳锦锦电器公司, bmCode 513499, and used company_profile to establish Guangdong, 消费电子及电气业, industryId 6, and year 2022. Their policy_release_status results support selecting the exact 政策数量 indicator rather than the separately named 发布政策数量 or 地方政策政策数量 indicators: Guangdong and Hainan each have value 1 for industryId 6 in 2022, giving a difference of 0. Every run wrote 0 to output/answer.txt and verified it through cat or read. Candidate-07 used 21 and 14 tool calls, including broad company searches and exploration of regional tables and internal_metrics. The candidates used 11 and 8 calls and both began entity resolution with the full distinctive Pinyin Shi Yang Jin Jin, which returned bmCode 513499 directly. One candidate repeated the reference set's traceback-producing attempt to select targetUnit from policy_release_status, then recovered by querying available columns; the other made an unnecessary regional_industry_yearly_status targetName query but still completed. These local detours did not change any authoritative outcome. With consistent completion in both sets, the status is stable_success."
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "files": [
+    {
+      "content": "# Company identity recovery\n\nApply this when a local enterprise analysis must resolve a company before using its profile, industry, policy, or comparison data.\n\n1. If a direct lookup already resolves the company unambiguously, including a successful Chinese-name or full spaced-Pinyin lookup, continue with it; no fallback is required. Otherwise, treat an empty or ambiguous result—especially one based on a guessed Chinese spelling—as inconclusive, never as proof that the enterprise is absent or that a downstream value is zero.\n2. Recover as needed by trying `company` with a distinctive compact or spaced Pinyin prefix, or by searching `company_profile` with informative Chinese or Pinyin name fragments and inspecting the candidates. No failed lookup is required before using these alternatives.\n3. Confirm the selected `bmCompanyName` and `bmCode` in `company_profile`; do not select solely by string similarity. Carry the confirmed record's requested-year `industry` and `industryId` into downstream lookups and comparisons.\n",
+      "executable": false,
+      "path": ".opencode/instructions/company-identity-recovery.md",
+      "scope": "project"
+    },
+    {
+      "content": "# Comparison answer finalization\n\nApply this when a question explicitly requests a comparison result—such as which side is greater, whether two values are equal, or another relational judgment—and requires `output/answer.txt`.\n\n1. Once the necessary evidence is available, synthesize the requested result from the compared values. Do not stop at an investigation plan, an interim status, a metric name, or a fragment while the requested judgment is still undecided.\n2. Write the requested result to `output/answer.txt` in the question's language and format. For a which-side question, write the selected side; for a yes/no comparison, write the affirmative or negative judgment. Include values or explanation in the file only when requested or allowed by the question and any narrower answer-file instructions.\n3. Read the file back and verify that it contains the same result you intend to report, rather than stale, incomplete, or contradictory content. If it does not, correct it and read it back again.\n4. Before finishing, explicitly state the requested relation, selected side, or value in the final response. Explanatory prose may accompany it in chat, but must not replace the explicit result.\n\nThis is a completion gate, not a change to evidence selection or to narrower answer-file formatting rules.\n",
+      "executable": false,
+      "path": ".opencode/instructions/comparison-answer-finalization.md",
+      "scope": "project"
+    },
+    {
+      "content": "# Registration-location answer files\n\nWhen a question asks only for a yes/no judgment about whether a named entity was registered in a specified location and requires `output/answer.txt`:\n\n1. Resolve the entity and determine the judgment from the registration evidence as usual; this formatting rule does not change the lookup or verification process.\n2. Write only the requested short affirmative or negative judgment, in the question's language, to `output/answer.txt`, with at most one trailing newline. Do not include the entity, any location, evidence, citations, reasoning, or an explanatory sentence.\n3. Read the file back and verify that it contains nothing beyond that judgment. The final chat response may still explain the resolved entity and supporting evidence when appropriate, but that explanation must not be added to the answer file.\n\nIf the question explicitly requests an explanation or supporting details in the answer file, follow that request instead of applying the bare-judgment restriction.\n",
+      "executable": false,
+      "path": ".opencode/instructions/registration-location-answer.md",
+      "scope": "project"
+    },
+    {
+      "content": "{\n  \"instructions\": [\n    \".opencode/instructions/registration-location-answer.md\",\n    \".opencode/instructions/company-identity-recovery.md\",\n    \".opencode/instructions/comparison-answer-finalization.md\"\n  ]\n}\n",
+      "executable": false,
+      "path": "opencode.json",
+      "scope": "project"
+    }
+  ],
+  "schema": 1
+}

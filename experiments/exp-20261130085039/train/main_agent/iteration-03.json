@@ -1,0 +1,144 @@
+{
+  "candidate": {
+    "channel_diffs": [
+      {
+        "channel_id": "skills",
+        "experience_ids": [
+          "medium001-company-policy-gap",
+          "medium002-industry-policy-difference",
+          "medium005-drc-shenzhen-policy-comparison",
+          "medium007-policy-difference-confirmed-counts",
+          "medium019-signed-policy-count-difference",
+          "medium025-anhui-guangdong-local-policy-difference",
+          "medium031-company-policy-count-difference",
+          "medium035-company-industry-policy-difference",
+          "medium040-scoped-local-policy-difference",
+          "medium058-industry-scoped-province-policy-gap"
+        ]
+      }
+    ],
+    "conversion_task_ids": [
+      "enterprise_industry_policy_analysis/medium019",
+      "enterprise_industry_policy_analysis/medium058"
+    ],
+    "editor_api_trace_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-03/api_calls.jsonl",
+    "editor_root": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-03",
+    "editor_stderr_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-03/opencode.stderr",
+    "editor_stdout_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261130085039-7df0d172/harness_editor/harness-editor-iteration-03/opencode.stdout",
+    "editor_summary": {
+      "changed_paths": [
+        "project/.opencode/skills/dataclaw-scoped-policy-counts/SKILL.md"
+      ],
+      "checks": {
+        "artifact_constraints": "Passed: candidate scan found no supplied experience or task identifiers, benchmark-specific entities, or per-example answer mappings.",
+        "preservation": "Passed: existing opencode.json and registration-location instruction remain unchanged; no other candidate files were added.",
+        "runtime_preflight": "Not run because no shell or OpenCode execution tool was available; live discovery and representative-task skill selection remain subject to controller preflight.",
+        "static_preflight": "Passed: native skill path, opening and closing frontmatter delimiters, parent-directory-matching name, non-empty description, and narrow trigger/exclusions verified. The unchanged configuration contains no skill-permission denial."
+      },
+      "rationale": "Added a narrowly triggered, on-demand Dataclaw skill for policy-count differences and comparisons. It guides company-to-industry resolution, schema and targetName discovery, fully scoped operand selection, duplicate-province handling, issuer-alias separation, empty-query recovery, optional source cross-checks, ordered numeric computation, and answer-file readback without changing unrelated behavior."
+    },
+    "label": "candidate-03",
+    "manifest_delta": {},
+    "mcp_tool_patch_count": 0,
+    "micro_adjustments": [],
+    "objective": "When a local Dataclaw task compares policy counts or support volumes, select one policy_release_status operand matching each requested industry, year, jurisdiction, issuer, policy class, and metric scope, so coexisting aggregates and duplicate representations cannot corrupt the ordered difference or judgment.",
+    "origin_candidate_id": "reusable-policy-counts-scoped-policy-operand-selection",
+    "parent_version": "candidate-02",
+    "portfolio_side": "reusable",
+    "prior_train_evidence": {},
+    "source_candidate_ids": [
+      "reusable-policy-counts-scoped-policy-operand-selection"
+    ],
+    "validation": {
+      "local_behavior_checks": [
+        "Preflight the isolated workspace and confirm that the skill is discoverable, permitted, and selected for a representative policy-count comparison.",
+        "On the medium002 pattern, select Gansu General Office/industry 9 = 1 and Ministry of Transport/industry 41 = 1, ignore the unscoped Gansu aggregate 2, count matching province representations once, and obtain 0.",
+        "On the medium005 pattern, keep 发展改革委 = 2 and 国家发展改革委 = 5 unmerged, compare the requested ministerial operand with Shenzhen Commerce = 1, and return Yes without an unsupported alias sum.",
+        "On the medium058 pattern, use company industryId 6 to select Guangdong = 1 and Hainan = 1 rather than province-wide 59 and 7, obtaining 0.",
+        "On the medium019 pattern, preserve 1 - 2 = -1; when output/answer.txt is used, verify that its readback and the reported answer retain the negative sign."
+      ]
+    },
+    "workspace_delta": {
+      "files": [
+        {
+          "change": "added",
+          "content": "---\nname: dataclaw-scoped-policy-counts\ndescription: Use for local Dataclaw questions comparing policy counts or policy-support volumes, including differences, gaps, and yes/no judgments across companies, industries, issuers, jurisdictions, years, or policy classes. Do not use for policy applicability, registration-location judgments, or ordinary non-policy industry indicators.\n---\n\n# Select scoped policy-count operands\n\nBuild each operand from the fact table before calculating. A matching issuer name alone is not enough: year, industry, jurisdiction, policy class, and metric scope must all match the question.\n\n## 1. Discover the local schema\n\n1. Start with `python source/dataclaw.py tables`, then inspect the available columns and representative rows for `company_profile` and `policy_release_status`. Inspect `policy_resource` or `internal_metrics` only if they are needed for disambiguation or confirmation.\n2. Inspect actual `targetName`, industry, year, and province values before assuming a metric label or stored spelling. Retain the policy-class and issuer portions of `targetName` when discovering candidates.\n3. If a query names an unavailable column, recover by using the discovered columns; do not infer that the requested metric is absent. If an abbreviated issuer or province filter returns no rows, enumerate full stored names and retry rather than converting the empty result to zero.\n\n## 2. Resolve company scope only when required\n\n1. If an operand is tied to a company, resolve its stored identity before querying policy counts. For Romanized input, try the supplied spacing, compact distinctive prefixes, and progressively broader prefixes; stored Chinese-name fragments are another fallback. An empty guessed spelling or transliteration is a lookup miss, not evidence that the company is absent.\n2. Confirm the selected candidate by its full stored name and company code, then read its profile for the requested year. Carry both `industry` and `industryId` into subsequent fact lookups.\n3. If the question directly names an industry, use that industry without inserting a company-resolution step.\n4. Keep the requested issuer's jurisdiction separate from the company's registration location. Never substitute one for the other.\n\n## 3. Select exactly one fact operand per side\n\nFor each side, write down the requested year, industry or `industryId`, issuer, jurisdiction, policy class, metric scope, and operand position. Then select the row satisfying all applicable dimensions.\n\n- For an issuer-specific ministerial or local measure, use the industry-scoped `targetName` with the matching `部委政策` or `地方政策` class and issuer. Do not substitute an unscoped issuer aggregate, an overall industry total, or a similarly named office or issuer.\n- Use an industry-and-province `政策数量` row only when the question requests that broader total. Do not replace industry-scoped values with coexisting province-wide `发布政策数量` aggregates.\n- Treat issuer-name variants and aliases as separate observed metrics. Use the variant requested by the question; do not invent a combined total by adding them.\n- When otherwise matching province-null and named-province rows have the same value, treat them as duplicate representations and use the value once. If their values disagree, inspect their scope and the question again instead of summing or choosing the larger value.\n- Keep fact values as strings during discovery if necessary, but numeric-cast the selected values before arithmetic.\n\n## 4. Cross-check without discarding valid facts\n\nA source-table check is optional when the scoped fact rows are already unambiguous. When used, retain the requested year, policy class, issuer, and industry predicates. Match source `industry` fields with appropriate substring predicates because they may contain semicolon-separated industry lists; exact equality can miss valid multi-industry records.\n\nIf a source check is empty or disagrees with the fact table, investigate spelling, year, industry, issuer, and scope. Do not replace an already confirmed fact-table operand with zero merely because an exact or abbreviated source lookup missed rows.\n\n## 5. Compute and deliver the requested form\n\n1. Preserve the question's operand order. For a difference, subtract the second selected value from the first and retain a negative sign when produced. For a comparison, apply the requested direction and return the requested judgment rather than the difference.\n2. Follow the requested output language and form. If `output/answer.txt` is required, create its parent directory, write only the requested answer, read it back, and verify its value, sign, and lack of unintended extra content.\n3. Keep any permitted final explanation separate from the answer file and ensure both report the same result.\n",
+          "executable": false,
+          "path": ".opencode/skills/dataclaw-scoped-policy-counts/SKILL.md",
+          "scope": "project"
+        }
+      ]
+    },
+    "workspace_diff": [
+      {
+        "after_sha256": "fadef557d78cb8ca3f84bd2db723ecebeb97b78d407b0a15ed215b27a9c083f5",
+        "before_sha256": "",
+        "change": "added",
+        "executable_after": false,
+        "executable_before": null,
+        "path": ".opencode/skills/dataclaw-scoped-policy-counts/SKILL.md",
+        "scope": "project"
+      }
+    ],
+    "workspace_sha256": "f2293037146bd0c4e775d6abd19038a68a16b56e9a402bdd3a314f59041397a4"
+  },
+  "decision": "materialize_and_rollout",
+  "evaluation_mode": "standard",
+  "exploration_plan": {
+    "budget_strategy": "Use one compact five-task screen covering both supplied headroom cases, distinct successful operand-selection branches, and the accepted registration-answer behavior. Keep the remaining budget available for an alternative open problem; expand or confirm this hypothesis only after attributable perfect-answer recovery with stable preservation evidence.",
+    "chosen_problem_id": "reusable-policy-counts-scoped-policy-operand-selection",
+    "open_problem_ids": [
+      "reusable-policy-counts-scoped-policy-operand-selection",
+      "reusable-industry-analysis-exact-populated-indicator-rows",
+      "reusable-company-profile-local-company-identity-recovery"
+    ],
+    "turning_point": "Continue only if medium019 or medium058 recovers through the intended industry/issuer/jurisdiction-scoped operand selection without attributable regressions. A localized revision must address a specific observed defect and compete against switching problems; if neither headroom task shows attributable recovery, stop this line and screen exact populated indicator-row selection next."
+  },
+  "harness_version": "candidate-03",
+  "promotion_eligible": true,
+  "promotion_metric": "pass_at_1",
+  "rollout_budget_plan": {
+    "confirmation_creation_cost_at_limit": 31,
+    "minimum_rollout_tasks": 5,
+    "mode": "standard",
+    "promotion_eligible": true,
+    "recommended_rollout_tasks": 6,
+    "remaining_creations": 486,
+    "reserved_future_iteration_creations": 33,
+    "rollout_task_limit": 6,
+    "screen_creation_cost_at_limit": 34
+  },
+  "rollout_request": {
+    "local_success_criteria": [
+      "The policy-count comparisons select the new skill when needed, while the registration-only tasks do not acquire an unrelated policy-count workflow.",
+      "On medium019, resolve both companies, select the requested Shaanxi issuer-specific operand and the industry-scoped Guangdong aggregate, count matching province-null/named-province representations only once, preserve 1 - 2 = -1, and make the submitted answer artifact consistent with the final answer.",
+      "On medium058, confirm the company's industry scope and select the Guangdong and Hainan industry-specific 政策数量 rows with values 1 and 1 rather than the province-wide 59 and 7 aggregates; calculate the directed result 0.",
+      "On medium005, keep 发展改革委 and 国家发展改革委 as separate observed metrics, compare the requested ministerial operand with 深圳市商务局 = 1 without inventing an alias sum, and preserve the supported Yes judgment.",
+      "On easy108 and easy111, preserve entity resolution and registration evidence while output/answer.txt contains only the requested bare No judgment, with no entity, evidence, or explanation leaked into the file."
+    ],
+    "rationale": "This candidate has the strongest successful procedural contrast for the supplied policy-count headroom: medium019 exercises signed arithmetic and duplicate province representations, medium058 distinguishes industry-scoped counts from province-wide aggregates, and medium005 checks issuer variants without unsupported alias merging. The branchy, conditional procedure is appropriately tool-independent but trigger-scoped as a skill, limiting its blast radius compared with another startup instruction. easy108 and easy111 are nearby non-trigger checks that regression-test the incumbent's accepted bare-judgment answer-file behavior without changing that artifact.",
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium019",
+      "enterprise_industry_policy_analysis/medium058",
+      "enterprise_industry_policy_analysis/medium005",
+      "enterprise_industry_analysis/easy108",
+      "enterprise_industry_analysis/easy111"
+    ],
+    "task_roles": {
+      "conversion_tasks": [
+        "enterprise_industry_policy_analysis/medium019",
+        "enterprise_industry_policy_analysis/medium058"
+      ],
+      "diagnostic_tasks": [
+        "enterprise_industry_analysis/easy108",
+        "enterprise_industry_analysis/easy111"
+      ],
+      "positive_controls": [
+        "enterprise_industry_policy_analysis/medium005"
+      ],
+      "preservation_canaries": []
+    }
+  },
+  "selected_candidate_priority": 1,
+  "selected_candidate_side": "reusable"
+}

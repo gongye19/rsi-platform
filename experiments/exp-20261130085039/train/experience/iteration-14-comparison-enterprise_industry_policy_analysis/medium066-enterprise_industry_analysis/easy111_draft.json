@@ -1,0 +1,88 @@
+{
+  "coverage": {
+    "baseline_refs": [
+      "ev_harnesslens_ce188a98d31cd239857b2d6d41f58fb291d6658daff082614368ec5e29cf50f8",
+      "ev_harnesslens_2c75cd5690f4d4531c73869466a84b5d6b9a003902996d543cce5cd107aa8184",
+      "ev_harnesslens_626805f60dbb4cf383e88ab1320b00f1d47d73598e2d01ef5b69c4146a4654c0",
+      "ev_harnesslens_986dc95445a8558f3b8735478d4db2ece5bb4d5cbd652bc34721926d26bfff83"
+    ],
+    "candidate_refs": [
+      "ev_harnesslens_5da019d49f2182e10a1ad4485d9ca3c3d64e921050670a2d2958a5167c53fd55",
+      "ev_harnesslens_9a8fbd915668629a71d6d7ea739736536e19f004e555b3545bd0d8a6dc8c2c2c",
+      "ev_harnesslens_a824a41c8d99f5fa5a5288847a49949615fa5df51dd392a93ff84a834c6cb188",
+      "ev_harnesslens_3b8a256c8e97f7bc6abbbdfc8433dc816833394409585894c5324a279121eef1"
+    ],
+    "task_ids": [
+      "enterprise_industry_policy_analysis/medium066",
+      "enterprise_industry_analysis/easy111"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_5da019d49f2182e10a1ad4485d9ca3c3d64e921050670a2d2958a5167c53fd55"
+      ],
+      "id": "needs_adjustment_medium066_issuer_specific_failed_answer",
+      "text": "Unresolved: this candidate branch resolved bmCode 122887, obtained the 2022 issuer-specific values 湖南省人民政府发布政策数量=2 and 广州市人民政府发布政策数量=1, and wrote 'China Hunan Province'. The recorded outcome is nevertheless passed=false with reward=0.0 despite completed termination and verification. No successful medium066 contrast is supplied, so no correction is established and this answer procedure must not be treated as validated."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_9a8fbd915668629a71d6d7ea739736536e19f004e555b3545bd0d8a6dc8c2c2c"
+      ],
+      "id": "needs_adjustment_medium066_step_limit_and_changed_indicator",
+      "text": "Unresolved: after extensive exploration and 63 tool calls, this candidate branch switched to generic provincial 发布政策数量 totals, answering that the company/Guangzhou side was greater because 广东省=59 exceeded 湖南省=14. It then reported reaching maximum steps with tools disabled and did not write output/answer.txt. The trial terminated as completed with a completed verifier but passed=false and reward=0.0. No successful medium066 contrast establishes a correction for either the changed comparison or the unfinished answer-file step."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_626805f60dbb4cf383e88ab1320b00f1d47d73598e2d01ef5b69c4146a4654c0",
+        "ev_harnesslens_986dc95445a8558f3b8735478d4db2ece5bb4d5cbd652bc34721926d26bfff83",
+        "ev_harnesslens_a824a41c8d99f5fa5a5288847a49949615fa5df51dd392a93ff84a834c6cb188",
+        "ev_harnesslens_3b8a256c8e97f7bc6abbbdfc8433dc816833394409585894c5324a279121eef1"
+      ],
+      "id": "reusable_easy111_registration_province_check",
+      "text": "For a local enterprise registration-province yes/no question, inspect the available local tables, use dataclaw company with a Pinyin prefix and select the entity by the returned name and full Pinyin, then query company_profile by its bmCode for the registration row. Compare the recorded province with the province named in the question, write the requested short judgment to output/answer.txt, and read the file back. In the observed successful runs, this procedure resolved bmCode 484603 to 花新泽昌新材料公司 in 广东省/佛山市 in 2022, not Hebei, and supported the accepted short answer 'No' or 'No.'. The broader name-pattern confirmation queries used in only some successful branches are incidental and are not part of the common procedure."
+    }
+  ],
+  "task_comparisons": [
+    {
+      "baseline_refs": [
+        "ev_harnesslens_ce188a98d31cd239857b2d6d41f58fb291d6658daff082614368ec5e29cf50f8",
+        "ev_harnesslens_2c75cd5690f4d4531c73869466a84b5d6b9a003902996d543cce5cd107aa8184"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_5da019d49f2182e10a1ad4485d9ca3c3d64e921050670a2d2958a5167c53fd55",
+        "ev_harnesslens_9a8fbd915668629a71d6d7ea739736536e19f004e555b3545bd0d8a6dc8c2c2c"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 0,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 0,
+        "reference_trial_count": 2
+      },
+      "status": "still_failing",
+      "task_id": "enterprise_industry_policy_analysis/medium066",
+      "text": "Reference candidate-07 has no passing branch: both trials terminated as completed with completed verifiers and no recorded infrastructure or worker error, but both have passed=false and reward=0.0, giving reference pass_at_1=0. Both reference branches resolved the company to 众课科数软件公司 (bmCode 122887) in 广东省/深圳市 and interpreted the mangled question as comparing issuer-specific People's Government policy counts. They used 2022 values 广州市人民政府发布政策数量=1 and 湖南省人民政府发布政策数量=2, then wrote either 'China Hunan Province' or 'China Hunan Province is greater.' to output/answer.txt and read it back. One reference branch made 40 tool calls, including broad metric exploration and a policy_resource cross-check; the other made 18 calls. The candidate also has no passing branch: both trials completed verification with passed=false and reward=0.0, so candidate pass_at_1 remains 0. One candidate branch made 24 calls, retained the same issuer-specific interpretation and 2-versus-1 comparison, checked duplicate province-tagged and null-province rows, and wrote 'China Hunan Province' through a shell command. The other made 63 calls across company, operating, regional, policy, and source-text tables, ultimately switching to the generic provincial 发布政策数量 totals 广东省=59 and 湖南省=14 and answering that the company/Guangzhou side was greater. Its final response reported that maximum steps had been reached and that it could not write output/answer.txt; no answer-file write is recorded. Thus the candidate changed one branch's indicator interpretation and incurred a visible step-limit stoppage, but neither set contains a completed passing branch. The evidence-rich explanations do not override the authoritative failures."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_626805f60dbb4cf383e88ab1320b00f1d47d73598e2d01ef5b69c4146a4654c0",
+        "ev_harnesslens_986dc95445a8558f3b8735478d4db2ece5bb4d5cbd652bc34721926d26bfff83"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_a824a41c8d99f5fa5a5288847a49949615fa5df51dd392a93ff84a834c6cb188",
+        "ev_harnesslens_3b8a256c8e97f7bc6abbbdfc8433dc816833394409585894c5324a279121eef1"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/easy111",
+      "text": "Reference candidate-07 and the candidate set both complete the task consistently. Each set contains two trials that terminated as completed with completed verifiers, passed=true, and reward=1.0; pass_at_1 is 1 for both. All four branches resolved Hua Xin Ze Chang Xin Cai Liao Co., Ltd. to 花新泽昌新材料公司 (bmCode 484603), queried company_profile, and found the 2022 registration in 广东省/佛山市/南海区 rather than Hebei. Each wrote the short negative judgment to output/answer.txt and read it back; one reference branch used 'No.' while the others used 'No'. The reference set includes one branch whose first two commands with an explicit workdir returned NotFound before it ran pwd/ls and successfully retried, plus a broad name-pattern SQL cross-check in a reference branch. Both candidate branches instead used the more specific Pinyin prefix 'Hua Xin Ze Chang', which returned only bmCode 484603, and neither encountered the initial path errors. One candidate retained an additional name-pattern confirmation, while the other went directly from the unique lookup and profile query to writing and verifying the answer. Candidate branches recorded six and five tool calls, versus eight and seven across the reference branches, with no change in answer or authoritative outcome."
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "coverage": {
+    "baseline_refs": [
+      "ev_harnesslens_726f5166e14dc695a673f7a2ce599eeb1e3bdad57fdf875fb1078e41d7a5549d",
+      "ev_harnesslens_6a3f571c25d09049d3d313a62b0d135786435f5b9c829c1b3beafc89e7a4d9f2",
+      "ev_harnesslens_48031a555459268ae724e7277b174e12eea90f7e0d6245aa4afbb28bc20ffb46",
+      "ev_harnesslens_f1fadb2b7f4909eda7ecf86314a6d765d42bf99013ed12530fd7df27de7eddda"
+    ],
+    "candidate_refs": [
+      "ev_harnesslens_c5c32ad71e895d5dd4cc04230bd6d18af57b51c2d966d5d4711e555c112b597e",
+      "ev_harnesslens_ebd1fa40b813f21524e95fdffe4a48f730df02e6110d27071fc903bcc1fcec14",
+      "ev_harnesslens_edde636d670a6412195a475b403d94b7744a617a7135aa943f13a44809ae5087",
+      "ev_harnesslens_37c2cda431869432e7ead6a66cc489e49a34cfd2c7773c7725118e7567696a3e"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/easy053",
+      "enterprise_industry_analysis/medium001"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_c5c32ad71e895d5dd4cc04230bd6d18af57b51c2d966d5d4711e555c112b597e",
+        "ev_harnesslens_ebd1fa40b813f21524e95fdffe4a48f730df02e6110d27071fc903bcc1fcec14"
+      ],
+      "id": "adjust_easy053_distinctive_company_lookup",
+      "text": "Observed lookup miss with a demonstrated correction: one candidate branch calls company 'Li Qun' and receives 12 other companies, not 丽群通通电子商务公司. That branch subsequently calls company 'Li Qun Tong Tong' and obtains the exact target with bmCode 782103; the successful candidate contrast uses the same full distinctive phrase directly in lowercase. The bounded correction established by these traces is to rerun the lookup with the fuller distinctive Pinyin span from the supplied entity name and verify the returned Chinese name and code before the profile query. This was a recoverable lookup detour, not an incomplete task branch."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_edde636d670a6412195a475b403d94b7744a617a7135aa943f13a44809ae5087",
+        "ev_harnesslens_37c2cda431869432e7ead6a66cc489e49a34cfd2c7773c7725118e7567696a3e"
+      ],
+      "id": "adjust_medium001_distinctive_company_lookup",
+      "text": "Observed lookup miss with a demonstrated correction: a broad company 'Kangsheng' lookup returns 12 similarly prefixed companies but not 康盛康健药业股份公司. In the successful contrast branch, the agent refines the query to company 'kangshengkangjian', receives exactly 康盛康健药业股份公司 with bmCode 113654, and then confirms its industry in company_profile. The demonstrated correction is to refine a non-identifying broad Pinyin prefix with the fuller distinctive name and verify the returned entity before querying metrics. The separate successful Chinese-name company_profile SQL branch is not required by this correction and is not merged into it."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_harnesslens_726f5166e14dc695a673f7a2ce599eeb1e3bdad57fdf875fb1078e41d7a5549d",
+        "ev_harnesslens_6a3f571c25d09049d3d313a62b0d135786435f5b9c829c1b3beafc89e7a4d9f2",
+        "ev_harnesslens_c5c32ad71e895d5dd4cc04230bd6d18af57b51c2d966d5d4711e555c112b597e",
+        "ev_harnesslens_ebd1fa40b813f21524e95fdffe4a48f730df02e6110d27071fc903bcc1fcec14"
+      ],
+      "id": "reuse_easy053_secondary_industry_comparison",
+      "text": "For this exact two-company, 2022 comparison, the successful branches share a compact procedure: inspect the local schema with python source/dataclaw.py tables; resolve the supplied names with dataclaw company lookups to 保禾华昌建设开发公司 (bmCode 534355) and 丽群通通电子商务公司 (bmCode 782103); query company_profile through dataclaw sql for those codes and inspect the 2022 industry, secondIndustry, and corresponding IDs. The records show 房地产业 / 住宅 / secondIndustryId 7 versus 批发和零售业 / 零售业 / secondIndustryId 9, so the requested secondary industries differ. Write the requested short judgment No to output/answer.txt. Incidental internal_metrics, national-industry, regional-table, broad-prefix, and policy-search calls are omitted because they are not shared by the supporting successful branches and are not needed to establish these profile facts."
+    },
+    {
+      "evidence_refs": [
+        "ev_harnesslens_48031a555459268ae724e7277b174e12eea90f7e0d6245aa4afbb28bc20ffb46",
+        "ev_harnesslens_f1fadb2b7f4909eda7ecf86314a6d765d42bf99013ed12530fd7df27de7eddda",
+        "ev_harnesslens_edde636d670a6412195a475b403d94b7744a617a7135aa943f13a44809ae5087",
+        "ev_harnesslens_37c2cda431869432e7ead6a66cc489e49a34cfd2c7773c7725118e7567696a3e"
+      ],
+      "id": "reuse_medium001_employee_yoy_industry_minimum",
+      "text": "For this exact company/industry/2022 calculation, the common successful procedure is: inspect the schema with python source/dataclaw.py tables; resolve 康盛康健药业股份公司 to bmCode 113654 and confirm in company_profile that its 2022 industry is 医药制造业 with industryId 1; query company_operation_status for that company and select the 2022 雇员数量同比变动 row, whose value is 28.63 and unit is %; query national_industry_status for industryId 1 and the 2022 employee year-over-year statistics, selecting 雇员同比增减幅最小值=-65.72%. Preserve the distinct company and industry target names and their year/unit, then compute company value minus industry minimum: 28.63 - (-65.72) = 94.35 percentage points. Write the requested number without units, 94.35, to output/answer.txt. Empty yearly/detail-table probes, regional exploration, internal_metrics inspection, and separate arithmetic calls are omitted because successful branches skip them and the visible metric rows already establish the required operands."
+    }
+  ],
+  "task_comparisons": [
+    {
+      "baseline_refs": [
+        "ev_harnesslens_726f5166e14dc695a673f7a2ce599eeb1e3bdad57fdf875fb1078e41d7a5549d",
+        "ev_harnesslens_6a3f571c25d09049d3d313a62b0d135786435f5b9c829c1b3beafc89e7a4d9f2"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_c5c32ad71e895d5dd4cc04230bd6d18af57b51c2d966d5d4711e555c112b597e",
+        "ev_harnesslens_ebd1fa40b813f21524e95fdffe4a48f730df02e6110d27071fc903bcc1fcec14"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/easy053",
+      "text": "The bundle identifies candidate-07 as the reference_version. Both candidate-07 reference branches and both candidate branches are authoritative completions: each has completed=true, passed=true, termination=completed, reward=1.0, a completed verifier without timeout, and no recorded infrastructure or worker error. Thus pass_at_1 is 1.0 (2/2) in each set. All branches resolve 保禾华昌建设开发公司 to bmCode 534355 and 丽群通通电子商务公司 to bmCode 782103, then obtain the same 2022 company_profile facts: 房地产业 with secondary industry 住宅 (secondIndustryId 7) versus 批发和零售业 with secondary industry 零售业 (secondIndustryId 9). Every branch writes No to output/answer.txt. The candidate set is more uniform in visible work and output: its two branches each use 8 tool calls and 17 messages and finish with the bare response No. The candidate-07 branches use 11 calls/22 messages and 6 calls/14 messages; the longer one finishes with an explanation and file-writing note, while the shorter one returns only No. One candidate branch first tries company 'Li Qun', receives 12 non-target companies without the requested entity, then successfully refines to 'Li Qun Tong Tong'; it also makes a search call that returns no metric or policy matches. Both candidate branches perform a further profile check showing one 2022 row per company and isDelete=0. The other candidate branch uses direct distinctive company lookups and verifies the file with write/read calls. The longer candidate-07 branch additionally inspects internal_metrics, national industry labels, grouped secondary industries, and regional profile tables; the shorter reference branch omits those explorations. These are differences in exploration and response verbosity, not in recorded completion or reward. No skills are listed as available or invoked in either set, and the traces do not establish a cause for the behavioral differences."
+    },
+    {
+      "baseline_refs": [
+        "ev_harnesslens_48031a555459268ae724e7277b174e12eea90f7e0d6245aa4afbb28bc20ffb46",
+        "ev_harnesslens_f1fadb2b7f4909eda7ecf86314a6d765d42bf99013ed12530fd7df27de7eddda"
+      ],
+      "candidate_refs": [
+        "ev_harnesslens_edde636d670a6412195a475b403d94b7744a617a7135aa943f13a44809ae5087",
+        "ev_harnesslens_37c2cda431869432e7ead6a66cc489e49a34cfd2c7773c7725118e7567696a3e"
+      ],
+      "outcome_summary": {
+        "candidate_pass_count": 2,
+        "candidate_trial_count": 2,
+        "reference_pass_count": 2,
+        "reference_trial_count": 2
+      },
+      "status": "stable_success",
+      "task_id": "enterprise_industry_analysis/medium001",
+      "text": "The bundle identifies candidate-07 as the reference_version. Recorded outcomes are uniformly successful in both sets: all four branches have completed=true, passed=true, termination=completed, reward=1.0, completed verifiers without timeouts, and no recorded infrastructure or worker error. Pass_at_1 is therefore 1.0 (2/2) for candidate-07 and for the candidate set. Every branch identifies 康盛康健药业股份公司 as bmCode 113654 in 医药制造业 (industryId 1), reports its 2022 雇员数量同比变动 as 28.63%, obtains the 2022 industry statistic 雇员同比增减幅最小值=-65.72% from national_industry_status, and calculates 28.63 - (-65.72) = 94.35. Each writes 94.35 to output/answer.txt. The two candidate-07 branches use 12 calls/22 messages and 19 calls/41 messages; the candidate branches use 12 calls/23 messages and 11 calls/22 messages. Both candidate branches finish with only 94.35, whereas both reference final responses include the supporting values and arithmetic. One candidate-07 branch begins with an explicit-workdir call that returns NotFound, then establishes the workspace with pwd/ls and continues successfully; that longer branch also performs extensive table exploration, checks empty yearly/detail tables, computes the subtraction with Python, and verifies the answer with write/read. One candidate branch responds to a broad Kangsheng lookup that misses the target by querying company_profile with the Chinese name, then uses targeted employee-metric and industry-statistic SQL. The other candidate branch refines the broad lookup to kangshengkangjian, uses broader SELECT queries, and additionally inspects internal_metrics before producing the same result. The candidate traces do not repeat the initial NotFound call, but no harness cause is visible or inferred. The remaining empty-table and exploratory calls do not change the recorded outcome. No skills are listed as available or invoked in either set."
+    }
+  ]
+}

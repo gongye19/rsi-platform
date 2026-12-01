@@ -1,0 +1,74 @@
+{
+  "coverage": {
+    "evidence_refs": [
+      "ev_73b9ea007eb6a5d368c9ac099f6be0ca28078ecc1d18e0ba360b56769430cc40",
+      "ev_f8d7a14caedebe856874be109ac1c32a3b59680615493dbcb67cc5d7ee63733d",
+      "ev_ebd3f937b85be73cac571f879ce60bd3fc82f8417386ccf183da04a414fd4f59",
+      "ev_ed953748aee93982c48d7e684af3d5eaebc704effe4ea760c512cbd66888e25f",
+      "ev_fee83e8e996271b14c2093d2251c0637bb1d9ae9fcde7186434f958fd4c43c36",
+      "ev_3b586d2533e4cf9965304d723dd66b78fc187d92b0ff7df79e1ca57981fef527",
+      "ev_1c484ff73316385aeca0209a93c90e0fab472faa615970a1e515b87c6ddb2af2",
+      "ev_deae59d98bfa71f8bed4cb4e1b55daa5e91f2a6c7650daa8c8caa2bd08a22b2c",
+      "ev_2df6f9b3b51066fd225d8945a11f0587c8a7c28e4ac7917dd47bf0e79b5fa23a",
+      "ev_93a91032b9eaed734f12ce4bb60c26f0b4e798446033df2912b192f2c2fd7b59"
+    ],
+    "task_ids": [
+      "enterprise_industry_analysis/medium036",
+      "enterprise_industry_analysis/medium042",
+      "enterprise_industry_analysis/medium047",
+      "enterprise_industry_analysis/medium068",
+      "enterprise_industry_analysis/medium089"
+    ]
+  },
+  "needs_adjustment": [
+    {
+      "evidence_refs": [
+        "ev_73b9ea007eb6a5d368c9ac099f6be0ca28078ecc1d18e0ba360b56769430cc40",
+        "ev_f8d7a14caedebe856874be109ac1c32a3b59680615493dbcb67cc5d7ee63733d"
+      ],
+      "id": "medium036-unresolved-yes-comparison",
+      "text": "Unresolved failure-only pattern: both recorded-failed trials answered `Yes` to whether the national mean annual Chinese invention patent applications for 一海昌锦商务公司's industry exceeded the corresponding Shanghai industry metric. Both identified bmCode 742386 as 租赁和商务服务业 and used 金制鸿盛资产管理公司， bmCode 705612, only to anchor 上海市. One trial reconstructed company-level means, excluding NULL values, and reported approximately 269/29 = 9.28 nationally versus 10/3 = 3.33 in Shanghai; it also checked second-level-industry and zero-inclusion variants and found the same direction. The other queried the precomputed `年度中国发明专利申请数均值` rows directly and observed 9.27586206896552 nationally and 3.33333333333333 for Shanghai, both in 2022. Both wrote `Yes` and both failed authoritative evaluation. Their route lengths and computation methods differed, but their entity interpretation, comparison direction, values, and final answer were materially the same. No passing trial or demonstrated correction is present, and the packets do not establish why these answers failed."
+    },
+    {
+      "evidence_refs": [
+        "ev_ebd3f937b85be73cac571f879ce60bd3fc82f8417386ccf183da04a414fd4f59",
+        "ev_ed953748aee93982c48d7e684af3d5eaebc704effe4ea760c512cbd66888e25f"
+      ],
+      "id": "medium042-unresolved-equal-zero-with-language-omission",
+      "text": "Unresolved failure-only pattern with a visible language omission: both recorded-failed trials identified 惠金锦瑞财富管理公司 as bmCode 530531, in 广东省 and industry 金融业/industryId 7, and selected `累计核心专利被引次数最小值`. The first initially investigated three company-level core-citation targetName variants and found zero non-NULL values before turning to the industry aggregates; the second went directly to filtered national and regional targetName queries. Both observed the 2022 national 金融业 value as '0' 件 and the 广东省 金融业 value as '0' 件, found no corresponding detail/yearly rows, concluded that the values were equal, and wrote that conclusion to output/answer.txt. Although the question and output-language instruction were in English, both final responses and answer files were in Chinese; no trajectory demonstrates an English response or establishes that changing the language would pass. Both trials failed, so the values and equality conclusion cannot be promoted to a successful procedure, and the records do not establish whether the visible language omission or some other issue accounts for the failures."
+    },
+    {
+      "evidence_refs": [
+        "ev_fee83e8e996271b14c2093d2251c0637bb1d9ae9fcde7186434f958fd4c43c36",
+        "ev_3b586d2533e4cf9965304d723dd66b78fc187d92b0ff7df79e1ca57981fef527"
+      ],
+      "id": "medium047-unresolved-shanghai-finance-higher",
+      "text": "Unresolved failure-only pattern: both recorded-failed trials selected the Shanghai financial-industry side as higher for `累计所有专利被引用数最大值`. They identified 金制鸿盛资产管理公司 as bmCode 705612, 上海市， 金融业/industryId 7, and 招业华昌房地产开发公司 as bmCode 839742, 广东省深圳市， 房地产业/industryId 4. One trial queried Shanghai finance = 11161 and Guangdong real estate = 4633 for 2022 and used 11161 versus 4633 in its response. The other additionally observed national real estate = 6946, used 6946 in its final explanation, and still selected Shanghai finance = 11161; its answer file likewise named the same winning side. Both wrote the answer successfully at the tool level but failed authoritative evaluation. The geographic scope used in the explanatory comparison therefore differed even though the selected branch did not. No passing comparison or demonstrated correction establishes the intended scope or explains the failures."
+    },
+    {
+      "evidence_refs": [
+        "ev_deae59d98bfa71f8bed4cb4e1b55daa5e91f2a6c7650daa8c8caa2bd08a22b2c",
+        "ev_1c484ff73316385aeca0209a93c90e0fab472faa615970a1e515b87c6ddb2af2"
+      ],
+      "id": "medium068-reversed-difference-operands",
+      "text": "The recorded-failed trial reversed the subtraction operands for the same provincial-industry versus pharmaceutical-manufacturing question. Both trials identified 爱健颐康复众心公司， bmCode 509786, in 北京市 and industry 卫生和社会工作， and both observed the same 2022 values for `年度中国专利申请数最大值`: Beijing/卫生和社会工作 = 0 件 and national 医药制造业 = 329 件. The failed trial explicitly computed 329 − 0 and wrote `329`; the passing trial computed the first requested value minus the second, 0 − 329, wrote `-329`, and passed. Thus the demonstrated adjustment for this wording is to preserve the stated A-minus-B order rather than return the positive absolute difference."
+    }
+  ],
+  "reusable": [
+    {
+      "evidence_refs": [
+        "ev_1c484ff73316385aeca0209a93c90e0fab472faa615970a1e515b87c6ddb2af2"
+      ],
+      "id": "medium068-directed-regional-national-difference",
+      "text": "For the difference between the provincial-industry maximum annual China patent applications and the pharmaceutical-manufacturing maximum, the passing trial first ran `python source/dataclaw.py tables`. After `company '爱建'` returned no matches, `company 'aijian'` identified 爱健颐康复众心公司 as bmCode 509786. A `company_profile` query for that code returned year 2022, province 北京市， industry 卫生和社会工作， industryId 35, and secondIndustryId 64. Queries against the yearly tables returned no relevant rows, so the trial inspected patent target names in the status tables and selected exactly `年度中国专利申请数最大值`. It queried `regional_industry_status` with province 北京市， industry 卫生和社会工作， and that targetName, obtaining 0 件 for 2022; it queried `national_industry_status` with industry 医药制造业 and the same targetName, obtaining 329 件 for 2022. It confirmed that both status tables contained only year 2022, preserved the question's operand order rather than taking an absolute gap, calculated provincial-industry value minus pharmaceutical-manufacturing value as 0 − 329 = −329, wrote `-329` to output/answer.txt, and read it back as `-329`."
+    },
+    {
+      "evidence_refs": [
+        "ev_2df6f9b3b51066fd225d8945a11f0587c8a7c28e4ac7917dd47bf0e79b5fa23a",
+        "ev_93a91032b9eaed734f12ce4bb60c26f0b4e798446033df2912b192f2c2fd7b59"
+      ],
+      "id": "medium089-national-core-patent-minimum-difference",
+      "text": "Both passing trials answered the core-patent-citation difference by using the explicit national industry aggregate rather than substituting a company-level NULL result. They identified 花新源石新材料公司 as bmCode 852636—one through `company 'huaxin'`, the other through a `company_profile` query with `bmCompanyName LIKE '%新材料%'` after inaccurate Chinese-name lookups returned empty results—and confirmed in `company_profile` that its 2022 industry was 非金属矿物制品业， industryId 22, with second industry 玻璃制品业. They located the exact target `累计核心专利被引次数最小值` in `national_industry_status` using patent/core/citation-filtered targetName queries, then queried that target for 非金属矿物制品业 and 科学研究和技术服务业. The observed rows were industryId 22 = '0' and industryId 30 = '0', both unit 件 and year 2022, so they returned 0. They also confirmed that 2022 was the only year and that the corresponding detail/yearly queries returned no rows. In the longer passing route, company-level `MIN(CAST(value AS REAL))` initially returned NULL because all 6,868 rows across the three core-patent targetName variants were NULL; the trial did not convert that NULL into zero, but continued with grouped searches across fact tables until it found the explicit aggregate zeros. As an additional consistency check, company-level minima for the separate all-patents citation metric were 1 and 5, exactly matching the corresponding national aggregate rows. Both trials wrote `0` to output/answer.txt and read back `0`."
+    }
+  ]
+}
