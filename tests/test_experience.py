@@ -951,6 +951,8 @@ def test_baseline_and_comparison_accept_public_query_formats(tmp_path, monkeypat
     for slot in range(2):
         path = tmp_path / f'trial_{slot}.jsonl'
         path.write_text(json.dumps({'task_id': '1', 'trial': slot, 'reward': 1,
+            'grader_diagnostic': {'submission_source': ('artifact' if slot == 0 else 'response'),
+                                  'score_dimensions': {'content': 1.0}},
             'messages': [{'role': 'user', 'content': 'Public task'}]}) + '\n')
         paths.append(str(path))
     baseline = SimpleNamespace(task_ids=('1',), trajectories_by_task={'1': paths},
@@ -982,6 +984,9 @@ def test_baseline_and_comparison_accept_public_query_formats(tmp_path, monkeypat
         for side in ("reference", "candidate"):
             assert len(observations[side]) == 2
             assert all(row["checks"]["target"]["status"] == "unknown" for row in observations[side])
+            graded = comparison_index["graded_observations"]["1"][side]
+            assert [row["submission_source"] for row in graded] == ["artifact", "response"]
+            assert all(row["score_dimensions"] == {"content": 1.0} for row in graded)
         raise RuntimeError('comparison reached analysis boundary')
     monkeypatch.setattr(module, '_run_comparison_group', inspect_comparison)
     with pytest.raises(RuntimeError, match='reached analysis boundary'):

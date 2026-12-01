@@ -122,6 +122,10 @@ If behavior_checks are supplied, use them to focus the comparison text on the na
 preservation actions wherever they apply. Report what each side actually did and what result
 followed. State when the trigger did not apply or the trajectory does not show enough evidence.
 The checks are hypotheses to inspect; they do not change task status or establish attribution.
+Use the per-trial grader_diagnostic to identify which submission the scorer actually read and
+any recorded score dimensions. A chat-format difference cannot explain an artifact score.
+Describe the behavioral consequence independently of the scored outcome. An unknown submission
+source or absent diagnostic does not support an explanation of what the scorer judged.
 
 Follow the supplied evaluation_contract. With authoritative outcomes, derive completion status from
 recorded pass/fail and use behavior only to explain it. With behavioral outcomes, classify from
@@ -351,6 +355,7 @@ class ExperienceModule:
             "reference_versions": {},
             "reference_rollout_output": reference_path,
             "evaluation_contract": dict(task_input["evaluation_contract"]),
+            "graded_observations": {},
         }
         if behavior_checks:
             index["behavior_checks"] = behavior_checks
@@ -405,6 +410,19 @@ class ExperienceModule:
             index["baseline_by_task"][task_id] = baseline_refs
             index["candidate_by_task"][task_id] = candidate_refs
             index["reference_versions"][task_id] = task_reference_version
+            trial_sets = (("reference", baseline_trials), ("candidate", candidate_trials))
+            index["graded_observations"][task_id] = {
+                side: [
+                    {
+                        "evidence_ref": trial["evidence_id"],
+                        "reward": trial["reward"],
+                        "submission_source": trial.get("grader_diagnostic", {}).get("submission_source", "unknown"),
+                        "score_dimensions": trial.get("grader_diagnostic", {}).get("score_dimensions", {}),
+                    }
+                    for trial in trials
+                ]
+                for side, trials in trial_sets
+            }
             if tool_checks:
                 index["tool_observations"][task_id] = {
                     side: [
@@ -414,10 +432,7 @@ class ExperienceModule:
                         }
                         for trial in trials
                     ]
-                    for side, trials in (
-                        ("reference", baseline_trials),
-                        ("candidate", candidate_trials),
-                    )
+                    for side, trials in trial_sets
                 }
         write_json(index_path, index)
         groups = [task_ids[offset : offset + 3] for offset in range(0, len(task_ids), 3)]

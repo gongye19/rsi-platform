@@ -179,6 +179,9 @@ For cumulative iterations, `reference_versions` identifies whether each task com
 direct parent or frozen v0. Attribute the current delta against the direct parent when available;
 when only v0 is available, do not claim the current delta caused behavior already present in an
 earlier accepted version.
+Use graded_observations to identify the graded submission and score dimensions for each
+trial. A behavior regression may occur independently of a score change. Do not explain a
+score change with output that was not graded or infer a grading cause from an unknown source.
 Use candidate.validation.out_of_scope and preservation_check to look for nearby tasks where the
 new rule should stay inactive and the parent's independent checks should still run. Read the
 actual workspace delta for wider wording than the proposed trigger. Where tool_observations
@@ -230,6 +233,10 @@ invocation gating for genuinely on-demand channels such as skill bodies.
 Use `reference_versions` and candidate.parent_version to distinguish this delta from behavior
 already introduced by an accepted parent. A v0 fallback can diagnose end-to-end behavior but does
 not by itself prove which cumulative delta caused the change.
+Use graded_observations to distinguish a repaired action from an improvement in the submission
+that actually reached the scorer. Cite the relevant trial IDs. A score gain alone does not
+show that the target action occurred. A fixed local action may coexist with an unchanged score
+or a different unresolved requirement. Keep the grader's internal reference data out of the review.
 Use candidate.validation.trigger and local_behavior_checks to evaluate the target action and
 its result. Base attribution on comparable reference and candidate traces where the trigger
 applies. Use the supplied tool_observations as recorded facts and cite evidence IDs. A matching
@@ -589,12 +596,12 @@ class AnalyzerModule:
             "channel_usage": _rollout_channel_usage(rollout_output, decision),
             "available_channel_ids": sorted(_query_channel_contracts(harness_query)),
         }
-        if (decision["candidate"].get("validation") or {}).get("tool_checks"):
-            comparison_index = json.loads(
-                (self.run_root / "experience" / f"{comparison_label}_source_index.json")
-                .read_text(encoding="utf-8")
-            )
-            common["tool_observations"] = comparison_index["tool_observations"]
+        source_index = self.run_root / "experience" / f"{comparison_label}_source_index.json"
+        if source_index.is_file():
+            comparison_index = json.loads(source_index.read_text(encoding="utf-8"))
+            for key in ("graded_observations", "tool_observations"):
+                if key in comparison_index:
+                    common[key] = comparison_index[key]
         with ThreadPoolExecutor(max_workers=analysis_workers(2)) as executor:
             reusable_future = executor.submit(
                 self._run_post_side,

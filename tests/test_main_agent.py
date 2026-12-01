@@ -35,6 +35,7 @@ from harnesslens.evolution.main_agent import (
     validate_cached_main_decision,
     validate_final_decision,
     validate_main_decision,
+    validate_candidate_admission,
     uncertain_recovery_task_ids,
 )
 
@@ -3174,3 +3175,45 @@ def test_main_decision_allows_more_tasks_when_the_full_iteration_is_funded():
         max_rollout_tasks=6,
     )
     actual_editor_channel_diffs,
+
+
+@pytest.mark.parametrize(
+    ("trigger", "control", "ready"),
+    [
+        ("covered", "preserved", True),
+        ("too_late", "preserved", False),
+        ("not_applicable", "preserved", False),
+        ("covered", "at_risk", False),
+        ("unknown", "unknown", False),
+    ],
+)
+def test_candidate_admission_uses_the_cited_train_trial_and_computes_readiness(
+    trigger, control, ready
+):
+    output = {
+        "rollout_request": {"task_ids": ["target", "control"]},
+        "admission": {
+            "trigger_state": trigger,
+            "failure_ref": "failed",
+            "control_state": control,
+            "control_ref": "passing",
+            "reason": "Compare the failed action and preserve a successful control.",
+            "ready": True,
+        },
+    }
+    kwargs = {
+        "failure_refs": {"failed", "out-of-batch"},
+        "evidence_to_task": {
+            "failed": "target", "passing": "control", "out-of-batch": "other"
+        },
+        "outcomes": {"failed": "fail", "passing": "pass", "out-of-batch": "fail"},
+        "conversion_tasks": ["target"],
+    }
+    assert validate_candidate_admission(output, **kwargs) is ready
+    output["admission"]["failure_ref"] = "out-of-batch"
+    with pytest.raises(ValueError, match="selected target"):
+        validate_candidate_admission(output, **kwargs)
+    output["admission"]["failure_ref"] = "failed"
+    output["admission"]["control_ref"] = "failed"
+    with pytest.raises(ValueError, match="selected control"):
+        validate_candidate_admission(output, **kwargs)

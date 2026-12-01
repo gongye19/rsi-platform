@@ -130,7 +130,8 @@ def run_trial(*, adapter, resources, trial_root, task_id, trial, pairing_slot, s
             outcome = adapter.grade(task_id, result["answer"])
             write_json(trial_root / "grading.json", outcome)
             row.update(answer=result["answer"], reward=outcome["reward"], verifier_completed=True,
-                       grader_diagnostic={"completed": True, "passed": bool(outcome["reward"]), "validator_sha256": outcome["validator_sha256"]},
+                       grader_diagnostic={"completed": True, "passed": bool(outcome["reward"]),
+                                          "submission_source": "adapter_answer", "validator_sha256": outcome["validator_sha256"]},
                        termination="completed", infrastructure_error=False)
         except Exception as exc:
             row.update(error=f"{type(exc).__name__}: {exc}", termination="infrastructure_error")

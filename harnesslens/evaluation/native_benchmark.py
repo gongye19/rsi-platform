@@ -367,9 +367,10 @@ def run_trial(
                 ):
                     raise ValueError("Missing solver usage")
                 answer_path = workspace / "output/answer.txt"
+                has_answer_file = answer_path.exists()
                 answer = (
                     answer_path.read_text()
-                    if answer_path.exists()
+                    if has_answer_file
                     else parse_opencode_text(stdout)
                 )
                 if not answer.strip():
@@ -377,6 +378,7 @@ def run_trial(
                 (root / "answer.txt").write_text(answer)
                 row.update(
                     answer=answer,
+                    submission_source="artifact" if has_answer_file else "response",
                     answer_sha256=sha(root / "answer.txt"),
                     api_trace_sha256=sha(trace),
                     usage={
@@ -421,6 +423,13 @@ def run_trial(
                     "completed": True,
                     "passed": result["reward"] >= 1.0,
                     "validator_sha256": result["validator_sha256"],
+                    "submission_source": row.get("submission_source", "unknown"),
+                    "score_dimensions": {
+                        name: value["score"]
+                        for name, value in (result.get("dimensions") or {}).items()
+                        if isinstance(value, dict)
+                        and type(value.get("score")) in (int, float)
+                    },
                 },
             )
             row.pop("error", None)

@@ -292,6 +292,18 @@ behavior, not reward alone.
 Carry the selected candidate's local behavior and preservation checks into the rollout criteria.
 Choose tasks where its trigger applies and, when available in TRAIN, a similar excluded case
 where the stated preservation check applies.
+For a candidate with validation.trigger, check admission before asking the Editor to act.
+Use a cited failed TRAIN trial from the candidate's supporting evidence. Walk through the
+observed failure and decide whether the trigger would have been met before the failure and
+the proposed action could address it. A condition that already requires the intended
+correction to have happened is too late. If the action would not address the failure,
+reject it. For a selected successful trial on a separate task, use its evidence to check
+what should be preserved. Use no control only when the rollout contains no such trial.
+Use trigger_state=covered only when the trigger would occur before the observed failure
+and the proposed action could address it. Use too_late, not_applicable, or unknown
+otherwise. Set control_state=preserved, at_risk, or unknown on the cited control, and
+use unavailable when there is no selected successful control trial. Explain the observed
+state and the proposed action in the reason.
 Before choosing rollout task IDs, use the initial task categories and harness-query channel
 descriptions to reflect on the changed channel's blast radius. Treat system instructions, tool
 descriptions, tool parameter descriptions, MCP tool descriptions, and skill names/descriptions as
@@ -306,7 +318,7 @@ preservation_canaries, and diagnostic_tasks from frozen baseline evidence. Do no
 roles in your response.
 
 Return exactly:
-{"decision":"materialize_and_rollout","selected_candidate_id":"...","exploration_plan":{"open_problem_ids":["..."],"chosen_problem_id":"...","budget_strategy":"...","turning_point":"..."},"rollout_request":{"task_ids":["..."],"rationale":"...","local_success_criteria":["..."]}}
+{"decision":"materialize_and_rollout","selected_candidate_id":"...","exploration_plan":{"open_problem_ids":["..."],"chosen_problem_id":"...","budget_strategy":"...","turning_point":"..."},"rollout_request":{"task_ids":["..."],"rationale":"...","local_success_criteria":["..."]},"admission":{"trigger_state":"covered|too_late|not_applicable|unknown","failure_ref":"... or null","control_state":"preserved|at_risk|unknown|unavailable","control_ref":"... or null","reason":"..."}}
 """.strip()
 
 
@@ -402,9 +414,10 @@ class MainDecision:
 
 
 class CandidateMaterializationError(RuntimeError):
-    def __init__(self, *, candidate_id: str, reason: str):
+    def __init__(self, *, candidate_id: str, reason: str, stage: str = "materialization"):
         self.candidate_id = str(candidate_id)
         self.reason = str(reason)
+        self.stage = stage
         super().__init__(
             f"candidate {self.candidate_id!r} could not be materialized: {self.reason}"
         )
@@ -1291,8 +1304,15 @@ class MainAgentModule:
             str(item["candidate"]["id"]): item.get("conversion_task_ids") or []
             for item in available
         }
+        scoped_candidates = {
+            str(item["candidate"]["id"])
+            for item in available
+            if (item["candidate"].get("validation") or {}).get("trigger")
+        }
+        last_admission_error: CandidateMaterializationError | None = None
 
         def validated_decision(raw: Mapping[str, Any]) -> Mapping[str, Any]:
+            nonlocal last_admission_error
             normalized = canonicalize_main_decision(raw)
             selected_id = str(normalized.get("selected_candidate_id") or "")
             request = normalized.get("rollout_request")
@@ -1329,6 +1349,24 @@ class MainAgentModule:
                 min_rollout_tasks=minimum_rollout_tasks,
                 max_rollout_tasks=rollout_task_limit,
             )
+            if selected_id in scoped_candidates:
+                try:
+                    ready = validate_candidate_admission(
+                        normalized,
+                        failure_refs={
+                            ref for ref in candidate_evidence[selected_id]
+                            if evidence_outcomes.get(ref) == "fail"
+                        },
+                        evidence_to_task=evidence_to_task,
+                        outcomes=evidence_outcomes,
+                        conversion_tasks=candidate_conversion_tasks[selected_id],
+                    )
+                except ValueError as exc:
+                    last_admission_error = CandidateMaterializationError(
+                        candidate_id=selected_id, reason=str(exc), stage="admission"
+                    )
+                    raise
+                normalized["admission"] = {**normalized["admission"], "ready": ready}
             return normalized
 
         decision_output: Mapping[str, Any] | None = None
@@ -1367,6 +1405,7 @@ class MainAgentModule:
                     "discovery": discovery,
                     "relevant_experiences": relevant_experiences,
                     "evidence_to_task": evidence_to_task,
+                    "train_trial_outcomes": evidence_outcomes,
                     "train_task_ids": list(train_task_ids),
                     "promotion_metric": self.promotion_metric,
                     "budget": self.budget.status(),
@@ -1394,7 +1433,8 @@ class MainAgentModule:
                     ],
                     "retry_context": (
                         "Previous output was invalid. Select one listed candidate ID and "
-                        "a budget-bounded set of evidence-grounded task IDs."
+                        "a budget-bounded set of evidence-grounded task IDs. "
+                        + (last_admission_error.reason if last_admission_error else "")
                         if attempt
                         else ""
                     ),
@@ -1405,12 +1445,21 @@ class MainAgentModule:
                 decision_output = canonicalize_main_decision(result.output)
                 break
         if decision_output is None:
+            if last_admission_error:
+                raise last_admission_error
             raise RuntimeError(
                 f"Main Agent failed: {result.outcome if result else 'not_launched'}: "
                 f"{result.validation_error if result else 'no result'}"
             )
         decision = dict(decision_output)
         selected_id = str(decision.pop("selected_candidate_id"))
+        admission = decision.get("admission")
+        if selected_id in scoped_candidates and not admission["ready"]:
+            raise CandidateMaterializationError(
+                candidate_id=selected_id,
+                reason=str(admission["reason"]),
+                stage="admission",
+            )
         selected_record = next(
             item for item in available if str(item["candidate"]["id"]) == selected_id
         )
@@ -2086,6 +2135,57 @@ def canonicalize_main_decision(output: Mapping[str, Any]) -> Mapping[str, Any]:
         output.update(normalized)
         return output
     return normalized
+
+
+def validate_candidate_admission(
+    output: Mapping[str, Any],
+    *,
+    failure_refs: set[str],
+    evidence_to_task: Mapping[str, str],
+    outcomes: Mapping[str, str],
+    conversion_tasks: Sequence[str],
+) -> bool:
+    admission = output.get("admission")
+    if not isinstance(admission, Mapping):
+        raise ValueError("candidate admission requires an evidence-based assessment")
+    trigger = admission.get("trigger_state")
+    control = admission.get("control_state")
+    reason = admission.get("reason")
+    if (
+        not isinstance(trigger, str)
+        or trigger not in {"covered", "too_late", "not_applicable", "unknown"}
+        or not isinstance(control, str)
+        or control not in {"preserved", "at_risk", "unknown", "unavailable"}
+        or not isinstance(reason, str)
+        or not reason.strip()
+    ):
+        raise ValueError("candidate admission requires trigger state, control state, and reason")
+    selected_tasks = set(output["rollout_request"]["task_ids"])
+    target_tasks = selected_tasks & set(conversion_tasks)
+    allowed_failures = {
+        ref for ref in failure_refs if evidence_to_task.get(ref) in target_tasks
+    }
+    failure_ref = admission.get("failure_ref")
+    if allowed_failures:
+        if not isinstance(failure_ref, str) or failure_ref not in allowed_failures:
+            raise ValueError("candidate admission must cite a failed trial for a selected target")
+    elif failure_ref or trigger == "covered":
+        raise ValueError("candidate admission cannot establish a trigger without a selected failed trial")
+    control_tasks = selected_tasks - set(conversion_tasks)
+    allowed_controls = {
+        ref for ref, outcome in outcomes.items()
+        if outcome == "pass" and evidence_to_task.get(ref) in control_tasks
+    }
+    control_ref = admission.get("control_ref")
+    if allowed_controls:
+        if (
+            control == "unavailable" or not isinstance(control_ref, str)
+            or control_ref not in allowed_controls
+        ):
+            raise ValueError("candidate admission must cite a passing trial on a selected control task")
+    elif control_ref or control != "unavailable":
+        raise ValueError("candidate admission cites an unavailable control trial")
+    return trigger == "covered" and control in {"preserved", "unavailable"}
 
 
 def validate_main_decision(

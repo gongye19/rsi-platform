@@ -260,12 +260,14 @@ class IterationController:
                     "origin_candidate_id": exc.candidate_id,
                     "parent_version": current_version,
                     "candidate_version": "",
-                    "evaluation_mode": "materialization",
+                    "evaluation_mode": exc.stage,
                     "promotion_eligible": False,
                     "promotion_metric": self.promotion_metric,
                     "rollout_task_ids": [],
                     "rollout_metrics": {},
-                    "review_decision": "materialization_failed",
+                    "review_decision": (
+                        "admission_rejected" if exc.stage == "admission" else "materialization_failed"
+                    ),
                     "selected_version": current_version,
                     "review_rationale": exc.reason,
                     "review_evidence": {
@@ -278,7 +280,7 @@ class IterationController:
                 }
                 history.append(record)
                 self._checkpoint(
-                    f"{label}_materialization_failed",
+                    f"{label}_{record['review_decision']}",
                     {"record": record, "accepted_count": len(accepted)},
                 )
                 iteration += 1

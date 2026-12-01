@@ -370,12 +370,14 @@ def _trial(*, repo_root: Path, trial_root: Path, task_id: str, trial: int, pairi
             if not usages or any(not isinstance(u, dict) or not isinstance(u.get("total_tokens"), (int, float)) for u in usages):
                 raise RuntimeError("provider returned incomplete token usage")
             answer_file = workspace / "output/answer.txt"
-            answer = answer_file.read_text() if answer_file.is_file() else parse_opencode_text(stdout)
+            has_answer_file = answer_file.is_file()
+            answer = answer_file.read_text() if has_answer_file else parse_opencode_text(stdout)
             (trial_root / "answer.txt").write_text(answer)
             result = grade(repo_root, task_id, answer)
             write_json(trial_root / "grading.json", result)
             row.update(reward=result["reward"], termination="completed", infrastructure_error=False,
                        verifier_completed=True, grader_diagnostic={"completed": True, "passed": bool(result["reward"]),
+                                                                  "submission_source": "artifact" if has_answer_file else "response",
                                                                   "validator_sha256": result["validator_sha256"]}, answer=answer,
                        api_trace_sha256=sha(trace), usage={"total_tokens": sum(u["total_tokens"] for u in usages), "request_count": len(usages)})
         except Exception as exc:
