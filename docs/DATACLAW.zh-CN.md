@@ -3,6 +3,41 @@
 HarnessLens 的 `dataclaw` 使用固定的 81 道 TRAIN 和 35 道 TEST。前端将 116 道题显示为一套题库。
 `configs/dataclaw_split.json` 记录上游提交和题号。题号包含原分类，因为不同分类会复用原始编号。
 
+## 本地小规模数据集
+
+额外提供两套互不重叠的固定题单，每套 20 题，按 15 TRAIN / 5 TEST 划分。
+难度采用上游题号中的 `easy` / `medium` 标签，没有根据模型成绩重新定级。
+
+| 数据集 | TRAIN / TEST | 企业指标 / 政策 | 英文 / 中文 | 控制台 Runtime profile |
+| --- | --- | --- | --- | --- |
+| Easy 20 | 15 / 5 | 11 / 9 | 11 / 9 | `dataclaw-easy-20.toml` |
+| Medium 20 | 15 / 5 | 10 / 10 | 20 / 0 | `dataclaw-medium-20.toml` |
+
+Easy 政策类仅有 9 题，因此全部保留，并选取 11 道企业指标题。
+Easy TRAIN 为企业指标 9、政策 6，TEST 为企业指标 2、政策 3。
+Medium TRAIN 为企业指标 8、政策 7，TEST 为企业指标 2、政策 3。
+企业指标题在可用池内尽量覆盖不同查询方式及专利、研发、员工等指标。
+政策题覆盖适用性判断或政策数量查询。分类仅用于均衡选题，优化时仍作为一套题库输入。
+
+题单位于 `configs/datasets/dataclaw-{easy,medium}-20.json`，包含来源、抽样规则和固定题号。
+可直接查看的公开题目位于 `benchmarks/dataclaw/subsets/dataclaw-{easy,medium}-20/{train,test}.jsonl`。
+题目文件只有问题和公开标签，执行时共用原 116 题运行包内的 DuckDB、工具和宿主评分资源，
+无需另下载数据或提供解密密钥。
+
+选题固定 seed 42，保持原始 TRAIN/TEST 归属，仅依据公开问题和标签，未依据参考答案或历史得分挑选。
+部分题可能已在此前实验中使用，因此这两套数据集用于工程验证，不视为新的盲测集。
+两份 profile 预设 200 TRAIN creation budget、TRAIN/TEST 各重复 2 次、任务/分析/模型请求并发 4/2/6，
+模型由服务器私有配置或控制台选择。准备好下文的数据与模型连接后，在控制台选择对应 profile 即可。
+`[dataset].subset` 将固定题单传至 TRAIN、TEST 和恢复检查点，完整题库的默认划分保持 81/35。
+
+以下命令只校验题单能否从公开源重新生成，不调用模型。
+
+```bash
+PYTHONPATH=. .venv/bin/python scripts/prepare_dataclaw_subsets.py --check
+```
+
+省略 `--check` 可按相同规则重新生成文件。运行创建时会冻结题单指纹，之后修改题单需创建新实验。
+
 ## 准备数据和模型连接
 
 仓库自带普通 gzip 运行包 `benchmarks/dataclaw/dataclaw-116.tar.gz`。服务器拉取仓库后，安装运行依赖并执行以下命令即可解包，无需解密密钥或再次访问上游。

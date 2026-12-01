@@ -137,6 +137,10 @@ def test_api_lifecycle_auth_cursor_and_path_boundaries(tmp_path, profile):
     try:
         assert request("/health", auth=False)[0] == 200
         assert request("/v1/runs", auth=False)[0] == 401
+        subset = json.loads(request("/v1/dataset?benchmark=dataclaw&subset=dataclaw-easy-20")[1])
+        assert (subset["train_available"], subset["test_available"]) == (15, 5)
+        assert request("/v1/dataset?benchmark=dataclaw&subset=missing-subset")[0] == 400
+        assert request("/v1/dataset?benchmark=crm&subset=dataclaw-easy-20")[0] == 400
         preview = json.loads(request("/v1/profiles?name=ready.toml")[1])
         assert preview["models"]["analysis"]["model"] == "test/analysis"
         assert "test-only" not in json.dumps(preview)

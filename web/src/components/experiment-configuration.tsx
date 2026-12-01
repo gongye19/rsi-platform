@@ -37,12 +37,13 @@ export default function ExperimentConfiguration({options, profiles, busy, error,
   const defaultBenchmark = preview?.benchmark_selection || preview?.benchmark || '';
   const selectedChoice = benchmarkChoice || defaultBenchmark;
   const benchmark = selectedChoice;
+  const subset = settings?.dataset?.subset;
   useEffect(() => {
     if (!benchmark.trim()) return;
     const abort=new AbortController();
     const timer=setTimeout(() => {
       setDatasetOptions(null);setDatasetError('');
-      void platformRead<DatasetOptions>('?'+new URLSearchParams({dataset:'1',benchmark}),{signal:abort.signal})
+      void platformRead<DatasetOptions>('?'+new URLSearchParams({dataset:'1',benchmark,...(subset?{subset}:{})}),{signal:abort.signal})
         .then(value => {if (abort.signal.aborted)return;setDatasetOptions(value);setSettings(current=>{
           if(!current)return current;
           const choice=current.dataset ?? {domain:'all',train_count:0,test_count:0};
@@ -52,7 +53,7 @@ export default function ExperimentConfiguration({options, profiles, busy, error,
         .catch(e => {if (!abort.signal.aborted) setDatasetError((e as Error).message);});
     },0);
     return () => {abort.abort();clearTimeout(timer);};
-  },[benchmark,selectedChoice,selectedProfile]);
+  },[benchmark,selectedChoice,selectedProfile,subset]);
   const dataset=settings?.dataset ?? {domain:'all',train_count:0,test_count:0};
   const pool=datasetOptions?.domains.find(row=>row.id===dataset.domain);
   const trainCount=dataset.train_count;

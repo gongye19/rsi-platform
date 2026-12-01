@@ -1,9 +1,11 @@
 """Freeze domain/count subsets at the benchmark boundary, never in the optimizer."""
 from __future__ import annotations
-from dataclasses import replace
+
 import hashlib
 import json
 import os
+import re
+from dataclasses import replace
 from pathlib import Path
 
 ENV = 'HAI_BENCHMARK_SELECTION'
@@ -16,7 +18,7 @@ def digest(value):
 
 
 def normalize_dataset(raw):
-    if not isinstance(raw,dict) or set(raw)-{'domain','train_count','test_count','frozen'}:
+    if not isinstance(raw,dict) or set(raw)-{'domain','train_count','test_count','frozen','subset'}:
         raise ValueError('Unknown dataset settings')
     result={'domain':raw.get('domain','all'),'train_count':raw.get('train_count',0),'test_count':raw.get('test_count',0)}
     if not isinstance(result['domain'],str) or not result['domain']:
@@ -24,10 +26,14 @@ def normalize_dataset(raw):
     for key in ('train_count','test_count'):
         if type(result[key]) is not int or result[key]<0:
             raise ValueError(f'{key} must be a non-negative integer (0 means all available)')
+    if 'subset' in raw:
+        if not isinstance(raw['subset'], str) or not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', raw['subset']):
+            raise ValueError('Dataset subset must be a registered subset name')
+        result['subset'] = raw['subset']
     return result
 
 
-def base_and_groups(benchmark, repo_root=ROOT):
+def base_and_groups(benchmark, repo_root=ROOT, *, subset=None):
     from .benchmark_splits import load_benchmark_split
     from .jsonl_adapter import resolve_external
     root=Path(repo_root)
@@ -44,11 +50,34 @@ def base_and_groups(benchmark, repo_root=ROOT):
         evidence={'descriptor':digest(external.spec),'domains':digest(mapping)}
     else:
         mapping={task:split.cell for task in split.train+split.test}
+    if subset:
+        normalize_dataset({'subset':subset})
+        source=digest({'benchmark':split.benchmark,'cell':split.cell,'train':split.train,'test':split.test,'domains':mapping,'evidence':evidence})
+        path=root/'configs/datasets'/f'{subset}.json'
+        if not path.is_file():
+            raise ValueError('Unknown dataset subset')
+        manifest=json.loads(path.read_text())
+        if not isinstance(manifest,dict) or manifest.get('schema')!='rsi.benchmark-subset.v1' or manifest.get('benchmark')!=split.benchmark:
+            raise ValueError('Dataset subset belongs to a different benchmark')
+        if manifest.get('source_fingerprint')!=source:
+            raise ValueError('Dataset subset source split changed')
+        for scope,pool in (('train',split.train),('test',split.test)):
+            ids=manifest.get(scope)
+            if (not isinstance(ids,list) or not ids or any(not isinstance(item,str) for item in ids)
+                    or len(ids)!=len(set(ids)) or set(ids)-set(pool)):
+                raise ValueError('Dataset subset is outside the original split')
+        if set(manifest['train'])&set(manifest['test']):
+            raise ValueError('Dataset subset TRAIN and TEST overlap')
+        split=replace(split,train=tuple(manifest['train']),test=tuple(manifest['test']))
+        mapping={task:mapping[task] for task in split.train+split.test}
+        evidence={**evidence,'subset':digest(manifest)}
     return split,mapping,kind,evidence
 
 
-def dataset_options(benchmark, repo_root=ROOT):
-    split,mapping,kind,_=base_and_groups(benchmark,repo_root)
+def dataset_options(benchmark, repo_root=ROOT, *, subset=None):
+    if subset is not None:
+        normalize_dataset({'subset':subset})
+    split,mapping,kind,_=base_and_groups(benchmark,repo_root,subset=subset)
     domains=[{'id':'all','label':'All task groups','train_available':len(split.train),'test_available':len(split.test)}]
     for domain in (sorted(set(mapping.values())) if kind!='benchmark' else []):
         domains.append({'id':'group:'+domain,'label':domain.replace('_',' ').capitalize(),
@@ -56,12 +85,13 @@ def dataset_options(benchmark, repo_root=ROOT):
                         'test_available':sum(mapping[t]==domain for t in split.test)})
     return {'benchmark':split.benchmark,'cell':split.cell,'grouping':kind,'domains':domains,
             'minimum_train_count':5,'train_available':len(split.train),'test_available':len(split.test),
-            'selection_method':'Fixed seed 42; sampled separately inside the original TRAIN and TEST pools.'}
+            'selection_method':('Fixed predefined subset; optional smaller counts sampled with seed 42 inside its TRAIN/TEST pools.'
+                                if subset else 'Fixed seed 42; sampled separately inside the original TRAIN and TEST pools.')}
 
 
 def resolve_dataset(benchmark, raw, *, repo_root=ROOT, mode=None, full_evaluation=False):
     settings=normalize_dataset(raw)
-    split,mapping,kind,evidence=base_and_groups(benchmark,repo_root)
+    split,mapping,kind,evidence=base_and_groups(benchmark,repo_root,subset=settings.get('subset'))
     domain=settings['domain']
     if domain!='all' and (kind=='benchmark' or not domain.startswith('group:') or domain[6:] not in mapping.values()):
         raise ValueError('Unknown dataset domain')
@@ -80,6 +110,8 @@ def resolve_dataset(benchmark, raw, *, repo_root=ROOT, mode=None, full_evaluatio
         raise ValueError('The selected domain has no TEST tasks; choose another domain or disable final TEST evaluation')
     result={'schema':SCHEMA,'benchmark':split.benchmark,'cell':split.cell,'domain':domain,'grouping':kind,
             'train':chosen_train,'test':chosen_test,'train_available':len(train),'test_available':len(test),'seed':42,'source_fingerprint':source}
+    if settings.get('subset'):
+        result['subset']=settings['subset']
     if 'frozen' in raw and raw['frozen']!=result:
         raise ValueError('Frozen dataset selection changed; create a new experiment')
     return result
@@ -107,6 +139,7 @@ def configure_selection(benchmark, *, run_root=None, raw=None, mode='train', ful
         saved=json.loads(os.environ[ENV])
         chosen=resolve_dataset(benchmark,{'domain':saved.get('domain','all'),
             'train_count':len(saved.get('train',[])),'test_count':len(saved.get('test',[])),
+            **({'subset':saved['subset']} if saved.get('subset') else {}),
             'frozen':saved},mode=mode,full_evaluation=full_evaluation)
     else:
         return None

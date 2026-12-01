@@ -1,5 +1,5 @@
 import type {Telemetry} from './telemetry';
-export type DatasetSettings = {domain: string; train_count: number; test_count: number};
+export type DatasetSettings = {domain: string; train_count: number; test_count: number; subset?: string};
 export type DatasetOptions = {benchmark:string;cell:string;grouping:string;minimum_train_count:number;train_available:number;test_available:number;domains:{id:string;label:string;train_available:number;test_available:number}[]};
 export type DatasetSelection = {domain:string;train:string[];test:string[];grouping:string;train_available:number;test_available:number;source_fingerprint:string};
 export type Metrics = {mean_reward?: number; primary_metric?: string; pass_at_1?: number; trial_success_count?: number; trial_count?: number; task_count?: number};

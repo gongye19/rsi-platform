@@ -56,7 +56,7 @@ def server(store, token, host="127.0.0.1", port=8765, profiles=None):
                     from .settings import selected_benchmark
                     from harnesslens.benchmarks.selection import dataset_options
                     benchmark=selected_benchmark(parse_qs(url.query).get('benchmark',[''])[0])
-                    self.json(dataset_options(benchmark))
+                    self.json(dataset_options(benchmark,subset=parse_qs(url.query).get('subset',[None])[0]))
                 elif parts == ["v1", "options"]:
                     from .settings import catalog
                     self.json(catalog(profiles))
