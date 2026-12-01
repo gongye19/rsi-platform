@@ -41,6 +41,7 @@ def test_rate_limit_honors_retry_after_and_refuses_excessive_wait(monkeypatch):
     assert _upstream_retry_policy(503, body, 1, retry_after="10") == 10
     assert _upstream_retry_policy(429, _error_body("1302"), 1) == 5
     assert _upstream_retry_policy(429, _error_body("1305"), 2) == 10
+    assert _upstream_retry_policy(429, _error_body("Throttling.ResourceExhausted"), 1) == 5
     assert _upstream_retry_policy(429, _error_body("1310"), 1, retry_after="10") is None
 
 

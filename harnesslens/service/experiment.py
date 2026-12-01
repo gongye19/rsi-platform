@@ -1,5 +1,6 @@
 """Generic TRAIN → frozen TEST orchestration, shared by UI and queue jobs."""
 import argparse
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -24,11 +25,37 @@ def run(profile_path, identity):
     if repeats not in {'1', '2'}: raise ValueError('TEST repeats must be 1 or 2')
     directory = ROOT / 'runs/local_experiments' / identity
     directory.mkdir(parents=True, exist_ok=True)
-    write_json(directory / 'configuration.json', {'profile': profile['profile_path'], 'fingerprint': profile['fingerprint'],
-               'run_id': identity, 'models': json.loads(env['HAI_MODEL_CONNECTIONS'])})
-    execute(training, env, 'train', directory)
+    configuration_path = directory / 'configuration.json'
+    configuration = {'profile': profile['profile_path'], 'fingerprint': profile['fingerprint'],
+                     'run_id': identity, 'models': json.loads(env['HAI_MODEL_CONNECTIONS'])}
+    existing = configuration_path.is_file()
+    if existing and json.loads(configuration_path.read_text()) != configuration:
+        raise ValueError('Experiment configuration changed; create a new run')
+    if not existing:
+        write_json(configuration_path, configuration)
     train_root = ROOT / 'runs/train' / identity
     final_path = train_root / 'submission/final.json'
+    stages_path = directory / 'completed_stages.json'
+    stages = json.loads(stages_path.read_text()) if stages_path.is_file() else {}
+    status_path = directory / 'stage.json'
+    if existing and status_path.is_file():
+        # A later stage could only start after the preceding command succeeded.
+        # This also covers pre-receipt runs and a crash between two receipt writes.
+        status = json.loads(status_path.read_text())
+        order = ('train', 'test_initial', 'test_selected')
+        if status.get('stage') in order:
+            index = order.index(status['stage'])
+            completed = order[:index + int(status.get('status') == 'succeeded')]
+            for stage in completed:
+                if stage not in stages:
+                    stages[stage] = sha256(final_path.read_bytes()).hexdigest() if stage == 'train' else True
+    if 'train' in stages:
+        if not final_path.is_file() or sha256(final_path.read_bytes()).hexdigest() != stages['train']:
+            raise ValueError('Completed TRAIN submission changed; refusing to rerun or replace it')
+    else:
+        execute(training, env, 'train', directory)
+        stages['train'] = sha256(final_path.read_bytes()).hexdigest()
+    write_json(stages_path, stages)
     final = json.loads(final_path.read_text())
     selected = final['selected_version']
     result = {'train_submission': str(final_path), 'selected_version': selected,
@@ -45,8 +72,14 @@ def run(profile_path, identity):
     test_id = identity + '-test'
     common = ['--run-id', test_id, '--benchmark', profile['benchmark'], '--harness', 'opencode', '--repeats', repeats]
     if profile['agent_config']: common += ['--agent-config', profile['agent_config']]
-    execute([sys.executable, 'run_test_baseline.py', *common, '--initial-harness', package['path']], env, 'test_initial', directory)
-    execute([sys.executable, 'run_test_candidate.py', *common, '--patch-json', str(final_path)], env, 'test_selected', directory)
+    for stage, command in (
+        ('test_initial', ['run_test_baseline.py', *common, '--initial-harness', package['path']]),
+        ('test_selected', ['run_test_candidate.py', *common, '--patch-json', str(final_path)]),
+    ):
+        if stage not in stages:
+            execute([sys.executable, *command], env, stage, directory)
+            stages[stage] = True
+            write_json(stages_path, stages)
     write_json(directory / 'result.json', {**result, 'test_run_id': test_id, 'test_repeats': int(repeats)})
 
 

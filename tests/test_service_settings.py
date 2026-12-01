@@ -152,8 +152,8 @@ def test_import_finished_cli_evidence_is_read_only_and_idempotent(tmp_path, monk
     assert store.claim() is None
 
 
-@pytest.mark.parametrize('selected,repeats,stages', [('v0', 1, ['train']), ('candidate-01', 2, ['train','test_initial','test_selected'])])
-def test_ui_full_evaluation_freezes_parent_and_preserves_test_repeats(tmp_path, monkeypatch, profile, selected, repeats, stages):
+@pytest.mark.parametrize('selected,repeats,resume', [('v0', 1, False), ('candidate-01', 2, False), ('candidate-01', 2, True)])
+def test_ui_full_evaluation_freezes_parent_and_preserves_test_repeats(tmp_path, monkeypatch, profile, selected, repeats, resume):
     import harnesslens.service.experiment as experiment
     import scripts.run_crm_experiment as launcher
     import harnesslens.harnesses.initial_harness as initial
@@ -165,6 +165,9 @@ def test_ui_full_evaluation_freezes_parent_and_preserves_test_repeats(tmp_path, 
     calls = []
     def execute(argv, env, stage, directory):
         calls.append((stage, argv))
+        if resume and stage == 'test_selected' and len(calls) == 3:
+            (directory / 'stage.json').write_text('{"stage":"test_selected","status":"failed"}')
+            raise RuntimeError('temporary TEST failure')
         if stage == 'train':
             target = tmp_path / 'runs/train/ui/submission/final.json'
             target.parent.mkdir(parents=True)
@@ -172,8 +175,12 @@ def test_ui_full_evaluation_freezes_parent_and_preserves_test_repeats(tmp_path, 
     monkeypatch.setattr(launcher, 'execute', execute)
     monkeypatch.setattr(initial, 'freeze_initial_harness', lambda **kwargs: {'workspace': {'files': []}, 'manifest': {}})
     monkeypatch.setattr(package, 'export_package', lambda **kwargs: {'path': '/frozen/v0.json'})
+    if resume:
+        with pytest.raises(RuntimeError, match='TEST failure'):
+            experiment.run(p, 'ui')
     experiment.run(p, 'ui')
-    assert [c[0] for c in calls] == stages
+    expected = ['train'] if selected == 'v0' else ['train', 'test_initial', 'test_selected']
+    assert [c[0] for c in calls] == expected + (['test_selected'] if resume else [])
     receipt = json.loads((tmp_path / 'runs/local_experiments/ui/result.json').read_text())
     if selected == 'v0':
         from harnesslens.service import records

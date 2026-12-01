@@ -48,7 +48,8 @@ _log_lock = threading.Lock()
 _active_requests = 0
 _active_cond = threading.Condition()
 # Provider-specific meanings verified against https://docs.bigmodel.cn/cn/faq/api-code.
-_RETRYABLE_429_CODES = {"limit_burst_rate", "rate_limit_exceeded", "rate_limit_error", "too_many_requests", "1302", "1305"}
+_RETRYABLE_429_CODES = {"limit_burst_rate", "rate_limit_exceeded", "rate_limit_error",
+                        "too_many_requests", "throttling.resourceexhausted", "1302", "1305"}
 _PERMANENT_QUOTA_CODES = {"insufficient_quota", "billing_disabled", "quota_exhausted", "insufficient_balance",
                           "1113", "1308", "1309", "1310", "1311", *map(str, range(1313, 1322))}
 _TRANSIENT_UPSTREAM_STATUSES = {500, 502, 503, 504}
