@@ -122,3 +122,26 @@ def test_admission_pages_use_original_train_messages_not_only_compact_summary(tm
     write_json(raw, {'task_id': 'target', 'scope': 'TEST', 'messages': []})
     with pytest.raises(ValueError, match='frozen TRAIN'):
         admission_evidence(tmp_path, index)
+
+
+def test_namespaced_tasks_never_overwrite_manifests_and_resume_is_idempotent(tmp_path):
+    sources = [str(write_json(tmp_path / 'source' / name / 'shared.json', {
+        'task_id': name + '/shared', 'trials': [{'evidence_id': name + '-ref', 'reward': 1}]}))
+        for name in ('namespace-a', 'namespace-b')]
+    first = admission_evidence(tmp_path, {'task_bundle_paths': sources})
+    assert len(set(first)) == 2
+    assert [read_json(p)['task_id'] for p in first] == ['namespace-a/shared', 'namespace-b/shared']
+    assert admission_evidence(tmp_path, {'task_bundle_paths': sources[::-1]}) == first[::-1]
+    assert admission_evidence(tmp_path, {'task_bundle_paths': sources}) == first
+
+
+def test_frozen_pages_reject_changed_message_without_overwriting_evidence(tmp_path):
+    source = write_json(tmp_path / 'source.json', {'task_id': 'task', 'trials': [{'evidence_id': 'ref'}]})
+    target = tmp_path / 'evidence' / 'manifest.json'
+    paged_bundle(source, destination=target, messages_by_ref={'ref': [{'role': 'tool', 'content': 'original'}]})
+    page = read_json(target)['message_pages'][0]['path']; original = read_json(page)
+    with pytest.raises(ValueError, match='frozen evidence'):
+        paged_bundle(source, destination=target, messages_by_ref={'ref': [{'role': 'tool', 'content': 'changed'}]})
+    assert read_json(page) == original
+    with pytest.raises(ValueError, match='trial identities'):
+        paged_bundle(source, destination=target, messages_by_ref={'unknown': []})

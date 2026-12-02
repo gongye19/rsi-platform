@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from harnesslens.core.artifacts import canonical_json_bytes, content_digest, read_json, write_json
 from harnesslens.core.budget import CreationBudget
 from harnesslens.core.profiles import power_profile
-from harnesslens.evolution.evidence_access import paged_bundle
+from harnesslens.evolution.evidence_access import paged_bundle, task_manifest_path
 from harnesslens.evolution.analysis_contract import CANDIDATE_PROTOCOL, repair_payload
 from harnesslens.evolution.analyzer import (
     BEHAVIOR_SCOPE_PROMPT,
@@ -145,7 +145,7 @@ class DiagnosticModule:
                 }
                 bundle_path = paged_bundle(
                     source_bundle,
-                    destination=self.run_root / "experience" / "diagnostic_inputs" / key / source_bundle.name,
+                    destination=task_manifest_path(self.run_root / "experience" / "diagnostic_inputs" / key, task),
                     messages_by_ref=messages,
                 )
                 bundle_paths.append(str(bundle_path.resolve()))

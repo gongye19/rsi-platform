@@ -169,10 +169,12 @@ class BehaviorPreflightModule:
                 raise RuntimeError("behavior pilot execution or grading is incomplete; do not treat it as a candidate failure")
             ref = f"pilot-{number:03d}"
             trials[ref] = {**row, "pilot": True}
-            packet = evidence_root / f"{ref}-source.json"
+            # Changed pilot inputs must not overwrite the earlier review's pages.
+            trial_root = evidence_root / content_digest(row)
+            packet = trial_root / f"{ref}-source.json"
             write_json(packet, {"task_id": row["task_id"], "trials": [{"evidence_id": ref,
                 "reward": row["reward"], "graded_submission": {"text": row.get("answer", ""), "source": row.get("submission_source")}}]})
-            bundles.append(str(paged_bundle(packet, destination=evidence_root / f"{ref}.json",
+            bundles.append(str(paged_bundle(packet, destination=trial_root / f"{ref}.json",
                                             messages_by_ref={ref: row.get("messages", [])}).resolve()))
         payload = {"candidate": decision["candidate"], "promotion_metric": decision.get("promotion_metric"),
                    "task_bundle_paths": bundles, "trial_refs": list(trials),
