@@ -71,3 +71,23 @@ def test_dataclaw_accepts_standard_model_connections(monkeypatch, role, endpoint
     assert _model_fingerprint(role) == {
         "base_url": endpoint, "model": "provider/model", "api": "chat_completions",
     }
+
+
+def test_public_comparison_labels_are_explicit_without_gold_or_question_mapping():
+    from harnesslens.benchmarks.dataclaw.adapter import CONTRACT
+    assert 'Submission contract v3' in CONTRACT
+    assert 'NOT the winning' in CONTRACT
+    assert 'literal label industry' in CONTRACT
+    assert 'generic trailing word "industry" or "sector"' in CONTRACT
+    assert 'FDA' not in CONTRACT and 'easy001' not in CONTRACT
+    # The scorer is still strict; the public protocol specifies the output, not a
+    # post-hoc cleanup from reference answers or a relaxed semantic judge.
+    assert grade_answer('Fictional Company', 'Fictional Company') == 1
+    assert grade_answer('Fictional Company', 'the total number of patents of Fictional Company') == 0
+
+
+def test_comparison_namespace_does_not_relax_the_scalar_scorer():
+    assert grade_answer('industry', 'industry') == 1
+    assert grade_answer('industry', 'the industry median') == 0
+    assert grade_answer('Synthetic Category', 'Synthetic Category industry') == 0
+    assert grade_answer('Equal', 'Equal') == 1

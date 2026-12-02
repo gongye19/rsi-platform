@@ -93,3 +93,21 @@ def test_real_local_stream_read_deadline_retains_partial_evidence(tmp_path, monk
         assert json.loads((tmp_path/'provider_progress.jsonl').read_text().splitlines()[-1])['phase'] == 'failed'
     finally:
         for server in (front, upstream): server.shutdown(); server.server_close()
+
+
+def test_owned_stop_ignores_only_verified_exit_race(monkeypatch):
+    import pytest
+    monkeypatch.setattr(worker, 'owned_groups', lambda *args: {12345: 'owned'})
+    alive = [True]
+    monkeypatch.setattr(worker, 'process_identity', lambda pid: 'owned' if alive[0] else '')
+    def raced_exit(*args):
+        alive[0] = False
+        raise PermissionError('group exited during signal')
+    monkeypatch.setattr(worker.os, 'killpg', raced_exit)
+    worker.stop_owned(12345, 'owned')
+    alive[0] = True
+    def genuine_denial(*args):
+        raise PermissionError('still alive')
+    monkeypatch.setattr(worker.os, 'killpg', genuine_denial)
+    with pytest.raises(PermissionError, match='still alive'):
+        worker.stop_owned(12345, 'owned')

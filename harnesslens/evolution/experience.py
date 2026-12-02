@@ -42,7 +42,9 @@ with abstract principles.
 2. needs_adjustment: primarily repeated or concrete failure behavior. Merge failures only
 when both their observable trigger and problematic behavior match. Use successful contrasts
 to narrow the boundary. A single failed trajectory is only a bounded candidate observation,
-not a proven reward cause. When every comparison trial fails, label the pattern as unresolved
+not a proven reward cause. A violation of an explicit public machine-submission format or
+label namespace is observable behavior; distinguish it from an unknown hidden grading rule.
+When every comparison trial fails, label the pattern as unresolved
 and state the observed trigger, actions, results, omissions, and differences without declaring
 a cause or fix.
 Include both the failing and successful evidence references whenever the text uses a contrast.
@@ -57,7 +59,8 @@ each branch; do not rewrite a user-selected fallback as an assistant-imposed act
 Needs_adjustment is optional: if no visible user request, confirmation, policy condition, or tool
 contract remains unmet, emit no adjustment passage for that branch. Do not turn the absence of an
 untried workaround into a gap, and do not treat wording differences as errors when the selected
-item, parameters, and observed result are the same.
+item, parameters, and observed result are the same and no explicit public submission-format
+requirement is violated. Public machine labels/types are requirements, not optional prose.
 Under an authoritative evaluation contract, every failed evidence reference must still appear in
 needs_adjustment. When no visible cause or demonstrated correction exists, retain a bounded
 unresolved passage instead of silently accounting for the failure only in coverage.
@@ -95,8 +98,8 @@ equivalent procedures; a needs_adjustment merge requires the same observable tri
 behavior. Each source_key may occur in at most one merge or discard list.
 
 In particular, discard a needs_adjustment passage when its own evidence says the selected item,
-parameters, and tool result satisfy the user's visible request and the only difference is wording;
-when it says the assistant appropriately transferred because visible constraints made the request
+parameters, and tool result satisfy the user's visible request and the only difference is unconstrained wording (not a violation of an explicit public
+machine-submission contract); when it says the assistant appropriately transferred because visible constraints made the request
 unavailable and identifies no unmet visible obligation; or when its only proposed gap is a
 hypothetical workaround that no trajectory, policy, or tool contract establishes. A reward label
 or incomplete task alone is not a reason to retain an adjustment passage.

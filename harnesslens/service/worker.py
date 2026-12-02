@@ -61,6 +61,12 @@ def stop_owned(pid, expected):
                     os.killpg(group, sig)
                 except ProcessLookupError:
                     pass
+                except PermissionError:
+                    # A process/group may exit between identity lookup and killpg on macOS.
+                    # Ignore only a verified disappearance/identity change; never mask a live
+                    # owned process's real permission failure or escalate permissions.
+                    if process_identity(group) == token:
+                        raise
         if sig == signal.SIGTERM and groups:
             deadline = time.monotonic() + 3
             while time.monotonic() < deadline and any(process_identity(p) == token for p, token in groups.items()):

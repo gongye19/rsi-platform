@@ -24,7 +24,7 @@ Use company_profile for the enterprise ledger. Use the fact tables and local
 internal_metrics / policy_resource for business rules and source text.
 The database preserves source values as text. Inspect names, units and years;
 cast numbers for arithmetic and preserve any requested rounding.
-Submission contract v2 (public, independent of reference answers):
+Submission contract v3 (public, independent of reference answers):
 Write only the machine answer to output/answer.txt. Put optional reasoning, calculations,
 units and citations in output/explanation.md, never in answer.txt.
 Choose the requested answer type from the question:
@@ -36,6 +36,17 @@ Choose the requested answer type from the question:
 - Entity/category: the entity label only, in the question's language; reuse the entity
   wording from the question when present. Do not add articles, a sentence or explanatory
   suffixes that are not part of the entity's name.
+Comparison-label namespace (serialization only; determine the winner from evidence):
+- If asked WHICH side is higher/lower, return the winning entity label, NOT the winning
+  quantity/metric phrase. For two companies use the full winning company name exactly as
+  named in the question, without words such as "the total number ... of".
+- For a company versus an industry median/maximum/minimum/benchmark, the allowed unequal
+  labels are the company's full name or the literal label industry (the benchmark side).
+  Return Equal for a tie. Do not write the metric name or the full comparison option.
+- For industry-versus-industry comparisons, use only the winning category name in the
+  question's language. English category labels omit a grammatical leading "the" and the
+  generic trailing word "industry" or "sector". Preserve the rest of the category name.
+- These rules apply to WHICH-side answers, not yes/no or numeric-difference questions.
 Do not guess missing facts or treat NULL as zero without a visible business rule. If reliable
 evidence is missing, state that limitation. Do not use the web.
 The final chat may explain the result; only answer.txt is the machine submission when present."""
