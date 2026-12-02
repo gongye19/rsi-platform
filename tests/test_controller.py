@@ -283,7 +283,12 @@ def test_reference_pass1_uses_all_independent_trials(tmp_path):
     }
 
 
-def test_analysis_reuse_requires_exact_baseline_and_charges_source_jobs(tmp_path):
+@pytest.mark.parametrize("source_cell", [
+    {"domain": "fdabench"}, {"cell": "fdabench"},
+    {"cell": "fdabench", "domain": "all"},
+    {"cell": "dataclaw", "domain": "fdabench"},
+])
+def test_analysis_reuse_requires_exact_baseline_and_charges_source_jobs(tmp_path, source_cell):
     source = tmp_path / "source"
     target = tmp_path / "target"
     trajectories = tmp_path / "trajectories"
@@ -311,7 +316,7 @@ def test_analysis_reuse_requires_exact_baseline_and_charges_source_jobs(tmp_path
         json.dumps({"harness": "opencode"})
     )
     (source / "discovery" / "task_explorer_input.json").write_text(
-        json.dumps({"domain": "fdabench"})
+        json.dumps(source_cell)
     )
     source_index = {
         "task_ids": ["0"],
@@ -363,6 +368,12 @@ def test_analysis_reuse_requires_exact_baseline_and_charges_source_jobs(tmp_path
     }
     (source / "workflow_fingerprint.json").write_text(json.dumps(workflow))
 
+    if source_cell.get("cell") == "dataclaw":
+        with pytest.raises(ValueError, match="different benchmark cell"):
+            prepare_analysis_reuse(source_run=source, target_run=target,
+                baseline_event=event, harness="opencode", cell="fdabench",
+                workflow_fingerprint=workflow)
+        return
     assert prepare_analysis_reuse(
         source_run=source,
         target_run=target,

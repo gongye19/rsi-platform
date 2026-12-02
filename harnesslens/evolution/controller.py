@@ -979,7 +979,7 @@ def prepare_analysis_reuse(
     task_input = json.loads(
         (source / "discovery" / "task_explorer_input.json").read_text(encoding="utf-8")
     )
-    if str(task_input.get("domain") or "") != str(cell):
+    if str(task_input.get("cell") or task_input.get("domain") or "") != str(cell):
         raise ValueError("analysis source uses a different benchmark cell")
 
     required = [
