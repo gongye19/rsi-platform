@@ -1,0 +1,39 @@
+{
+ "job": "analyzer-reusable-baseline-policy-counts-retry-02",
+ "note": "candidates[].channel_plan 为空数组,证据 ID 全部写在 objective 散文里;校验器 analyzer.py:1577 拒绝",
+ "coverage_experience_ids": [
+  "policy-gap-company-industry-source-crosscheck",
+  "policy-difference-exact-prefixed-target-labels",
+  "drc-comparison-enumerate-issuer-variants",
+  "drc-comparison-correct-full-substring-match",
+  "medium007-fact-table-led-difference",
+  "medium007-policy-resource-led-difference",
+  "medium019-signed-policy-difference",
+  "medium025-anhui-guangdong-policy-difference",
+  "medium031-company-policy-count-difference",
+  "medium035-ruixing-local-policy-difference",
+  "medium040-zhongke-local-policy-difference"
+ ],
+ "candidate_sample": {
+  "id": "recover-company-profile-before-policy-scope",
+  "priority": 1,
+  "objective": "Evidence: policy-gap-company-industry-source-crosscheck, drc-comparison-enumerate-issuer-variants, drc-comparison-correct-full-substring-match, medium007-fact-table-led-difference, medium007-policy-resource-led-difference, medium019-signed-policy-difference, medium025-anhui-guangdong-policy-difference, medium031-company-policy-count-difference, medium035-ruixing-local-policy-difference, medium040-zhongke-local-policy-difference. When guessed company lookups fail or remain ambiguous, recover the entity through distinctive Chinese fragments or Pinyin and verify a unique bmCode in company_profile, including the requested year, primary industry, industryId, and province when relevant; an empty guessed lookup is not evidence that the enterprise is absent, and secondIndustry must not silently replace the primary industry.",
+  "channel_plan": [],
+  "validation": {
+   "trigger": "A guessed Chinese or transliterated company lookup returns [] or an ambiguous list while the company's industry is still needed to select a policy metric.",
+   "out_of_scope": "The requested-year company_profile row and bmCode have already been verified.",
+   "preservation_check": "Use the established profile directly without broad name searches, and retain its primary industry rather than substituting secondIndustry.",
+   "local_behavior_checks": [
+    "After an empty medium031-style guessed lookup, fragment or Pinyin recovery followed by a bmCode-specific profile query visibly identifies 惠金锦瑞财富管理公司 as bmCode 530531 with 2022 primary industry 金融业 and industryId 7 before policy counts are selected.",
+    "A similarly named company remains distinguishable by bmCode rather than being merged into the recovered entity."
+   ],
+   "tool_checks": {
+    "target": {
+     "tool": "bash",
+     "argument": "command",
+     "contains": "company_profile"
+    }
+   }
+  }
+ }
+}
