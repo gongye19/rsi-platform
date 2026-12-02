@@ -61,9 +61,10 @@ MIN_ITERATION_START_CREATIONS = (
     MIN_CANDIDATE_ITERATION_CREATIONS + ITERATION_RETRY_BUFFER_CREATIONS
 )
 ANALYSIS_REUSE_WORKFLOW_FILES = (
+    # Initial Discovery/Experience/Analyzer do not execute diagnostics. Diagnostic
+    # drafts are separately validated, never imported by prepare_analysis_reuse.
     "harnesslens/evolution/candidate_goal.py",
     "harnesslens/evolution/analysis_contract.py",
-    "harnesslens/evolution/diagnostics.py",
     "harnesslens/evolution/analyzer.py",
     "harnesslens/core/artifacts.py",
     "harnesslens/benchmarks/cell_config.py",

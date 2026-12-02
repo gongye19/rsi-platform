@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any, Mapping
+from types import SimpleNamespace
 
 from harnesslens.core.artifacts import canonical_json_bytes, content_digest, read_json, write_json
 from harnesslens.core.budget import CreationBudget
@@ -44,6 +45,14 @@ Diagnosis is never proof of improvement. Keep benchmark entities, literal answer
 out of the proposed artifact. Reuse only supplied experience IDs and editable channel IDs.
 For ready, missing_evidence must be empty. Future validation of a hypothesis belongs in its
 falsifying_observation and validation fields, not in missing_evidence.
+coverage.evidence_refs must include EVERY supplied trial alias after inspecting its manifest,
+including repeated trials and controls, not only trials cited in findings. Each finding's
+evidence_refs accepts ONLY supplied TRAIN trial aliases/IDs. Harness Query runtime:channel:*
+references describe runtime capabilities; never put them in a TRAIN evidence_refs array.
+When repairing a preserved previous_output, fix all listed invalid fields while retaining
+supported findings and explicit evidence gaps. Read additional pages only if a substantive
+claim needs checking; a reference-namespace or coverage-list correction alone is not a reason
+to repeat a full evidence review. Never fabricate an inspection or fill an unsupported finding.
 The candidate is an editor brief with id, objective, channel_plan, validation, and all supplied
 causal_fields. For status=ready replace the null candidate in the skeleton with the complete
 candidate_protocol object; EVERY channel_plan item requires its own experience_ids. You may cite
@@ -238,13 +247,18 @@ class DiagnosticModule:
 
     def _diagnose(self, *, key, payload, validate, reserve):
         base_id = f"diagnostic-{key}"
+        recovered_result = None
         for workspace in sorted((self.run_root / "intelligent_jobs").glob(f"{base_id}*")):
             stdout = intelligent_stdout_path(workspace, self.harness)
             if stdout.is_file():
                 try:
                     output = parse_json_object(stdout.read_text(encoding="utf-8"))
                     validate(output)
-                except (ValueError, KeyError, TypeError):
+                except (ValueError, KeyError, TypeError) as exc:
+                    recovered_result = SimpleNamespace(
+                        outcome="malformed_output", validation_error=str(exc),
+                        stdout_path=str(stdout),
+                    )
                     continue
                 return dict(output)
         runner = IntelligentHarnessRunner(
@@ -254,8 +268,8 @@ class DiagnosticModule:
             timeout_s=1800,
             allowed_builtin_tools=("read",),
         )
-        error = ""
-        result = None
+        error = recovered_result.validation_error if recovered_result else ""
+        result = recovered_result
         for attempt in range(2):
             ledger = read_json(self.budget.path)
             spent = sum(
@@ -386,25 +400,46 @@ def bounded_diagnostic_inputs(paths, *, payload, context_limit, output_limit):
 def validate_diagnosis(
     output, *, evidence_refs, experience_ids, harness_query, harness, failed_evidence_refs=None
 ):
+    if not isinstance(output, Mapping):
+        raise ValueError("diagnosis must be an object")
+    errors = []
     if output.get("status") not in {"ready", "blocked"}:
-        raise ValueError("diagnosis must be ready or blocked")
-    if set((output.get("coverage") or {}).get("evidence_refs") or []) != set(evidence_refs):
-        raise ValueError("diagnosis must inspect every supplied trial")
+        errors.append("diagnosis must be ready or blocked")
+    expected = set(evidence_refs)
+    coverage = output.get("coverage")
+    covered = coverage.get("evidence_refs") if isinstance(coverage, Mapping) else None
+    valid_coverage = isinstance(covered, list) and all(isinstance(ref, str) for ref in covered)
+    if not valid_coverage or set(covered) != expected:
+        supplied = set(covered) if valid_coverage else set()
+        errors.append("diagnosis must inspect every supplied trial: "
+                      f"missing={sorted(expected - supplied)}; unexpected={sorted(supplied - expected)}")
     findings = output.get("findings")
     if not isinstance(findings, list) or not findings:
-        raise ValueError("diagnosis requires grounded findings")
-    for finding in findings:
-        refs = set(finding.get("evidence_refs") or [])
-        if not finding.get("observation") or not refs or not refs.issubset(evidence_refs):
-            raise ValueError("diagnostic findings require supplied TRAIN evidence")
+        errors.append("diagnosis requires grounded findings")
+        findings = []
+    for index, finding in enumerate(findings):
+        if not isinstance(finding, Mapping):
+            errors.append(f"findings[{index}] must be an object")
+            continue
+        raw_refs = finding.get("evidence_refs")
+        valid_refs = isinstance(raw_refs, list) and all(isinstance(ref, str) for ref in raw_refs)
+        refs = set(raw_refs) if valid_refs else set()
+        if not finding.get("observation") or not refs or not refs.issubset(expected):
+            errors.append(f"findings[{index}]: diagnostic findings require supplied TRAIN evidence; "
+                          f"unexpected={sorted(refs - expected)}; allowed={sorted(expected)}. "
+                          "Runtime/channel references do not belong in this field; do not invent replacement evidence.")
     if not isinstance(output.get("missing_evidence"), list):
-        raise ValueError("diagnosis must retain missing evidence")
-    if output["status"] == "blocked":
-        if output.get("candidate") is not None or not output["missing_evidence"]:
-            raise ValueError("blocked diagnosis requires an explicit evidence gap and no candidate")
+        errors.append("diagnosis must retain missing evidence")
+    if output.get("status") == "blocked":
+        if output.get("candidate") is not None or not output.get("missing_evidence"):
+            errors.append("blocked diagnosis requires an explicit evidence gap and no candidate")
+        if errors:
+            raise ValueError("; ".join(errors))
         return
-    if output["missing_evidence"]:
-        raise ValueError("ready diagnosis still has unresolved evidence requirements")
+    if output.get("missing_evidence"):
+        errors.append("ready diagnosis still has unresolved evidence requirements")
+    if errors:
+        raise ValueError("; ".join(errors))
     if failed_evidence_refs is not None and not any(
         set(finding["evidence_refs"]) & failed_evidence_refs for finding in findings
     ):

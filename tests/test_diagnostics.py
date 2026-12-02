@@ -223,6 +223,65 @@ def test_malformed_diagnosis_cannot_use_unknown_evidence_or_skip_an_evidence_gap
         diagnostics.validate_diagnosis(invalid, **kwargs)
 
 
+def test_diagnostic_repair_reports_all_reference_errors_without_rewriting_the_draft():
+    output = {"status": "blocked", "coverage": {"evidence_refs": ["failed"]},
+              "findings": [{"observation": "A scope remains uncertain", "evidence_refs": [
+                  "failed", "runtime:channel:skills"]}],
+              "missing_evidence": ["Public definition"], "candidate": None}
+    original = copy.deepcopy(output)
+    with pytest.raises(ValueError) as caught:
+        diagnostics.validate_diagnosis(output, evidence_refs={"failed", "passed"},
+            experience_ids=set(), harness_query={}, harness="opencode")
+    assert "missing=['passed']" in str(caught.value)
+    assert "findings[0]" in str(caught.value) and "runtime:channel:skills" in str(caught.value)
+    assert output == original
+
+
+def test_cached_invalid_diagnostic_is_preserved_for_targeted_repair(diagnostic_run, monkeypatch):
+    import json
+    module, _ = diagnostic_run
+    refs = {"failed-0", "failed-1", "passed-0", "passed-1"}
+    invalid = {"status": "blocked", "coverage": {"evidence_refs": ["failed-0"]},
+               "findings": [{"observation": "Scope not established", "evidence_refs": [
+                   "failed-0", "runtime:channel:skills"]}],
+               "missing_evidence": ["Public scope definition"], "candidate": None}
+    cached = module.run_root / "intelligent_jobs/diagnostic-repair-retry-02/opencode.stdout"
+    cached.parent.mkdir(parents=True);cached.write_text(json.dumps(invalid))
+    original = cached.read_bytes()
+    valid = copy.deepcopy(invalid)
+    valid["coverage"]["evidence_refs"] = sorted(refs)
+    valid["findings"][0]["evidence_refs"] = ["failed-0"]
+    def validate(output):
+        diagnostics.validate_diagnosis(output, evidence_refs=refs,
+            experience_ids=set(), harness_query={}, harness="opencode")
+    calls = []
+    class Repair:
+        def __init__(self, **kwargs): pass
+        def run_json(self, *, job_id, input_payload, validator, **kwargs):
+            calls.append(input_payload)
+            assert input_payload["repair"]["previous_output"] == invalid
+            assert "missing=" in input_payload["retry_context"]
+            assert "runtime:channel:skills" in input_payload["retry_context"]
+            validator(valid)
+            module.budget.reserve_job(job_id);module.budget.mark_launched(job_id)
+            module.budget.settle_job(job_id, outcome="succeeded")
+            return SimpleNamespace(output=valid)
+    monkeypatch.setattr(diagnostics, "IntelligentHarnessRunner", Repair)
+    assert module._diagnose(key="repair", payload={}, validate=validate, reserve=50) == valid
+    assert len(calls) == 1 and module.budget.status()["created"] == 1
+    assert cached.read_bytes() == original
+
+
+def test_initial_analysis_reuse_excludes_only_later_diagnostic_code():
+    from harnesslens.evolution.controller import _analysis_workflow_files, ANALYSIS_REUSE_WORKFLOW_FILES
+    files = {name: name + "-hash" for name in ANALYSIS_REUSE_WORKFLOW_FILES}
+    first = {"files": {**files, "harnesslens/evolution/diagnostics.py": "old"}}
+    second = {"files": {**files, "harnesslens/evolution/diagnostics.py": "new"}}
+    assert _analysis_workflow_files(first, side="source") == _analysis_workflow_files(second, side="target")
+    assert "harnesslens/evolution/candidate_goal.py" in files
+    assert "harnesslens/evolution/analyzer.py" in files
+
+
 def test_optional_diagnostic_tool_checks_use_the_existing_normalization():
     candidate = _candidate()
     candidate["validation"]["tool_checks"] = {"target": [{"tool": "write"}]}
