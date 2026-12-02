@@ -18,6 +18,7 @@ from harnesslens.evaluation.rollout_bridge import (
 )
 from harnesslens.core.train_protocol import TRAIN_ROLLOUT_REPEATS
 from harnesslens.core.train_protocol import MAX_ROLLOUT_CONCURRENCY
+from harnesslens.evolution.candidate_goal import behavior_gate_enabled
 from harnesslens.harnesses.harness_manifest import normalize_harness
 
 
@@ -99,6 +100,11 @@ class RolloutModule:
         task_ids = tuple(str(item) for item in decision["rollout_request"]["task_ids"])
         if not task_ids:
             raise ValueError("channel preflight requires one TRAIN task")
+        if behavior_gate_enabled():
+            conversions = set(decision["candidate"].get("conversion_task_ids") or [])
+            task_ids = tuple(task for task in task_ids if task in conversions)
+            if not task_ids:
+                raise ValueError("behavior preflight requires a selected TRAIN conversion task")
         return self.run_version(
             task_ids=task_ids[:1],
             harness_version=str(decision["harness_version"]),

@@ -25,6 +25,8 @@ from harnesslens.harnesses.channel_preflight import (
 from harnesslens.evolution.discovery import DiscoveryModule
 from harnesslens.evolution.diagnostics import DiagnosticModule
 from harnesslens.evolution.options import evolution_options
+from harnesslens.evolution.candidate_goal import behavior_gate_enabled
+from harnesslens.evolution.behavior_preflight import BehaviorPreflightModule
 from harnesslens.evolution.experience import ExperienceModule
 from harnesslens.evolution.incumbent import load_incumbent_candidate
 from harnesslens.evolution.main_agent import (
@@ -59,6 +61,9 @@ MIN_ITERATION_START_CREATIONS = (
     MIN_CANDIDATE_ITERATION_CREATIONS + ITERATION_RETRY_BUFFER_CREATIONS
 )
 ANALYSIS_REUSE_WORKFLOW_FILES = (
+    "harnesslens/evolution/candidate_goal.py",
+    "harnesslens/evolution/analysis_contract.py",
+    "harnesslens/evolution/diagnostics.py",
     "harnesslens/evolution/analyzer.py",
     "harnesslens/core/artifacts.py",
     "harnesslens/benchmarks/cell_config.py",
@@ -422,6 +427,35 @@ class IterationController:
                     "report": preflight_report,
                 },
             )
+            behavior_report = None
+            if behavior_gate_enabled():
+                self._assert_workflow_source(workflow_sha256)
+                behavior_report = BehaviorPreflightModule(
+                    run_root=self.run_root, budget=self.budget, harness=self.harness,
+                ).review(decision=decision.output, rollout=preflight.output,
+                         label=f"{label}-{decision.harness_version}")
+                self._checkpoint(f"{label}_behavior_preflight_complete", {"report": behavior_report})
+                if not behavior_report["passed"]:
+                    record = {
+                        "iteration": iteration, "candidate_id": source_id,
+                        "origin_candidate_id": source_id, "parent_version": parent_version,
+                        "candidate_version": decision.harness_version,
+                        "evaluation_mode": "behavior_preflight", "promotion_eligible": False,
+                        "promotion_metric": self.promotion_metric,
+                        "rollout_task_ids": list(preflight.output.get("requested_task_ids") or []),
+                        "rollout_metrics": dict(preflight.output.get("metrics") or {}),
+                        "review_decision": "behavior_preflight_deferred", "selected_version": current_version,
+                        "review_rationale": behavior_report["reason"],
+                        "review_evidence": {"recovered_task_ids": [], "preserved_task_ids": [],
+                            "attributable_regression_task_ids": [],
+                            "unresolved_findings": [behavior_report["reason"]],
+                            "behavior_preflight": behavior_report},
+                        "revision_candidate_id": None,
+                    }
+                    history.append(record)
+                    self._checkpoint(f"{label}_behavior_preflight_deferred", {"record": record})
+                    iteration += 1
+                    continue
             rollout_pair = rollout_module.run_pair_from_main(
                 main_decision=decision.output_path,
                 label=f"{label}-{decision.harness_version}",
@@ -618,6 +652,7 @@ class IterationController:
                 ),
                 "editor_summary": decision.output["candidate"].get("editor_summary"),
                 "channel_preflight": preflight_report,
+                "behavior_preflight": behavior_report,
                 "rollout_task_ids": effective_rollout.output["requested_task_ids"],
                 "rollout_task_roles": dict(
                     (decision.output.get("rollout_request") or {}).get("task_roles")
@@ -862,6 +897,10 @@ class IterationController:
             record = json.loads(path.read_text(encoding="utf-8"))
             for experience_id in record.get("experience_ids") or []:
                 diagnoses[str(experience_id)] = {"status": record["result"]["status"], "record": str(path)}
+        deferred = {}
+        for path in sorted((self.run_root / "main_agent").glob("*-objective-dispositions.json")):
+            for candidate in json.loads(path.read_text()).get("deferred_candidates") or []:
+                deferred[candidate["candidate_id"]] = candidate
         for item in payload["items"]:
             candidates = set(item.get("candidate_ids") or []) | set(diagnostic_refs.get(str(item["experience_id"]), []))
             if str(item["experience_id"]) in diagnoses:
@@ -874,10 +913,14 @@ class IterationController:
             else:
                 item["status"] = "deferred"
                 item["reason"] = (
+                    "Retained as diagnosis/behavior quality or incomplete recovery plan; not eligible for promotion rollouts."
+                    if candidates and candidates <= deferred.keys()
+                    else
                     "Candidate was not accepted or was not reached within the creation budget."
                     if candidates
                     else "No evidence-bounded candidate selected this experience yet."
                 )
+        payload["objective_dispositions"] = list(deferred.values())
         output = write_json(
             self.run_root / "submission" / "experience_dispositions.json",
             payload,

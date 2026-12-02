@@ -4,11 +4,15 @@ from __future__ import annotations
 import os
 
 from harnesslens.core.artifacts import canonical_json_bytes
+from harnesslens.evolution.candidate_goal import GOAL_GUIDANCE
 
 CAUSAL_FIELDS = ("observed_terminal_failure", "causal_hypothesis", "intervention_point", "expected_runtime_event", "falsifying_observation")
 
 PLAN_FIELDS = ("channel_id", "operation", "experience_ids", "rationale")
 CANDIDATE_PROTOCOL = {
+    "objective_type": ["score_recovery", "behavior_quality", "diagnostic"],
+    "recovery_plan_for_score_recovery": ["success_condition", "mechanism", "verification"],
+    "goal_guidance": GOAL_GUIDANCE,
     "channel_plan": {"type": "nonempty array", "required_per_item": list(PLAN_FIELDS),
                      "experience_ids": "nonempty array of supplied experience IDs on EVERY item"},
     "causal_fields_when_required": list(CAUSAL_FIELDS),
@@ -16,6 +20,10 @@ CANDIDATE_PROTOCOL = {
     "example_only_not_a_proposal": {
         **{field: "Describe the evidence-supported causal hypothesis, not an expected reward" for field in CAUSAL_FIELDS},
         "id": "illustration-only", "objective": "Preserve a verified result before optional work",
+        "objective_type": "score_recovery",
+        "recovery_plan": {"success_condition": "The task requires committing the supported result",
+                          "mechanism": "Commit an already verified result before optional work consumes the budget",
+                          "verification": "Inspect the delivered result and evidence supporting it, not the write call alone"},
         "channel_plan": [{"channel_id": "COPY_AN_ALLOWED_CHANNEL", "operation": "Describe the bounded change",
                           "experience_ids": ["COPY_A_SUPPLIED_EXPERIENCE_ID"],
                           "rationale": "Explain why this channel carries the hypothesis"}],

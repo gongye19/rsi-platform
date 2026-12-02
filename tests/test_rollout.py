@@ -229,6 +229,7 @@ def test_channel_preflight_uses_one_task_and_one_repeat(tmp_path, monkeypatch):
         json.dumps(
             {
                 "harness_version": "candidate-01",
+                "candidate": {"conversion_task_ids": ["3"]},
                 "rollout_request": {
                     "task_ids": ["2", "3", "4", "0", "1"],
                     "rationale": "screen",
@@ -251,7 +252,7 @@ def test_channel_preflight_uses_one_task_and_one_repeat(tmp_path, monkeypatch):
 
     module.run_channel_preflight_from_main(main_decision=decision, label="preflight")
 
-    assert calls[0]["task_ids"] == ("2",)
+    assert calls[0]["task_ids"] == ("3",)
     assert calls[0]["minimum_task_count"] == 1
     assert calls[0]["repeats"] == 1
 

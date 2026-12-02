@@ -263,6 +263,31 @@ def test_live_preflight_rejection_preserves_actual_nonempty_parent(tmp_path, mon
     assert result['decisions'][-1]['scope']=='bundle'
 
 
+@pytest.mark.parametrize('complete', [True, False])
+def test_live_behavior_hold_keeps_reason_without_claiming_a_screen_score(tmp_path, monkeypatch, complete):
+    module=importlib.import_module('harnesslens.service.history')
+    monkeypatch.setattr(module,'ROOT',tmp_path)
+    root=tmp_path/'runs/train/behavior'
+    payloads={
+        'rollout_evidence/run/versions_percell/crm/child/harness/opencode/workspace.json': {'files':[]},
+        'rollout_evidence/run/versions_percell/crm/child/lineage.json': {'parent':'v0'},
+        'main_agent/iteration-01.json': {'harness_version':'child','candidate':{'parent_version':'v0'}},
+        'behavior_preflight/iteration-01-child.json': {'harness_version':'child','passed':False,
+            'review_complete':complete,'reason':'Trigger unobserved; hold expansion.'},
+        'rollout/iteration-01-child-channel-preflight.json': {'harness_version':'child','metrics':{'pass_at_1':0}},
+    }
+    for relative,value in payloads.items():
+        p=root/relative;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(json.dumps(value))
+    result=module.history('behavior')
+    assert result['bundles'][-1]['metrics']=={}
+    if complete:
+        assert result['decisions'][-1]['reason']=='Trigger unobserved; hold expansion.'
+        assert result['decisions'][-1]['evidence']=='behavior_preflight_deferred'
+        assert result['steps'][-1]['active_bundle_id']=='v0'
+    else:
+        assert result['decisions']==[]
+
+
 def test_benchmark_can_be_selected_independently_of_runtime_profile(tmp_path, profile):
     original = profile.read_bytes()
     available = {row['id'] for row in catalog(tmp_path, discover=False)['benchmarks']}

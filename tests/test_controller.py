@@ -99,7 +99,7 @@ def test_perfect_baseline_finalizes_before_any_paid_analysis(tmp_path, monkeypat
 
 
 def test_iteration_budget_includes_selection_rollout_comparison_and_review():
-    assert MIN_CANDIDATE_ITERATION_CREATIONS == 20
+    assert MIN_CANDIDATE_ITERATION_CREATIONS == 21
     assert TOTAL_CREATION_BUDGET == 200
 
 
@@ -108,7 +108,8 @@ def test_budget_plan_reserves_the_champion_comparison_before_materializing_a_sib
     kwargs = dict(parent_version="v0", unattempted_batch_count=2, max_task_count=30,
                   require_selection_comparison=True, selection_task_reserve=1)
     assert build_rollout_budget_plan(remaining_creations=80, **kwargs)["mode"] == "stop"
-    plan = build_rollout_budget_plan(remaining_creations=81, **kwargs)
+    assert build_rollout_budget_plan(remaining_creations=81, **kwargs)["mode"] == "stop"
+    plan = build_rollout_budget_plan(remaining_creations=82, **kwargs)
     assert plan["mode"] == "standard"
     assert plan["selection_comparison_creation_reserve"] == 31
 
@@ -212,11 +213,11 @@ def test_total_creation_budget_can_be_overridden(monkeypatch):
 def test_controller_uses_retry_buffer_before_starting_an_iteration():
     from harnesslens.evolution.controller import MIN_ITERATION_START_CREATIONS
 
-    assert MIN_ITERATION_START_CREATIONS == 23
-    assert minimum_screen_start_creations("v0") == 23
-    assert minimum_screen_start_creations("incumbent-00") == 33
-    assert minimum_residual_start_creations("v0") == 15
-    assert minimum_residual_start_creations("incumbent-00") == 19
+    assert MIN_ITERATION_START_CREATIONS == 24
+    assert minimum_screen_start_creations("v0") == 24
+    assert minimum_screen_start_creations("incumbent-00") == 34
+    assert minimum_residual_start_creations("v0") == 16
+    assert minimum_residual_start_creations("incumbent-00") == 20
 
 
 def test_confirmation_budget_covers_fresh_candidate_and_exact_parent():

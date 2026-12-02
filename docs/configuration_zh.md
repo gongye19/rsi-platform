@@ -184,6 +184,9 @@ CRM 继续使用 `configs/experiments/crm-local.toml` 或 `crm-company.toml`，�
 | --- | --- | --- |
 | `HAI_ANALYSIS_BATCH_SIZE` | `4` | 每个 Analyzer 执行批次最多的经验数；不是并发数。按完整经验拆分，不丢经验。 |
 | `HAI_ANALYSIS_BATCH_BYTES` | `64000` | 每个执行批次经验 JSON 的 UTF-8 字节上限；单经验超限时在调用前报错。 |
+| `HAI_CANDIDATE_OBJECTIVE_GATE` | `on` | `on/off`；目标准入，仅支持有任务成功恢复机制的提案进入晋升验证；质量/诊断提案保留。 |
+| `HAI_PREFLIGHT_BEHAVIOR_GATE` | `on` | `on/off`；复用既有 TRAIN pilot，再用1个分析 creation 检查实际局部动作/结果；不改变晋升阈值。 |
+| `HAI_BEHAVIOR_EVIDENCE_MAX_BYTES` | `8388608` | 局部行为复核读取的原始轨迹总字节上限；超限暂缓且不调用分析模型，不截断。 |
 | `HAI_PROVIDER_FIRST_EVENT_TIMEOUT_S` | `600` | 从上游请求开始到首个有效 SSE JSON 事件的期限，注释心跳不算有效事件。 |
 | `HAI_PROVIDER_STREAM_IDLE_TIMEOUT_S` | `300` | 首事件后无有效事件的最长间隔；思考 delta 算进度。 |
 
@@ -193,3 +196,6 @@ CRM 继续使用 `configs/experiments/crm-local.toml` 或 `crm-company.toml`，�
 `provider_progress.jsonl` 与 `attempt_state.json` 记录无 API 日志前后的阶段，不含请求正文或密钥。
 分析批次参数冻结在 `evolution_options.json`；改变后需新实验。失败组保留 failed receipt，成功组
 按输入摘要恢复。不会以跳过失败组的方式声称覆盖完整。新增输出协议/分页策略更改源码指纹。
+
+以上三个门控相关设置同样冻结。算法动机、限制、服务器新运行与完整回退方式见
+[任务成功恢复门控](RECOVERY-GATES.zh-CN.md)。关闭门控不等于恢复旧版提示协议。

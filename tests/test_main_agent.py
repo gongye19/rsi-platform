@@ -3005,17 +3005,18 @@ def test_revision_canonicalizes_instruction_json_string_list():
 
 
 def test_iteration_cost_and_task_limit_cover_the_complete_module_chain():
-    assert iteration_creation_cost(5) == 20
-    assert iteration_creation_cost(6) == 22
+    assert iteration_creation_cost(5) == 21
+    assert iteration_creation_cost(6) == 23
     assert _max_rollout_tasks(17) == 0
     assert _max_rollout_tasks(20) == 0
     assert _max_rollout_tasks(22) == 0
-    assert _max_rollout_tasks(23) == 5
+    assert _max_rollout_tasks(23) == 0
     assert _max_rollout_tasks(24) == 5
-    assert _max_rollout_tasks(25) == 6
-    assert _rollout_task_limit(44, unattempted_batch_count=2) == 5
+    assert _max_rollout_tasks(25) == 5
+    assert _max_rollout_tasks(26) == 6
+    assert _rollout_task_limit(44, unattempted_batch_count=2) == 6
     assert _rollout_task_limit(44, unattempted_batch_count=1) == 12
-    assert _rollout_task_limit(45, unattempted_batch_count=2) == 6
+    assert _rollout_task_limit(45, unattempted_batch_count=2) == 5
     assert _rollout_task_limit(37, unattempted_batch_count=2) == 6
 
 
@@ -3035,7 +3036,7 @@ def test_budget_plan_reserves_another_screen_while_exploring():
     assert plan["mode"] == "standard"
     assert plan["promotion_eligible"] is True
     assert plan["rollout_task_limit"] == 6
-    assert plan["reserved_future_iteration_creations"] == 33
+    assert plan["reserved_future_iteration_creations"] == 34
 
 
 def test_budget_plan_keeps_the_last_confirmable_iteration_compact():

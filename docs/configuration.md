@@ -75,3 +75,18 @@ The checker resolves the selected environment rather than testing a generic
 dependency list. Any missing required item produces a nonzero exit code.
 
 [中文完整参考](configuration_zh.md)
+## Candidate recovery gates (2026-12-02)
+
+New runs default to `HAI_CANDIDATE_OBJECTIVE_GATE=on` and
+`HAI_PREFLIGHT_BEHAVIOR_GATE=on` (values: `on` / `off`). The first requires an
+evidence-based task-success recovery mechanism before editing/evaluation; quality
+and diagnostic proposals remain recorded. The second reuses the existing TRAIN
+pilot and budgets one analysis session to review its actual trigger, action and
+result before expanding evaluation. It cannot promote a candidate; existing paired
+screen, confirmation and regression safeguards still apply.
+
+`HAI_BEHAVIOR_EVIDENCE_MAX_BYTES=8388608` bounds raw pilot evidence. Oversize evidence
+is held before a model call, never silently truncated. These three options are frozen
+per run. Use a new run ID after updating source. Disabling gates is an ablation,
+not an exact rollback of the updated proposal prompts. See the
+[change and rollback record](RECOVERY-GATES.zh-CN.md).

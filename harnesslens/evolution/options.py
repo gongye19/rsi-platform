@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 from harnesslens.core.artifacts import read_json, write_json
+from harnesslens.evolution.candidate_goal import objective_gate_enabled, behavior_gate_enabled
 
 
 def evolution_options(run_root: str | Path) -> dict:
@@ -13,6 +14,9 @@ def evolution_options(run_root: str | Path) -> dict:
         "analysis_batch_size": _integer("HAI_ANALYSIS_BATCH_SIZE", 4, minimum=1),
         "analysis_batch_bytes": _integer("HAI_ANALYSIS_BATCH_BYTES", 64000, minimum=1),
         "evidence_transport": "paged-train-v1",
+        "candidate_objective_gate": objective_gate_enabled(),
+        "preflight_behavior_gate": behavior_gate_enabled(),
+        "behavior_evidence_max_bytes": _integer("HAI_BEHAVIOR_EVIDENCE_MAX_BYTES", 8 * 1024 * 1024, minimum=1),
         "diagnostic_creation_limit": _integer("HAI_DIAGNOSTIC_CREATION_LIMIT", 6),
         "diagnostic_problem_limit": _integer("HAI_DIAGNOSTIC_PROBLEM_LIMIT", 3),
         "diagnostic_task_limit": _integer("HAI_DIAGNOSTIC_TASK_LIMIT", 3, minimum=1),

@@ -11,6 +11,10 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from harnesslens.evolution.evidence_access import admission_evidence
+from harnesslens.evolution.candidate_goal import (
+    GOAL_GUIDANCE, objective_gate_enabled, partition_goal_portfolio, validate_goal_admission,
+    behavior_review_cost,
+)
 from harnesslens.evolution.analyzer import (
     BEHAVIOR_SCOPE_PROMPT,
     CAUSAL_FIELDS,
@@ -65,6 +69,7 @@ def iteration_creation_cost(task_count: int) -> int:
     return (
         2
         + PREFLIGHT_CREATION_COST
+        + behavior_review_cost()
         + count * TRAIN_ROLLOUT_REPEATS
         + math.ceil(count / 3) * 2
         + 2
@@ -94,6 +99,7 @@ def paired_screen_creation_cost(task_count: int, *, parent_version: str) -> int:
     return (
         2
         + PREFLIGHT_CREATION_COST
+        + behavior_review_cost()
         + candidate_rollout
         + parent_rollout
         + comparison
@@ -314,6 +320,15 @@ Carry the selected candidate's local behavior and preservation checks into the r
 Choose tasks where its trigger applies and, when available in TRAIN, a similar excluded case
 where the stated preservation check applies.
 For a candidate with validation.trigger, check admission before asking the Editor to act.
+With the objective gate enabled, all offered candidates declare score_recovery and a recovery_plan.
+Independently assess objective_state=supported|unsupported|unknown and explain objective_reason.
+Supported means the cited failure and public task requirements support a concrete mechanism
+for obtaining a correct result or improving the supplied scored criterion. Do not approve a
+plan merely because it fixes an unmet generic obligation, ends sooner, withholds an uncertain
+answer or explains uncertainty. An explicit task requirement can justify required abstention;
+do not substitute generic safety/fallback language for that requirement. Missing or speculative
+task-success recovery is unsupported/unknown even when trigger_state=covered. Do not relabel
+behavior-quality or diagnostic-only work as a promotion candidate.
 Read the TRAIN task_bundle_paths for its selected target failures AND the independent successful
 control tasks before judging. Message pages retain the actual tool evidence and graded agent
 submission; read needed pages. A conversion task's passing trial is a within-task contrast, NOT an
@@ -349,7 +364,7 @@ preservation_canaries, and diagnostic_tasks from frozen baseline evidence. Do no
 roles in your response.
 
 Return exactly:
-{"decision":"materialize_and_rollout","selected_candidate_id":"...","exploration_plan":{"open_problem_ids":["..."],"chosen_problem_id":"...","budget_strategy":"...","turning_point":"..."},"rollout_request":{"task_ids":["..."],"rationale":"...","local_success_criteria":["..."]},"admission":{"trigger_state":"covered|too_late|not_applicable|unknown","failure_ref":"... or null","control_state":"preserved|at_risk|unknown|unavailable","control_ref":"... or null","reason":"..."}}
+{"decision":"materialize_and_rollout","selected_candidate_id":"...","exploration_plan":{"open_problem_ids":["..."],"chosen_problem_id":"...","budget_strategy":"...","turning_point":"..."},"rollout_request":{"task_ids":["..."],"rationale":"...","local_success_criteria":["..."]},"admission":{"objective_state":"supported|unsupported|unknown","objective_reason":"...","trigger_state":"covered|too_late|not_applicable|unknown","failure_ref":"... or null","control_state":"preserved|at_risk|unknown|unavailable","control_ref":"... or null","reason":"..."}}
 """.strip()
 
 
@@ -432,7 +447,7 @@ revision_candidate for accept/reject.
     + """
 
 Return exactly:
-{"decision":"accept_delta|reject_delta|revise_delta|confirm_delta|replan_problem","selected_version":"tested child or direct parent","rationale":"...","evidence":{"recovered_task_ids":["..."],"uncertain_recovery_task_ids":["..."],"preserved_task_ids":["..."],"attributable_regression_task_ids":["..."],"unresolved_findings":["..."]},"revision_candidate":{"id":"...","objective":"...","channel_plan":[{"channel_id":"...","operation":"...","experience_ids":["..."],"rationale":"..."}],"validation":{"trigger":"...","out_of_scope":"...","preservation_check":"...","local_behavior_checks":["..."]}},"budget_disposition":{"remaining_creations_after_this_decision":0,"minimum_next_rollout_creations":10,"rollout_possible":false,"minimum_next_iteration_creations":19,"iteration_possible":false}}
+{"decision":"accept_delta|reject_delta|revise_delta|confirm_delta|replan_problem","selected_version":"tested child or direct parent","rationale":"...","evidence":{"recovered_task_ids":["..."],"uncertain_recovery_task_ids":["..."],"preserved_task_ids":["..."],"attributable_regression_task_ids":["..."],"unresolved_findings":["..."]},"revision_candidate":{"id":"...","objective":"...","objective_type":"score_recovery|behavior_quality|diagnostic","recovery_plan":{"success_condition":"...","mechanism":"...","verification":"..."},"channel_plan":[{"channel_id":"...","operation":"...","experience_ids":["..."],"rationale":"..."}],"validation":{"trigger":"...","out_of_scope":"...","preservation_check":"...","local_behavior_checks":["..."]}},"budget_disposition":{"remaining_creations_after_this_decision":0,"minimum_next_rollout_creations":10,"rollout_possible":false,"minimum_next_iteration_creations":19,"iteration_possible":false}}
 """
 ).strip()
 
@@ -467,7 +482,7 @@ def materialize_selected_problem(
 ) -> tuple[str, dict[str, Any]]:
     base_problem = {
         key: selected_candidate[key]
-        for key in ("id", "objective", "channel_plan", "validation", "revision_reference", *CAUSAL_FIELDS)
+        for key in ("id", "objective", "objective_type", "recovery_plan", "channel_plan", "validation", "revision_reference", *CAUSAL_FIELDS)
         if key in selected_candidate
     }
     base_workspace = repository.read_workspace_snapshot(parent_version)
@@ -1227,6 +1242,12 @@ class MainAgentModule:
         if len(candidate_ids) != len(set(candidate_ids)):
             raise ValueError("Analyzer portfolio candidate IDs must be globally unique")
         portfolio = prioritize_incumbent_controls(portfolio)
+        if objective_gate_enabled():
+            portfolio, deferred = partition_goal_portfolio(portfolio)
+            write_json(self.root / f"{label}-objective-dispositions.json", {
+                "metric": self.promotion_metric, "deferred_candidates": deferred,
+                "eligible_candidate_ids": [item["candidate"]["id"] for item in portfolio],
+            })
         baseline_task_outcomes = {
             str(task_id): (
                 "pass"
@@ -1277,6 +1298,9 @@ class MainAgentModule:
                 candidate_label=candidate_label,
                 available=available,
             )
+            if objective_gate_enabled() and not validate_goal_admission(cached_payload.get("admission") or {}):
+                raise CandidateMaterializationError(candidate_id=str(cached_payload["candidate"]["source_candidate_ids"][0]),
+                    reason="Cached decision has no supported task-success recovery assessment", stage="admission")
             return MainDecision(
                 cached_payload,
                 str(output_path),
@@ -1398,7 +1422,7 @@ class MainAgentModule:
                 min_rollout_tasks=minimum_rollout_tasks,
                 max_rollout_tasks=rollout_task_limit,
             )
-            if selected_id in scoped_candidates:
+            if selected_id in scoped_candidates or objective_gate_enabled():
                 try:
                     ready = validate_candidate_admission(
                         normalized,
@@ -1410,6 +1434,7 @@ class MainAgentModule:
                         evidence_to_task=evidence_to_task,
                         outcomes=evidence_outcomes,
                         conversion_tasks=candidate_conversion_tasks[selected_id],
+                        require_objective_alignment=objective_gate_enabled(),
                     )
                 except ValueError as exc:
                     last_admission_error = CandidateMaterializationError(
@@ -1507,10 +1532,10 @@ class MainAgentModule:
         decision = dict(decision_output)
         selected_id = str(decision.pop("selected_candidate_id"))
         admission = decision.get("admission")
-        if selected_id in scoped_candidates and not admission["ready"]:
+        if (selected_id in scoped_candidates or objective_gate_enabled()) and not admission["ready"]:
             raise CandidateMaterializationError(
                 candidate_id=selected_id,
-                reason=str(admission["reason"]),
+                reason=str(admission.get("objective_reason") if objective_gate_enabled() and admission.get("objective_state") != "supported" else admission["reason"]),
                 stage="admission",
             )
         selected_record = next(
@@ -1562,6 +1587,7 @@ class MainAgentModule:
             "label": candidate_label,
             "parent_version": parent_version,
             "objective": str(selected_candidate.get("objective") or ""),
+            **{field: selected_candidate[field] for field in ("objective_type", "recovery_plan") if field in selected_candidate},
             "validation": dict(selected_candidate.get("validation") or {}),
             **{
                 field: str(selected_candidate.get(field) or "")
@@ -2234,6 +2260,7 @@ def validate_candidate_admission(
     evidence_to_task: Mapping[str, str],
     outcomes: Mapping[str, str],
     conversion_tasks: Sequence[str],
+    require_objective_alignment: bool = False,
 ) -> bool:
     admission = output.get("admission")
     if not isinstance(admission, Mapping):
@@ -2275,7 +2302,8 @@ def validate_candidate_admission(
             raise ValueError("candidate admission must cite a passing trial on a selected control task")
     elif control_ref or control != "unavailable":
         raise ValueError("candidate admission cites an unavailable control trial")
-    return trigger == "covered" and control in {"preserved", "unavailable"}
+    objective_ready = validate_goal_admission(admission) if require_objective_alignment else True
+    return objective_ready and trigger == "covered" and control in {"preserved", "unavailable"}
 
 
 def validate_main_decision(

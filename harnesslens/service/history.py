@@ -95,14 +95,21 @@ def history(identity):
     latest = checkpoint.get("details", {}).get("record", {})
     if latest.get("candidate_version"):
         recorded[latest["candidate_version"]] = {**recorded.get(latest["candidate_version"], {}), **latest}
-    for path in sorted((root / "channel_preflight").glob("*.json")):
-        report = read(path, {})
-        version = report.get("harness_version")
-        match = re.match(r"iteration-(\d+)", path.stem)
-        if version and match and report.get("passed") is False and not recorded.get(version, {}).get("review_decision"):
-            proposal = read(root / "main_agent" / (f"iteration-{int(match[1]):02d}.json"), {})
-            recorded[version] = {"iteration": int(match[1]), "selected_version": proposal.get("candidate", {}).get("parent_version") or proposal.get("parent_version"),
-                "review_decision": "channel_preflight_failed", "review_rationale": "Candidate did not pass component runtime preflight."}
+    for namespace, decision, fallback in (
+        ("channel_preflight", "channel_preflight_failed", "Candidate did not pass component runtime preflight."),
+        ("behavior_preflight", "behavior_preflight_deferred", "Local recovery evidence does not yet justify expansion."),
+    ):
+        for path in sorted((root / namespace).glob("*.json")):
+            report = read(path, {})
+            version = report.get("harness_version")
+            match = re.match(r"iteration-(\d+)", path.stem)
+            # An incomplete review (quota/network/malformed output) is pending,
+            # not evidence that a candidate was evaluated and declined.
+            complete = namespace != "behavior_preflight" or report.get("review_complete") is True
+            if version and match and complete and report.get("passed") is False and not recorded.get(version, {}).get("review_decision"):
+                proposal = read(root / "main_agent" / (f"iteration-{int(match[1]):02d}.json"), {})
+                recorded[version] = {"iteration": int(match[1]), "selected_version": proposal.get("candidate", {}).get("parent_version") or proposal.get("parent_version"),
+                    "review_decision": decision, "review_rationale": report.get("reason") or fallback}
     metrics = {}
     for record in sorted((root / "rollout").glob("*.json")):
         payload = read(record, {})
@@ -142,7 +149,7 @@ def history(identity):
             "components": active, "execution": {"status": (read(snapshot / "meta.json", {}) or {}).get("status", "candidate")}, "metrics": metrics.get(version, {})})
         steps.append({"index": step_index, "round": round_number, "label": version, "kind": "candidate", "bundle_id": version})
         selected = record.get("selected_version")
-        if not selected and record.get("review_decision") == "channel_preflight_failed":
+        if not selected and record.get("review_decision") in {"channel_preflight_failed", "behavior_preflight_deferred"}:
             selected = parent_version
         if record.get("review_decision"):
             decisions.append({"version_id": version, "step": step_index, "scope": "bundle",

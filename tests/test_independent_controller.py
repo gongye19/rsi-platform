@@ -10,8 +10,9 @@ from harnesslens.evolution.rollout import PairedRolloutResult, RolloutResult
 
 
 @pytest.mark.parametrize("challenger_wins", [False, True])
+@pytest.mark.parametrize("behavior_passes", [True, False])
 def test_controller_compares_original_siblings_then_selects_against_current_champion(
-    tmp_path, monkeypatch, challenger_wins
+    tmp_path, monkeypatch, challenger_wins, behavior_passes
 ):
     run = tmp_path / "runs" / "train" / "offline"
     run.mkdir(parents=True)
@@ -159,9 +160,23 @@ def test_controller_compares_original_siblings_then_selects_against_current_cham
 
     monkeypatch.setattr(module, "MainAgentModule", Main)
     monkeypatch.setattr(module, "RolloutModule", Rollouts)
+    class BehaviorReview:
+        def __init__(self, **kwargs):
+            pass
+        def review(self, **kwargs):
+            return {"passed": behavior_passes, "review_complete": True,
+                    "reason": "Observed recovery" if behavior_passes else "Trigger not observed; hold expansion"}
+    monkeypatch.setattr(module, "BehaviorPreflightModule", BehaviorReview)
     monkeypatch.setattr(controller, "_review_pair", review_pair)
     expected = "candidate-02" if challenger_wins else "candidate-01"
     result = controller._run_locked()
+    if not behavior_passes:
+        assert result.selected_version == "v0"
+        assert calls == []  # No large screen, comparison or confirmation may run.
+        history = read_json(run / "submission" / "final.json")["iteration_history"]
+        assert len(history) == 2
+        assert all(row["review_decision"] == "behavior_preflight_deferred" for row in history)
+        return
     assert result.selected_version == expected
     assert [(ref, slot) for _, ref, slot, _ in calls] == [
         ("v0", 0),

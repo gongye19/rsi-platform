@@ -6,6 +6,7 @@ import re
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from harnesslens.evolution.analysis_contract import CANDIDATE_PROTOCOL, CAUSAL_FIELDS, validate_plan_shape, bounded_batches, repair_payload
+from harnesslens.evolution.candidate_goal import GOAL_GUIDANCE, validate_goal_shape
 from harnesslens.core.artifacts import content_digest
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -56,6 +57,8 @@ Use these only for actions that the named operation must perform, not for plausi
 routes, arbitrary paths, answer values, or claims about quality. Omit tool_checks if no reliable
 literal observation exists. Tool presence shows an attempted action; inspect the result separately.
 """.strip()
+
+BEHAVIOR_SCOPE_PROMPT += "\n\n" + GOAL_GUIDANCE
 
 
 REUSABLE_PLANNER_SYSTEM = """
@@ -112,7 +115,7 @@ method restrictions unless the policy states them for that exact operation.
     + """
 
 Return exactly:
-{"coverage":{"experience_ids":["all supplied IDs"],"public_environment_reviewed":true},"candidates":[{"id":"...","priority":1,"objective":"...","channel_plan":[{"channel_id":"exact discovered channel","operation":"...","experience_ids":["..."],"rationale":"..."}],"validation":{"trigger":"...","out_of_scope":"...","preservation_check":"...","local_behavior_checks":["..."]}}]}
+{"coverage":{"experience_ids":["all supplied IDs"],"public_environment_reviewed":true},"candidates":[{"id":"...","priority":1,"objective":"...","objective_type":"score_recovery|behavior_quality|diagnostic","recovery_plan":{"success_condition":"...","mechanism":"...","verification":"..."},"channel_plan":[{"channel_id":"exact discovered channel","operation":"...","experience_ids":["..."],"rationale":"..."}],"validation":{"trigger":"...","out_of_scope":"...","preservation_check":"...","local_behavior_checks":["..."]}}]}
 """
 ).strip()
 
@@ -160,7 +163,7 @@ candidate. Use Harness Query to understand the listed channels.
     + """
 
 Return exactly:
-{"coverage":{"experience_ids":["all supplied IDs"]},"problems":[{"id":"...","priority":1,"summary":"...","experience_ids":["..."],"evidence_refs":["..."],"channel_hypotheses":[{"channel_id":"exact discovered channel or MCP point","reason":"..."}],"modification_direction":"...","diagnostic_rollout_needed":true,"local_success_criteria":["..."],"candidate_id":"candidate id or empty"}],"candidates":[{"id":"...","priority":1,"objective":"...","observed_terminal_failure":"...","causal_hypothesis":"...","intervention_point":"...","expected_runtime_event":"...","falsifying_observation":"...","channel_plan":[{"channel_id":"...","operation":"...","experience_ids":["..."],"rationale":"..."}],"validation":{"trigger":"...","out_of_scope":"...","preservation_check":"...","local_behavior_checks":["..."]}}]}
+{"coverage":{"experience_ids":["all supplied IDs"]},"problems":[{"id":"...","priority":1,"summary":"...","experience_ids":["..."],"evidence_refs":["..."],"channel_hypotheses":[{"channel_id":"exact discovered channel or MCP point","reason":"..."}],"modification_direction":"...","diagnostic_rollout_needed":true,"local_success_criteria":["..."],"candidate_id":"candidate id or empty"}],"candidates":[{"id":"...","priority":1,"objective":"...","objective_type":"score_recovery|behavior_quality|diagnostic","recovery_plan":{"success_condition":"...","mechanism":"...","verification":"..."},"observed_terminal_failure":"...","causal_hypothesis":"...","intervention_point":"...","expected_runtime_event":"...","falsifying_observation":"...","channel_plan":[{"channel_id":"...","operation":"...","experience_ids":["..."],"rationale":"..."}],"validation":{"trigger":"...","out_of_scope":"...","preservation_check":"...","local_behavior_checks":["..."]}}]}
 Never include rollout_task_ids.
 """
 ).strip()
@@ -282,6 +285,8 @@ Return exactly:
 {"coverage":{"baseline_experience_ids":["..."],"comparison_experience_ids":["..."],"task_ids":["..."],"channel_usage_reviewed":true},"primary_problem":{"summary":"...","task_assessments":[{"task_id":"...","status":"...","relation":"attributed|possibly_related|not_attributed|unresolved|random","evidence_refs":["..."],"reason":"..."}],"channel_attribution":{"relation":"attributed|partially_attributed|not_attributed|unresolved|random","channel_ids":["..."],"reason":"..."},"local_recovery":"...","recommendation":"accept|reject|refine","further_rollout_needed":true},"replan_candidate":null}
 """.strip()
 
+
+POST_ADJUSTMENT_ANALYZER_SYSTEM += "\n\n" + GOAL_GUIDANCE
 
 @dataclass(frozen=True)
 class AnalyzerResult:
@@ -1617,6 +1622,8 @@ def _validate_candidate(
             raise ValueError(
                 "adjustment candidate requires a complete falsifiable causal contract"
             )
+    if "objective_type" in candidate:
+        validate_goal_shape(candidate)
     plans = candidate.get("channel_plan")
     validate_plan_shape(plans)
     selected: set[str] = set()
@@ -1909,6 +1916,7 @@ def _post_candidate_context(decision: Mapping[str, Any]) -> dict[str, Any]:
             "reference_version", "proposal_parent_version", "proposal_channel_diffs",
             "reference_removed_changes", "comparison_file_contents",
             "comparison_manifest_diff",
+            "objective_type", "recovery_plan",
         ) if key in candidate},
         "harness_version": decision["harness_version"],
         "parent_version": candidate["parent_version"],
