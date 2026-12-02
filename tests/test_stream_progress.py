@@ -98,6 +98,7 @@ def test_real_local_stream_read_deadline_retains_partial_evidence(tmp_path, monk
 def test_owned_stop_ignores_only_verified_exit_race(monkeypatch):
     import pytest
     monkeypatch.setattr(worker, 'owned_groups', lambda *args: {12345: 'owned'})
+    monkeypatch.setattr(worker, '_group_has_live_members', lambda group: True)
     alive = [True]
     monkeypatch.setattr(worker, 'process_identity', lambda pid: 'owned' if alive[0] else '')
     def raced_exit(*args):
@@ -111,3 +112,23 @@ def test_owned_stop_ignores_only_verified_exit_race(monkeypatch):
     monkeypatch.setattr(worker.os, 'killpg', genuine_denial)
     with pytest.raises(PermissionError, match='still alive'):
         worker.stop_owned(12345, 'owned')
+
+
+def test_zombie_only_group_is_not_a_live_permission_failure(monkeypatch):
+    monkeypatch.setattr(worker, 'owned_groups', lambda *args: {12345: 'owned'})
+    monkeypatch.setattr(worker, 'process_identity', lambda pid: 'owned')
+    monkeypatch.setattr(worker.time, 'sleep', lambda _: None)
+    monkeypatch.setattr(worker, '_group_has_live_members', lambda group: False)
+    def denied(*args):
+        raise PermissionError('zombie group')
+    monkeypatch.setattr(worker.os, 'killpg', denied)
+    # Advance the wait deadline without a real three-second spin.
+    ticks=iter(range(100));monkeypatch.setattr(worker.time, 'monotonic', lambda: next(ticks))
+    worker.stop_owned(12345, 'owned')
+
+
+def test_live_member_probe_does_not_ignore_live_children_of_a_zombie_leader(monkeypatch):
+    monkeypatch.setattr(worker.subprocess, 'check_output', lambda *a, **kw: '12345 Z\n12345 S\n999 Z\n')
+    assert worker._group_has_live_members(12345)
+    monkeypatch.setattr(worker.subprocess, 'check_output', lambda *a, **kw: '12345 Z\n999 S\n')
+    assert not worker._group_has_live_members(12345)

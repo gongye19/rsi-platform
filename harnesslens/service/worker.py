@@ -52,6 +52,15 @@ def owned_groups(pid, expected):
     return {group: process_identity(group) for group in groups}
 
 
+def _group_has_live_members(group):
+    try:
+        rows = subprocess.check_output(["ps", "-axo", "pgid=,stat="], text=True)
+        return any(int(pgid) == group and not state.startswith("Z")
+                   for pgid, state in (line.split() for line in rows.splitlines() if line.strip()))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return True  # Failure to inspect is not evidence that a live group exited.
+
+
 def stop_owned(pid, expected):
     groups = owned_groups(pid, expected)
     for sig in (signal.SIGTERM, signal.SIGKILL):
@@ -61,12 +70,12 @@ def stop_owned(pid, expected):
                     os.killpg(group, sig)
                 except ProcessLookupError:
                     pass
-                except PermissionError:
+                except PermissionError as exc:
                     # A process/group may exit between identity lookup and killpg on macOS.
-                    # Ignore only a verified disappearance/identity change; never mask a live
-                    # owned process's real permission failure or escalate permissions.
-                    if process_identity(group) == token:
-                        raise
+                    # Ignore only verified exits (including zombie-only groups); never
+                    # mask a live group's permission failure or escalate permissions.
+                    if process_identity(group) == token and _group_has_live_members(group):
+                        raise PermissionError(f"Cannot signal live owned process group {group} ({token}): {exc}") from exc
         if sig == signal.SIGTERM and groups:
             deadline = time.monotonic() + 3
             while time.monotonic() < deadline and any(process_identity(p) == token for p, token in groups.items()):

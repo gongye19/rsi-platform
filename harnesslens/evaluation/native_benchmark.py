@@ -377,8 +377,6 @@ def run_trial(
                 )
                 row["submission_source"] = "artifact" if has_answer_file else "response"
                 row["execution_diagnostic"]["has_answer"] = bool(answer.strip())
-                if not answer.strip():
-                    raise ValueError("Empty generated report")
                 (root / "answer.txt").write_text(answer)
                 row.update(
                     answer=answer,

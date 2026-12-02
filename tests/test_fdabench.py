@@ -366,7 +366,8 @@ def test_grading_checkpoint_reuses_answer_and_rejects_changed_config(tmp_path,mo
     (tmp_path/'answer.txt').write_text('tampered')
     with pytest.raises(ValueError,match='answer changed'):native.run_trial(*args)
 
-def test_native_attempts_are_bounded_and_preserve_failed_workspace(tmp_path,monkeypatch):
+@pytest.mark.parametrize('submission', ['report', '', ' \n'])
+def test_native_attempts_are_bounded_and_preserve_failed_workspace(tmp_path,monkeypatch,submission):
     from contextlib import contextmanager
     from types import SimpleNamespace
     from harnesslens.evaluation import native_benchmark as native
@@ -374,7 +375,7 @@ def test_native_attempts_are_bounded_and_preserve_failed_workspace(tmp_path,monk
     from harnesslens.core.artifacts import write_json
     import harnesslens.harnesses.opencode_execution as extensions
     monkeypatch.setenv('HAI_NATIVE_EXECUTION_ATTEMPTS','2')
-    calls=[]
+    calls=[]; graded=[]
     class Adapter:
         cell='synthetic';max_concurrency=1
         def limits(self):return BusinessLimits()
@@ -386,7 +387,9 @@ def test_native_attempts_are_bounded_and_preserve_failed_workspace(tmp_path,monk
         def prepare_task(self,workspace,*args):
             (workspace/'source').mkdir();(workspace/'source/client.py').write_text('fixed');(workspace/'output').mkdir()
             return {'prompt':'question','ports':[]}
-        def grade(self,*args):return {'reward':.5,'validator_sha256':'validator'}
+        def grade(self,task,answer):
+            graded.append(answer)
+            return {'reward':.5 if answer.strip() else 0.,'validator_sha256':'validator'}
     def prepare(root,*args):
         workspace=root/'workspace';home=workspace/'candidate-home';home.mkdir()
         (workspace/'AGENTS.md').write_text('rules');(workspace/'opencode.json').write_text('{}')
@@ -398,7 +401,7 @@ def test_native_attempts_are_bounded_and_preserve_failed_workspace(tmp_path,monk
         calls.append(cwd)
         if len(calls)==1:raise TimeoutError('transient execution failure')
         event={'request':{'messages':[{'role':'user','content':'question'}]},'response':{'choices':[{'message':{'role':'assistant','content':'report'},'finish_reason':'stop'}]},'usage':{'total_tokens':3},'upstream_status':200}
-        (cwd.parent/'api_calls.jsonl').write_text(json.dumps(event)+'\n');(cwd/'output/answer.txt').write_text('report')
+        (cwd.parent/'api_calls.jsonl').write_text(json.dumps(event)+'\n');(cwd/'output/answer.txt').write_text(submission)
         return '', '', 0
     monkeypatch.setattr(native,'prepare_harness',prepare)
     monkeypatch.setattr(native,'isolated_command',isolate)
@@ -410,7 +413,9 @@ def test_native_attempts_are_bounded_and_preserve_failed_workspace(tmp_path,monk
     monkeypatch.setattr(extensions,'install_plugin_helpers',lambda p:p)
     monkeypatch.setattr(native.time,'sleep',lambda _:None)
     result=native.run_batch(adapter=Adapter(),run_root=tmp_path,scope='TRAIN',harness='opencode',harness_version='v0',harness_manifest={'files':[]},task_repeats={'t':1},pairing_offsets={},max_concurrency=1)
-    assert result['metrics']['mean_reward']==.5 and len(calls)==2
+    expected=.5 if submission.strip() else 0.
+    assert result['metrics']['mean_reward']==expected and len(calls)==2
+    assert graded == [submission]  # Empty artifact must not fall back to final chat.
     assert len(list(tmp_path.glob('trials/*/trial_0000/failed_attempts/attempt-0001/workspace')))==1
     # Exercise the shared consumer too: the native atomic writer creates a
     # multiline JSON object despite the historical trial.jsonl filename.
@@ -419,8 +424,9 @@ def test_native_attempts_are_bounded_and_preserve_failed_workspace(tmp_path,monk
     path=Path(retained['records'][0]['trajectory_paths'][0])
     saved=json.loads(path.read_text())
     assert len(path.read_text().splitlines())==1
-    assert saved['reward']==.5 and saved['verifier_completed']
-    validate_rollout_interactions([TrainRolloutRecord(task_id='t',harness_version='v0',rewards=(.5,),trajectory_paths=(str(path),))])
+    assert saved['reward']==expected and saved['verifier_completed']
+    assert saved['infrastructure_error'] is False
+    validate_rollout_interactions([TrainRolloutRecord(task_id='t',harness_version='v0',rewards=(expected,),trajectory_paths=(str(path),))])
     def no_execution(*args,**kwargs):
         raise AssertionError('Recovery must not invoke the provider or grader')
     monkeypatch.setattr(native,'run_process',no_execution)
