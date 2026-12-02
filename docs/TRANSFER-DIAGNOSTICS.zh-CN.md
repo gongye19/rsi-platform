@@ -110,8 +110,8 @@ finalizer也防御非诊断记录，并用真实诊断到最终处置路径复�
 
 ### 回退细节
 
-工程修复单独提交`6bdcc6b`。算法提交以此为父版，单独回退算法提交可保留证据身份修复；
+工程修复单独提交`6bdcc6b`。算法提交`f734d69`以此为父版，执行`git revert f734d69`可保留证据身份修复；
 所有代码完全回到旧状态可固定`8498a70`另建run，不把新缓存拷回旧算法绕过校验。
-配置legacy/legacy只回退其说明的策略范围；完整源码回退使用git revert。最终算法提交号补入问题总账。
+配置legacy/legacy只回退其说明的策略范围；完整源码回退使用git revert。算法提交号`f734d69`已记入问题总账。
 三次Claude原始意见保存在`runs/diagnostics/general-transfer-20261202/claude-review-{1,2,3}.md`。
 其第三轮所列旧admission_rejected恢复限制随后由Codex用持久回执修复，最终974项回归包含该场景。
