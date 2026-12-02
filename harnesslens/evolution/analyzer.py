@@ -5,6 +5,8 @@ import json
 import re
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
+from harnesslens.evolution.analysis_contract import CANDIDATE_PROTOCOL, CAUSAL_FIELDS, validate_plan_shape, bounded_batches, repair_payload
+from harnesslens.core.artifacts import content_digest
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, Mapping, Sequence
@@ -35,13 +37,7 @@ MAX_REUSABLE_COMPILATION_GROUPS = 4
 MAX_ADJUSTMENT_ANALYSIS_GROUPS = 4
 TARGET_ADJUSTMENT_EXPERIENCES_PER_GROUP = 4
 POST_ANALYZER_OUTPUT_LIMIT = 49_152
-CAUSAL_FIELDS = (
-    "observed_terminal_failure",
-    "causal_hypothesis",
-    "intervention_point",
-    "expected_runtime_event",
-    "falsifying_observation",
-)
+
 
 BEHAVIOR_SCOPE_PROMPT = """
 In validation, state a concrete trigger, the closest plausible out_of_scope case, and a
@@ -414,7 +410,14 @@ class AnalyzerModule:
             task_categories=discovery["task_categories"],
         )
         by_id = {str(item["id"]): item for item in experiences}
-        groups = list(plan["groups"])
+        groups = []
+        for group in plan["groups"]:
+            chunks = bounded_batches([by_id[str(item)] for item in group["experience_ids"]])
+            for i, chunk in enumerate(chunks):
+                groups.append({"id": group["id"] if len(chunks) == 1 else f"{group['id']}-part-{i+1:02d}",
+                               "experience_ids": [item["id"] for item in chunk]})
+        plan = {"groups": groups}
+        write_json(self.root / f"{label}_reusable_batch_plan.json", plan)
         with ThreadPoolExecutor(
             max_workers=analysis_workers(len(groups))
         ) as executor:
@@ -597,6 +600,10 @@ class AnalyzerModule:
             "channel_usage": _rollout_channel_usage(rollout_output, decision),
             "available_channel_ids": sorted(_query_channel_contracts(harness_query)),
         }
+        common["host_loading_evidence"] = [
+            json.loads(path.read_text()) for path in sorted((self.run_root / "channel_preflight").glob("*.json"))
+            if json.loads(path.read_text()).get("harness_version") == decision.get("harness_version")
+        ]
         source_index = self.run_root / "experience" / f"{comparison_label}_source_index.json"
         if source_index.is_file():
             comparison_index = json.loads(source_index.read_text(encoding="utf-8"))
@@ -839,6 +846,17 @@ class AnalyzerModule:
         channel_contracts = _query_channel_contracts(harness_query)
         channel_ids = set(channel_contracts)
         output_path = self.root / f"{label}_{side}.json"
+        receipt_path = self.root / f"{label}_{side}_state.json"
+        digest = content_digest({"experiences": list(experiences), "discovery": discovery,
+                                 "side": side, "candidate_protocol": CANDIDATE_PROTOCOL,
+                                 "profile": vars(power_profile(self.harness, max_steps=60))})
+        receipt = json.loads(receipt_path.read_text()) if receipt_path.exists() else None
+        if receipt and receipt["input_sha256"] != digest:
+            raise RuntimeError("analysis group input differs from frozen receipt")
+        def save(output):
+            write_json(output_path, output)
+            write_json(receipt_path, {"input_sha256": digest, "status": "completed"})
+            return output
         if output_path.exists():
             cached = json.loads(output_path.read_text(encoding="utf-8"))
             try:
@@ -853,7 +871,7 @@ class AnalyzerModule:
             except ValueError:
                 pass
             else:
-                return cached
+                return save(cached)
         base_job_id = f"analyzer-{side}-{label}"
         for workspace in sorted(
             (self.run_root / "intelligent_jobs").glob(f"{base_job_id}*"),
@@ -883,8 +901,7 @@ class AnalyzerModule:
                 )
             except (ValueError, KeyError, TypeError):
                 continue
-            write_json(output_path, recovered)
-            return recovered
+            return save(recovered)
         system = (
             REUSABLE_ANALYZER_SYSTEM
             if side == "reusable"
@@ -904,6 +921,8 @@ class AnalyzerModule:
                 system_prompt=system,
                 input_payload={
                     "side": side,
+                    "candidate_protocol": CANDIDATE_PROTOCOL,
+                    **repair_payload(result),
                     "editable_channel_ids": sorted(channel_ids),
                     "experiences": list(experiences),
                     "task_categories": discovery["task_categories"],
@@ -945,9 +964,11 @@ class AnalyzerModule:
                 ),
             )
             if result.output is not None:
-                write_json(output_path, result.output)
-                return result.output
+                return save(canonicalize_analyzer_output(result.output, harness_query=harness_query,
+                                                         expected_experience_ids=experience_ids))
         assert result is not None
+        write_json(receipt_path, {"input_sha256": digest, "status": "failed",
+                                  "outcome": result.outcome, "error": result.validation_error})
         raise RuntimeError(
             f"Analyzer {side} failed: {result.outcome}: {result.validation_error}"
         )
@@ -1027,24 +1048,8 @@ def partition_adjustment_experiences(
 ) -> list[tuple[str, list[Mapping[str, Any]]]]:
     if not experiences:
         raise ValueError("adjustment analysis requires at least one experience")
-    group_count = min(
-        MAX_ADJUSTMENT_ANALYSIS_GROUPS,
-        max(
-            1,
-            (
-                len(experiences) + TARGET_ADJUSTMENT_EXPERIENCES_PER_GROUP - 1
-            )
-            // TARGET_ADJUSTMENT_EXPERIENCES_PER_GROUP,
-        ),
-    )
-    groups: list[list[Mapping[str, Any]]] = [[] for _ in range(group_count)]
-    for index, experience in enumerate(experiences):
-        groups[index % group_count].append(experience)
-    return [
-        (f"adjustment-{index:02d}", group)
-        for index, group in enumerate(groups, start=1)
-        if group
-    ]
+    return [(f"adjustment-{i:02d}", batch)
+            for i, batch in enumerate(bounded_batches(experiences), start=1)]
 
 
 def combine_adjustment_outputs(
@@ -1613,8 +1618,7 @@ def _validate_candidate(
                 "adjustment candidate requires a complete falsifiable causal contract"
             )
     plans = candidate.get("channel_plan")
-    if not isinstance(plans, list) or not plans:
-        raise ValueError("Analyzer candidate requires at least one channel plan")
+    validate_plan_shape(plans)
     selected: set[str] = set()
     for plan in plans:
         if str(plan.get("channel_id") or "") not in channel_ids:

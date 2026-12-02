@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+from harnesslens.evolution.evidence_access import admission_evidence
 from harnesslens.evolution.analyzer import (
     BEHAVIOR_SCOPE_PROMPT,
     CAUSAL_FIELDS,
@@ -263,7 +264,8 @@ def normalize_budget_disposition(
 MAIN_AGENT_SYSTEM = """
 You are the Main Agent for one cumulative harness iteration. You allocate the remaining creation
 budget and select one evidence-grounded behavior problem for a separate Harness Editor; you do not
-write harness files or re-analyze trajectories. Review the ranked Analyzer portfolio, public policy,
+write harness files or invent new hypotheses. Inspect recorded TRAIN evidence only to assess
+candidate admission. Review the ranked Analyzer portfolio, public policy,
 frozen task categories, evidence-to-task mapping, prior attempts, accepted history, exploration
 status, and the current parent state.
 
@@ -281,8 +283,9 @@ Select exactly one unattempted candidate with the best marginal evidence, pass-c
 and regression-risk tradeoff. A pending revision competes with the other open problems and is preferred
 only when its parent showed attributable benefit and a localized repair has better expected value than
 switching problems. A tested revision must then be accepted or rejected, never revised again. Keep
-each change focused on one behavior question. A passed candidate becomes the next parent, so preserve
-and regression-check previously accepted behavior.
+each change focused on one behavior question. The controller owns the supplied proposal parent;
+independent siblings do not inherit another accepted sibling. Preserve and regression-check the
+current champion when the controller requests a selection comparison.
 Failure density alone is not pass-conversion potential: prefer an observed passing contrast, and do
 not edit a failure-only pattern whose evidence establishes no feasible recovery action.
 Treat revisions sharing an origin as repeated tests of one hypothesis. If a bounded revision does not improve attributable recoveries or reduce attributable regressions, turn to another open
@@ -311,7 +314,15 @@ Carry the selected candidate's local behavior and preservation checks into the r
 Choose tasks where its trigger applies and, when available in TRAIN, a similar excluded case
 where the stated preservation check applies.
 For a candidate with validation.trigger, check admission before asking the Editor to act.
-Use a cited failed TRAIN trial from the candidate's supporting evidence. Walk through the
+Read the TRAIN task_bundle_paths for its selected target failures AND the independent successful
+control tasks before judging. Message pages retain the actual tool evidence and graded agent
+submission; read needed pages. A conversion task's passing trial is a within-task contrast, NOT an
+independent control. Outcome/ID alone cannot establish the control's actions. Supporting success
+experience may justify a hypothesis; the provided failed trials on declared conversion tasks must
+independently show whether it addresses a failure. Never claim missing evidence without inspecting
+the supplied target and control manifests and relevant pages.
+Use a cited supplied failed TRAIN trial on a declared conversion task; distinguish it from the
+supporting success experiences. Walk through the
 observed failure and decide whether the trigger would have been met before the failure and
 the proposed action could address it. A condition that already requires the intended
 correction to have happened is too late. If the action would not address the failure,
@@ -1392,7 +1403,8 @@ class MainAgentModule:
                     ready = validate_candidate_admission(
                         normalized,
                         failure_refs={
-                            ref for ref in candidate_evidence[selected_id]
+                            ref for task in candidate_conversion_tasks[selected_id]
+                            for ref in experience_index["evidence_by_task"].get(task, [])
                             if evidence_outcomes.get(ref) == "fail"
                         },
                         evidence_to_task=evidence_to_task,
@@ -1432,6 +1444,7 @@ class MainAgentModule:
             budget=self.budget,
             workspace_root=self.run_root / "intelligent_jobs",
             timeout_s=3600,
+            allowed_builtin_tools=("read",),
         )
         result = None
         for attempt in range(2) if decision_output is None else ():
@@ -1440,6 +1453,8 @@ class MainAgentModule:
                 system_prompt=MAIN_AGENT_SYSTEM,
                 input_payload={
                     "candidate_portfolio": available,
+                    "task_bundle_paths": admission_evidence(self.run_root, experience_index),
+                    "instruction": "Before admission, inspect target failure and independent control manifests and needed message pages. Never read TEST or reference answers.",
                     "discovery": discovery,
                     "relevant_experiences": relevant_experiences,
                     "evidence_to_task": evidence_to_task,

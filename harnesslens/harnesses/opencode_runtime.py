@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from harnesslens.core.artifacts import write_json
+
 import hashlib
 import json
 import os
@@ -127,6 +129,7 @@ class OpenCodeIntelligentAdapter:
             )
             run_cwd.mkdir(parents=True, exist_ok=True)
             api_trace = run_root / "api_calls.jsonl"
+            write_json(run_root / "attempt_state.json", {"phase": "prepared", "job_id": call_id})
             proxy, port = _start_proxy(run_root=run_root, call_id=call_id)
             config_path = write_opencode_config(
                 run_root,
@@ -220,11 +223,15 @@ class OpenCodeIntelligentAdapter:
                 start_new_session=True,
             )
         except Exception as exc:
+            if run_root is not None:
+                write_json(run_root / "attempt_state.json", {"phase": "failed_before_launch", "job_id": call_id,
+                                                             "error_type": type(exc).__name__})
             _stop_process(proxy)
             budget.refund_before_launch(call_id, reason=str(exc))
             if isinstance(exc, (ValueError, RuntimeError)):
                 raise
             raise RuntimeError(f"failed to launch HarnessLens OpenCode call: {exc}") from exc
+        write_json(run_root / "attempt_state.json", {"phase": "launched", "pid": process.pid, "job_id": call_id})
         budget.mark_launched(call_id)
         try:
             stdout, stderr, outcome = _stream_process(
@@ -233,6 +240,11 @@ class OpenCodeIntelligentAdapter:
                 timeout_s=self.timeout_s,
                 api_trace_path=api_trace,
             )
+        except BaseException as exc:
+            write_json(run_root / "attempt_state.json", {"phase": "interrupted", "job_id": call_id,
+                       "error_type": type(exc).__name__,
+                       "api_trace_bytes": api_trace.stat().st_size if api_trace.exists() else 0})
+            raise
         finally:
             _stop_process(proxy)
         assert run_root is not None and api_trace is not None
@@ -249,6 +261,9 @@ class OpenCodeIntelligentAdapter:
             except Exception as exc:
                 outcome = "malformed_output"
                 validation_error = str(exc)
+        write_json(run_root / "attempt_state.json", {"phase": "process_exited", "job_id": call_id,
+                    "returncode": process.returncode, "process_outcome": outcome,
+                    "api_trace_bytes": api_trace.stat().st_size if api_trace.exists() else 0})
         trace_error = validate_api_trace(api_trace)
         if trace_error:
             outcome = "incomplete_trace"
@@ -260,6 +275,10 @@ class OpenCodeIntelligentAdapter:
             outcome=outcome,
             usage_complete=outcome in {"completed", "malformed_output"} and bool(usage),
         )
+        write_json(run_root / "attempt_state.json", {"phase": "settled", "job_id": call_id,
+                    "outcome": outcome, "returncode": process.returncode,
+                    "request_observed": api_trace.exists() and api_trace.stat().st_size > 0,
+                    "validation_error": validation_error})
         return OpenCodeRunResult(
             call_id=str(call_id),
             outcome=outcome,

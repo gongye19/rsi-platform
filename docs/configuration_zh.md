@@ -177,3 +177,19 @@ CRM 继续使用 `configs/experiments/crm-local.toml` 或 `crm-company.toml`，�
 | `HAI_CRM_POSTGRES_PORT` | 只读 PostgreSQL 代理端口 |
 | `HAI_CRM_MAX_CONCURRENCY` | CRM 并发上限 |
 | `HAI_CRM_TIMEOUT_S` | CRM 单题执行时限 |
+
+### 分析分组和流式诊断（2026-12-02）
+
+| 变量 | 默认 | 含义 |
+| --- | --- | --- |
+| `HAI_ANALYSIS_BATCH_SIZE` | `4` | 每个 Analyzer 执行批次最多的经验数；不是并发数。按完整经验拆分，不丢经验。 |
+| `HAI_ANALYSIS_BATCH_BYTES` | `64000` | 每个执行批次经验 JSON 的 UTF-8 字节上限；单经验超限时在调用前报错。 |
+| `HAI_PROVIDER_FIRST_EVENT_TIMEOUT_S` | `600` | 从上游请求开始到首个有效 SSE JSON 事件的期限，注释心跳不算有效事件。 |
+| `HAI_PROVIDER_STREAM_IDLE_TIMEOUT_S` | `300` | 首事件后无有效事件的最长间隔；思考 delta 算进度。 |
+
+总请求期限仍受 `HAI_PROVIDER_REQUEST_BUDGET_S` 约束，socket 每次阻塞读取都使用剩余期限。
+200 后不完整输出保存 `partial_response`、`transport` 和 `failure_kind`，不把 null 当作零字节。
+代理不会把两个生成的流拼接；分析模块按已有尝试/creation 上限发起独立重试。
+`provider_progress.jsonl` 与 `attempt_state.json` 记录无 API 日志前后的阶段，不含请求正文或密钥。
+分析批次参数冻结在 `evolution_options.json`；改变后需新实验。失败组保留 failed receipt，成功组
+按输入摘要恢复。不会以跳过失败组的方式声称覆盖完整。新增输出协议/分页策略更改源码指纹。

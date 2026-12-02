@@ -67,6 +67,16 @@ def stop_owned(pid, expected):
                 time.sleep(0.1)
 
 
+def reconcile_stage(identity, state):
+    """Only after the owned process exits; never leave a stale running stage."""
+    from harnesslens.core.artifacts import read_json, write_json
+    path = ROOT / "runs/local_experiments" / identity / "stage.json"
+    stage = read_json(path)
+    if stage and stage.get("status") == "running":
+        write_json(path, {**stage, "status": state, "reconciled_by": "owned_worker",
+                          "updated_at": time.time()})
+
+
 class Worker:
     def __init__(self, store):
         self.store = store
@@ -78,6 +88,7 @@ class Worker:
                 if job["pid"]:
                     stop_owned(job["pid"], job["identity"])
                 self.store.update(job["id"], state="interrupted", error="Worker restarted; inspect unfinished business calls before resuming")
+                reconcile_stage(job["id"], "interrupted")
                 self.store.event(job["id"], "interrupted", {})
 
     def run_once(self, command_override=None):
@@ -117,6 +128,7 @@ class Worker:
                         process.wait(timeout=10)
                         state = "interrupted" if self.shutdown.is_set() else "stopped"
                         self.store.update(identity, state=state)
+                        reconcile_stage(identity, state)
                         self.store.event(identity, state, {})
                         return True
                     checkpoint = ROOT / "runs/train" / identity / "controller_state.json"
@@ -132,11 +144,13 @@ class Worker:
                     sync_run_harnesses(ROOT, identity, profile.get("initial_harness"))
                 state = "succeeded" if process.returncode == 0 else "failed"
                 self.store.update(identity, state=state, error="" if state == "succeeded" else "Experiment exited unsuccessfully; inspect its local log")
+                reconcile_stage(identity, state)
                 self.store.event(identity, state, {"returncode": process.returncode})
         except Exception as exc:
             if process and process.poll() is None:
                 stop_owned(process.pid, token)
             self.store.update(identity, state="failed", error=type(exc).__name__ + ": " + str(exc))
+            reconcile_stage(identity, "failed")
             self.store.event(identity, "failed", {"error_type": type(exc).__name__})
         return True
 

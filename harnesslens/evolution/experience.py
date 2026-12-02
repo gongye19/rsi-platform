@@ -986,6 +986,10 @@ class ExperienceModule:
         return {
             "task_ids": list(task_ids),
             "task_bundle_paths": bundle_paths,
+            "trajectory_paths_by_evidence": {
+                baseline.evidence_by_path[path]: path
+                for task in task_ids for path in baseline.trajectories_by_task[task]
+            },
             "evidence_refs": evidence_refs,
             "evidence_by_task": evidence_by_task,
             "outcomes": outcomes,

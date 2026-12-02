@@ -10,6 +10,9 @@ def evolution_options(run_root: str | Path) -> dict:
     """Freeze algorithm choices separately from the source fingerprint."""
     options = {
         "schema": "harnesslens.evolution-options.v1",
+        "analysis_batch_size": _integer("HAI_ANALYSIS_BATCH_SIZE", 4, minimum=1),
+        "analysis_batch_bytes": _integer("HAI_ANALYSIS_BATCH_BYTES", 64000, minimum=1),
+        "evidence_transport": "paged-train-v1",
         "diagnostic_creation_limit": _integer("HAI_DIAGNOSTIC_CREATION_LIMIT", 6),
         "diagnostic_problem_limit": _integer("HAI_DIAGNOSTIC_PROBLEM_LIMIT", 3),
         "diagnostic_task_limit": _integer("HAI_DIAGNOSTIC_TASK_LIMIT", 3, minimum=1),

@@ -389,6 +389,83 @@ def _stream_terminal(line):
     return False
 
 
+class StreamProgress:
+    """Observations, not inferred token counts or billing guarantees."""
+    def __init__(self, started):
+        self.started = started
+        self.first_byte = self.first_event = self.first_content = None
+        self.last_event = started
+        self.raw_bytes = self.events = 0
+        self.tail = b""
+
+    def observe(self, chunk):
+        now = time.monotonic()
+        if self.first_byte is None:
+            self.first_byte = now
+        self.raw_bytes += len(chunk)
+        lines = (self.tail + chunk).split(b"\n")
+        self.tail = lines.pop()
+        for line in lines:
+            if not line.startswith(b"data:"):
+                continue
+            data = line[5:].strip()
+            if data == b"[DONE]":
+                self.events += 1; self.last_event = now
+                continue
+            try:
+                event = json.loads(data)
+            except ValueError:
+                continue
+            if not isinstance(event, dict):
+                continue
+            self.events += 1; self.last_event = now
+            if self.first_event is None:
+                self.first_event = now
+            choices = event.get("choices") or []
+            visible = any(any((c.get("delta") or {}).get(k) for k in
+                             ("content", "reasoning_content", "tool_calls")) for c in choices)
+            visible = visible or bool(event.get("delta"))
+            if visible and self.first_content is None:
+                self.first_content = now
+
+    def timeout(self, deadline):
+        now = time.monotonic()
+        remaining = deadline - now
+        if self.first_event is None:
+            remaining = min(remaining, self.started + _seconds("HAI_PROVIDER_FIRST_EVENT_TIMEOUT_S", 600) - now)
+        else:
+            remaining = min(remaining, self.last_event + _seconds("HAI_PROVIDER_STREAM_IDLE_TIMEOUT_S", 300) - now)
+        if remaining <= 0:
+            raise TimeoutError("provider stream first-event/idle/total deadline exceeded")
+        return min(remaining, _seconds("HAI_PROVIDER_HTTP_TIMEOUT_S", 300))
+
+    def summary(self):
+        elapsed = lambda value: None if value is None else round(value - self.started, 4)
+        return {"raw_bytes": self.raw_bytes, "parsed_events": self.events,
+                "first_byte_s": elapsed(self.first_byte), "first_event_s": elapsed(self.first_event),
+                "first_content_s": elapsed(self.first_content),
+                "elapsed_s": round(time.monotonic() - self.started, 4)}
+
+
+def _read_timeout(response, seconds):
+    # urllib's socket timeout is per blocking read, not a whole-response deadline.
+    # Refresh it before EVERY read, so a final blocking read cannot outlive the budget.
+    sock = getattr(getattr(getattr(response, "fp", None), "raw", None), "_sock", None)
+    if sock is not None:
+        sock.settimeout(max(.001, seconds))
+
+
+def _request_progress(call_index, phase, **fields):
+    if not LOG_FILE:
+        return
+    path = Path(LOG_FILE).with_name("provider_progress.jsonl")
+    row = {"at": time.time(), "call_index": call_index, "phase": phase, **fields}
+    with path.open("a") as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX)
+        stream.write(json.dumps(row) + "\n")
+        stream.flush()
+
+
 class H(http.server.BaseHTTPRequestHandler):
     def _trace(self, entry):
         for header, field in (("x-harnesslens-session-id", "session_id"), ("x-harnesslens-agent", "agent_name")):
@@ -441,6 +518,8 @@ class H(http.server.BaseHTTPRequestHandler):
             call_index = _next_call_index()
             ts = time.time()
 
+            started = time.monotonic()
+            _request_progress(call_index, "waiting_capacity")
             try:
                 provider_slot = _acquire_provider_slot()
             except TimeoutError as exc:
@@ -448,7 +527,9 @@ class H(http.server.BaseHTTPRequestHandler):
                       "upstream_status": 503, "error": "provider capacity wait timed out"})
                 self._error(exc)
                 return
-            deadline = time.monotonic() + _seconds("HAI_PROVIDER_REQUEST_BUDGET_S", 600)
+            slot_wait_s = time.monotonic() - started
+            request_started = time.monotonic()
+            deadline = request_started + _seconds("HAI_PROVIDER_REQUEST_BUDGET_S", 600)
             hdrs = {"Content-Type": "application/json", "Authorization": f"Bearer {KEY}"}
             upstream_attempt = 0
             while True:
@@ -458,6 +539,7 @@ class H(http.server.BaseHTTPRequestHandler):
                     self._error(TimeoutError("provider request retry budget exhausted"))
                     return
                 upstream_attempt += 1
+                _request_progress(call_index, "connecting", attempt=upstream_attempt)
                 try:
                     r = urllib.request.Request(
                         _upstream_url(path), data=body, headers=hdrs, method="POST"
@@ -533,6 +615,8 @@ class H(http.server.BaseHTTPRequestHandler):
                           "stream": stream, "upstream_status": 502, "error": str(e)})
                     return
 
+            _request_progress(call_index, "response_headers", status=resp.status)
+            progress = StreamProgress(request_started)
             status = resp.status
             ctype = resp.headers.get("Content-Type", "")
             is_stream = stream or "text/event-stream" in ctype
@@ -554,9 +638,14 @@ class H(http.server.BaseHTTPRequestHandler):
                 while True:
                     if time.monotonic() >= deadline:
                         raise TimeoutError("provider response exceeded request budget")
+                    _read_timeout(resp, progress.timeout(deadline))
                     chunk = read(8192)
                     if not chunk:
                         break
+                    was_empty = progress.raw_bytes == 0
+                    progress.observe(chunk)
+                    if was_empty:
+                        _request_progress(call_index, "receiving", **progress.summary())
                     chunks.append(chunk)
                     if is_stream:
                         try:
@@ -607,7 +696,13 @@ class H(http.server.BaseHTTPRequestHandler):
                      "model": req_json.get("model") if isinstance(req_json, dict) else None, "request": req_json,
                      "response": None if read_error else resp_json, "usage": usage,
                      "stream": is_stream, "upstream_status": status,
-                     "upstream_attempt_count": upstream_attempt}
+                     "upstream_attempt_count": upstream_attempt,
+                     "transport": {**progress.summary(), "capacity_wait_s": round(slot_wait_s, 4)}}
+            if read_error:
+                entry["failure_kind"] = ("stream_no_bytes" if not progress.raw_bytes else
+                                         "stream_no_events" if not progress.events else
+                                         "stream_partial" if is_stream else "response_incomplete")
+            _request_progress(call_index, "failed" if read_error else "completed", **progress.summary())
             if read_error:
                 entry.update(error=read_error, partial_response=resp_json)
             self._trace(entry)

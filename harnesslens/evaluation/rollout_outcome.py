@@ -54,6 +54,11 @@ def provider_trace_error(path: str | Path) -> str:
                 return f"provider request failed with HTTP {status}: {detail}".rstrip()
             if event.get("response") is None:
                 detail = _provider_error_detail(event)
+                transport = event.get("transport") or {}
+                partial = event.get("partial_response")
+                if event.get("failure_kind") or transport or partial:
+                    kind = event.get("failure_kind") or "incomplete_response"
+                    return f"provider request incomplete ({kind}, bytes={transport.get('raw_bytes', 'unknown')}, partial={bool(partial)}): {detail}".rstrip()
                 return f"provider request returned no response: {detail}".rstrip()
     except (OSError, json.JSONDecodeError) as exc:
         return f"provider API trace is unreadable: {type(exc).__name__}: {exc}"

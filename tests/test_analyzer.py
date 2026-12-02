@@ -170,7 +170,7 @@ def test_new_candidate_scope_requires_a_distinct_exclusion_and_complete_tool_che
     candidate = {
         "id": "scope",
         "objective": "Resolve the governing time basis",
-        "channel_plan": [{"channel_id": "skills", "experience_ids": ["exp"]}],
+        "channel_plan": [{"channel_id": "skills", "experience_ids": ["exp"], "operation": "Resolve the time basis", "rationale": "A reusable lookup procedure"}],
         "validation": validation,
     }
     options = {"experience_ids": {"exp"}, "channel_ids": {"skills"}}

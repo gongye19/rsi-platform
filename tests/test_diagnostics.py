@@ -136,7 +136,10 @@ def diagnostic_run(tmp_path, monkeypatch):
             for path in input_payload["task_bundle_paths"]:
                 bundle = read_json(path)
                 assert "hidden-label-must-stay-out" not in str(bundle)
-                assert len(next(iter(bundle["unabridged_messages"].values()))[0]["content"]) > 900
+                pages = [read_json(page["path"]) for page in bundle["message_pages"]]
+                assert pages and all(len("".join(page["message_json_fragments"])) <= 12000 for page in pages)
+                assert "visible-data" in "".join("".join(page["message_json_fragments"]) for page in pages)
+                assert "hidden-label-must-stay-out" not in str(pages)
             output = {
                 "status": "ready",
                 "coverage": {"evidence_refs": list(outcomes)},
@@ -186,7 +189,7 @@ def test_diagnosis_preserves_a_complete_validation_reserve(diagnostic_run):
 def test_oversized_raw_trajectories_do_not_start_a_diagnostic_model(diagnostic_run):
     module, calls = diagnostic_run
     for path in (module.run_root / "retained").glob("failed-*.jsonl"):
-        path.write_text("oversized-unparsed" * 150000)
+        path.write_text("oversized-unparsed" * 600000)
     assert module.run(baseline_event="unused", parent_version="v0", rollout_reserve=50) == []
     assert not calls
     assert read_json(module.root / "queue.json")["problems"][0]["status"] == "input_too_large"
@@ -306,7 +309,7 @@ def test_oversized_diagnostic_evidence_is_omitted_whole(tmp_path):
     selected, omitted = diagnostics.bounded_diagnostic_inputs(
         [str(one), str(two)],
         payload={},
-        context_limit=3000,
+        context_limit=1000 + (len(diagnostics.DIAGNOSIS_SYSTEM.encode()) + 1200) // 2,
         output_limit=1000,
     )
     assert selected + omitted == [str(one), str(two)]

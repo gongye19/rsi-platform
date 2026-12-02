@@ -24,10 +24,21 @@ Use company_profile for the enterprise ledger. Use the fact tables and local
 internal_metrics / policy_resource for business rules and source text.
 The database preserves source values as text. Inspect names, units and years;
 cast numbers for arithmetic and preserve any requested rounding.
-Return only the answer requested in the question, in the question's language.
-Use the entity name from the question, a number without units, or the requested
-short judgment. If reliable evidence is missing, say so. Do not use the web.
-Write the same answer to output/answer.txt or return it as the final response."""
+Submission contract v2 (public, independent of reference answers):
+Write only the machine answer to output/answer.txt. Put optional reasoning, calculations,
+units and citations in output/explanation.md, never in answer.txt.
+Choose the requested answer type from the question:
+- Numeric: one signed decimal/scientific number, without units, percent signs, commas,
+  equations or prose. For a percentage requested as a number, write its numeric percentage
+  value without %. Preserve the requested rounding and signed subtraction order.
+- Yes/no: exactly Yes or No. Equality/tie: exactly Equal. These are the submission labels
+  for both English and Chinese questions. Do not append reasons or parentheses.
+- Entity/category: the entity label only, in the question's language; reuse the entity
+  wording from the question when present. Do not add articles, a sentence or explanatory
+  suffixes that are not part of the entity's name.
+Do not guess missing facts or treat NULL as zero without a visible business rule. If reliable
+evidence is missing, state that limitation. Do not use the web.
+The final chat may explain the result; only answer.txt is the machine submission when present."""
 
 
 def verify_assets(data_root, split_path):

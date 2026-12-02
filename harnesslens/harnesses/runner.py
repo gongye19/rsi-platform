@@ -266,6 +266,8 @@ class IntelligentHarnessRunner:
             "stdout": Path(result.stdout_path),
             "stderr": Path(result.stderr_path),
             "api_calls": Path(result.api_trace_path),
+            "attempt_state": job_root / "attempt_state.json",
+            "provider_progress": job_root / "provider_progress.jsonl",
         }
         interaction_manifest_path.write_text(
             json.dumps(
@@ -335,9 +337,21 @@ def _stage_experience_read_files(payload: dict[str, Any], run_root: Path, job_ro
         shutil.copyfile(source, target)
         return source, target
 
-    payload["task_bundle_paths"] = [
-        str(stage(path)[1]) for path in payload["task_bundle_paths"]
-    ]
+    staged = []
+    for raw_path in payload["task_bundle_paths"]:
+        source, target = stage(raw_path)
+        bundle = json.loads(source.read_text())
+        for page in bundle.get("message_pages", []):
+            page_source = Path(page["path"]).resolve(strict=True)
+            if not page_source.is_relative_to(evidence_root):
+                raise ValueError("Expected a run-owned Experience page")
+            if page.get("sha256") and _sha256(page_source) != page["sha256"]:
+                raise ValueError("TRAIN evidence page content changed")
+            page["path"] = str(stage(page["path"])[1])
+        if bundle.get("message_pages"):
+            write_json(target, bundle)
+        staged.append(str(target))
+    payload["task_bundle_paths"] = staged
     if "draft_path" in payload:
         payload["draft_path"] = str(stage(payload["draft_path"])[1])
     if "source_index_path" in payload:
@@ -370,6 +384,24 @@ def _inline_controller_read_files(
 
     effective = deepcopy(dict(payload))
     visit(effective)
+    # Codex has no read tool here; transport all referenced TRAIN pages inline under
+    # the existing aggregate guard. Never send an index with inaccessible pages.
+    for raw in list(paths):
+        path = raw.resolve()
+        if not path.is_relative_to(root):
+            raise ValueError("controller read path is outside the run root")
+        try:
+            manifest = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if isinstance(manifest, Mapping):
+            for page in manifest.get("message_pages", []):
+                source = Path(page["path"]).resolve()
+                if not source.is_relative_to(root):
+                    raise ValueError("controller page path is outside the run root")
+                if page.get("sha256") and _sha256(source) != page["sha256"]:
+                    raise ValueError("TRAIN evidence page content changed")
+                paths.append(source)
     inlined: list[dict[str, str]] = []
     total_bytes = 0
     for raw_path in dict.fromkeys(paths):
