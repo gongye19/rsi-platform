@@ -28,6 +28,76 @@ from harnesslens.evolution.controller import (
 from harnesslens.evolution.main_agent import MIN_CANDIDATE_ITERATION_CREATIONS
 
 
+def _perfect_baseline_fixture(tmp_path):
+    artifacts = []
+    for trial in range(2):
+        path = tmp_path / f"trial-{trial}.jsonl"
+        path.write_text(json.dumps({"task_id": "a", "scope": "TRAIN", "trial": trial,
+                                    "reward": 1.0, "verifier_completed": True,
+                                    "infrastructure_error": False}) + "\n")
+        artifacts.append({"path": str(path), "evidence_id": f"e{trial}"})
+    event = tmp_path / "baseline.json"
+    event.write_text(json.dumps({"baseline_fingerprint": {"task_ids": ["a"]},
+                                 "metrics": {"pass_at_2": 1.0},
+                                 "agent_workspace_entry": {"trajectory_artifacts": artifacts}}))
+    return event
+
+
+@pytest.mark.parametrize("change", [None, {"reward": 0}, {"reward": .99999},
+                                    {"reward": True}, {"infrastructure_error": True},
+                                    {"verifier_completed": False}, {"scope": "TEST"},
+                                    {"trial": 0}])
+def test_perfect_baseline_requires_all_independent_verified_train_trials(tmp_path, monkeypatch, change):
+    from harnesslens.evolution import controller
+    from harnesslens.benchmarks import task_data
+    monkeypatch.setattr(controller, "TRAIN_ROLLOUT_REPEATS", 2)
+    monkeypatch.setattr(task_data, "TRAIN_ROLLOUT_REPEATS", 2)
+    event = _perfect_baseline_fixture(tmp_path)
+    if change:
+        path = tmp_path / "trial-1.jsonl"
+        path.write_text(json.dumps({**json.loads(path.read_text()), **change}))
+    assert controller.baseline_has_no_accuracy_headroom(event, ["a"]) is (change is None)
+    assert not controller.baseline_has_no_accuracy_headroom(event, ["different-task"])
+
+
+@pytest.mark.parametrize("authority", ["authoritative", "behavioral"])
+def test_perfect_baseline_finalizes_before_any_paid_analysis(tmp_path, monkeypatch, authority):
+    from harnesslens.evolution import controller
+    from harnesslens.benchmarks import task_data
+    from harnesslens.core.budget import CreationBudget
+    monkeypatch.setattr(controller, "TRAIN_ROLLOUT_REPEATS", 2)
+    monkeypatch.setattr(task_data, "TRAIN_ROLLOUT_REPEATS", 2)
+    event = _perfect_baseline_fixture(tmp_path)
+    monkeypatch.setattr(controller, "establish_workflow_fingerprint", lambda **kw: {"sha256": "frozen"})
+    monkeypatch.setattr(controller, "evolution_options", lambda *a: {})
+    monkeypatch.setattr(controller, "ensure_baseline_event", lambda **kw: event)
+    def forbidden(*args, **kwargs):
+        pytest.fail("perfect baseline must not launch discovery, experience, analyzer or diagnosis")
+    for name in ("DiscoveryModule", "ExperienceModule", "AnalyzerModule", "DiagnosticModule"):
+        monkeypatch.setattr(controller, name, forbidden)
+    published = []
+    def publish(**kw):
+        published.append(kw)
+        return SimpleNamespace(output_path=str(tmp_path / "final.json"))
+    monkeypatch.setattr(controller, "MainAgentModule", lambda **kw: SimpleNamespace(publish_selected=publish))
+    instance = controller.IterationController.__new__(controller.IterationController)
+    instance.repo_root = instance.run_root = tmp_path
+    instance.harness = "opencode"
+    instance.initial_harness = None
+    instance.incumbent_submissions = ()
+    instance.config = SimpleNamespace(cell="dataclaw", train_task_ids=("a",), outcome_authority=authority)
+    instance.promotion_metric = "pass_at_1"
+    instance.budget = CreationBudget(tmp_path / "budget.json", total=200, baseline_used=2)
+    instance._assert_workflow_source = lambda *a: None
+    result = instance._run_locked()
+    assert result.selected_version == "v0"
+    assert result.budget["created"] == 0
+    assert published[0]["iteration_history"] == []
+    state = json.loads((tmp_path / "controller_state.json").read_text())
+    assert state["stage"] == "finalized"
+    assert state["details"]["stop_reason"] == "perfect_train_baseline"
+
+
 def test_iteration_budget_includes_selection_rollout_comparison_and_review():
     assert MIN_CANDIDATE_ITERATION_CREATIONS == 20
     assert TOTAL_CREATION_BUDGET == 200

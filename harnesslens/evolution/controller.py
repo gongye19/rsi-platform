@@ -154,6 +154,30 @@ class IterationController:
             BaselineDataset.from_ingest_event(baseline)
         self._checkpoint("baseline_ready", {"baseline_event": str(baseline)})
         self._assert_workflow_source(workflow_sha256)
+        if (
+            not self.incumbent_submissions
+            and baseline_has_no_accuracy_headroom(baseline, self.config.train_task_ids)
+        ):
+            # No paid discovery, analysis, candidate execution or TEST is useful
+            # for this run's accuracy objective once every independent trial passes.
+            dispositions = write_json(
+                self.run_root / "submission" / "experience_dispositions.json",
+                {"items": [], "reason": "perfect_train_baseline"},
+            )
+            final = MainAgentModule(
+                repo_root=self.repo_root, run_root=self.run_root, budget=self.budget,
+                harness=self.harness, cell=self.config.cell,
+                promotion_metric=self.promotion_metric,
+            ).publish_selected(
+                selected_version="v0", iteration_history=[],
+                dispositions_path=dispositions,
+            )
+            self._checkpoint("finalized", {
+                "selected_version": "v0", "submission": final.output_path,
+                "stop_reason": "perfect_train_baseline",
+                "baseline_event": str(baseline),
+            })
+            return ControllerResult("v0", final.output_path, self.budget.status())
         reusing_analysis = self.analysis_source_run is not None
         if self.analysis_source_run is not None:
             reused_creations = prepare_analysis_reuse(
@@ -871,6 +895,35 @@ class IterationController:
                 "budget": self.budget.status(),
             },
         )
+
+
+def baseline_has_no_accuracy_headroom(event: str | Path, task_ids: Sequence[str]) -> bool:
+    """Require every configured TRAIN repeat to pass, not a rounded/pass@k score."""
+    dataset = BaselineDataset.from_ingest_event(event)
+    if set(dataset.task_ids) != set(task_ids):
+        return False
+    seen: set[tuple[str, int]] = set()
+    for reference in dataset.trajectory_paths:
+        row = json.loads(Path(reference).read_text(encoding="utf-8"))
+        trial = row.get("trial")
+        reward = row.get("reward")
+        if (
+            row.get("scope") != "TRAIN"
+            or row.get("verifier_completed") is not True
+            or row.get("infrastructure_error") is not False
+            or isinstance(reward, bool)
+            or not isinstance(reward, (int, float))
+            or reward != 1
+            or isinstance(trial, bool)
+            or not isinstance(trial, int)
+            or not 0 <= trial < TRAIN_ROLLOUT_REPEATS
+        ):
+            return False
+        key = (row["task_id"], trial)
+        if key in seen:
+            return False
+        seen.add(key)
+    return len(seen) == len(task_ids) * TRAIN_ROLLOUT_REPEATS
 
 
 def _resolve_analysis_source_run(repo_root: Path, source: str | Path) -> Path:

@@ -28,7 +28,7 @@ def test_controller_compares_original_siblings_then_selects_against_current_cham
     controller = object.__new__(module.IterationController)
     controller.repo_root, controller.run_root = tmp_path, run
     controller.harness, controller.promotion_metric = "opencode", "pass_at_1"
-    controller.config = SimpleNamespace(cell="offline", train_task_ids=tasks)
+    controller.config = SimpleNamespace(cell="offline", train_task_ids=tasks, outcome_authority="authoritative")
     controller.budget = CreationBudget(run / "creation_budget.json", total=1000, baseline_used=0)
     controller.analysis_source_run = None
     controller.initial_harness = None
@@ -41,6 +41,8 @@ def test_controller_compares_original_siblings_then_selects_against_current_cham
     )
     monkeypatch.setattr(controller, "_assert_workflow_source", lambda expected: None)
     monkeypatch.setattr(module, "ensure_baseline_event", lambda **kw: run / "baseline.json")
+    # This fixture simulates a baseline with failures and tests sibling selection.
+    monkeypatch.setattr(module, "baseline_has_no_accuracy_headroom", lambda *args: False)
     monkeypatch.setattr(module, "select_confirmation_task_ids", lambda **kw: tuple(tasks[:5]))
     monkeypatch.setattr(module, "validate_channel_preflight", lambda **kw: {})
 
