@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from harnesslens.evolution.evidence_access import admission_evidence
+from harnesslens.evolution.options import evolution_options
+from harnesslens.evolution.candidate_transfer import resolve_transfer, validate_search_disposition
 from harnesslens.evolution.candidate_goal import (
     GOAL_GUIDANCE, objective_gate_enabled, partition_goal_portfolio, validate_goal_admission,
     behavior_review_cost,
@@ -299,6 +301,17 @@ problem instead of continuing cosmetic rewrites.
 The controller admits only candidates with explicit baseline failure headroom. Every rollout must
 include at least one supplied conversion task for the selected candidate; passing evidence and
 preservation canaries alone cannot justify spending a promotion iteration.
+Exception during selection only: a transfer_pending record has a demonstrated successful source
+but no target yet. Its source evidence is NOT failure evidence. Inspect supplied failed TRAIN
+tasks from transfer_target_task_ids and choose a different task where this exact mechanism is
+missing before the observed failure. Add transfer={"parent_version":"the supplied parent",
+"source_ref":"a passing source trial from this candidate","target_ref":"a failed target trial",
+"pre_failure_gap":"what was missing and when","mechanism":"how the unchanged proposal addresses it",
+"falsifying_observation":"what observation would disprove applicability"}.
+Exercise both source and target in the rollout and cite target_ref as admission.failure_ref.
+Do not transfer merely because tasks share a category. If the target already performs the proposed
+action, lacks the necessary inputs, or the trigger would occur too late, defer that mapping.
+The controller validates TRAIN identity and roles before any Editor or rollout can start.
 An explicitly supplied incumbent is the current TRAIN-accepted champion and appears as the parent
 manifest and accepted history. Improve it through cumulative deltas; do not reconstruct or replace
 its independent artifacts unless the tested delta specifically changes them.
@@ -324,6 +337,9 @@ With the objective gate enabled, all offered candidates declare score_recovery a
 Independently assess objective_state=supported|unsupported|unknown and explain objective_reason.
 Supported means the cited failure and public task requirements support a concrete mechanism
 for obtaining a correct result or improving the supplied scored criterion. Do not approve a
+candidate on a promise of a higher score. Supported is a falsifiable evidence-backed hypothesis,
+not proof of effectiveness before testing; a novel hypothesis need not have already passed its target.
+Do not approve a
 plan merely because it fixes an unmet generic obligation, ends sooner, withholds an uncertain
 answer or explains uncertainty. An explicit task requirement can justify required abstention;
 do not substitute generic safety/fallback language for that requirement. Missing or speculative
@@ -365,6 +381,15 @@ roles in your response.
 
 Return exactly:
 {"decision":"materialize_and_rollout","selected_candidate_id":"...","exploration_plan":{"open_problem_ids":["..."],"chosen_problem_id":"...","budget_strategy":"...","turning_point":"..."},"rollout_request":{"task_ids":["..."],"rationale":"...","local_success_criteria":["..."]},"admission":{"objective_state":"supported|unsupported|unknown","objective_reason":"...","trigger_state":"covered|too_late|not_applicable|unknown","failure_ref":"... or null","control_state":"preserved|at_risk|unknown|unavailable","control_ref":"... or null","reason":"..."}}
+Include the transfer object above only for a transfer_pending candidate.
+If no offered candidate has a supported mapping/admission, instead return exactly
+{"decision":"no_supported_candidate","parent_version":"the supplied parent",
+"dispositions":[{"candidate_id":"every offered ID exactly once",
+"state":"not_applicable|too_late|missing_evidence|control_at_risk|unsupported_objective",
+"reason":"concrete observed reason, without claiming an unrun candidate failed",
+"evidence_refs":["supplied TRAIN references"]}]}.
+For a transfer_pending disposition, inspect and cite a possible failed target. A valid decision
+to defer all candidates is preferable to inventing a recovery or requesting cosmetic edits.
 """.strip()
 
 
@@ -457,6 +482,14 @@ class MainDecision:
     output: Mapping[str, Any]
     output_path: str
     harness_version: str
+
+
+class NoSupportedCandidate(RuntimeError):
+    """All offered hypotheses were explicitly deferred before editing."""
+
+    def __init__(self, message, candidate_ids=()):
+        super().__init__(message)
+        self.candidate_ids = tuple(candidate_ids)
 
 
 class CandidateMaterializationError(RuntimeError):
@@ -1103,6 +1136,7 @@ class MainAgentModule:
         self.harness = harness
         self.config = benchmark_config(self.repo_root, cell)
         self.promotion_metric = normalize_promotion_metric(promotion_metric or self.config.primary_metric)
+        self.options = evolution_options(self.run_root)
         self.root = self.run_root / "main_agent"
         self.root.mkdir(parents=True, exist_ok=True)
 
@@ -1274,6 +1308,7 @@ class MainAgentModule:
         portfolio = promotion_headroom_portfolio(
             portfolio,
             baseline_task_outcomes=baseline_task_outcomes,
+            allow_transfer=self.options["candidate_transfer_mode"] == "grounded",
         )
         attempted = {str(item) for item in attempted_candidate_ids}
         all_unattempted = selectable_portfolio(
@@ -1288,7 +1323,10 @@ class MainAgentModule:
                 if str(item.get("_portfolio_side", "revision")) == "revision"
             ],
         )
-        available = defer_failure_only_portfolio(available)
+        if self.options["candidate_transfer_mode"] == "legacy":
+            available = defer_failure_only_portfolio(available)
+        else:
+            available = grounded_portfolio_order(available)
         if not available:
             raise RuntimeError("Analyzer portfolio has no unattempted candidate")
         if cached_payload is not None:
@@ -1298,6 +1336,21 @@ class MainAgentModule:
                 candidate_label=candidate_label,
                 available=available,
             )
+            cached_id = cached_payload["candidate"]["source_candidate_ids"][0]
+            cached_record = next(item for item in available if item["candidate"]["id"] == cached_id)
+            if cached_record.get("transfer_pending"):
+                tasks = resolve_transfer(cached_payload, record=cached_record,
+                    evidence_to_task=evidence_to_task, outcomes=evidence_outcomes,
+                    train_tasks=train_task_ids, parent_version=parent_version)
+                if tasks != cached_payload["candidate"].get("conversion_task_ids"):
+                    raise RuntimeError("cached transfer target differs from the grounded mapping")
+                if not validate_candidate_admission(cached_payload,
+                    failure_refs={ref for task in tasks for ref in experience_index["evidence_by_task"][task]
+                                  if evidence_outcomes.get(ref) == "fail"},
+                    evidence_to_task=evidence_to_task, outcomes=evidence_outcomes, conversion_tasks=tasks,
+                    require_objective_alignment=objective_gate_enabled()):
+                    raise CandidateMaterializationError(candidate_id=cached_id,
+                        reason="Cached transfer no longer satisfies TRAIN trigger/control admission", stage="admission")
             if objective_gate_enabled() and not validate_goal_admission(cached_payload.get("admission") or {}):
                 raise CandidateMaterializationError(candidate_id=str(cached_payload["candidate"]["source_candidate_ids"][0]),
                     reason="Cached decision has no supported task-success recovery assessment", stage="admission")
@@ -1306,6 +1359,12 @@ class MainAgentModule:
                 str(output_path),
                 str(cached_payload["harness_version"]),
             )
+        search_path = self.root / f"{label}-search-disposition.json"
+        if search_path.is_file():
+            validate_search_disposition(json.loads(search_path.read_text()), available=available,
+                parent_version=parent_version, evidence_to_task=evidence_to_task, outcomes=evidence_outcomes)
+            raise NoSupportedCandidate(f"No supported candidate; retained search evidence: {search_path}",
+                                       [item["candidate"]["id"] for item in available])
         relevant_ids = {
             experience_id
             for item in available
@@ -1387,7 +1446,16 @@ class MainAgentModule:
         def validated_decision(raw: Mapping[str, Any]) -> Mapping[str, Any]:
             nonlocal last_admission_error
             normalized = canonicalize_main_decision(raw)
+            if normalized.get("decision") == "no_supported_candidate":
+                validate_search_disposition(normalized, available=available, parent_version=parent_version,
+                    evidence_to_task=evidence_to_task, outcomes=evidence_outcomes)
+                return normalized
             selected_id = str(normalized.get("selected_candidate_id") or "")
+            record = next((item for item in available if item["candidate"]["id"] == selected_id), None)
+            if record is not None and record.get("transfer_pending"):
+                candidate_conversion_tasks[selected_id] = resolve_transfer(normalized, record=record,
+                    evidence_to_task=evidence_to_task, outcomes=evidence_outcomes,
+                    train_tasks=train_task_ids, parent_version=parent_version)
             request = normalized.get("rollout_request")
             if isinstance(normalized, dict) and isinstance(request, Mapping):
                 direct_tasks = {
@@ -1478,6 +1546,7 @@ class MainAgentModule:
                 system_prompt=MAIN_AGENT_SYSTEM,
                 input_payload={
                     "candidate_portfolio": available,
+                    "transfer_target_task_ids": sorted(task for task, outcome in baseline_task_outcomes.items() if outcome == "fail"),
                     "task_bundle_paths": admission_evidence(self.run_root, experience_index),
                     "instruction": "Before admission, inspect target failure and independent control manifests and needed message pages. Never read TEST or reference answers.",
                     "discovery": discovery,
@@ -1530,6 +1599,10 @@ class MainAgentModule:
                 f"{result.validation_error if result else 'no result'}"
             )
         decision = dict(decision_output)
+        if decision.get("decision") == "no_supported_candidate":
+            write_json(search_path, decision)
+            raise NoSupportedCandidate(f"No supported candidate; retained search evidence: {search_path}",
+                                       [item["candidate"]["id"] for item in available])
         selected_id = str(decision.pop("selected_candidate_id"))
         admission = decision.get("admission")
         if (selected_id in scoped_candidates or objective_gate_enabled()) and not admission["ready"]:
@@ -1541,6 +1614,7 @@ class MainAgentModule:
         selected_record = next(
             item for item in available if str(item["candidate"]["id"]) == selected_id
         )
+        selected_record["conversion_task_ids"] = list(candidate_conversion_tasks[selected_id])
         selected_candidate = dict(selected_record["candidate"])
         editor = HarnessEditor(
             harness=self.harness,
@@ -1568,6 +1642,10 @@ class MainAgentModule:
                 "evidence_refs": selected_record["evidence_refs"],
                 "text": json.dumps(diagnosis["result"]["findings"], ensure_ascii=False),
             })
+        if selected_record.get("transfer_pending"):
+            selected_evidence.append({"id": "grounded-transfer-target",
+                "evidence_refs": [decision["transfer"]["target_ref"]],
+                "text": json.dumps({"transfer": decision["transfer"], "admission": decision["admission"]}, ensure_ascii=False)})
         try:
             version, edit_metadata = materialize_selected_problem(
                 repository=repository,
@@ -1618,6 +1696,7 @@ class MainAgentModule:
             "conversion_task_ids": list(
                 selected_record.get("conversion_task_ids") or []
             ),
+            **({"transfer_mapping": dict(decision["transfer"])} if selected_record.get("transfer_pending") else {}),
         }
         decision["selected_candidate_side"] = selected_record["side"]
         decision["selected_candidate_priority"] = selected_candidate.get("priority")
@@ -2126,8 +2205,9 @@ def promotion_headroom_portfolio(
     portfolio: Sequence[Mapping[str, Any]],
     *,
     baseline_task_outcomes: Mapping[str, str] | None = None,
+    allow_transfer: bool = False,
 ) -> list[Mapping[str, Any]]:
-    """Admit only hypotheses that can convert a recorded TRAIN failure."""
+    """Keep direct targets, plus source hypotheses awaiting grounded Main mapping."""
 
     task_outcomes = baseline_task_outcomes or {}
     admitted: list[Mapping[str, Any]] = []
@@ -2163,10 +2243,26 @@ def promotion_headroom_portfolio(
                 }
             )
         if not conversion_tasks:
+            if (allow_transfer and item.get("side") == "reusable"
+                and (item.get("candidate") or {}).get("objective_type") == "score_recovery"
+                and (profile.get("passed_trial_count") or profile.get("all_passed_task_ids"))
+                and "fail" in task_outcomes.values()):
+                item["transfer_pending"] = True
+                item["conversion_task_ids"] = []
+                admitted.append(item)
             continue
         item["conversion_task_ids"] = conversion_tasks
         admitted.append(item)
     return admitted
+
+
+def grounded_portfolio_order(portfolio):
+    """Prefer the old supported direct pool, without pending transfers hiding failures."""
+    direct = [item for item in portfolio if not item.get("transfer_pending")]
+    preferred = defer_failure_only_portfolio(direct)
+    preferred_ids = {item["candidate"]["id"] for item in preferred}
+    return [*preferred, *[item for item in direct if item["candidate"]["id"] not in preferred_ids],
+            *[item for item in portfolio if item.get("transfer_pending")]]
 
 
 def assign_rollout_roles(
@@ -2475,6 +2571,8 @@ def build_exploration_status(
             and not baseline_evidence["failed_trial_count"]
         ):
             risk_flags.append("no_observed_failure_headroom")
+        if item.get("transfer_pending"):
+            risk_flags.append("requires_source_to_failed_target_mapping")
         revision_signal = (
             revision_signals.get(candidate_id) if side == "revision" else None
         )

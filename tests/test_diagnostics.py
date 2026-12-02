@@ -374,3 +374,89 @@ def test_oversized_diagnostic_evidence_is_omitted_whole(tmp_path):
     assert selected + omitted == [str(one), str(two)]
     assert selected == [str(one)]
     assert one.read_text() == "a" * 800
+
+
+def test_same_basename_diagnostic_targets_remain_distinct(diagnostic_run):
+    module, calls = diagnostic_run
+    index_path = module.run_root / 'experience/baseline_source_index.json'
+    index = read_json(index_path);paths = []
+    for number, path in enumerate(index['task_bundle_paths']):
+        paths.append(str(write_json(module.run_root / f'namespaced-{number}/shared.json', read_json(path))))
+    index['task_bundle_paths'] = paths;write_json(index_path, index)
+    assert module.run(baseline_event='unused', parent_version='v0', rollout_reserve=50)
+    returned = calls[0]['task_bundle_paths']
+    assert len(set(returned)) == 2
+    assert {read_json(path)['task_id'] for path in returned} == {'failure-task', 'control-task'}
+
+
+def test_incremental_diagnoses_share_matching_findings_and_resume_without_new_calls(diagnostic_run):
+    module, calls = diagnostic_run
+    module.options.update(diagnostic_strategy='incremental', diagnostic_max_steps=8, diagnostic_token_limit=1000000, diagnostic_problem_limit=2)
+    path = module.run_root / 'analyzer/baseline_adjustment.json';adjustment = read_json(path)
+    adjustment['problems'].append({**adjustment['problems'][0], 'id': 'different-hypothesis'})
+    write_json(path, adjustment)
+    result = module.run(baseline_event='unused', parent_version='v0', rollout_reserve=50)
+    assert len(calls) == 2 and len(result) == 2
+    assert not calls[0]['prior_reviews'] and calls[1]['prior_reviews']
+    assert calls[1]['prior_reviews'][0]['findings'][0]['evidence_refs'] == ['failed-0']
+    assert module.run(baseline_event='unused', parent_version='v0', rollout_reserve=50) == result
+    assert len(calls) == 2
+
+
+def test_observed_token_threshold_stops_new_diagnosis_but_valid_cache_still_reuses(diagnostic_run):
+    module, calls = diagnostic_run
+    module.options.update(diagnostic_strategy='incremental', diagnostic_max_steps=8, diagnostic_token_limit=50)
+    module.budget.reserve_job('diagnostic-already-paid');module.budget.mark_launched('diagnostic-already-paid')
+    module.budget.settle('diagnostic-already-paid', outcome='completed', usage={'total': 50}, usage_complete=True)
+    assert not module.run(baseline_event='unused', parent_version='v0', rollout_reserve=50)
+    assert not calls
+    assert read_json(module.root / 'queue.json')['problems'][0]['status'] == 'budget_deferred'
+
+
+def test_valid_diagnostic_stdout_is_reused_even_after_token_allowance(diagnostic_run):
+    module, calls = diagnostic_run
+    module.options.update(diagnostic_strategy='incremental', diagnostic_token_limit=1)
+    valid = {'status': 'blocked', 'coverage': {'evidence_refs': ['trial']},
+             'findings': [{'observation': 'Public definition unavailable', 'evidence_refs': ['trial']}],
+             'missing_evidence': ['Public definition'], 'candidate': None}
+    stdout = module.run_root / 'intelligent_jobs/diagnostic-cached/opencode.stdout'
+    write_json(stdout, valid)
+    module.budget.reserve_job('diagnostic-paid');module.budget.mark_launched('diagnostic-paid')
+    module.budget.settle('diagnostic-paid', outcome='completed', usage={'total': 50}, usage_complete=True)
+    assert module._diagnose(key='cached', payload={}, validate=lambda output: None, reserve=50) == valid
+    assert not calls
+
+
+def test_related_review_is_not_reused_for_changed_parent_or_evidence(tmp_path):
+    write_json(tmp_path / 'diagnosis.json', {'parent_version': 'v0', 'problem_id': 'previous',
+        'evidence_fingerprints': {'ref': 'same'}, 'result': {'status': 'blocked',
+        'findings': [{'observation': 'Retained decision', 'evidence_refs': ['ref']}], 'missing_evidence': ['Definition']}})
+    assert diagnostics.prior_diagnostic_context(tmp_path, 'v0', {'ref': 'same'})
+    assert not diagnostics.prior_diagnostic_context(tmp_path, 'different', {'ref': 'same'})
+    assert not diagnostics.prior_diagnostic_context(tmp_path, 'v0', {'ref': 'changed'})
+    assert not diagnostics.prior_diagnostic_context(tmp_path, 'v0', {'ref': 'same'}, max_bytes=1)
+
+
+@pytest.mark.parametrize('name,value', [('HAI_CANDIDATE_TRANSFER_MODE', 'legacy'), ('HAI_DIAGNOSTIC_STRATEGY', 'legacy'),
+    ('HAI_DIAGNOSTIC_MAX_STEPS', '7'), ('HAI_DIAGNOSTIC_TOKEN_LIMIT', '1234')])
+def test_new_transfer_and_diagnostic_policies_are_frozen(tmp_path, monkeypatch, name, value):
+    evolution_options(tmp_path);monkeypatch.setenv(name, value)
+    with pytest.raises(RuntimeError, match='frozen'):
+        evolution_options(tmp_path)
+
+
+def test_incremental_diagnosis_reaches_final_dispositions_with_context_records(diagnostic_run):
+    from harnesslens.evolution.controller import IterationController
+    module, calls = diagnostic_run
+    module.options['diagnostic_strategy'] = 'incremental'
+    candidates = module.run(baseline_event='unused', parent_version='v0', rollout_reserve=50)
+    assert list((module.root / 'context').glob('*.json'))
+    # A retained context from an earlier draft must not be parsed as a diagnosis either.
+    write_json(module.root / 'legacy-context.json', [])
+    write_json(module.run_root / 'analyzer/baseline_experience_dispositions.json', {
+        'items': [{'experience_id': 'failure', 'candidate_ids': []}]})
+    controller = object.__new__(IterationController);controller.run_root = module.run_root
+    output = read_json(controller._finalize_dispositions(selected_candidate_ids=set(), diagnostic_candidates=candidates))
+    assert output['items'][0]['diagnosis']['status'] == 'ready'
+    assert output['items'][0]['status'] == 'deferred'
+    assert len(calls) == 1

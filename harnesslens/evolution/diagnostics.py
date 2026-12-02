@@ -53,6 +53,13 @@ When repairing a preserved previous_output, fix all listed invalid fields while 
 supported findings and explicit evidence gaps. Read additional pages only if a substantive
 claim needs checking; a reference-namespace or coverage-list correction alone is not a reason
 to repeat a full evidence review. Never fabricate an inspection or fill an unsupported finding.
+If prior_reviews are supplied, they contain validated findings on identical retained messages,
+not new tool observations or a solution to this problem. Read the current task manifests, reuse
+relevant recorded facts with their supplied references, and read further pages only where the
+current hypothesis needs additional checking. State which findings are reused; never claim to
+have reread their pages. Do not infer that overlapping tasks imply the same failure cause.
+If the needed public definition or tool observation is absent from this read-only evidence,
+return blocked with the concrete gap rather than repeatedly reinterpreting unchanged messages.
 The candidate is an editor brief with id, objective, channel_plan, validation, and all supplied
 causal_fields. For status=ready replace the null candidate in the skeleton with the complete
 candidate_protocol object; EVERY channel_plan item requires its own experience_ids. You may cite
@@ -173,8 +180,16 @@ class DiagnosticModule:
             ]
             tasks = [str(read_json(path)["task_id"]) for path in selected_paths]
             refs = {ref for task in tasks for ref in index["evidence_by_task"][task]}
+            evidence_fingerprints = diagnostic_evidence_fingerprints(selected_paths)
             aliases = {f"trial-{i+1:03d}": ref for i, ref in enumerate(sorted(refs))}
             payload["evidence_aliases"] = aliases
+            if self.options.get("diagnostic_strategy", "legacy") == "incremental":
+                context_path = self.root / "context" / f"{key}.json"
+                context = read_json(context_path)
+                if context is None:
+                    context = prior_diagnostic_context(self.root, parent_version, evidence_fingerprints)
+                    write_json(context_path, context)
+                payload["prior_reviews"] = context
             digest = content_digest(
                 {
                     **payload,
@@ -216,6 +231,7 @@ class DiagnosticModule:
                     "experience_ids": list(problem["experience_ids"]),
                     "omitted_task_ids": payload["omitted_task_ids"],
                     "parent_version": parent_version,
+                    "evidence_fingerprints": evidence_fingerprints,
                     "task_ids": tasks,
                     "result": output,
                 }
@@ -262,7 +278,9 @@ class DiagnosticModule:
                     continue
                 return dict(output)
         runner = IntelligentHarnessRunner(
-            profile=power_profile(self.harness, max_steps=30),
+            profile=power_profile(self.harness, max_steps=(
+                self.options.get("diagnostic_max_steps", 12)
+                if self.options.get("diagnostic_strategy", "legacy") == "incremental" else 30)),
             budget=self.budget,
             workspace_root=self.run_root / "intelligent_jobs",
             timeout_s=1800,
@@ -272,6 +290,12 @@ class DiagnosticModule:
         result = recovered_result
         for attempt in range(2):
             ledger = read_json(self.budget.path)
+            if self.options.get("diagnostic_strategy", "legacy") == "incremental":
+                usage = diagnostic_usage(ledger)
+                limit = self.options.get("diagnostic_token_limit", 2_000_000)
+                if limit and usage["reported_tokens"] >= limit:
+                    return {"status": "budget_deferred", "reason": "Reported diagnostic token allowance reached between sessions.",
+                            "usage": usage, "token_limit": limit}
             spent = sum(
                 int(job.get("creation_count", 1))
                 for name, job in ledger["jobs"].items()
@@ -302,6 +326,54 @@ class DiagnosticModule:
                 return dict(result.output)
             error = result.validation_error or result.outcome
         return {"status": "review_pending", "reason": error or "Diagnostic attempts exhausted."}
+
+
+def diagnostic_usage(ledger):
+    """An observed between-session threshold, not an in-flight billing cap."""
+    jobs = [item for name, item in ledger["jobs"].items()
+            if name.startswith("diagnostic-") and item["status"] != "refunded_before_launch"]
+    return {"reported_tokens": sum(int((item.get("usage") or {}).get("total", 0)) for item in jobs),
+            "jobs_without_complete_usage": sum(not item.get("usage_complete") for item in jobs)}
+
+
+def diagnostic_evidence_fingerprints(paths):
+    fingerprints = {}
+    for path in paths:
+        manifest = read_json(path)
+        for trial in manifest["trials"]:
+            ref = trial["evidence_id"]
+            if ref in fingerprints:
+                raise ValueError("duplicate trial identity in diagnostic evidence")
+            fingerprints[ref] = content_digest({"task_id": manifest["task_id"], "trial": trial,
+                "pages": [{k: page[k] for k in ("sha256", "sequence", "part", "parts")}
+                          for page in manifest["message_pages"] if page["evidence_ref"] == ref]})
+    return fingerprints
+
+
+def prior_diagnostic_context(directory, parent_version, evidence_fingerprints, max_bytes=24000):
+    """Reuse bounded findings only when every cited message identity still matches."""
+    reviews = []
+    for path in sorted(Path(directory).glob("*.json")):
+        record = read_json(path)
+        if not isinstance(record, Mapping):
+            continue
+        result = record.get("result") or {}
+        if record.get("parent_version") != parent_version or result.get("status") not in {"ready", "blocked"}:
+            continue
+        fingerprints = record.get("evidence_fingerprints") or {}
+        findings = []
+        for finding in result.get("findings", []):
+            refs = finding["evidence_refs"]
+            if refs and all(ref in evidence_fingerprints and fingerprints.get(ref) == evidence_fingerprints[ref] for ref in refs):
+                findings.append(finding)
+        if not findings:
+            continue
+        review = {"problem_id": record["problem_id"], "findings": findings,
+                  "missing_evidence": result.get("missing_evidence", []),
+                  "instruction": "Recorded findings, not a new inspection or proof of this problem's cause."}
+        if len(canonical_json_bytes([*reviews, review])) <= max_bytes:
+            reviews.append(review)
+    return reviews
 
 
 def diagnostic_problems(adjustment, evidence_to_task, outcomes, passages=()):

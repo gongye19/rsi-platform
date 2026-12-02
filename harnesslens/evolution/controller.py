@@ -37,6 +37,7 @@ from harnesslens.evolution.main_agent import (
     MIN_STANDARD_ROLLOUT_TASKS,
     MainDecision,
     MainAgentModule,
+    NoSupportedCandidate,
     _editor_workspace_delta,
     confirmation_mode,
     normalize_promotion_metric,
@@ -266,17 +267,28 @@ class IterationController:
             incumbent_candidates=incumbent_candidates,
         )
         proposal_parent = current_version
-        self._checkpoint("diagnosis_started", {})
-        diagnostic_candidates = DiagnosticModule(
-            run_root=self.run_root, budget=self.budget, harness=self.harness,
-            options=self.options,
-        ).run(
-            baseline_event=baseline, parent_version=current_version,
-            rollout_reserve=(minimum_screen_start_creations(current_version)
-                             + confirmation_creation_cost(5, parent_version=current_version)),
-        )
-        revision_candidates.extend(diagnostic_candidates)
-        self._checkpoint("diagnosis_complete", {"candidate_count": len(diagnostic_candidates)})
+        diagnostic_pending = self.options.get("diagnostic_strategy", "legacy") == "incremental"
+        diagnostic_candidates = []
+
+        def diagnose_remaining():
+            if self.options["proposal_parent_mode"] == "cumulative" and current_version != proposal_parent:
+                self._checkpoint("diagnosis_deferred", {"reason": "Baseline diagnosis belongs to the previous proposal parent."})
+                return
+            self._checkpoint("diagnosis_started", {})
+            candidates = DiagnosticModule(
+                run_root=self.run_root, budget=self.budget, harness=self.harness,
+                options=self.options,
+            ).run(
+                baseline_event=baseline, parent_version=proposal_parent,
+                rollout_reserve=(minimum_screen_start_creations(proposal_parent)
+                                 + confirmation_creation_cost(5, parent_version=proposal_parent)),
+            )
+            diagnostic_candidates.extend(candidates)
+            revision_candidates.extend(candidates)
+            self._checkpoint("diagnosis_complete", {"candidate_count": len(candidates)})
+
+        if not diagnostic_pending:
+            diagnose_remaining()
         history: list[dict[str, Any]] = []
         iteration = 1
         while True:
@@ -298,11 +310,26 @@ class IterationController:
                 if confirmation_mode() == "always":
                     minimum_start += confirmation_creation_cost(MIN_STANDARD_ROLLOUT_TASKS, parent_version=parent_version)
             label = f"iteration-{iteration:02d}"
-            resuming = (self.run_root / "main_agent" / f"{label}.json").exists()
+            rejection_path = self.run_root / "main_agent" / f"{label}-rejected.json"
+            rejected = json.loads(rejection_path.read_text()) if rejection_path.is_file() else None
+            resuming = ((self.run_root / "main_agent" / f"{label}.json").exists()
+                        or (self.run_root / "main_agent" / f"{label}-search-disposition.json").exists()
+                        or rejected is not None)
             if not resuming and self.budget.status()[
                 "remaining"
             ] < minimum_start:
                 break
+            if rejected is not None:
+                if (not isinstance(rejected, Mapping) or rejected.get("iteration") != iteration
+                    or rejected.get("parent_version") != parent_version or rejected.get("selected_version") != current_version
+                    or rejected.get("review_decision") not in {"admission_rejected", "materialization_failed"}
+                    or not rejected.get("candidate_id")):
+                    raise RuntimeError("cached rejected iteration differs from the current review chain")
+                attempted.append(rejected["candidate_id"])
+                history.append(rejected)
+                self._checkpoint(f"{label}_{rejected['review_decision']}", {"record": rejected, "cached": True})
+                iteration += 1
+                continue
             try:
                 decision = main.decide_and_materialize(
                     label=label,
@@ -321,6 +348,15 @@ class IterationController:
                     require_selection_comparison=selection_required,
                     selection_task_reserve=len(selection_controls),
                 )
+            except NoSupportedCandidate as exc:
+                attempted.extend(identity for identity in exc.candidate_ids if identity not in attempted)
+                if diagnostic_pending:
+                    diagnostic_pending = False
+                    diagnose_remaining()
+                    iteration += 1
+                    continue
+                self._checkpoint("candidate_search_exhausted", {"reason": str(exc)})
+                break
             except CandidateMaterializationError as exc:
                 attempted.append(exc.candidate_id)
                 record = {
@@ -347,6 +383,7 @@ class IterationController:
                     },
                     "revision_candidate_id": None,
                 }
+                write_json(rejection_path, record)
                 history.append(record)
                 self._checkpoint(
                     f"{label}_{record['review_decision']}",
@@ -355,6 +392,11 @@ class IterationController:
                 iteration += 1
                 continue
             except RuntimeError as exc:
+                if "no unattempted candidate" in str(exc) and diagnostic_pending:
+                    diagnostic_pending = False
+                    diagnose_remaining()
+                    iteration += 1
+                    continue
                 if "no unattempted candidate" in str(exc) or (
                     "cannot fund a complete cumulative iteration" in str(exc)
                 ):
@@ -896,17 +938,26 @@ class IterationController:
         diagnoses = {}
         for path in (self.run_root / "diagnostics").glob("*.json"):
             record = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(record, Mapping) or not isinstance(record.get("result"), Mapping):
+                continue
             for experience_id in record.get("experience_ids") or []:
                 diagnoses[str(experience_id)] = {"status": record["result"]["status"], "record": str(path)}
         deferred = {}
         for path in sorted((self.run_root / "main_agent").glob("*-objective-dispositions.json")):
             for candidate in json.loads(path.read_text()).get("deferred_candidates") or []:
                 deferred[candidate["candidate_id"]] = candidate
+        searches = {}
+        for path in sorted((self.run_root / "main_agent").glob("*-search-disposition.json")):
+            record = json.loads(path.read_text())
+            for disposition in record["dispositions"]:
+                searches[disposition["candidate_id"]] = {**disposition, "record": str(path),
+                    "parent_version": record["parent_version"]}
         for item in payload["items"]:
             candidates = set(item.get("candidate_ids") or []) | set(diagnostic_refs.get(str(item["experience_id"]), []))
             if str(item["experience_id"]) in diagnoses:
                 item["diagnosis"] = diagnoses[str(item["experience_id"])]
             selected = sorted(candidates & selected_candidate_ids)
+            item["search_dispositions"] = [searches[candidate] for candidate in sorted(candidates & searches.keys())]
             if selected:
                 item["status"] = "materialized"
                 item["candidate_ids"] = selected
@@ -914,6 +965,9 @@ class IterationController:
             else:
                 item["status"] = "deferred"
                 item["reason"] = (
+                    "Deferred before editing after TRAIN evidence admission; see search_dispositions. No rollout was run."
+                    if candidates and candidates <= (deferred.keys() | searches.keys()) and candidates & searches.keys()
+                    else
                     "Retained as diagnosis/behavior quality or incomplete recovery plan; not eligible for promotion rollouts."
                     if candidates and candidates <= deferred.keys()
                     else
@@ -922,6 +976,7 @@ class IterationController:
                     else "No evidence-bounded candidate selected this experience yet."
                 )
         payload["objective_dispositions"] = list(deferred.values())
+        payload["search_dispositions"] = list(searches.values())
         output = write_json(
             self.run_root / "submission" / "experience_dispositions.json",
             payload,

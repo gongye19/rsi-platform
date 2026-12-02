@@ -288,3 +288,14 @@ def test_delete_api_requires_auth_and_supports_restore(tmp_path, profile):
         httpd.shutdown()
         httpd.server_close()
         thread.join(timeout=2)
+
+
+def test_diagnostic_usage_threshold_is_public_numeric_config_not_a_secret(profile):
+    profile.write_text(profile.read_text() + '\n[environment]\nHAI_DIAGNOSTIC_TOKEN_LIMIT=123456\n')
+    loaded = load_profile(profile)
+    assert loaded['environment']['HAI_DIAGNOSTIC_TOKEN_LIMIT'] == 123456
+    _, env = invocation(loaded, 'numeric-diagnostic-budget')
+    assert env['HAI_DIAGNOSTIC_TOKEN_LIMIT'] == '123456'
+    profile.write_text(profile.read_text().replace('=123456', '="not-a-budget"'))
+    with pytest.raises(ValueError, match='Secrets'):
+        load_profile(profile)
