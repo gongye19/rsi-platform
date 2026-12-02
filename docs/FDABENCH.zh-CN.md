@@ -16,6 +16,10 @@
 
 这是当前工具环境与可配置模型下的 **adapted RS**，不能直接当作官方排行榜分数。文档检索为词法检索，不是官方 embedding/FAISS；离线模式可能缺少题目所需的外部网页事实，相关维度仍按原参考与 rubric 评分，不因缺少搜索 API 放宽评分。需要联网的任务因此可能较低分。不能把离线和联网环境的成绩直接混为同一种实验。
 
+## Medium 20 小规模题集
+
+`configs/experiments/fdabench-medium-20.toml` 使用固定的 15 道 TRAIN 和 5 道 TEST。两组均保留原始划分，只选英文报告题和上游 `level=medium`，按数据源均衡，再以种子 42 确定同类选题顺序。题单保存在 `configs/datasets/fdabench-medium-20.json`。实验使用离线资料，每题重复两次，默认 TRAIN 预算 200 creation。
+
 ## 1. 安装并填写配置
 
 在服务器 checkout 根目录执行：

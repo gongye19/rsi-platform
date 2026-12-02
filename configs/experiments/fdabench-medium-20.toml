@@ -1,0 +1,37 @@
+schema = "harnesslens.experiment.v1"
+benchmark = "fdabench"
+mode = "train"
+env_file = "../../.env"
+readiness = "ready"
+full_evaluation = true
+# No initial_harness means an empty starting Harness.
+# Select models from the server catalog in the console.
+[dataset]
+domain = "all"
+subset = "fdabench-medium-20"
+train_count = 15
+test_count = 5
+
+[components]
+allowed = ["*"]
+denied = []
+experimental_fields = ["batch_tool", "primary_tools", "continue_loop_on_deny", "mcp_timeout", "disable_paste_summary"]
+
+[environment]
+# Local database + complete document corpus; no search API is required.
+# Use "live" only when ZHIPU_API_KEY is configured, before creating a new run.
+HAI_FDABENCH_WEB_SEARCH = "disabled"
+HAI_TOTAL_CREATION_BUDGET = 200
+HAI_TRAIN_ROLLOUT_REPEATS = 2
+HAI_TEST_ROLLOUT_REPEATS = 2
+HAI_MAX_ROLLOUT_CONCURRENCY = 2
+HAI_FDABENCH_MAX_CONCURRENCY = 2
+HAI_MAX_ANALYSIS_CONCURRENCY = 2
+HAI_PROVIDER_MAX_CONCURRENCY = 4
+HAI_FDABENCH_TIMEOUT_S = 900
+HAI_INTELLIGENT_TIMEOUT_S = 1200
+HAI_PROVIDER_HTTP_TIMEOUT_S = 180
+HAI_PROVIDER_REQUEST_BUDGET_S = 420
+HAI_PROVIDER_SLOT_TIMEOUT_S = 600
+HAI_PROVIDER_RETRY_ATTEMPTS = 4
+HAI_INTELLIGENT_CONTEXT_LIMIT = 200000
