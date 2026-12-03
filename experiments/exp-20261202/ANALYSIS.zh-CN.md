@@ -17,7 +17,7 @@
 | 预算消耗 | 71/1000(baseline 40 + created 31) | 61/1000(baseline 40 + created 21) |
 | 训练迭代 | 0 轮 | **0 轮** |
 
-run A 的经过:analyzer 首轮(08:30–09:14)产物候选为空,被框架隔离到 `analyzer.poisoned-backup/` 后于 09:15 自动重试,重试后 7 组 analyzer 文件共产出 24 个候选(见 `evidence/32a4859c/analyzer-poisoned-and-retry.txt`)。但 run 随后停在 `diagnosis_started`(09:20–09:23),`diagnostics/` 目录不存在,无任何诊断产物落地,也没有可查的失败日志。**停止原因未定位**——无日志可查,怀疑与服务调度链路有关(与已知的服务 resume 陷阱同类,见 12/01 记录第 5 节)。随后改用 CLI 直跑 run B。
+run A 的经过:analyzer 首轮(08:30–09:14)产物候选为空,被框架隔离到 `analyzer.poisoned-backup/` 后于 09:15 自动重试,重试后 5 个分组文件共产出 **12 个候选**(汇总 `baseline_reusable.json` 亦为 12;外部复核指出本文初版把分组与汇总重复计数成 24,已更正,见 `evidence/32a4859c/analyzer-poisoned-and-retry.txt`)。但 run 随后停在 `diagnosis_started`(09:20–09:23),`diagnostics/` 目录不存在,无任何诊断产物落地,也没有可查的失败日志。**停止原因未定位**——无日志可查,怀疑与服务调度链路有关(与已知的服务 resume 陷阱同类,见 12/01 记录第 5 节)。随后改用 CLI 直跑 run B。
 
 ## 2. run B 全链路时间线(证据:`evidence/e3a19ecd/timeline.txt`、`creation-budget-jobs.txt`;时间均为 UTC)
 
@@ -32,7 +32,7 @@ run A 的经过:analyzer 首轮(08:30–09:14)产物候选为空,被框架隔离
 
 **run B 是设计内的正常结束,不是 bug 崩溃。**但演化空转(0 轮迭代),机制链如下,每步均可从证据复算:
 
-1. **基线 TRAIN 判定**(20 题,`experience/baseline_source_index.json`):15 pass / 5 fail / 1 mixed。失败:`medium036`、`medium021`、`medium050`、`medium052`、`medium058`;mixed:`medium047`。(见 `candidate-failure-alignment.txt`)
+1. **基线 TRAIN 判定**(20 题 40 trial,`experience/baseline_source_index.json`):**14 pass / 5 fail / 1 mixed,29/40 trial 通过**。失败:`medium036`、`medium021`、`medium050`、`medium052`、`medium058`;mixed:`medium047`。(见 `candidate-failure-alignment.txt`;外部复核指出本文初版误写 15 pass,已更正)
 2. **goal gate**(`harnesslens/evolution/candidate_goal.py`,`HAI_CANDIDATE_OBJECTIVE_GATE` 默认 on):只放行 `objective_type=score_recovery` 且 recovery_plan 三字段齐全的候选;`behavior_quality`/`diagnostic` 一律 deferred(理由即 dispositions 里的 "no task-success recovery mechanism declared")。
 3. **headroom gate**(`harnesslens/evolution/main_agent.py:2125 promotion_headroom_portfolio`):只放行证据 profile 含失败/混合任务、或声明了转化任务、或有既往恢复证据的候选。
 4. **本次 analyzer 输出在两门上的交集为空**(见 `candidate-failure-alignment.txt` 全表):
