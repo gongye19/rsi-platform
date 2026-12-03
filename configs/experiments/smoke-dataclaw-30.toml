@@ -1,0 +1,67 @@
+schema = "harnesslens.experiment.v1"
+benchmark = "dataclaw"
+mode = "train"
+env_file = "/mnt/data1/zhuhan/code/rsi-platform/.env"
+readiness = "ready"
+full_evaluation = true
+initial_harness = ""
+agent_config = ""
+submission = ""
+
+[dataset]
+domain = "all"
+train_count = 20
+test_count = 10
+
+[dataset.frozen]
+schema = "rsi.benchmark-selection.v1"
+benchmark = "dataclawbench-116"
+cell = "dataclaw"
+domain = "all"
+grouping = "benchmark"
+train = ["enterprise_industry_analysis/easy117", "enterprise_industry_analysis/medium068", "enterprise_industry_analysis/easy021", "enterprise_industry_policy_analysis/medium007", "enterprise_industry_policy_analysis/medium021", "enterprise_industry_policy_analysis/medium040", "enterprise_industry_analysis/easy069", "enterprise_industry_policy_analysis/medium050", "enterprise_industry_policy_analysis/easy073", "enterprise_industry_analysis/medium047", "enterprise_industry_analysis/medium036", "enterprise_industry_policy_analysis/medium058", "enterprise_industry_analysis/easy085", "enterprise_industry_policy_analysis/medium052", "enterprise_industry_analysis/easy108", "enterprise_industry_analysis/easy104", "enterprise_industry_policy_analysis/medium008", "enterprise_industry_policy_analysis/medium002", "enterprise_industry_policy_analysis/easy069", "enterprise_industry_analysis/easy008"]
+test = ["enterprise_industry_analysis/easy102", "enterprise_industry_analysis/easy007", "enterprise_industry_analysis/medium003", "enterprise_industry_policy_analysis/medium013", "enterprise_industry_policy_analysis/medium020", "enterprise_industry_analysis/medium016", "enterprise_industry_policy_analysis/medium023", "enterprise_industry_policy_analysis/medium051", "enterprise_industry_analysis/easy006", "enterprise_industry_policy_analysis/easy075"]
+train_available = 81
+test_available = 35
+seed = 42
+source_fingerprint = "0ba4327d77b17f65a4c16cb743f549273da7c92c221fca771056aa2347d188a8"
+
+[environment]
+HAI_TOTAL_CREATION_BUDGET = 1000
+HAI_TRAIN_ROLLOUT_REPEATS = 2
+HAI_TEST_ROLLOUT_REPEATS = 2
+HAI_MAX_ROLLOUT_CONCURRENCY = 40
+HAI_MAX_ANALYSIS_CONCURRENCY = 12
+HAI_PROVIDER_MAX_CONCURRENCY = 64
+HAI_CRM_TIMEOUT_S = 900
+HAI_INTELLIGENT_TIMEOUT_S = 1200
+HAI_PROVIDER_HTTP_TIMEOUT_S = 180
+HAI_PROVIDER_REQUEST_BUDGET_S = 420
+HAI_PROVIDER_RETRY_ATTEMPTS = 4
+HAI_INTELLIGENT_CONTEXT_LIMIT = 200000
+HAI_EXECUTION_MAX_OUTPUT_TOKENS = 32768
+HAI_ANALYSIS_MAX_OUTPUT_TOKENS = 65536
+HAI_JUDGE_MAX_OUTPUT_TOKENS = 16384
+HAI_CRM_MAX_CONCURRENCY = 40
+HAI_FDABENCH_MAX_CONCURRENCY = 40
+HAI_FDABENCH_TIMEOUT_S = 900
+
+[models]
+
+[models.execution]
+api = "chat_completions"
+api_key_env = "HAI_PROVIDER_ZAI_API_KEY"
+base_url = "https://ws-1q3kj1umgcqeng4f.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
+model = "zai/glm-5.3"
+
+[models.analysis]
+api = "chat_completions"
+api_key_env = "HAI_PROVIDER_ZAI_API_KEY"
+base_url = "https://ws-1q3kj1umgcqeng4f.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
+model = "zai/kimi-k3.1-pro"
+
+[components]
+allowed = ["agent_definitions", "commands", "context_management", "custom_tools", "execution_policy", "experimental_policies", "instructions_rules", "mcp_servers", "permissions", "plugin_tool_system", "reference_sources", "skills", "system_prompt", "tool_availability", "tool_description", "tool_parameter_description"]
+denied = []
+experimental_fields = ["batch_tool", "continue_loop_on_deny", "disable_paste_summary", "mcp_timeout", "primary_tools"]
+proposal_only = ["diagnostic", "file_attachments", "model_provider", "runtime_env", "tool_return"]

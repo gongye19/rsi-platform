@@ -1,0 +1,15 @@
+diff --git a/harnesslens/evolution/diagnostics.py b/harnesslens/evolution/diagnostics.py
+index 632473e..591d50a 100644
+--- a/harnesslens/evolution/diagnostics.py
++++ b/harnesslens/evolution/diagnostics.py
+@@ -64,7 +64,9 @@ class DiagnosticModule:
+     def __init__(
+         self, *, run_root: Path, budget: CreationBudget, harness: str, options: Mapping[str, Any]
+     ):
+-        self.run_root = Path(run_root)
++        # 与 discovery/analyzer 等模块保持一致：解析软链，否则 runs 为软链时
++        # adapter 内 resolve 过的 workspace_root 与词法路径比对会误判越界
++        self.run_root = Path(run_root).resolve()
+         self.root = self.run_root / "diagnostics"
+         self.budget = budget
+         self.harness = harness
