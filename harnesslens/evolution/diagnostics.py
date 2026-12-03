@@ -9,6 +9,7 @@ from harnesslens.core.budget import CreationBudget
 from harnesslens.core.profiles import power_profile
 from harnesslens.evolution.evidence_access import paged_bundle, task_manifest_path
 from harnesslens.evolution.analysis_contract import CANDIDATE_PROTOCOL, repair_payload
+from harnesslens.evolution.candidate_goal import goal_readiness, objective_gate_enabled
 from harnesslens.evolution.analyzer import (
     BEHAVIOR_SCOPE_PROMPT,
     CAUSAL_FIELDS,
@@ -45,6 +46,11 @@ only. When the required evidence is absent, return status=blocked and candidate=
 When recorded evidence supports a concrete, falsifiable behavior change on an editable channel,
 return status=ready and one candidate for independent TRAIN validation. A passing contrast is
 helpful but an explicit unmet user/tool contract can also support a testable hypothesis.
+When require_score_recovery is true, ready requires objective_type=score_recovery and a complete
+recovery_plan (success_condition, mechanism, verification). Explain how a supported change could
+recover the required result on a recorded failed trial. If the findings only support a diagnostic
+or behavior-quality improvement, retain them as blocked with the missing evidence linking the
+change to task success. Do not relabel an unsupported idea to make it eligible.
 Diagnosis is never proof of improvement. Keep benchmark entities, literal answers and task IDs
 out of the proposed artifact. Reuse only supplied experience IDs and editable channel IDs.
 For ready, missing_evidence must be empty. Future validation of a hypothesis belongs in its
@@ -84,7 +90,7 @@ class DiagnosticModule:
     def __init__(
         self, *, run_root: Path, budget: CreationBudget, harness: str, options: Mapping[str, Any]
     ):
-        self.run_root = Path(run_root)
+        self.run_root = Path(run_root).resolve()
         self.root = self.run_root / "diagnostics"
         self.budget = budget
         self.harness = harness
@@ -121,6 +127,10 @@ class DiagnosticModule:
         }
         candidates = []
         queue = []
+        require_score_recovery = (
+            self.options["candidate_objective_gate"]
+            if "candidate_objective_gate" in self.options else objective_gate_enabled()
+        )
         for problem in problems[: self.options["diagnostic_problem_limit"]]:
             failed_tasks = sorted(
                 {
@@ -170,6 +180,7 @@ class DiagnosticModule:
                 "editable_channel_ids": sorted(_query_channel_contracts(query)),
                 "causal_fields": list(CAUSAL_FIELDS),
                 "candidate_protocol": CANDIDATE_PROTOCOL,
+                "require_score_recovery": require_score_recovery,
             }
             profile = power_profile(self.harness, max_steps=30)
             selected_paths, omitted = bounded_diagnostic_inputs(
@@ -212,6 +223,7 @@ class DiagnosticModule:
                     experience_ids={item["id"] for item in supporting},
                     harness_query=query,
                     harness=self.harness,
+                    require_score_recovery=require_score_recovery,
                     failed_evidence_refs={
                         ref for ref in refs if index["outcomes"].get(ref) == "fail"
                     },
@@ -474,7 +486,8 @@ def bounded_diagnostic_inputs(paths, *, payload, context_limit, output_limit):
 
 
 def validate_diagnosis(
-    output, *, evidence_refs, experience_ids, harness_query, harness, failed_evidence_refs=None
+    output, *, evidence_refs, experience_ids, harness_query, harness,
+    failed_evidence_refs=None, require_score_recovery=True,
 ):
     if not isinstance(output, Mapping):
         raise ValueError("diagnosis must be an object")
@@ -523,6 +536,14 @@ def validate_diagnosis(
     candidate = output.get("candidate")
     if not isinstance(candidate, Mapping) or any(str(key).startswith("_") for key in candidate):
         raise ValueError("diagnosis must return a public candidate brief")
+    if require_score_recovery:
+        ready, reason = goal_readiness(candidate)
+        if not ready:
+            raise ValueError(
+                f"ready diagnosis requires a score_recovery candidate with a complete recovery_plan: {reason}. "
+                "If the evidence cannot support task-success recovery, preserve the findings and return blocked "
+                "with the concrete missing evidence and candidate=null."
+            )
     _validate_candidate(
         canonicalize_candidate_tool_checks(candidate),
         experience_ids=set(experience_ids),

@@ -14,6 +14,12 @@ def _candidate():
     return {
         "id": "proposed",
         "objective": "Commit a supported result before optional exploration",
+        "objective_type": "score_recovery",
+        "recovery_plan": {
+            "success_condition": "Deliver the requested supported answer",
+            "mechanism": "Commit the established result before optional work can exhaust execution",
+            "verification": "Compare the delivered answer and verify the ordering of writes and optional work",
+        },
         **{field: "Evidence-supported completion hypothesis" for field in CAUSAL_FIELDS},
         "channel_plan": [
             {
@@ -130,8 +136,13 @@ def diagnostic_run(tmp_path, monkeypatch):
     class Runner:
         def __init__(self, **kwargs):
             assert kwargs["allowed_builtin_tools"] == ("read",)
+            self.workspace = kwargs["workspace_root"]
+            self.workspace.mkdir(parents=True, exist_ok=True)
 
         def run_json(self, *, job_id, input_payload, validator, **kwargs):
+            from harnesslens.harnesses.opencode_runtime import _validated_workspace
+
+            _validated_workspace(self.workspace.resolve(), self.workspace / job_id)
             calls.append(input_payload)
             for path in input_payload["task_bundle_paths"]:
                 bundle = read_json(path)
@@ -166,16 +177,115 @@ def diagnostic_run(tmp_path, monkeypatch):
 
 
 def test_unresolved_problem_becomes_a_valid_candidate_and_resume_reuses_evidence(diagnostic_run):
+    from harnesslens.evolution.candidate_goal import partition_goal_portfolio
+    from harnesslens.evolution.main_agent import promotion_headroom_portfolio
+
     module, calls = diagnostic_run
     candidates = module.run(baseline_event="unused", parent_version="v0", rollout_reserve=50)
     assert len(candidates) == len(calls) == 1
     assert candidates[0]["_parent_version"] == "v0"
     assert candidates[0]["_conversion_task_ids"] == ["failure-task"]
+    eligible, deferred = partition_goal_portfolio([{
+        "candidate": candidates[0], "side": "diagnostic",
+        "declared_conversion_task_ids": candidates[0]["_conversion_task_ids"],
+    }])
+    assert not deferred
+    assert promotion_headroom_portfolio(eligible)[0]["conversion_task_ids"] == ["failure-task"]
     assert module.budget.status()["created"] == 1
     resumed = module.run(baseline_event="unused", parent_version="v0", rollout_reserve=50)
     assert resumed == candidates
     assert len(calls) == 1
     assert module.budget.status()["created"] == 1
+
+
+def test_diagnostic_uses_canonical_run_root_but_rejects_job_symlink(diagnostic_run):
+    from harnesslens.harnesses.opencode_runtime import _validated_workspace
+
+    module, calls = diagnostic_run
+    alias = module.run_root / "runs-alias"
+    alias.symlink_to(module.run_root, target_is_directory=True)
+    via_alias = diagnostics.DiagnosticModule(
+        run_root=alias, budget=module.budget, harness="opencode", options=module.options,
+    )
+    assert via_alias.run_root == module.run_root
+    assert via_alias.run(baseline_event="unused", parent_version="v0", rollout_reserve=50)
+    assert len(calls) == 1
+    assert module.run(baseline_event="unused", parent_version="v0", rollout_reserve=50)
+    assert len(calls) == 1
+    jobs = module.run_root / "intelligent_jobs"
+    (jobs / "linked-job").symlink_to(module.run_root / "retained", target_is_directory=True)
+    with pytest.raises(ValueError, match="contains a symlink"):
+        _validated_workspace(jobs, jobs / "linked-job")
+
+
+@pytest.mark.parametrize("objective", ["diagnostic", "behavior_quality", None, "incomplete_recovery"])
+def test_ready_diagnosis_uses_the_same_objective_gate(objective):
+    candidate = _candidate()
+    if objective is None:
+        candidate.pop("objective_type")
+    elif objective == "incomplete_recovery":
+        candidate["recovery_plan"].pop("verification")
+    else:
+        candidate["objective_type"] = objective
+    output = {
+        "status": "ready", "coverage": {"evidence_refs": ["failed"]},
+        "findings": [{"observation": "Required output omitted", "evidence_refs": ["failed"]}],
+        "missing_evidence": [], "candidate": candidate,
+    }
+    kwargs = {
+        "evidence_refs": {"failed"}, "experience_ids": {"failure"}, "harness": "opencode",
+        "harness_query": {"modifiable_modules": [{"id": "instructions_rules", "status": "modifiable"}]},
+    }
+    with pytest.raises(ValueError, match="ready diagnosis requires a score_recovery candidate"):
+        diagnostics.validate_diagnosis(output, **kwargs)
+    if objective != "incomplete_recovery":
+        diagnostics.validate_diagnosis(output, **kwargs, require_score_recovery=False)
+
+
+@pytest.mark.parametrize("repaired", [True, False])
+def test_diagnostic_objective_mismatch_gets_one_targeted_repair(diagnostic_run, monkeypatch, repaired):
+    import json
+
+    module, _ = diagnostic_run
+    calls = []
+
+    class Reviewer:
+        def __init__(self, **kwargs):
+            pass
+
+        def run_json(self, *, job_id, input_payload, validator, **kwargs):
+            calls.append(input_payload)
+            assert input_payload["require_score_recovery"] is True
+            module.budget.reserve_job(job_id)
+            module.budget.mark_launched(job_id)
+            refs = list(input_payload["evidence_aliases"].values())
+            output = {
+                "status": "ready", "coverage": {"evidence_refs": refs},
+                "findings": [{"observation": "Required output omitted", "evidence_refs": ["failed-0"]}],
+                "missing_evidence": [], "candidate": {**_candidate(), "objective_type": "diagnostic"},
+            }
+            if len(calls) == 2:
+                assert input_payload["repair"]["previous_output"] == output
+                assert "ready diagnosis requires a score_recovery candidate" in input_payload["retry_context"]
+                if repaired:
+                    output.update(status="blocked", candidate=None, missing_evidence=["Evidence that the change restores the result"])
+            try:
+                validator(output)
+            except ValueError as exc:
+                path = module.run_root / f"{job_id}.stdout"
+                path.write_text(json.dumps(output))
+                module.budget.settle_job(job_id, outcome="malformed_output")
+                return SimpleNamespace(output=None, outcome="malformed_output", validation_error=str(exc), stdout_path=path)
+            module.budget.settle_job(job_id, outcome="succeeded")
+            return SimpleNamespace(output=output)
+
+    monkeypatch.setattr(diagnostics, "IntelligentHarnessRunner", Reviewer)
+    assert module.run(baseline_event="unused", parent_version="v0", rollout_reserve=50) == []
+    queue = read_json(module.root / "queue.json")
+    assert queue["problems"][0]["status"] == ("blocked" if repaired else "review_pending")
+    assert not queue["candidate_ids"]
+    assert module.run(baseline_event="unused", parent_version="v0", rollout_reserve=50) == []
+    assert len(calls) == module.budget.status()["created"] == 2
 
 
 def test_diagnosis_preserves_a_complete_validation_reserve(diagnostic_run):
