@@ -64,14 +64,23 @@ GLOBAL_INSTRUCTION_CHANNELS = frozenset(
 )
 
 
+def screen_preflight_creation_cost() -> int:
+    from harnesslens.evolution.candidate_goal import integrated_screen_enabled
+
+    # A merged screen already includes the pilot trials. At most two behavior
+    # reviews and one targeted correction remain to be funded.
+    if integrated_screen_enabled():
+        return TRAIN_ROLLOUT_REPEATS + 1
+    return PREFLIGHT_CREATION_COST + behavior_review_cost()
+
+
 def iteration_creation_cost(task_count: int) -> int:
     count = int(task_count)
     if count < 5:
         raise ValueError("an iteration requires at least five tasks")
     return (
         2
-        + PREFLIGHT_CREATION_COST
-        + behavior_review_cost()
+        + screen_preflight_creation_cost()
         + count * TRAIN_ROLLOUT_REPEATS
         + math.ceil(count / 3) * 2
         + 2
@@ -100,8 +109,7 @@ def paired_screen_creation_cost(task_count: int, *, parent_version: str) -> int:
     comparison = math.ceil(count / 3) * 2
     return (
         2
-        + PREFLIGHT_CREATION_COST
-        + behavior_review_cost()
+        + screen_preflight_creation_cost()
         + candidate_rollout
         + parent_rollout
         + comparison
@@ -296,6 +304,11 @@ independent siblings do not inherit another accepted sibling. Preserve and regre
 current champion when the controller requests a selection comparison.
 Failure density alone is not pass-conversion potential: prefer an observed passing contrast, and do
 not edit a failure-only pattern whose evidence establishes no feasible recovery action.
+For recurring failures, identify the first observable deviation that the proposed action
+could prevent, using the actual submitted result and verified tool evidence. Favor a direct
+proposal for a repeated failure only when the same causal gap is observed and the intervention
+can be checked. If a decisive fact is missing, state what evidence could resolve it instead
+of treating another lookup or a generic warning as recovery.
 Treat revisions sharing an origin as repeated tests of one hypothesis. If a bounded revision does not improve attributable recoveries or reduce attributable regressions, turn to another open
 problem instead of continuing cosmetic rewrites.
 The controller admits only candidates with explicit baseline failure headroom. Every rollout must
@@ -423,6 +436,8 @@ attribution and preservation gates; the controller decides whether acceptance pr
 or requests independent confirmation. Improvements only in another
 pass@k metric are diagnostic evidence. When two or more independent trials are available, pass@1 is
 estimated from all of them rather than privileging the first trial's arbitrary ordering.
+Slots listed in screen_pilot_slots were also used to decide whether to expand this screen.
+Interpret their behavior together with the other fixed slots; they are not independent confirmation.
 
 Acceptance requires attributable positive evidence. An attributed `stable_success` counts when the
 comparison shows that the target behavior became more consistent even though the reference already
@@ -1916,6 +1931,7 @@ class MainAgentModule:
                         ),
                     },
                     "rollout_metrics": rollout["metrics"],
+                    "screen_pilot_slots": dict(rollout.get("screen_pilot_slots") or {}),
                     "reference_rollout_metrics": dict(reference_rollout_metrics or {}),
                     "promotion_metric": self.promotion_metric,
                     "promotion_metric_values": {

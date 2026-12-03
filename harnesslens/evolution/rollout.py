@@ -7,18 +7,19 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-from harnesslens.core.artifacts import read_json, write_json
+from harnesslens.core.artifacts import content_digest, read_json, write_json
 from harnesslens.core.budget import CreationBudget
 from harnesslens.benchmarks.cell_config import benchmark_config
 from harnesslens.harnesses.channel_preflight import PREFLIGHT_REPEAT_COUNT
 from harnesslens.evaluation.rollout_bridge import (
+    CellHarnessRepository,
     IncompleteRolloutTraceError,
     RolloutRequest,
     TrainRolloutService,
 )
 from harnesslens.core.train_protocol import TRAIN_ROLLOUT_REPEATS
 from harnesslens.core.train_protocol import MAX_ROLLOUT_CONCURRENCY
-from harnesslens.evolution.candidate_goal import behavior_gate_enabled
+from harnesslens.evolution.candidate_goal import behavior_gate_enabled, integrated_screen_enabled
 from harnesslens.harnesses.harness_manifest import normalize_harness
 
 
@@ -94,7 +95,7 @@ class RolloutModule:
         )
 
     def run_channel_preflight_from_main(
-        self, *, main_decision: str | Path, label: str
+        self, *, main_decision: str | Path, label: str, pairing_offset: int = 0
     ) -> RolloutResult:
         decision = json.loads(Path(main_decision).read_text(encoding="utf-8"))
         task_ids = tuple(str(item) for item in decision["rollout_request"]["task_ids"])
@@ -105,6 +106,8 @@ class RolloutModule:
             task_ids = tuple(task for task in task_ids if task in conversions)
             if not task_ids:
                 raise ValueError("behavior preflight requires a selected TRAIN conversion task")
+        if integrated_screen_enabled():
+            self._screen_plan(decision, target=task_ids[0], create=True)
         return self.run_version(
             task_ids=task_ids[:1],
             harness_version=str(decision["harness_version"]),
@@ -112,7 +115,87 @@ class RolloutModule:
             purpose="Verify candidate channel visibility before the full TRAIN rollout.",
             minimum_task_count=1,
             repeats=PREFLIGHT_REPEAT_COUNT,
+            pairing_offset=pairing_offset,
         )
+
+    def _screen_plan(self, decision, *, target, create=False):
+        version = str(decision["harness_version"])
+        repo = CellHarnessRepository(cell=self.config.cell, repo_root=self.repo_root,
+            run_id=self.run_root.name, evidence_root=self.run_root / "rollout_evidence", harness=self.harness)
+        identity = {
+            "harness_version": version, "harness": self.harness, "cell": self.config.cell,
+            "parent_version": decision["candidate"]["parent_version"],
+            "target": target, "task_ids": list(decision["rollout_request"]["task_ids"]),
+            "repeats": TRAIN_ROLLOUT_REPEATS, "runtime_limits": _runtime_limits(self.config.cell),
+            "model": _target_model(self.config.cell),
+            "manifest_sha256": content_digest(repo.read_candidate_snapshot(version)),
+            "workspace_sha256": content_digest(repo.read_workspace_snapshot(version)),
+        }
+        path = self.run_root / "screen_plans" / f"{version}.json"
+        stored = read_json(path)
+        if stored is None and create:
+            write_json(path, identity)
+        elif stored != identity:
+            raise RuntimeError("candidate screen differs from the frozen harness or execution plan")
+        return identity
+
+    def _complete_screen(self, *, task_ids, harness_version, label, purpose, pilots, max_concurrency=None):
+        """Fill only the missing slots of the frozen screen, then publish its complete result."""
+        output_path = self.root / f"{label}.json"
+        if output_path.is_file():
+            retained = read_json(output_path)
+            if (retained.get("requested_task_ids") != list(task_ids)
+                or retained.get("harness_version") != harness_version
+                or retained.get("screen_parts", [])[:len(pilots)] != [p.output_path for p in pilots]):
+                raise RuntimeError("retained screen differs from its frozen pilot and task plan")
+            return RolloutResult(retained, str(output_path))
+        target = str(pilots[0].output["requested_task_ids"][0])
+        count = len(pilots)
+        if target not in task_ids or not 1 <= count <= TRAIN_ROLLOUT_REPEATS:
+            raise ValueError("pilot does not belong to the screen")
+        per_task = {}
+        pilot_rows = {"trajectory_paths": [], "source_trajectory_paths": [], "trial_summaries": []}
+        for slot, pilot in enumerate(pilots):
+            view = pilot.output
+            if (view.get("scope") != "TRAIN" or view.get("harness_version") != harness_version
+                or view.get("requested_task_ids") != [target] or view.get("fixed_repeats") != 1
+                or view.get("pairing_offset") != slot or rollout_infrastructure_failures(pilot)):
+                raise ValueError("invalid retained screen pilot identity or infrastructure status")
+            if not Path(pilot.output_path).resolve().is_relative_to(self.root):
+                raise ValueError("screen pilot must be retained in the same run")
+            trial = view["per_task"][target]
+            _append_screen_slots(pilot_rows, trial, [slot])
+        others = tuple(task for task in task_ids if task != target)
+        remainder = self.run_version(
+            task_ids=others, harness_version=harness_version, label=f"{label}-remaining",
+            purpose=purpose, minimum_task_count=1, max_concurrency=max_concurrency,
+        )
+        parts = [*pilots, remainder]
+        if count < TRAIN_ROLLOUT_REPEATS:
+            target_remainder = self.run_version(
+                task_ids=(target,), harness_version=harness_version, label=f"{label}-target-remaining",
+                purpose=purpose, minimum_task_count=1, repeats=TRAIN_ROLLOUT_REPEATS - count,
+                pairing_offset=count,
+            )
+            _append_screen_slots(pilot_rows, target_remainder.output["per_task"][target],
+                                 list(range(count, TRAIN_ROLLOUT_REPEATS)))
+            parts.append(target_remainder)
+        for task in task_ids:
+            per_task[task] = ({**pilot_rows, "repeats": TRAIN_ROLLOUT_REPEATS} if task == target
+                              else dict(remainder.output["per_task"][task]))
+        payload = {
+            "request_id": f"{self.run_root.name}-{label}", "scope": "TRAIN", "harness_version": harness_version,
+            "requested_task_ids": list(task_ids), "pairing_offset": 0, "fixed_repeats": TRAIN_ROLLOUT_REPEATS,
+            "budget_spent": sum(int(part.output["budget_spent"]) for part in parts),
+            "budget_remaining": self.budget.status()["remaining"], "per_task": per_task,
+            "metrics": dict(remainder.output["metrics"]),
+            "screen_parts": [part.output_path for part in parts],
+            "screen_pilot_slots": {target: list(range(count))},
+        }
+        _refresh_rollout_payload_metrics(payload)
+        payload["metrics"]["requested_trial_count"] = len(task_ids) * TRAIN_ROLLOUT_REPEATS
+        write_json(output_path, payload)
+        return RolloutResult(payload, str(output_path))
 
     def run_pair_from_main(
         self,
@@ -122,6 +205,7 @@ class RolloutModule:
         pairing_offset: int = 0,
         task_ids_override: Sequence[str] | None = None,
         reference_version: str | None = None,
+        pilot_rollouts: Sequence[RolloutResult] = (),
     ) -> PairedRolloutResult:
         decision = json.loads(Path(main_decision).read_text(encoding="utf-8"))
         task_ids = tuple(
@@ -135,8 +219,24 @@ class RolloutModule:
         parent_version = str(reference_version or decision["candidate"]["parent_version"])
         purpose = str(decision["rollout_request"]["rationale"])
         minimum_task_count = _decision_minimum_task_count(decision)
+        if pilot_rollouts and (pairing_offset or task_ids_override is not None or reference_version is not None):
+            raise ValueError("screen pilots may only be reused on their original candidate screen")
+        if pilot_rollouts:
+            self._screen_plan(decision, target=pilot_rollouts[0].output["requested_task_ids"][0])
+
+        def run_candidate(**kwargs):
+            if pilot_rollouts:
+                validate_rollout_task_ids(task_ids, train_task_ids=self._train_task_ids(),
+                                          minimum_task_count=minimum_task_count)
+                return self._complete_screen(
+                    task_ids=task_ids, harness_version=str(decision["harness_version"]),
+                    label=kwargs["label"], purpose=purpose, pilots=pilot_rollouts,
+                    max_concurrency=kwargs.get("max_concurrency"),
+                )
+            return self.run_version(**kwargs)
+
         if parent_version == "v0" and int(pairing_offset) == 0:
-            candidate = self.run_version(
+            candidate = run_candidate(
                 task_ids=task_ids,
                 harness_version=str(decision["harness_version"]),
                 label=label,
@@ -168,15 +268,16 @@ class RolloutModule:
             *, pair_label: str, pair_offset: int
         ) -> PairedRolloutResult:
             pair_parent_label = f"{pair_label}-parent-{parent_version}"
+            plans = [(pair_parent_label, trial_count)]
+            if not pilot_rollouts:
+                plans.append((pair_label, trial_count))
+            elif not (self.root / f"{pair_label}.json").is_file():
+                plans.append((f"{pair_label}-remaining", trial_count - TRAIN_ROLLOUT_REPEATS))
+                if len(pilot_rollouts) < TRAIN_ROLLOUT_REPEATS:
+                    plans.append((f"{pair_label}-target-remaining", TRAIN_ROLLOUT_REPEATS - len(pilot_rollouts)))
             required_creations = sum(
-                trial_count
-                for rollout_label in (pair_parent_label, pair_label)
-                if not (self.root / f"{rollout_label}.json").is_file()
-                and _active_rollout_job_id(
-                    self.budget,
-                    base_job_id=f"rollout-{rollout_label}",
-                )
-                is None
+                cost for rollout_label, cost in plans
+                if not self.can_recover_rollout(rollout_label, cost)
             )
             if self.budget.status()["remaining"] < required_creations:
                 raise RuntimeError("cannot fund exact paired parent and candidate rollouts")
@@ -192,7 +293,7 @@ class RolloutModule:
                     minimum_task_count=minimum_task_count,
                 )
                 candidate_future = executor.submit(
-                    self.run_version,
+                    run_candidate,
                     task_ids=task_ids,
                     harness_version=str(decision["harness_version"]),
                     label=pair_label,
@@ -509,6 +610,15 @@ class RolloutModule:
             )
             return repaired
 
+    def can_recover_rollout(self, label: str, trial_count: int) -> bool:
+        if (self.root / f"{label}.json").is_file() or _active_rollout_job_id(
+            self.budget, base_job_id=f"rollout-{label}",
+        ):
+            return True
+        request_root = self.run_root / "rollout_artifacts" / self.run_root.name / f"{self.run_root.name}-{label}"
+        retained = (request_root / "trajectories").glob("*/trial_[0-9][0-9][0-9][0-9].jsonl")
+        return sum(path.is_file() for path in retained) == trial_count
+
     def _train_task_ids(self) -> tuple[str, ...]:
         payload = json.loads(
             (self.run_root / "experience" / "baseline_source_index.json").read_text(
@@ -762,6 +872,18 @@ def _trial_summary_index_for_slot(
     return None
 
 
+def _append_screen_slots(target, source, expected_slots):
+    summaries = list(source["trial_summaries"])
+    paths = list(source["trajectory_paths"])
+    source_paths = source.get("source_trajectory_paths") or paths
+    if ([item.get("pairing_slot") for item in summaries] != expected_slots
+        or len(paths) != len(expected_slots)):
+        raise ValueError("retained screen trials do not match the requested slots")
+    target["trial_summaries"].extend(summaries)
+    target["trajectory_paths"].extend(paths)
+    target["source_trajectory_paths"].extend(source_paths if len(source_paths) == len(paths) else paths)
+
+
 def _refresh_rollout_payload_metrics(payload: dict[str, Any]) -> None:
     per_task = payload.get("per_task") or {}
     records: list[dict[str, Any]] = []
@@ -815,6 +937,7 @@ def _refresh_rollout_payload_metrics(payload: dict[str, Any]) -> None:
             "trial_success_rate": successes / trials if trials else 0.0,
             "pass_at_1": successes / trials if trials else 0.0,
             "pass_at_2": pass_at_2_total / tasks if tasks else 0.0,
+            "mean_reward": sum(rewards) / trials if trials else 0.0,
             "worker_error_count": worker_errors,
             "infrastructure_failure_count": failures,
             "charged_trial_count": trials - failures,

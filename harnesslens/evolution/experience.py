@@ -419,6 +419,9 @@ class ExperienceModule:
                     {
                         "evidence_ref": trial["evidence_id"],
                         "reward": trial["reward"],
+                        "execution": {key: trial["execution_summary"][key] for key in
+                                      ("finish_reason", "request_output_limit", "timed_out", "has_answer")
+                                      if key in trial.get("execution_summary", {})},
                         "submission_source": trial.get("grader_diagnostic", {}).get("submission_source", "unknown"),
                         "score_dimensions": trial.get("grader_diagnostic", {}).get("score_dimensions", {}),
                     }

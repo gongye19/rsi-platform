@@ -25,7 +25,7 @@ from harnesslens.harnesses.channel_preflight import (
 from harnesslens.evolution.discovery import DiscoveryModule
 from harnesslens.evolution.diagnostics import DiagnosticModule
 from harnesslens.evolution.options import evolution_options
-from harnesslens.evolution.candidate_goal import behavior_gate_enabled
+from harnesslens.evolution.candidate_goal import behavior_gate_enabled, integrated_screen_enabled
 from harnesslens.evolution.behavior_preflight import BehaviorPreflightModule
 from harnesslens.evolution.experience import ExperienceModule
 from harnesslens.evolution.incumbent import load_incumbent_candidate
@@ -39,6 +39,7 @@ from harnesslens.evolution.main_agent import (
     MainAgentModule,
     NoSupportedCandidate,
     _editor_workspace_delta,
+    _required_metric,
     confirmation_mode,
     normalize_promotion_metric,
     paired_confirmation_creation_cost,
@@ -471,12 +472,40 @@ class IterationController:
                 },
             )
             behavior_report = None
+            screen_pilots = []
             if behavior_gate_enabled():
                 self._assert_workflow_source(workflow_sha256)
-                behavior_report = BehaviorPreflightModule(
+                reviewer = BehaviorPreflightModule(
                     run_root=self.run_root, budget=self.budget, harness=self.harness,
-                ).review(decision=decision.output, rollout=preflight.output,
-                         label=f"{label}-{decision.harness_version}")
+                )
+                preflight_label = f"{label}-{decision.harness_version}"
+                review_options = {"repair_key": preflight_label} if integrated_screen_enabled() else {}
+                behavior_report = reviewer.review(decision=decision.output, rollout=preflight.output,
+                                                  label=preflight_label, **review_options)
+                if integrated_screen_enabled():
+                    screen_pilots.append(preflight)
+                    followup_label = f"{preflight_label}-channel-preflight-slot-1"
+                    assessment = behavior_report.get("assessment") or {}
+                    trigger_state = assessment.get("trigger", {}).get("state")
+                    if (TRAIN_ROLLOUT_REPEATS >= 2 and behavior_report.get("review_complete")
+                        and trigger_state in {"not_observed", "unknown"}
+                        and assessment.get("recovery", {}).get("state") != "contradicted"
+                        and (self.budget.status()["remaining"] >= 2
+                             or rollout_module.can_recover_rollout(followup_label, 1))):
+                        try:
+                            followup = rollout_module.run_channel_preflight_from_main(
+                                main_decision=decision.output_path,
+                                label=followup_label, pairing_offset=1,
+                            )
+                            validate_channel_preflight(decision=decision.output, rollout=followup.output,
+                                output_path=self.run_root / "channel_preflight" / f"{preflight_label}-slot-1.json")
+                        except ChannelPreflightError as exc:
+                            behavior_report = {**behavior_report, "passed": False,
+                                               "reason": str(exc), "followup_channel_preflight": exc.report}
+                        else:
+                            screen_pilots.append(followup)
+                            behavior_report = reviewer.review(decision=decision.output, rollout=followup.output,
+                                                              label=f"{preflight_label}-slot-1", **review_options)
                 self._checkpoint(f"{label}_behavior_preflight_complete", {"report": behavior_report})
                 if not behavior_report["passed"]:
                     record = {
@@ -487,6 +516,7 @@ class IterationController:
                         "promotion_metric": self.promotion_metric,
                         "rollout_task_ids": list(preflight.output.get("requested_task_ids") or []),
                         "rollout_metrics": dict(preflight.output.get("metrics") or {}),
+                        "screen_pilot_outputs": [pilot.output_path for pilot in screen_pilots],
                         "review_decision": "behavior_preflight_deferred", "selected_version": current_version,
                         "review_rationale": behavior_report["reason"],
                         "review_evidence": {"recovered_task_ids": [], "preserved_task_ids": [],
@@ -502,6 +532,7 @@ class IterationController:
             rollout_pair = rollout_module.run_pair_from_main(
                 main_decision=decision.output_path,
                 label=f"{label}-{decision.harness_version}",
+                **({"pilot_rollouts": screen_pilots} if screen_pilots else {}),
             )
             rollout = rollout_pair.candidate
             self._assert_workflow_source(workflow_sha256)
@@ -560,13 +591,16 @@ class IterationController:
                     parent_version=parent_version,
                 )
                 if confirmation_cached or self.budget.status()["remaining"] >= required:
-                    confirmation_task_ids = select_confirmation_task_ids(
-                        run_root=self.run_root,
-                        decision=decision,
-                        screen_review=screen_review,
-                        screen_task_ids=rollout.output["requested_task_ids"],
-                        task_count=task_count,
-                    )
+                    repeat_matched_screen = (screen_review.output["decision"] == "confirm_delta"
+                                             and integrated_screen_enabled())
+                    if repeat_matched_screen:
+                        # Recheck the same target and preservation set on fresh paired slots.
+                        confirmation_task_ids = tuple(rollout.output["requested_task_ids"])
+                    else:
+                        confirmation_task_ids = select_confirmation_task_ids(
+                            run_root=self.run_root, decision=decision, screen_review=screen_review,
+                            screen_task_ids=rollout.output["requested_task_ids"], task_count=task_count,
+                        )
                     confirmation_pair = rollout_module.run_pair_from_main(
                         main_decision=decision.output_path,
                         label=confirmation_label,
@@ -597,6 +631,13 @@ class IterationController:
                         base_version=parent_version,
                         require_primary_metric_improvement=True,
                     )
+                    if repeat_matched_screen and review.output["decision"] == "accept_delta":
+                        review = check_combined_confirmation(
+                            review=review, parent_version=parent_version, metric=self.promotion_metric,
+                            comparisons=[(rollout_pair, f"{label}-comparison"),
+                                         (confirmation_pair, f"{label}-confirmation-comparison")],
+                            run_root=self.run_root, label=label,
+                        )
                 else:
                     review = reject_unconfirmed_candidate(
                         screen_review=screen_review,
@@ -1669,6 +1710,25 @@ def minimum_residual_start_creations(parent_version: str) -> int:
 def confirmation_creation_cost(task_count: int, *, parent_version: str) -> int:
     del parent_version
     return paired_confirmation_creation_cost(task_count)
+
+
+def check_combined_confirmation(*, review, parent_version, metric, comparisons, run_root, label):
+    deltas = []
+    for pair, comparison in comparisons:
+        reference = reference_metrics_from_comparison_index(
+            run_root / "experience" / f"{comparison}_source_index.json"
+        )
+        deltas.append(_required_metric(pair.candidate.output["metrics"], metric, side="candidate")
+                      - _required_metric(reference, metric, side="reference"))
+    combined = sum(deltas) / len(deltas)
+    payload = dict(review.output, matched_confirmation={"metric": metric, "paired_deltas": deltas,
+                                                       "combined_delta": combined})
+    if combined <= 1e-12:
+        payload.update(decision="reject_delta", selected_version=parent_version,
+                       rationale="Keep the parent: the equally sized screen and fresh matched confirmation "
+                                 "do not show a positive combined primary-metric gain.")
+    path = write_json(run_root / "main_agent" / f"{label}-matched-confirmation.json", payload)
+    return MainDecision(payload, str(path), str(payload["selected_version"]))
 
 
 def reject_unconfirmed_candidate(

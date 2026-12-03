@@ -226,4 +226,57 @@ def test_disabling_behavior_gate_restores_the_previous_creation_estimate(monkeyp
     monkeypatch.setenv("HAI_PREFLIGHT_BEHAVIOR_GATE", "off")
     original = paired_screen_creation_cost(5, parent_version="v0")
     monkeypatch.setenv("HAI_PREFLIGHT_BEHAVIOR_GATE", "on")
+    assert paired_screen_creation_cost(5, parent_version="v0") == original + 2
+    monkeypatch.setenv("HAI_INTEGRATED_SCREEN_PILOT", "off")
     assert paired_screen_creation_cost(5, parent_version="v0") == original + 1
+
+
+def test_behavior_repair_preserves_draft_and_is_bounded_across_slots(tmp_path, monkeypatch):
+    import json
+
+    row = {**trials()["pilot-001"], "scope": "TRAIN", "task_id": "target",
+           "harness_version": "child", "infrastructure_error": False, "verifier_completed": True,
+           "submission_source": "response", "execution_diagnostic": {"finish_reason": "length"},
+           "grader_diagnostic": {"score_dimensions": {"criterion": 0}}}
+    trial = write_json(tmp_path / "pilot.json", row)
+    decision = {"harness_version": "child", "candidate": {**proposal(), "conversion_task_ids": ["target"]},
+                "rollout_request": {"task_ids": ["target"]}}
+    rollout = {"requested_task_ids": ["target"], "per_task": {"target": {"trajectory_paths": [str(trial)]}}}
+    calls = []
+    invalid = assessment()
+    invalid["action"]["evidence"][0]["quote"] = "not in the actual submission"
+
+    class Reviewer:
+        def __init__(self, **kwargs):
+            self.budget = kwargs["budget"]
+
+        def run_json(self, *, job_id, input_payload, validator, **kwargs):
+            calls.append(job_id)
+            self.budget.reserve(job_id)
+            self.budget.mark_launched(job_id)
+            self.budget.settle(job_id, outcome="completed")
+            packet = read_json(input_payload["task_bundle_paths"][0])["trials"][0]
+            assert packet["execution_summary"]["finish_reason"] == "length"
+            assert packet["graded_submission"]["source"] == "response"
+            assert packet["grader_diagnostic"]["score_dimensions"] == {"criterion": 0}
+            repair = input_payload.get("repair")
+            if repair:
+                assert repair["previous_output"] == invalid
+                output = assessment()
+                validator(output)
+                return SimpleNamespace(output=output)
+            path = tmp_path / f"{job_id}.stdout"
+            path.write_text(json.dumps(invalid))
+            return SimpleNamespace(output=None, outcome="malformed_output",
+                                   validation_error="invalid citation", stdout_path=str(path))
+
+    monkeypatch.setattr(behavior, "IntelligentHarnessRunner", Reviewer)
+    monkeypatch.setattr(behavior, "power_profile", lambda *args, **kwargs: None)
+    budget = CreationBudget(tmp_path / "budget.json", total=5, baseline_used=0)
+    reviewer = BehaviorPreflightModule(run_root=tmp_path, budget=budget, harness="opencode")
+    assert reviewer.review(decision=decision, rollout=rollout, label="slot-0", repair_key="child")["passed"]
+    write_json(trial, {**row, "pairing_slot": 1})
+    deferred = reviewer.review(decision=decision, rollout=rollout, label="slot-1", repair_key="child")
+    assert not deferred["passed"] and deferred["review_final"]
+    assert reviewer.review(decision=decision, rollout=rollout, label="slot-1", repair_key="child") == deferred
+    assert len(calls) == budget.status()["used"] == 3

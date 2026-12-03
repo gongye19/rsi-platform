@@ -3005,18 +3005,19 @@ def test_revision_canonicalizes_instruction_json_string_list():
 
 
 def test_iteration_cost_and_task_limit_cover_the_complete_module_chain():
-    assert iteration_creation_cost(5) == 21
-    assert iteration_creation_cost(6) == 23
+    assert iteration_creation_cost(5) == 22
+    assert iteration_creation_cost(6) == 24
     assert _max_rollout_tasks(17) == 0
     assert _max_rollout_tasks(20) == 0
     assert _max_rollout_tasks(22) == 0
     assert _max_rollout_tasks(23) == 0
-    assert _max_rollout_tasks(24) == 5
+    assert _max_rollout_tasks(24) == 0
     assert _max_rollout_tasks(25) == 5
-    assert _max_rollout_tasks(26) == 6
+    assert _max_rollout_tasks(26) == 5
+    assert _max_rollout_tasks(27) == 6
     assert _rollout_task_limit(44, unattempted_batch_count=2) == 6
     assert _rollout_task_limit(44, unattempted_batch_count=1) == 12
-    assert _rollout_task_limit(45, unattempted_batch_count=2) == 5
+    assert _rollout_task_limit(47, unattempted_batch_count=2) == 5
     assert _rollout_task_limit(37, unattempted_batch_count=2) == 6
 
 
@@ -3036,7 +3037,7 @@ def test_budget_plan_reserves_another_screen_while_exploring():
     assert plan["mode"] == "standard"
     assert plan["promotion_eligible"] is True
     assert plan["rollout_task_limit"] == 6
-    assert plan["reserved_future_iteration_creations"] == 34
+    assert plan["reserved_future_iteration_creations"] == 35
 
 
 def test_budget_plan_keeps_the_last_confirmable_iteration_compact():
@@ -3097,7 +3098,7 @@ def test_budget_plan_stops_when_incumbent_cannot_fund_five_task_screen():
 
 def test_budget_plan_uses_promotable_terminal_screen_against_cached_v0():
     terminal = build_rollout_budget_plan(
-        remaining_creations=24,
+        remaining_creations=25,
         parent_version="v0",
         unattempted_batch_count=2,
         max_task_count=30,
@@ -3150,7 +3151,7 @@ def test_exploration_status_summarizes_open_problems_and_recent_results():
     )
 
     assert status["budget"]["rollout_task_limit"] == 6
-    assert status["budget"]["affordable_minimum_iterations"] == 4
+    assert status["budget"]["affordable_minimum_iterations"] == 3
     assert status["budget"]["affordable_compact_iterations"] == 3
     assert status["policy"]["prefer_small_batches"] is False
     assert status["candidate_type_counts"]["reusable"] == 1

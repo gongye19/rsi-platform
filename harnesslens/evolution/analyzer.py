@@ -126,6 +126,10 @@ You are the needs-adjustment Analyzer. Analyze every supplied needs_adjustment e
 all editable harness/MCP surfaces. Return a ranked list of the main modifiable problems,
 prioritizing repeated cross-task patterns with observable triggers and local behavior checks. A shared
 surface error is only a channel hypothesis until rollout evidence supports attribution.
+For repeated failures, identify the earliest observable wrong decision, missing evidence,
+or omitted action shared by the recorded trials. Propose an intervention immediately before
+that point only if the available inputs and tools can support the corrected result. A later
+symptom, incomplete delivery, and a missing authoritative definition have different remedies.
 
 For each problem include: (1) the problem and supporting experience/evidence, (2) possibly related
 channels and why, and (3) a modification direction or the exact uncertainty needing diagnosis.
@@ -236,6 +240,10 @@ Use graded_observations to distinguish a repaired action from an improvement in 
 that actually reached the scorer. Cite the relevant trial IDs. A score gain alone does not
 show that the target action occurred. A fixed local action may coexist with an unchanged score
 or a different unresolved requirement. Keep the grader's internal reference data out of the review.
+A retained length limit with no substantive submission is a delivery failure, not proof the
+earlier mechanism failed. Retain the score. Inspect dimensions for the requested result,
+and do not attribute an unrelated dimension change. screen_pilot_slots were chosen for
+behavior screening and do not count as independent confirmation.
 Use candidate.validation.trigger and local_behavior_checks to evaluate the target action and
 its result. Base attribution on comparable reference and candidate traces where the trigger
 applies. Use the supplied tool_observations as recorded facts and cite evidence IDs. A matching
@@ -602,6 +610,7 @@ class AnalyzerModule:
             ),
             "candidate": _post_candidate_context(decision),
             "rollout_metrics": dict(rollout_payload.get("metrics") or {}),
+            "screen_pilot_slots": dict(rollout_payload.get("screen_pilot_slots") or {}),
             "channel_usage": _rollout_channel_usage(rollout_output, decision),
             "available_channel_ids": sorted(_query_channel_contracts(harness_query)),
         }

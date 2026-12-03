@@ -46,6 +46,75 @@ def _fdabench_repo(tmp_path):
     return tmp_path
 
 
+@pytest.mark.parametrize("pilot_count", [1, 2])
+@pytest.mark.parametrize("parent", ["v0", "incumbent"])
+def test_screen_reuses_exact_pilot_slots_and_resumes_without_new_creations(
+    tmp_path, monkeypatch, pilot_count, parent
+):
+    from harnesslens.core.artifacts import read_json, write_json
+
+    run = tmp_path / "run"
+    tasks = ["0", "1", "2", "3", "4"]
+    write_json(run / "experience/baseline_source_index.json", {"task_ids": tasks})
+    decision = write_json(run / "decision.json", {
+        "harness_version": "child", "candidate": {"parent_version": parent, "conversion_task_ids": ["2"]},
+        "rollout_request": {"task_ids": tasks, "rationale": "exercise target"},
+    })
+    total = 10 if parent == "v0" else 20
+    module = RolloutModule(repo_root=_fdabench_repo(tmp_path), run_root=run,
+                           budget=CreationBudget(run / "budget.json", total=total, baseline_used=0))
+    launched = []
+    workspace = {"files": []}
+    monkeypatch.setattr(CellHarnessRepository, "read_candidate_snapshot", lambda *args: {})
+    monkeypatch.setattr(CellHarnessRepository, "read_workspace_snapshot", lambda *args: workspace)
+
+    def fake_execute(*, task_ids, harness_version, label, repeats=2, pairing_offset=0, **kwargs):
+        path = module.root / f"{label}.json"
+        if path.exists():
+            return RolloutResult(read_json(path), str(path))
+        launched.append((harness_version, tuple(task_ids), pairing_offset, repeats))
+        module.budget.reserve_job(label, creation_count=len(task_ids) * repeats)
+        module.budget.claim_launch(label)
+        module.budget.mark_launched(label)
+        module.budget.settle_job(label, outcome="completed")
+        per_task = {}
+        for task in task_ids:
+            slots = range(pairing_offset, pairing_offset + repeats)
+            per_task[task] = {
+                "repeats": repeats, "trajectory_paths": [f"{task}/{slot}" for slot in slots],
+                "trial_summaries": [{"pairing_slot": slot, "reward": 0.25 * (slot + 1)} for slot in slots],
+            }
+        output = {"scope": "TRAIN", "harness_version": harness_version, "requested_task_ids": list(task_ids),
+                  "pairing_offset": pairing_offset, "fixed_repeats": repeats, "per_task": per_task,
+                  "metrics": {"primary_metric": "mean_reward"}, "budget_spent": len(task_ids) * repeats}
+        return RolloutResult(output, str(write_json(path, output)))
+
+    monkeypatch.setattr(module, "run_version", fake_execute)
+    pilots = tuple(module.run_channel_preflight_from_main(
+        main_decision=decision, label=f"pilot-{slot}", pairing_offset=slot,
+    ) for slot in range(pilot_count))
+    pair = module.run_pair_from_main(main_decision=decision, label="screen", pilot_rollouts=pilots)
+    candidate = pair.candidate.output
+    assert candidate["screen_pilot_slots"] == {"2": list(range(pilot_count))}
+    assert candidate["per_task"]["2"]["rewards"] == [0.25, 0.5]
+    assert candidate["metrics"]["trial_count"] == 10
+    assert candidate["metrics"]["mean_reward"] == 0.375
+    assert candidate["budget_spent"] == 10
+    assert module.budget.status()["used"] == total
+    assert module.budget.status()["remaining"] == 0
+    assert [(offset, repeats) for version, ids, offset, repeats in launched
+            if version == "child" and "2" in ids] == [(0, 1), (1, 1)]
+    # Simulate a crash between completed parts and the merged receipt.
+    Path(pair.candidate.output_path).unlink()
+    before = len(launched)
+    resumed = module.run_pair_from_main(main_decision=decision, label="screen", pilot_rollouts=pilots)
+    assert resumed.candidate.output == candidate
+    assert len(launched) == before and module.budget.status()["used"] == total
+    workspace["files"].append({"path": "changed"})
+    with pytest.raises(RuntimeError, match="frozen harness"):
+        module.run_pair_from_main(main_decision=decision, label="screen", pilot_rollouts=pilots)
+
+
 def test_rollout_pass_at_1_uses_all_independent_trials():
     metrics = _summarize(
         [
@@ -250,6 +319,7 @@ def test_channel_preflight_uses_one_task_and_one_repeat(tmp_path, monkeypatch):
         lambda **kwargs: calls.append(kwargs) or RolloutResult({}, str(run_root / "rollout" / "preflight.json")),
     )
 
+    monkeypatch.setenv("HAI_INTEGRATED_SCREEN_PILOT", "off")
     module.run_channel_preflight_from_main(main_decision=decision, label="preflight")
 
     assert calls[0]["task_ids"] == ("3",)

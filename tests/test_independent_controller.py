@@ -144,6 +144,7 @@ def test_controller_compares_original_siblings_then_selects_against_current_cham
             pairing_offset=0,
             reference_version=None,
             task_ids_override=None,
+            pilot_rollouts=(),
         ):
             decision = read_json(main_decision)
             candidate = decision["harness_version"]

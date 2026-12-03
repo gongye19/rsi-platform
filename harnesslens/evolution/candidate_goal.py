@@ -37,6 +37,11 @@ def behavior_gate_enabled() -> bool:
     return gate_enabled("HAI_PREFLIGHT_BEHAVIOR_GATE")
 
 
+def integrated_screen_enabled() -> bool:
+    return (behavior_gate_enabled() and gate_enabled("HAI_INTEGRATED_SCREEN_PILOT")
+            and os.environ.get("HAI_CONFIRMATION_MODE", "always").strip().lower() == "always")
+
+
 def behavior_review_cost() -> int:
     return int(behavior_gate_enabled())
 

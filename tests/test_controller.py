@@ -99,7 +99,7 @@ def test_perfect_baseline_finalizes_before_any_paid_analysis(tmp_path, monkeypat
 
 
 def test_iteration_budget_includes_selection_rollout_comparison_and_review():
-    assert MIN_CANDIDATE_ITERATION_CREATIONS == 21
+    assert MIN_CANDIDATE_ITERATION_CREATIONS == 22
     assert TOTAL_CREATION_BUDGET == 200
 
 
@@ -109,7 +109,8 @@ def test_budget_plan_reserves_the_champion_comparison_before_materializing_a_sib
                   require_selection_comparison=True, selection_task_reserve=1)
     assert build_rollout_budget_plan(remaining_creations=80, **kwargs)["mode"] == "stop"
     assert build_rollout_budget_plan(remaining_creations=81, **kwargs)["mode"] == "stop"
-    plan = build_rollout_budget_plan(remaining_creations=82, **kwargs)
+    assert build_rollout_budget_plan(remaining_creations=82, **kwargs)["mode"] == "stop"
+    plan = build_rollout_budget_plan(remaining_creations=83, **kwargs)
     assert plan["mode"] == "standard"
     assert plan["selection_comparison_creation_reserve"] == 31
 
@@ -213,16 +214,37 @@ def test_total_creation_budget_can_be_overridden(monkeypatch):
 def test_controller_uses_retry_buffer_before_starting_an_iteration():
     from harnesslens.evolution.controller import MIN_ITERATION_START_CREATIONS
 
-    assert MIN_ITERATION_START_CREATIONS == 24
-    assert minimum_screen_start_creations("v0") == 24
-    assert minimum_screen_start_creations("incumbent-00") == 34
-    assert minimum_residual_start_creations("v0") == 16
-    assert minimum_residual_start_creations("incumbent-00") == 20
+    assert MIN_ITERATION_START_CREATIONS == 25
+    assert minimum_screen_start_creations("v0") == 25
+    assert minimum_screen_start_creations("incumbent-00") == 35
+    assert minimum_residual_start_creations("v0") == 17
+    assert minimum_residual_start_creations("incumbent-00") == 21
 
 
 def test_confirmation_budget_covers_fresh_candidate_and_exact_parent():
     assert confirmation_creation_cost(5, parent_version="v0") == 27
     assert confirmation_creation_cost(5, parent_version="incumbent-00") == 27
+
+
+@pytest.mark.parametrize("fresh_score,decision", [(0.6, "reject_delta"), (0.7, "accept_delta")])
+def test_borderline_confirmation_counts_both_equal_paired_batches(tmp_path, fresh_score, decision):
+    from harnesslens.core.artifacts import write_json
+    from harnesslens.evolution.controller import check_combined_confirmation
+    from harnesslens.evolution.main_agent import MainDecision
+
+    comparisons = []
+    for label, child_score in (("screen", 0.4), ("fresh", fresh_score)):
+        write_json(tmp_path / "experience" / f"{label}_source_index.json", {
+            "baseline_by_task": {"target": ["r"]}, "outcomes": {"r": "fail"},
+            "rewards": {"r": 0.5}, "evaluation_contract": {"primary_metric": "mean_reward"},
+        })
+        pair = SimpleNamespace(candidate=SimpleNamespace(output={"metrics": {"mean_reward": child_score}}))
+        comparisons.append((pair, label))
+    review = MainDecision({"decision": "accept_delta", "selected_version": "candidate"}, "confirm.json", "candidate")
+    checked = check_combined_confirmation(review=review, parent_version="v0", metric="mean_reward",
+                                          comparisons=comparisons, run_root=tmp_path, label="iteration-01")
+    assert checked.output["decision"] == decision
+    assert checked.harness_version == ("candidate" if decision == "accept_delta" else "v0")
 
 
 def test_terminal_screen_requires_separate_confirmation_for_promotion():
