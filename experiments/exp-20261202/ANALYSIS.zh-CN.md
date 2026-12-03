@@ -1,6 +1,7 @@
 # 实验 exp-20261202 分析交接文档(全链路跑通但 0 轮迭代交基线)
 
 - 日期:2026-12-03(记录 2026-12-02 实验)
+- 时区说明:实验服务器为 UTC,本文所有文件时间戳均为 UTC;北京时间 = UTC+8(run A 15:46–17:23 启停,run B 17:25–18:19 启停,均为 12-02 傍晚)
 - 仓库分支:`experiment/exp-20261202`(本分支,只记录实验过程与归因;代码修复归外部团队)
 - 实验配置:`configs/experiments/smoke-dataclaw-30.toml`(随本提交入库)——dataclawbench-116 冻结子集,train 20 题 + test 10 题,seed 42,创建预算 1000
 - 本地未提交补丁:`local-code-diff.patch`(`diagnostics.py` 的 `run_root` 需 `resolve()`,否则 runs 软链下 adapter 会误判路径越界)——**本次实验在该补丁之下执行**
@@ -11,14 +12,14 @@
 | 项 | run A:exp-20261202074618-32a4859c | run B:exp-20261202092523-e3a19ecd |
 |---|---|---|
 | 启动方式 | 经服务调度 | **CLI 直跑新 run-id** |
-| 启动/停止 | 12-02 07:46 / 09:23 | 12-02 09:25 / 10:19 |
+| 启动/停止(UTC) | 12-02 07:46 / 09:23 | 12-02 09:25 / 10:19 |
 | 最终状态 | 停在 `diagnosis_started`,无诊断产物,**被放弃** | `finalized`,decision=`submit_baseline`,selected=v0 |
 | 预算消耗 | 71/1000(baseline 40 + created 31) | 61/1000(baseline 40 + created 21) |
 | 训练迭代 | 0 轮 | **0 轮** |
 
 run A 的经过:analyzer 首轮(08:30–09:14)产物候选为空,被框架隔离到 `analyzer.poisoned-backup/` 后于 09:15 自动重试,重试后 7 组 analyzer 文件共产出 24 个候选(见 `evidence/32a4859c/analyzer-poisoned-and-retry.txt`)。但 run 随后停在 `diagnosis_started`(09:20–09:23),`diagnostics/` 目录不存在,无任何诊断产物落地,也没有可查的失败日志。**停止原因未定位**——无日志可查,怀疑与服务调度链路有关(与已知的服务 resume 陷阱同类,见 12/01 记录第 5 节)。随后改用 CLI 直跑 run B。
 
-## 2. run B 全链路时间线(证据:`evidence/e3a19ecd/timeline.txt`、`creation-budget-jobs.txt`)
+## 2. run B 全链路时间线(证据:`evidence/e3a19ecd/timeline.txt`、`creation-budget-jobs.txt`;时间均为 UTC)
 
 - 09:25 启动;基线 trial 缓存生效(`baseline_used=40`,无重放,与既往结论一致)
 - 09:34 discovery 完成;09:42–09:50 analyzer 8 组 job 全部 completed(kimi-k3.1-pro,每组 2–5 分钟,无失败重试)
