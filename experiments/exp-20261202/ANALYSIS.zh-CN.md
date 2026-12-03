@@ -17,7 +17,14 @@
 | 预算消耗 | 71/1000(baseline 40 + created 31) | 61/1000(baseline 40 + created 21) |
 | 训练迭代 | 0 轮 | **0 轮** |
 
-run A 的经过:analyzer 首轮(08:30–09:14)产物候选为空,被框架隔离到 `analyzer.poisoned-backup/` 后于 09:15 自动重试,重试后 5 个分组文件共产出 **12 个候选**(汇总 `baseline_reusable.json` 亦为 12;外部复核指出本文初版把分组与汇总重复计数成 24,已更正,见 `evidence/32a4859c/analyzer-poisoned-and-retry.txt`)。但 run 随后停在 `diagnosis_started`(09:20–09:23),`diagnostics/` 目录不存在,无任何诊断产物落地,也没有可查的失败日志。**停止原因未定位**——无日志可查,怀疑与服务调度链路有关(与已知的服务 resume 陷阱同类,见 12/01 记录第 5 节)。随后改用 CLI 直跑 run B。
+run A 的经过(死亡链已完整定位,证据见 `evidence/32a4859c/`,含服务 DB 记录、attempt-1.log 与三次 CLI 补跑日志):
+
+1. **服务 attempt-1**(07:46–08:39):analyzer reusable 返回零候选,fatal 于 `RuntimeError: Analyzer reusable failed: malformed_output: Reusable Analyzer requires at least one candidate`(analyzer.py:977,与 12/01 根因同类)。analyzer 首轮产物被隔离到 `analyzer.poisoned-backup/`,服务 DB 记 state=failed。
+2. **CLI 补跑 #1**(~09:14):撞 `analysis group input differs from frozen receipt`——analyzer 收据把旧 discovery 记进输入指纹(即 12/01 记录的"补跑第二坑")。
+3. **CLI 补跑 #2**(09:16–09:20):analyzer 重试成功(5 组 12 个候选),但 **diagnosis 阶段死于 `ValueError: OpenCode workspace is outside its configured root`(opencode_runtime.py:499)——正是 E30 软链缺陷本尊,当场杀死了这次 run**;`controller_state.json` 停在 `diagnosis_started` 即源于此。
+4. **CLI 补跑 #3**(09:23):为修 E30 打了本地一词补丁(`diagnostics.py` resolve),源码指纹随之变化,死于 `workflow source differs from the source that created this run`(防护按设计工作,勿手改指纹)→ 放弃 run A,以新 run-id 启动 run B(09:25)。
+
+结论:run A 不是"原因不明的停止"——是 analyzer 零候选、frozen receipt、E30 软链、源码指纹四道墙依次撞死;**E30 在本 run 是实际致死缺陷而非理论问题**。本文初版"怀疑与服务调度有关"的猜测错误,已更正。
 
 ## 2. run B 全链路时间线(证据:`evidence/e3a19ecd/timeline.txt`、`creation-budget-jobs.txt`;时间均为 UTC)
 
@@ -54,14 +61,14 @@ run A 的经过:analyzer 首轮(08:30–09:14)产物候选为空,被框架隔离
    b. gate 侧:对"失败对齐的 behavior_quality"允许进入 rollout(至少给诊断性 rollout),或对"防回归型 score_recovery"给最小验证 rollout 而非直接全灭;
    c. **诊断与 goal gate 的语义对齐**(第 3 节第 5 条矛盾):diagnostics 判 ready 且带 conversion_task_ids 的候选,不应仅因 `objective_type=diagnostic` 被 goal gate 否决——两侧任改其一(诊断侧产出时补 recovery_plan 标 score_recovery,或 gate 侧放行带转化声明的诊断候选),否则诊断外环形同虚设。
 2. **analyzer 空候选毒化偶发仍在**(run A 首轮 `candidates: []`,与 12/01 记录的 malformed/空候选同类):12/01 的修复建议(schema 正例 + 空兜底 + 零请求 retry 排查)仍适用,本次自动隔离重试虽恢复了,但属偶发非根治。
-3. **run A 停止原因无日志**:`diagnosis_started` 后中断却查不到任何失败记录,建议给 controller/诊断阶段补结构化日志,否则此类中断无法归因。
+3. **run A 停止原因已定位**(见第 1 节死亡链):服务 attempt 的 analyzer 零候选 fatal + 补跑依次撞 frozen receipt、E30 软链、源码指纹。原"建议补 controller/诊断日志"保留——run 级目录内确实无失败痕迹,全靠 service/jobs 与 local_experiments 的日志才归因成功。
 4. 顺带:`HAI_CANDIDATE_OBJECTIVE_GATE` / headroom 组合是否要一个"两门合取为空时降级放行 top-N"的兜底,值得讨论(否则 analyzer 侧不改,门侧不放,闭环永远空转)。
 
 ## 6. 待外部核查点(区分"文件证据"与"本机推断")
 
 - **有文件直接证据**:时间线、final.json、experience_dispositions、iteration-01-objective-dispositions(其中 deferred 列表含诊断 ready 候选 `diagnostic-594750d7fa5ae65d`)、基线任务判定表、候选↔失败经验对齐表(均在 `evidence/e3a19ecd/`)。
 - **本机推断、请外部复算验证**:第 3 节第 5 步的 `RuntimeError("Analyzer portfolio has no unattempted candidate")` 路径**没有留下日志**,是从代码阅读 + 产物反推的(依据:10:19:16 一秒内完成分区+终判、无 main-agent job、无 rollout,与该 break 路径唯一吻合)。复算方式:对 `analyzer/baseline_reusable.json` 的 16 个候选依次跑 `partition_goal_portfolio` → `promotion_headroom_portfolio`,验证交集为空。
-- **未定位**:run A 在 `diagnosis_started` 停止的原因(无日志)。
+- **已补齐**(2026-12-03,响应外部复核请求):run A 停止原因——服务 DB 记录 + attempt-1.log + 三次 CLI 补跑日志已导出(见第 1 节死亡链与 `evidence/32a4859c/`);run B ready 诊断(`diagnostic-594750d7fa5ae65d`)的完整 findings 与 recovery brief 已导出(见 `evidence/e3a19ecd/diagnostic-594750d7fa5ae65d.json`)。该候选 `objective_type=diagnostic` 且无 recovery_plan(objective 明言"expose or rule out...without prescribing a replacement count or winner")——在新 A19 规则(ready 须为 score_recovery + 完整恢复方案)下,这个结论将改判 blocked;可供外部判断修复对本次 run 的实际影响。
 - **未取得**:test 10 题的分数——提交基线后未见 TEST 阶段分数落盘,`final.json` 不含分数字段。如需基线 test 分数,需要单独跑评测。
 
 ## 7. 证据清单
@@ -81,10 +88,16 @@ experiments/exp-20261202/
     │   ├── diagnostics-queue.json        # 3 个诊断问题状态
     │   ├── timeline.txt                  # 按 mtime 重建的秒级时间线
     │   ├── creation-budget-jobs.txt      # 21 个 intelligent job 汇总
-    │   └── candidate-failure-alignment.txt  # 基线判定 + 候选↔失败经验对齐(核心证据)
+    │   ├── candidate-failure-alignment.txt  # 基线判定 + 候选↔失败经验对齐(核心证据)
+    │   └── diagnostic-594750d7fa5ae65d.json  # ready 诊断完整 findings/recovery brief
     └── 32a4859c/                         # run A(07:46,被放弃)
         ├── controller_state.json         # stage=diagnosis_started
-        └── analyzer-poisoned-and-retry.txt  # 空候选毒化隔离 + 重试恢复记录
+        ├── analyzer-poisoned-and-retry.txt  # 空候选毒化隔离 + 重试恢复记录
+        ├── service-attempt-failure.txt   # 服务 DB 记录 + attempt-1 尾部(零候选 fatal)
+        ├── attempt-1.log                 # 服务调度 attempt 完整日志
+        ├── train.log                     # CLI 补跑 #3:workflow source differs(本地补丁改指纹)
+        ├── train.log.1                   # CLI 补跑 #1:frozen receipt 不匹配
+        └── train.log.2                   # CLI 补跑 #2:OpenCode workspace 越界(E30 本尊)
 ```
 
 原始 run 目录在本机 `runs/train/exp-20261202{074618-32a4859c,092523-e3a19ecd}/`(软链至 `~/rsi-platform-runs`),需要更完整产物可再导出。

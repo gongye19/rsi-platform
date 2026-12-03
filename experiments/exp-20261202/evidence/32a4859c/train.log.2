@@ -1,0 +1,66 @@
+cmd: ['/home/zhuhan/venvs/rsi-platform/bin/python', '-m', 'harnesslens.service.job_entry', 'run_e2e.py', '--run-id', 'exp-20261202074618-32a4859c', '--cell', 'dataclaw', '--harness', 'opencode']
+Traceback (most recent call last):
+  File "/mnt/data1/zhuhan/code/rsi-platform/harnesslens/harnesses/opencode_runtime.py", line 497, in _validated_workspace
+    relative = absolute.relative_to(root.absolute())
+  File "/mnt/data1/zhuhan/.local/share/uv/python/cpython-3.13.17-linux-x86_64-gnu/lib/python3.13/pathlib/_local.py", line 385, in relative_to
+    raise ValueError(f"{str(self)!r} is not in the subpath of {str(other)!r}")
+ValueError: '/mnt/data1/zhuhan/code/rsi-platform/runs/train/exp-20261202074618-32a4859c/intelligent_jobs/diagnostic-a466aed527436412' is not in the subpath of '/home/zhuhan/rsi-platform-runs/train/exp-20261202074618-32a4859c/intelligent_jobs'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/mnt/data1/zhuhan/code/rsi-platform/harnesslens/service/job_entry.py", line 29, in <module>
+    main()
+    ~~~~^^
+  File "/mnt/data1/zhuhan/code/rsi-platform/harnesslens/service/job_entry.py", line 25, in main
+    runpy.run_path(str(ROOT / entry), run_name="__main__")
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen runpy>", line 294, in run_path
+  File "<frozen runpy>", line 98, in _run_module_code
+  File "<frozen runpy>", line 88, in _run_code
+  File "/mnt/data1/zhuhan/code/rsi-platform/run_e2e.py", line 95, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "/mnt/data1/zhuhan/code/rsi-platform/run_e2e.py", line 82, in main
+    ).run(baseline_event=args.baseline_event)
+      ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data1/zhuhan/code/rsi-platform/harnesslens/evolution/controller.py", line 131, in run
+    return self._run_locked(baseline_event=baseline_event)
+           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data1/zhuhan/code/rsi-platform/harnesslens/evolution/controller.py", line 272, in _run_locked
+    ).run(
+      ~~~^
+        baseline_event=baseline, parent_version=current_version,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        rollout_reserve=(minimum_screen_start_creations(current_version)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                         + confirmation_creation_cost(5, parent_version=current_version)),
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/mnt/data1/zhuhan/code/rsi-platform/harnesslens/evolution/diagnostics.py", line 194, in run
+    self._diagnose(
+    ~~~~~~~~~~~~~~^
+        key=key, payload=payload, validate=validate, reserve=rollout_reserve
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/mnt/data1/zhuhan/code/rsi-platform/harnesslens/evolution/diagnostics.py", line 281, in _diagnose
+    result = runner.run_json(
+        job_id=self.budget.next_attempt_id(base_id),
+    ...<2 lines>...
+        validator=validate,
+    )
+  File "/mnt/data1/zhuhan/code/rsi-platform/harnesslens/harnesses/runner.py", line 230, in run_json
+    result = adapter.run(
+        prompt=prompt,
+    ...<4 lines>...
+        output_validator=None,
+    )
+  File "/mnt/data1/zhuhan/code/rsi-platform/harnesslens/harnesses/opencode_runtime.py", line 124, in run
+    run_root = _validated_workspace(self.workspace_root, Path(workspace))
+  File "/mnt/data1/zhuhan/code/rsi-platform/harnesslens/harnesses/opencode_runtime.py", line 499, in _validated_workspace
+    raise ValueError("OpenCode workspace is outside its configured root") from exc
+ValueError: OpenCode workspace is outside its configured root

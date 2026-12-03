@@ -1,0 +1,107 @@
+{
+  "experience_ids": [
+    "medium021-province-winner-submission-unresolved"
+  ],
+  "input_sha256": "6041afdf292a88e4d84a5f37c43e03b9504fcbf9675dfb89aab40f9109b71cf4",
+  "omitted_task_ids": [],
+  "parent_version": "v0",
+  "problem_id": "adjustment-02-province-winner-evidence-interpretation-unresolved",
+  "result": {
+    "candidate": {
+      "causal_hypothesis": "The answer decision may have rested on an unverified mapping from asymmetric policy wording to a generic provincial aggregate. Truncated metric listings and count-only cross-checks could conceal a narrower metric or a population mismatch. This is a diagnostic hypothesis, not an established cause of the failed scores.",
+      "channel_plan": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "medium021-province-winner-submission-unresolved"
+          ],
+          "operation": "Add a narrowly guarded decision-time instruction for two-company local-policy comparisons with asymmetric province wording: after resolving the companies and before choosing the compared rows, map each side to its exact targetName, province scope (including NULL versus company province), year, classification, and deletion rule. If 'specific' is being mapped to the generic local-policy total without an authoritative rule, first run a focused, untruncated metric-name check. Reconcile the selected aggregates with document-level IDs under the same filters and record the side-by-side result before writing the answer. Do not force a different answer when the inspected scopes agree.",
+          "rationale": "Both failed traces reached the same delivered answer after ordinary tool use and delivery, but left the wording-to-population mapping unresolved. A startup instruction can carry this bounded diagnostic check while preserving established company, year, classification, deletion, arithmetic, and serialization checks."
+        }
+      ],
+      "expected_runtime_event": "Before submission, the agent produces and inspects untruncated local query results and a side-by-side reconciliation covering candidate aggregate scopes, any focused specific-policy metric result, matching document IDs under the selected filters, the controlled arithmetic, and either an authoritative scope mapping or an explicit statement that no data dictionary/business rule established one.",
+      "falsifying_observation": "If the focused checks find no narrower applicable metric, document IDs reconcile with the selected aggregate under the stated filters, and the same-task national/provincial controlled calculations preserve the ordering, then the run exposes no outcome-relevant evidence or scope conflict and this hypothesis is unsupported; no count or winner should be changed merely to differ from the baseline.",
+      "id": "local-policy-scope-reconciliation-diagnostic",
+      "intervention_point": "After company industry/province resolution and before selecting the two count rows, comparing them, or writing answer.txt.",
+      "objective": "Expose or rule out an unresolved metric/geographic-scope conflict before a local-policy comparison is submitted, without prescribing a replacement count or winner.",
+      "objective_type": "diagnostic",
+      "observed_terminal_failure": "Two normally terminated runs delivered the same entity-only artifact from the same provincial comparison and both received passed=false, with no grader rationale identifying an incorrect scope, count, label, or file operation.",
+      "validation": {
+        "local_behavior_checks": [
+          "Before any answer write, run the recorded bash operation with python source/dataclaw.py sql and inspect an untruncated policy_release_status result containing targetName, province, value, and year for the candidate scopes; a tool call without its inspected result does not pass.",
+          "When the generic mapping of 'specific' lacks an authoritative rule, inspect a focused, untruncated targetName result for specific/special-policy labels rather than inferring absence from the earlier truncated listing.",
+          "Under the selected industry, classification, and deletion filters, reconcile policy_release_status with policy_resource document IDs, not merely equal totals, and show the national-versus-provincial controlled comparison for the same task.",
+          "The visible explanation records the chosen scope, the alternative scope, and their arithmetic before delivery. If they disagree or a narrower metric appears, surface and resolve that conflict from positive evidence; if they agree, record the agreement without inventing a switch. A run that only repeats provincial totals and rereads answer.txt remains an ordinary baseline completion and fails this check."
+        ],
+        "out_of_scope": "Both sides explicitly request the same province-level scope, or an authoritative data dictionary/business rule already identifies the exact metric and geographic population before the decision.",
+        "preservation_check": "Continue resolving entities through company_profile and retain the resolved year, requested classification, deletion filtering, arithmetic, and entity-only submission. Use an already established scope directly, and preserve the supported result when the added reconciliation finds no conflict.",
+        "tool_checks": {
+          "preservation": {
+            "argument": "command",
+            "contains": "company_profile",
+            "tool": "bash"
+          },
+          "target": {
+            "argument": "command",
+            "contains": "policy_release_status",
+            "tool": "bash"
+          }
+        },
+        "trigger": "The agent is about to select generic local-policy totals for a two-company comparison in which only one side is explicitly province-scoped, and policy_release_status has both NULL-province and company-province rows for the resolved industry, but no authoritative mapping or complete focused metric check has yet been inspected."
+      }
+    },
+    "coverage": {
+      "evidence_refs": [
+        "ev_14c2010fbef73a59d37ae7784605f93fc479f8c035ce4a095502d82baf2fb952",
+        "ev_1bfb9ac1afe8a362feb374f20461ce9863eac8687551b88af1e936433bf52554",
+        "ev_4c1e5c880758fdf4099a56406e4b889e03ea3c9c8441123cbf07d42c0ce13f8e",
+        "ev_4fa4cfeea4daf4c168b1995c357cc921abbd20d6fdb15f013347358e8982fa7f"
+      ]
+    },
+    "findings": [
+      {
+        "evidence_refs": [
+          "ev_1bfb9ac1afe8a362feb374f20461ce9863eac8687551b88af1e936433bf52554",
+          "ev_4c1e5c880758fdf4099a56406e4b889e03ea3c9c8441123cbf07d42c0ce13f8e"
+        ],
+        "observation": "Observed: both unresolved runs received a WHICH-side company comparison requiring only the winning company label in answer.txt. They resolved the same two ledger companies to the same industry and different provinces, selected provincial 地方政策政策数量 values of 27 and 10, and performed the arithmetic 27 > 10 correctly. The wording is asymmetric: only the second side explicitly says 'in its province,' while the first says 'specific local policies.'"
+      },
+      {
+        "evidence_refs": [
+          "ev_1bfb9ac1afe8a362feb374f20461ce9863eac8687551b88af1e936433bf52554",
+          "ev_4c1e5c880758fdf4099a56406e4b889e03ea3c9c8441123cbf07d42c0ce13f8e"
+        ],
+        "observation": "Observed: the traces contain another scope but not another ordering under that scope. The NULL-province industry aggregate is 142, while the second company's provincial value is 10; thus national-versus-provincial and province-versus-province calculations both select the same side. Therefore the geographic interpretation alone is not an evidenced explanation for the failed submissions."
+      },
+      {
+        "evidence_refs": [
+          "ev_1bfb9ac1afe8a362feb374f20461ce9863eac8687551b88af1e936433bf52554",
+          "ev_4c1e5c880758fdf4099a56406e4b889e03ea3c9c8441123cbf07d42c0ce13f8e"
+        ],
+        "observation": "Observed: both agents considered whether 'specific' might denote a narrower policy category, but neither established an authoritative mapping. internal_metrics contained no relevant policy-counting rule. The distinct-targetName outputs were explicitly truncated, and no focused, untruncated search for a specific/special-policy metric appeared before the decision. Alternative explanation: such a narrower metric or another scope conflict could exist, but none was observed; the failed scores do not establish one."
+      },
+      {
+        "evidence_refs": [
+          "ev_1bfb9ac1afe8a362feb374f20461ce9863eac8687551b88af1e936433bf52554",
+          "ev_4c1e5c880758fdf4099a56406e4b889e03ea3c9c8441123cbf07d42c0ce13f8e",
+          "ev_14c2010fbef73a59d37ae7784605f93fc479f8c035ce4a095502d82baf2fb952",
+          "ev_4fa4cfeea4daf4c168b1995c357cc921abbd20d6fdb15f013347358e8982fa7f"
+        ],
+        "observation": "Observed: one run obtained matching provincial policy_resource counts and no matching deleted rows, while the other relied on final focused release-status aggregates. Matching totals establish numerical agreement, not identity of the underlying document populations. One trace also observed that issuer breakdown values summed to 37 rather than the aggregate 27 and simply called the aggregate authoritative. The passing contrast shows that a jointly issued document can appear under multiple issuer breakdowns, so that mismatch alone does not disprove the aggregate. That contrast used a different question and is not a controlled comparison for this decision."
+      },
+      {
+        "evidence_refs": [
+          "ev_1bfb9ac1afe8a362feb374f20461ce9863eac8687551b88af1e936433bf52554",
+          "ev_4c1e5c880758fdf4099a56406e4b889e03ea3c9c8441123cbf07d42c0ce13f8e"
+        ],
+        "observation": "Observed: both runs terminated normally with completed verification, wrote the entity-only machine answer separately from the explanation, reread the answer successfully, and submitted artifacts that received passed=false. Successful writing and cat output verify delivery only. No reference answer, grader rationale, score dimension, or demonstrated post-failure correction identifies the faulty decision."
+      }
+    ],
+    "missing_evidence": [],
+    "status": "ready"
+  },
+  "task_ids": [
+    "enterprise_industry_policy_analysis/medium021",
+    "enterprise_industry_policy_analysis/medium008"
+  ]
+}
