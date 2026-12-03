@@ -22,6 +22,9 @@ from harnesslens.evolution.experience import (
     validate_comparison,
 )
 from harnesslens.core.budget import CreationBudget
+from harnesslens.evolution.evidence_access import analyzer_evidence
+from harnesslens.harnesses.runner import _stage_experience_read_files
+from harnesslens.infrastructure.provider_account import ProviderAccountError
 
 
 class _RetryBudget:
@@ -450,7 +453,7 @@ def test_visible_trial_packet_exposes_only_sanitized_grader_diagnostic(tmp_path)
     assert "gold_sql" not in packet
 
 
-@pytest.mark.parametrize("source", ["artifact", "final_response"])
+@pytest.mark.parametrize("source", ["artifact", "final_response", "response"])
 @pytest.mark.parametrize("answer", ["42\n", "Equal", 0, ""])
 def test_visible_packet_separates_graded_submission_from_chat(tmp_path, source, answer):
     path = tmp_path / "trial.jsonl"
@@ -494,6 +497,44 @@ def test_visible_packet_uses_recorded_grader_submission_source(tmp_path):
     packet = _visible_trial_packet(path, evidence_id="ev_source")
     assert packet["graded_submission"]["answer"] == "0"
     assert packet["graded_submission"]["source"] == "artifact"
+
+
+def test_analyzer_exposes_archived_response_to_excerpt_and_detail_reader(tmp_path):
+    path = tmp_path / "trial.jsonl"
+    answer = "A scored response."
+    path.write_text(json.dumps({
+        "scope": "TRAIN", "task_id": "task", "answer": answer, "submission_source": "response",
+        "messages": [{"role": "assistant", "content": "A different closing message."}],
+    }) + "\n")
+    clips, manifests = analyzer_evidence({
+        "task_ids": ["task"], "evidence_by_task": {"task": ["ev_source"]},
+        "trajectory_paths_by_evidence": {"ev_source": str(path)},
+    }, [{"evidence_refs": ["ev_source"]}], side="adjustment", max_bytes=5000, page_root=tmp_path / "pages")
+    assert clips[0]["graded_submission"] == answer
+    assert json.loads(Path(manifests[0]).read_text())["trials"][0]["graded_submission"] == answer
+
+
+def test_large_comparison_keeps_scored_body_and_stages_original_details(tmp_path):
+    path = tmp_path / "experience" / "compare" / "task.json"
+    observation = {"sequence": 3, "tool": "lookup", "result_sequence": 4, "observed_result": "evidence" * 10_000}
+    trial = {"evidence_id": "ev_one", "tool_interactions": [observation],
+             "graded_submission": {"source": "response", "answer": "actual", "available": True}}
+    original = {"task_id": "task", "query": "public", "baseline_trials": [trial], "candidate_trials": []}
+    compact = experience_module._page_comparison_details(path, original)
+    experience_module._write_experience_bundle(path, compact, {})
+    assert path.stat().st_size < 1024
+    assert compact["baseline_trials"][0]["graded_submission"] == trial["graded_submission"]
+    assert compact["baseline_trials"][0]["tool_sequence_index"][0]["result_sequence"] == 4
+    workspace = tmp_path / "intelligent_jobs" / "check"
+    payload = {"task_bundle_paths": [str(path)]}
+    _stage_experience_read_files(payload, tmp_path, workspace)
+    staged = json.loads(Path(payload["task_bundle_paths"][0]).read_text())
+    detail = Path(staged["trial_detail_pages"][0]["path"])
+    assert detail.is_relative_to(workspace)
+    assert json.loads(detail.read_text())["tool_interactions"] == [observation]
+    Path(compact["trial_detail_pages"][0]["path"]).write_text("{}")
+    with pytest.raises(ValueError, match="content changed"):
+        _stage_experience_read_files({"task_bundle_paths": [str(path)]}, tmp_path, workspace)
 
 
 def test_small_selection_stays_in_one_experience_job(tmp_path):
@@ -955,6 +996,24 @@ def test_comparison_splits_output_limited_multi_task_job(tmp_path, monkeypatch):
     assert _SplitComparisonRunner.calls[3:].count(("1",)) == 2
     assert _SplitComparisonRunner.calls[3:].count(("2",)) == 2
     assert [item["task_id"] for item in result["task_comparisons"]] == ["1", "2"]
+
+
+def test_comparison_account_refusal_never_retries_or_splits(tmp_path, monkeypatch):
+    module = _experience_module_for_retry(tmp_path)
+
+    class RefusedRunner:
+        def __init__(self, **kwargs):
+            pass
+
+        def run_json(self, **kwargs):
+            raise ProviderAccountError("HTTP 403 billing_error")
+
+    monkeypatch.setattr(experience_module, "IntelligentHarnessRunner", RefusedRunner)
+    index = {"baseline_by_task": {"1": [], "2": []}, "candidate_by_task": {"1": [], "2": []},
+             "bundle_paths": {"1": "one.json", "2": "two.json"}, "evaluation_contract": {}}
+    with pytest.raises(ProviderAccountError, match="billing_error"):
+        module._run_comparison_group("comparison", ("1", "2"), index)
+    assert module.budget.calls == 1
 
 
 def test_synthesis_failure_retains_every_validated_draft(tmp_path, monkeypatch):

@@ -47,6 +47,7 @@ class BenchmarkConfig:
                     "harnesslens/benchmarks/crm_query.py", "harnesslens/benchmarks/crm_postgres.py",
                     "harnesslens/harnesses/candidate_config_runtime.py",
                     "harnesslens/infrastructure/chat_completions_proxy.py",
+                    "harnesslens/infrastructure/provider_account.py",
                     "configs/crmarenapro_split.json", "configs/crm_postgres_fingerprint.json")
         raise ValueError(f"unsupported benchmark kind: {self.kind}")
 

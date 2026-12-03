@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+from harnesslens.infrastructure.provider_account import ProviderAccountError
+
 from harnesslens.evolution.evidence_access import admission_evidence
 from harnesslens.evolution.options import evolution_options
 from harnesslens.evolution.candidate_transfer import resolve_transfer, validate_search_disposition
@@ -628,6 +630,8 @@ def materialize_selected_problem(
                 validate_manifest({**parent_manifest, "_workspace": workspace,
                     "tool_desc_patches": mcp_tool_patches}, business=load_config())
             break
+        except ProviderAccountError:
+            raise
         except (RuntimeError, ValueError) as exc:
             if attempt:
                 raise
@@ -1672,6 +1676,8 @@ class MainAgentModule:
                 selected_candidate=selected_candidate,
                 evidence=selected_evidence,
             )
+        except ProviderAccountError:
+            raise
         except (RuntimeError, ValueError) as exc:
             raise CandidateMaterializationError(
                 candidate_id=selected_id, reason=str(exc)

@@ -14,6 +14,9 @@ from harnesslens.core.artifacts import write_json
 from harnesslens.harnesses.native_intelligent_runtime import NativeIntelligentAdapter
 from harnesslens.harnesses.opencode_runtime import OpenCodeIntelligentAdapter
 from harnesslens.core.profiles import HarnessProfile
+from harnesslens.infrastructure.provider_account import (
+    OUTCOME as ACCOUNT_ERROR, ProviderAccountError, check_account_receipt,
+)
 
 
 @dataclass(frozen=True)
@@ -168,6 +171,8 @@ class IntelligentHarnessRunner:
         input_payload: Mapping[str, Any],
         validator: Callable[[Mapping[str, Any]], Any] | None = None,
     ) -> IntelligentRunResult:
+        if self.profile.harness == "opencode":
+            check_account_receipt(self.budget.provider_account_receipt)
         job_root = self.workspace_root / str(job_id)
         job_root.mkdir(parents=True, exist_ok=True)
         effective_payload = deepcopy(dict(input_payload))
@@ -306,6 +311,8 @@ class IntelligentHarnessRunner:
         )
         if self.profile.harness == "opencode":
             _cleanup_opencode_dependency_cache(job_root)
+        if outcome == ACCOUNT_ERROR:
+            raise ProviderAccountError(validation_error)
         return IntelligentRunResult(
             job_id=str(job_id),
             harness=self.profile.harness,
@@ -341,14 +348,15 @@ def _stage_experience_read_files(payload: dict[str, Any], run_root: Path, job_ro
     for raw_path in payload["task_bundle_paths"]:
         source, target = stage(raw_path)
         bundle = json.loads(source.read_text())
-        for page in bundle.get("message_pages", []):
+        pages = [*bundle.get("message_pages", []), *bundle.get("trial_detail_pages", [])]
+        for page in pages:
             page_source = Path(page["path"]).resolve(strict=True)
             if not page_source.is_relative_to(evidence_root):
                 raise ValueError("Expected a run-owned Experience page")
             if page.get("sha256") and _sha256(page_source) != page["sha256"]:
                 raise ValueError("TRAIN evidence page content changed")
             page["path"] = str(stage(page["path"])[1])
-        if bundle.get("message_pages"):
+        if pages:
             write_json(target, bundle)
         staged.append(str(target))
     payload["task_bundle_paths"] = staged

@@ -37,6 +37,11 @@ import urllib.request
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlsplit
 
+from harnesslens.core.artifacts import read_json
+from harnesslens.infrastructure.provider_account import (
+    OUTCOME as ACCOUNT_ERROR, account_error_code, record_account_error,
+)
+
 KEY = ""
 LOG_FILE = None
 AGENT_SEED = None
@@ -50,8 +55,6 @@ _active_cond = threading.Condition()
 # Provider-specific meanings verified against https://docs.bigmodel.cn/cn/faq/api-code.
 _RETRYABLE_429_CODES = {"limit_burst_rate", "rate_limit_exceeded", "rate_limit_error",
                         "too_many_requests", "throttling.resourceexhausted", "1302", "1305"}
-_PERMANENT_QUOTA_CODES = {"insufficient_quota", "billing_disabled", "quota_exhausted", "insufficient_balance",
-                          "1113", "1308", "1309", "1310", "1311", *map(str, range(1313, 1322))}
 _TRANSIENT_UPSTREAM_STATUSES = {500, 502, 503, 504}
 
 
@@ -72,7 +75,7 @@ def _upstream_retry_policy(status, body, attempt, retry_after=""):
     """Return a bounded retry delay, or None when the error must be relayed."""
     status = int(status)
     code = _provider_error_code(body).strip().lower()
-    if status == 429 and code in _PERMANENT_QUOTA_CODES:
+    if account_error_code(status, body):
         return None
     if status in _TRANSIENT_UPSTREAM_STATUSES:
         try:
@@ -515,6 +518,27 @@ class H(http.server.BaseHTTPRequestHandler):
             p = p[len("/usersim"):] or "/"
         return p
 
+    def _block_account_request(self, receipt_path, *, call_index, ts, request):
+        receipt = read_json(receipt_path) if receipt_path else None
+        if receipt is None:
+            return False
+        status, code = receipt["status"], receipt["code"]
+        self._trace({"event": "provider_account_blocked", "ts": ts, "call_index": call_index,
+                     "request": request, "response": None, "upstream_status": status,
+                     "error_code": code, "failure_kind": ACCOUNT_ERROR})
+        _request_progress(call_index, "blocked", status=status, failure_kind=ACCOUNT_ERROR, error_code=code)
+        body = json.dumps({"error": {"type": code, "code": code,
+                          "message": "Analysis paused after a provider account refusal; see run evidence."}}).encode()
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        except (OSError, ValueError):
+            pass
+        return True
+
     def do_POST(self):
         _begin_request()
         provider_slot = None
@@ -532,7 +556,11 @@ class H(http.server.BaseHTTPRequestHandler):
             stream = bool(req_json.get("stream")) if isinstance(req_json, dict) else False
             call_index = _next_call_index()
             ts = time.time()
+            receipt_path = self.server.account_receipt
+            block_fields = {"call_index": call_index, "ts": ts, "request": req_json}
 
+            if self._block_account_request(receipt_path, **block_fields):
+                return
             started = time.monotonic()
             _request_progress(call_index, "waiting_capacity")
             try:
@@ -549,6 +577,8 @@ class H(http.server.BaseHTTPRequestHandler):
             hdrs = {"Content-Type": "application/json", "Authorization": f"Bearer {KEY}"}
             upstream_attempt = 0
             while True:
+                if self._block_account_request(receipt_path, **block_fields):
+                    return
                 if time.monotonic() >= deadline:
                     self._trace({"ts": ts, "call_index": call_index, "request": req_json, "response": None,
                           "upstream_status": 504, "error": "provider request retry budget exhausted"})
@@ -567,7 +597,13 @@ class H(http.server.BaseHTTPRequestHandler):
                     break
                 except urllib.error.HTTPError as e:
                     err_body = e.read()
-                    error_code = _provider_error_code(err_body)
+                    account_code = account_error_code(e.code, err_body) if receipt_path else ""
+                    error_code = account_code or _provider_error_code(err_body)
+                    account_fields = {}
+                    if account_code:
+                        record_account_error(receipt_path, status=e.code, code=account_code,
+                                             trace=LOG_FILE, call_index=call_index)
+                        account_fields = {"failure_kind": ACCOUNT_ERROR, "error_code": account_code}
                     delay = _upstream_retry_policy(
                         e.code,
                         err_body,
@@ -584,8 +620,9 @@ class H(http.server.BaseHTTPRequestHandler):
                           "request": req_json, "response": None, "usage": None,
                           "stream": stream, "upstream_status": e.code,
                           "upstream_attempt_count": upstream_attempt,
-                          "error": err_body.decode("utf-8", "replace")[:2000]})
-                    _request_progress(call_index, "failed", status=e.code, attempt=upstream_attempt)
+                          "error": err_body.decode("utf-8", "replace")[:2000], **account_fields})
+                    _request_progress(call_index, "failed", status=e.code, attempt=upstream_attempt,
+                                      **account_fields)
                     try:
                         self.send_response(e.code)
                         self.send_header("Content-Type", e.headers.get("Content-Type", "application/json"))
@@ -737,6 +774,7 @@ class H(http.server.BaseHTTPRequestHandler):
 class ThreadingHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
     allow_reuse_address = True
     daemon_threads = False
+    account_receipt: Path | None = None
 
 
 
@@ -773,6 +811,7 @@ def main():
     p.add_argument("--key")  # deprecated: prefer DEEPSEEK_API_KEY
     p.add_argument("--log-file", required=True)
     p.add_argument("--agent-seed", type=int)
+    p.add_argument("--account-receipt", type=Path)
     a = p.parse_args()
     global KEY, LOG_FILE, AGENT_SEED
     KEY = _resolve_api_key(a.key)
@@ -783,6 +822,7 @@ def main():
     signal.signal(signal.SIGTERM, _graceful_shutdown)
     signal.signal(signal.SIGINT, _graceful_shutdown)
     s = ThreadingHTTPServer((a.host, a.port), H)
+    s.account_receipt = a.account_receipt
     print(f"PORT={s.server_address[1]}", flush=True)
     s.serve_forever()
 

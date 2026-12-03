@@ -153,6 +153,7 @@ class DataClawAdapter(BusinessBenchmark):
                 self.repo_root / "harnesslens/infrastructure/process_isolation.py",
                 self.repo_root / "harnesslens/infrastructure/loopback_gateway.py",
                 self.repo_root / "harnesslens/infrastructure/chat_completions_proxy.py",
+                self.repo_root / "harnesslens/infrastructure/provider_account.py",
                 *map(Path, runtime_sources())]
 
     def fingerprint(self):

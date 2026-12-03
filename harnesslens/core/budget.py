@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator, Mapping
+from uuid import uuid4
 
 from harnesslens.core.artifacts import read_json, write_json
 
@@ -33,6 +34,7 @@ class CreationBudget:
     ) -> None:
         self.path = Path(path)
         self.lock_path = self.path.with_suffix(self.path.suffix + ".lock")
+        self.provider_account_receipt = self._new_provider_account_receipt()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         if total <= 0 or not 0 <= baseline_used <= total:
             raise ValueError("creation budget requires 0 <= baseline_used <= total")
@@ -84,6 +86,7 @@ class CreationBudget:
 
         recovered: list[dict[str, Any]] = []
         with self._locked():
+            self.provider_account_receipt = self._new_provider_account_receipt()
             state = self._read()
             for record in state["jobs"].values():
                 if not isinstance(record, dict):
@@ -118,6 +121,9 @@ class CreationBudget:
             if recovered:
                 write_json(self.path, state)
         return recovered
+
+    def _new_provider_account_receipt(self) -> Path:
+        return self.path.parent.resolve() / "provider_incidents" / f"{uuid4().hex}.json"
 
     def reserve(
         self,

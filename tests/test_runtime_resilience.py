@@ -13,6 +13,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 import harnesslens.infrastructure.chat_completions_proxy as proxy
+from harnesslens.core.budget import CreationBudget
+from harnesslens.core.profiles import HarnessProfile
+from harnesslens.harnesses.runner import IntelligentHarnessRunner
+from harnesslens.infrastructure.provider_account import ProviderAccountError, trace_account_error
 from harnesslens.infrastructure.trace_watch import ProviderTraceWatch
 from harnesslens.harnesses.opencode_runtime import _start_proxy, _stop_process, _stream_process
 from harnesslens.benchmarks.crm_eval import run_process, crm_workers
@@ -35,9 +39,10 @@ def upstream(monkeypatch):
                 if case == "connection_drop" and count == 1:
                     self.close_connection = True
                     return
-                if case == "quota" or (case in {"rate", "transient"} and count == 1):
-                    status = 503 if case == "transient" else 429
-                    code = {"quota": "insufficient_quota", "rate": "limit_burst_rate", "transient": "server_error"}[case]
+                if case in {"quota", "billing", "generic_forbidden"} or (case in {"rate", "transient"} and count == 1):
+                    status = {"transient": 503, "billing": 403, "generic_forbidden": 403}.get(case, 429)
+                    code = {"quota": "insufficient_quota", "rate": "limit_burst_rate", "transient": "server_error",
+                            "billing": "billing_error", "generic_forbidden": "model_not_allowed"}[case]
                     data = json.dumps({"error": {"code": code}}).encode()
                     content_type = "application/json"
                 elif case == "truncated":
@@ -226,6 +231,59 @@ def test_global_provider_cap_is_shared_by_real_proxy_processes(upstream, monkeyp
         assert sum(len((tmp_path / str(index) / "api_calls.jsonl").read_text().splitlines()) for index in range(2)) == 8
     finally:
         for child in processes: _stop_process(child)
+
+
+def test_account_failure_stops_other_proxies_and_preserves_the_attempt(upstream, monkeypatch, tmp_path):
+    monkeypatch.setenv("HAI_PROVIDER_SLOT_DIR", str(tmp_path / "slots"))
+    budget = CreationBudget(tmp_path / "budget.json", total=8, baseline_used=0)
+    executable = tmp_path / "fake_opencode"
+    executable.write_text(f"#!{sys.executable}\n" + '''
+import json, os, sys, urllib.error, urllib.request
+sys.stdin.read()
+with open(os.environ["OPENCODE_CONFIG"]) as source:
+    provider = next(iter(json.load(source)["provider"].values()))
+url = provider["options"]["baseURL"] + "/chat/completions"
+for case in ("ok", "billing"):
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, json.dumps({"case": case}).encode())) as response:
+            response.read()
+    except urllib.error.HTTPError:
+        break
+''')
+    executable.chmod(0o700)
+    monkeypatch.setattr("harnesslens.core.config.resolve_opencode_binary", lambda: executable)
+    runner = IntelligentHarnessRunner(
+        profile=HarnessProfile("opencode", "test/test", "high", 3),
+        budget=budget, workspace_root=tmp_path / "jobs", timeout_s=5,
+    )
+    sibling_root = tmp_path / "sibling"
+    sibling_root.mkdir()
+    sibling, port = _start_proxy(run_root=sibling_root, call_id="sibling", account_receipt=budget.provider_account_receipt)
+    url = f"http://127.0.0.1:{port}/v1/chat/completions"
+    try:
+        assert post(url, "generic_forbidden")[0] == 403
+        assert not budget.provider_account_receipt.exists()
+        with pytest.raises(ProviderAccountError, match="HTTP 403.*billing_error"):
+            runner.run_json(job_id="first", system_prompt="Compare TRAIN trials", input_payload={})
+        trace = tmp_path / "jobs" / "first" / "api_calls.jsonl"
+        rows = [json.loads(line) for line in trace.read_text().splitlines()]
+        assert [row["upstream_status"] for row in rows] == [200, 403]
+        assert "billing_error" in trace_account_error(trace)
+        assert json.loads((trace.parent / "interaction_manifest.json").read_text())["outcome"] == "provider_account_error"
+        assert post(url, "fresh_request")[0] == 403
+        assert "fresh_request" not in upstream.counts
+        blocked = json.loads((sibling_root / "api_calls.jsonl").read_text().splitlines()[-1])
+        assert blocked["event"] == "provider_account_blocked"
+        assert upstream.counts["billing"] == 1
+        with pytest.raises(ProviderAccountError, match="billing_error"):
+            runner.run_json(job_id="second", system_prompt="Compare TRAIN trials", input_payload={})
+        assert not (tmp_path / "jobs" / "second").exists()
+        assert budget.status()["created"] == 1
+        receipt = budget.provider_account_receipt
+        assert not budget.recover_interrupted_jobs(reason="resume after provider action")
+        assert receipt.exists() and not budget.provider_account_receipt.exists()
+    finally:
+        _stop_process(sibling)
 
 
 def test_crm_concurrency_honors_configured_cap(monkeypatch):

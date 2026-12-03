@@ -164,7 +164,16 @@ def test_review_reuses_the_existing_pilot_and_caches_the_assessment(tmp_path, mo
     monkeypatch.setattr(behavior, "IntelligentHarnessRunner", Reviewer)
     monkeypatch.setattr(behavior, "power_profile", lambda *a, **kw: None)
     budget=CreationBudget(tmp_path / "budget.json", total=20, baseline_used=0)
-    module=BehaviorPreflightModule(run_root=tmp_path, budget=budget, harness="opencode")
+    from harnesslens.harnesses.opencode_runtime import _validated_workspace
+    linked_root = tmp_path / "runs-link"
+    linked_root.symlink_to(tmp_path, target_is_directory=True)
+    module=BehaviorPreflightModule(run_root=linked_root, budget=budget, harness="opencode")
+    real_jobs = tmp_path.resolve() / "intelligent_jobs"
+    assert _validated_workspace(real_jobs, module.run_root / "intelligent_jobs" / "pilot") == real_jobs / "pilot"
+    real_jobs.mkdir()
+    (real_jobs / "escape").symlink_to(tmp_path, target_is_directory=True)
+    with pytest.raises(ValueError, match="contains a symlink"):
+        _validated_workspace(real_jobs, real_jobs / "escape")
     first=module.review(decision=decision, rollout=rollout, label="pilot")
     assert first["passed"] and len(calls)==1 and budget.status()["created"]==1
     assert module.review(decision=decision, rollout=rollout, label="pilot")==first

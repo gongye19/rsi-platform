@@ -16,6 +16,14 @@ VISIBLE_MESSAGE_FIELDS = (
 )
 
 
+def recorded_submission(trial):
+    diagnostic = trial.get("grader_diagnostic")
+    diagnostic = diagnostic if isinstance(diagnostic, Mapping) else {}
+    source = str(trial.get("submission_source") or diagnostic.get("submission_source") or "unknown")
+    answer = trial.get("answer") if source in {"artifact", "response", "final_response"} else None
+    return source, answer
+
+
 def task_manifest_path(directory, task_id):
     """Keep the full task namespace, without interpreting it as a host path."""
     if not isinstance(task_id, str) or not task_id:
@@ -200,8 +208,7 @@ def analyzer_evidence(index, experiences, *, side, max_bytes, categories=(), pag
         ]
         user_positions = [i for i, (_, message) in enumerate(messages) if message["role"] == "user"]
         task_positions = list(dict.fromkeys(user_positions[:1] + user_positions[-1:]))
-        source = str(trial.get("submission_source") or (trial.get("grader_diagnostic") or {}).get("submission_source") or "unknown")
-        answer = trial.get("answer") if source in {"artifact", "final_response"} else None
+        source, answer = recorded_submission(trial)
         focus = set(focus_by_ref.get(ref, ()))
         clip = {"evidence_ref": ref, "task_id": task, "outcome": outcomes.get(ref),
                 "query": query_text[:600] if len(query_text) > 600 else query,
@@ -227,12 +234,13 @@ def analyzer_evidence(index, experiences, *, side, max_bytes, categories=(), pag
                 originals.append({"role": "submission", "content": answer})
             size = len(canonical_json_bytes([query, originals, trial_summary]))
             requested = focus.union(messages[i][0] for i in task_positions)
-            if size > page_bytes and requested:
+            if size > page_bytes:
                 trial_summary["source_messages_partial"] = True
                 size = len(canonical_json_bytes([query, [], trial_summary]))
                 focused_messages = sorted(
-                    (message for message in originals if message.get("trace_sequence") in requested),
-                    key=lambda message: message["trace_sequence"] not in focus,
+                    (message for message in originals if message["role"] == "submission"
+                     or message.get("trace_sequence") in requested),
+                    key=lambda message: (message["role"] != "submission", message.get("trace_sequence") not in focus),
                 )
                 originals = []
                 for message in focused_messages:
@@ -240,11 +248,11 @@ def analyzer_evidence(index, experiences, *, side, max_bytes, categories=(), pag
                     if size + added <= page_bytes:
                         originals.append(message)
                         size += added
-                originals.sort(key=lambda message: message["trace_sequence"])
-            if originals and size <= page_bytes:
+                originals.sort(key=lambda message: ("trace_sequence" not in message, message.get("trace_sequence", 0)))
+            if (originals or answer is not None) and size <= page_bytes:
                 source_id = {"trial": ref, "content": digest}
                 if trial_summary.get("source_messages_partial"):
-                    source_id["sequences"] = [message["trace_sequence"] for message in originals]
+                    source_id["sequences"] = [message.get("trace_sequence") for message in originals]
                 destination = Path(page_root) / content_digest(source_id) / "manifest.json"
                 manifests.append(str(paged_bundle(
                     {"task_id": task, "query": query, "trials": [trial_summary]},

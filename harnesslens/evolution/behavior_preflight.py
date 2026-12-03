@@ -163,7 +163,7 @@ def _retained_review(root, base, digest, trials):
 
 class BehaviorPreflightModule:
     def __init__(self, *, run_root, budget, harness):
-        self.run_root, self.budget, self.harness = Path(run_root), budget, harness
+        self.run_root, self.budget, self.harness = Path(run_root).resolve(), budget, harness
 
     def review(self, *, decision, rollout, label, repair_key=None):
         destination = self.run_root / "behavior_preflight" / f"{label}.json"
@@ -183,7 +183,7 @@ class BehaviorPreflightModule:
         evidence_root = self.run_root / "experience" / "behavior_preflight" / label
         for number, path in enumerate(paths, 1):
             source = Path(path).resolve()
-            if not source.is_relative_to(self.run_root.resolve()) or not source.is_file():
+            if not source.is_relative_to(self.run_root) or not source.is_file():
                 raise ValueError("behavior pilot evidence must be a run-owned retained file")
             used += source.stat().st_size
             if used > allowance:

@@ -20,6 +20,9 @@ from harnesslens.infrastructure.process_isolation import (
     bubblewrap_command,
     isolated_child_env,
 )
+from harnesslens.infrastructure.provider_account import (
+    OUTCOME as ACCOUNT_ERROR, check_account_receipt, trace_account_error,
+)
 from harnesslens.evaluation.rollout_outcome import provider_trace_error
 
 
@@ -105,6 +108,8 @@ class OpenCodeIntelligentAdapter:
         output_validator: Callable[[str], Any] | None = None,
         working_directory: str | Path | None = None,
     ) -> OpenCodeRunResult:
+        account_receipt = budget.provider_account_receipt
+        check_account_receipt(account_receipt)
         steps = self.max_steps if max_steps is None else int(max_steps)
         if not 1 <= steps <= self.max_steps:
             raise ValueError("max_steps is outside the configured limit")
@@ -130,7 +135,9 @@ class OpenCodeIntelligentAdapter:
             run_cwd.mkdir(parents=True, exist_ok=True)
             api_trace = run_root / "api_calls.jsonl"
             write_json(run_root / "attempt_state.json", {"phase": "prepared", "job_id": call_id})
-            proxy, port = _start_proxy(run_root=run_root, call_id=call_id)
+            check_account_receipt(account_receipt)
+            proxy, port = _start_proxy(run_root=run_root, call_id=call_id,
+                                       account_receipt=account_receipt)
             config_path = write_opencode_config(
                 run_root,
                 model=self.model,
@@ -265,7 +272,11 @@ class OpenCodeIntelligentAdapter:
                     "returncode": process.returncode, "process_outcome": outcome,
                     "api_trace_bytes": api_trace.stat().st_size if api_trace.exists() else 0})
         trace_error = validate_api_trace(api_trace)
-        if trace_error:
+        account_error = trace_account_error(api_trace) if account_receipt.is_file() else ""
+        if account_error:
+            outcome = ACCOUNT_ERROR
+            validation_error = account_error
+        elif trace_error:
             outcome = "incomplete_trace"
             validation_error = trace_error
         usage = collect_opencode_usage(stdout) or {}
@@ -386,7 +397,8 @@ def collect_opencode_usage(stdout: str) -> dict[str, int] | None:
     return usage if found else None
 
 
-def _start_proxy(*, run_root: Path, call_id: str, role: str = "analysis", connection_override=None) -> tuple[subprocess.Popen[str], int]:
+def _start_proxy(*, run_root: Path, call_id: str, role: str = "analysis", connection_override=None,
+                 account_receipt: Path | None = None) -> tuple[subprocess.Popen[str], int]:
     script = (
         Path(__file__).resolve().parents[1]
         / "infrastructure"
@@ -407,6 +419,7 @@ def _start_proxy(*, run_root: Path, call_id: str, role: str = "analysis", connec
             str(run_root / "api_calls.jsonl"),
             "--agent-seed",
             str(seed),
+            *(["--account-receipt", str(account_receipt)] if account_receipt is not None else []),
         ],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,

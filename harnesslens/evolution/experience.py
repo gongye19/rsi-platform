@@ -24,6 +24,7 @@ from harnesslens.core.train_protocol import TRAIN_ROLLOUT_REPEATS
 from harnesslens.evolution.evidence_access import (
     VISIBLE_MESSAGE_FIELDS,
     evidence_locations,
+    recorded_submission,
     task_manifest_path,
     write_message_pages,
 )
@@ -144,10 +145,15 @@ Return exactly:
 MAX_TASKS_PER_EXPERIENCE_JOB = 5
 EXPERIENCE_SOURCE_BYTES_PER_TRIAL = 160_000
 EXPERIENCE_INLINE_SOURCE_BYTES_PER_TRIAL = 8_000
+# Keep the scoring and key observations in the manifest; retain long traces on demand.
+COMPARISON_INLINE_BYTES = 64 * 1024
 
 
 COMPARISON_SYSTEM = """
 You are the rollout-comparison mode of the Experience module. Read every supplied task bundle.
+When a bundle has trial_detail_pages, start from its question, graded submissions, scores and
+tool sequence index. Read the detail files and original message pages needed to support the
+comparison. Unread details do not establish that an action was absent.
 For each task, compare its reference trial set with its candidate trial set;
 do not align trial numbers mechanically. Describe only visible behavior, tool calls/results, and
 reward/termination. You are not given channel changes and must not infer them.
@@ -206,6 +212,8 @@ Return exactly:
 COMPARISON_REVIEW_SYSTEM = """
 You are the review pass of the rollout-comparison Experience module. Read every supplied task
 bundle and the complete draft. Return a corrected full comparison object in the same schema.
+When a bundle has trial_detail_pages, open the relevant detail files and original message pages
+for the draft's decisive evidence. Start with submission, execution and score facts in the index.
 
 Check the draft against the trajectories, not against its own prose. In particular:
 - obey evaluation_contract: authoritative outcomes determine completion labels, while behavioral
@@ -433,17 +441,18 @@ class ExperienceModule:
                 index["outcomes"][ref] = (
                     "pass" if float(packet["reward"] or 0.0) >= 1.0 else "fail"
                 )
-            bundle_path = _write_experience_bundle(
-                bundle_root / f"task_{task_id}.json",
-                {
-                    "task_id": task_id,
-                    "query": queries[task_id],
-                    "reference_version": task_reference_version,
-                    "baseline_trials": baseline_trials,
-                    "candidate_trials": candidate_trials,
-                    "evaluation_contract": dict(task_input["evaluation_contract"]),
-                }, source_messages,
-            )
+            task_bundle = {
+                "task_id": task_id,
+                "query": queries[task_id],
+                "reference_version": task_reference_version,
+                "baseline_trials": baseline_trials,
+                "candidate_trials": candidate_trials,
+                "evaluation_contract": dict(task_input["evaluation_contract"]),
+            }
+            bundle_path = bundle_root / f"task_{task_id}.json"
+            if self.harness == "opencode" and len(canonical_json_bytes(task_bundle)) > COMPARISON_INLINE_BYTES:
+                task_bundle = _page_comparison_details(bundle_path, task_bundle)
+            bundle_path = _write_experience_bundle(bundle_path, task_bundle, source_messages)
             index["bundle_paths"][task_id] = str(bundle_path.resolve())
             index["baseline_by_task"][task_id] = baseline_refs
             index["candidate_by_task"][task_id] = candidate_refs
@@ -457,7 +466,7 @@ class ExperienceModule:
                         "execution": {key: trial["execution_summary"][key] for key in
                                       ("finish_reason", "request_output_limit", "timed_out", "has_answer")
                                       if key in trial.get("execution_summary", {})},
-                        "submission_source": trial.get("grader_diagnostic", {}).get("submission_source", "unknown"),
+                        "submission_source": trial["graded_submission"]["source"],
                         "score_dimensions": trial.get("grader_diagnostic", {}).get("score_dimensions", {}),
                     }
                     for trial in trials
@@ -1060,11 +1069,34 @@ def _write_experience_bundle(path, bundle, source_messages):
     return write_json(path, bundle)
 
 
+def _page_comparison_details(path, bundle):
+    compact = {**bundle, "trial_detail_pages": []}
+    detail_fields = ("tool_interactions", "assistant_observations", "unpaired_tool_results")
+    task_directory = task_manifest_path(path.parent / "trial_details", bundle["task_id"]).parent
+    for side in ("baseline_trials", "candidate_trials"):
+        compact[side] = []
+        for trial in bundle[side]:
+            detail = {field: trial[field] for field in detail_fields if trial.get(field)}
+            entry = {field: value for field, value in trial.items() if field not in detail}
+            if detail:
+                encoded = {"evidence_ref": trial["evidence_id"], **detail}
+                digest = hashlib.sha256(canonical_json_bytes(encoded)).hexdigest()
+                page = write_json(task_directory / f"{digest}.json", encoded)
+                compact["trial_detail_pages"].append({
+                    "evidence_ref": trial["evidence_id"], "path": str(page.resolve()),
+                    "sha256": hashlib.sha256(page.read_bytes()).hexdigest(),
+                })
+                entry["tool_sequence_index"] = [
+                    {key: call[key] for key in ("sequence", "tool", "result_sequence") if key in call}
+                    for call in detail.get("tool_interactions", ())
+                ]
+            compact[side].append(entry)
+    return compact
+
+
 def _graded_submission_evidence(raw: Mapping[str, Any]) -> dict[str, Any]:
-    diagnostic = raw.get("grader_diagnostic")
-    diagnostic = diagnostic if isinstance(diagnostic, Mapping) else {}
-    source = str(raw.get("submission_source") or diagnostic.get("submission_source") or "unknown")
-    available = "answer" in raw and source in {"artifact", "final_response"}
+    source, answer = recorded_submission(raw)
+    available = answer is not None
     evidence: dict[str, Any] = {
         "available": available,
         "source": source,
@@ -1075,7 +1107,7 @@ def _graded_submission_evidence(raw: Mapping[str, Any]) -> dict[str, Any]:
         ),
     }
     if available:
-        evidence["answer"] = raw["answer"]
+        evidence["answer"] = answer
         if isinstance(raw.get("answer_sha256"), str):
             evidence["answer_sha256"] = raw["answer_sha256"]
     return evidence

@@ -283,6 +283,7 @@ class FDABenchAdapter(BusinessBenchmark):
             self.repo_root / "harnesslens/harnesses/opencode_runtime.py",
             self.repo_root / "harnesslens/harnesses/native_harness_driver.py",
             self.repo_root / "harnesslens/infrastructure/chat_completions_proxy.py",
+            self.repo_root / "harnesslens/infrastructure/provider_account.py",
             self.repo_root / "harnesslens/infrastructure/provider_capacity.py",
             self.repo_root / "harnesslens/evaluation/native_benchmark.py",
             self.repo_root / "harnesslens/infrastructure/loopback_gateway.py",

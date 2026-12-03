@@ -20,6 +20,7 @@ from harnesslens.harnesses.native_intelligent_runtime import NativeIntelligentAd
 from harnesslens.harnesses.opencode_runtime import OpenCodeIntelligentAdapter
 from harnesslens.core.profiles import power_profile
 from harnesslens.harnesses.runner import parse_json_object
+from harnesslens.infrastructure.provider_account import OUTCOME as ACCOUNT_ERROR, ProviderAccountError
 
 
 EDITOR_SYSTEM_PROMPT = """You are the Harness Editor for the target agent harness.
@@ -143,6 +144,8 @@ class HarnessEditor:
             max_steps=self.max_steps,
             output_validator=None,
         )
+        if result.outcome == ACCOUNT_ERROR:
+            raise ProviderAccountError(result.validation_error)
         if result.outcome != "completed":
             raise RuntimeError(
                 f"Harness Editor failed: {result.outcome}: {result.validation_error}"
