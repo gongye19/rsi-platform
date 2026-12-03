@@ -29,6 +29,30 @@ from harnesslens.evolution.controller import reference_metrics_from_comparison_i
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_fdabench_inputs_resolve_after_relocation(tmp_path, monkeypatch):
+    from harnesslens.benchmarks.fdabench.adapter import FDABenchAdapter
+
+    tmp_path = tmp_path.resolve()
+    monkeypatch.delenv("HAI_FDABENCH_ROOT", raising=False)
+    monkeypatch.delenv("HAI_FDABENCH_INDEX", raising=False)
+    data_root = (tmp_path / "benchmarks/fdabench/data").resolve()
+    index = data_root / "index/documents.sqlite"
+    index.parent.mkdir(parents=True)
+    index.touch()
+    assert FDABenchAdapter(tmp_path).data_root == data_root
+    assert FDABenchAdapter(tmp_path).index == index
+
+    legacy = tmp_path / "runs/fdabench-assets"
+    monkeypatch.setenv("HAI_FDABENCH_ROOT", str(legacy / "local-runtime-v1"))
+    monkeypatch.setenv("HAI_FDABENCH_INDEX", str(legacy / "local-runtime-index-v1/documents.sqlite"))
+    adapter = FDABenchAdapter(tmp_path)
+    assert (adapter.data_root, adapter.index) == (data_root, index)
+
+    explicit = tmp_path / "external/documents.sqlite"
+    monkeypatch.setenv("HAI_FDABENCH_INDEX", str(explicit))
+    assert FDABenchAdapter(tmp_path).index == explicit
+
+
 @pytest.fixture
 def assets(tmp_path):
     (tmp_path / "databases").mkdir()

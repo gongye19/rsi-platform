@@ -18,7 +18,12 @@ PG_READER = "h2_crm_reader"
 
 
 def checkout(repo_root: str | Path) -> Path:
-    return Path(os.environ.get("HAI_DAB_ROOT") or Path(repo_root) / "third_party/dataagentbench").resolve()
+    if configured := os.environ.get("HAI_DAB_ROOT"):
+        return Path(configured).expanduser().resolve()
+    root = Path(repo_root)
+    bundled = root / "benchmarks/crm/data/dataagentbench"
+    legacy = root / "third_party/dataagentbench"
+    return (bundled if bundled.is_dir() or not legacy.is_dir() else legacy).resolve()
 
 
 def sha(path: Path) -> str:

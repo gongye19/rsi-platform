@@ -147,7 +147,7 @@ def main():
     parser.add_argument(
         "--data-root",
         type=Path,
-        help="Defaults to HAI_FDABENCH_ROOT or third_party/fdabench-lite-report",
+        help="Defaults to HAI_FDABENCH_ROOT or benchmarks/fdabench/data",
     )
     parser.add_argument(
         "--index-cache",

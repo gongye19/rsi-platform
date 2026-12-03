@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from harnesslens.core.config import load_repo_env
 from harnesslens.core.artifacts import write_json
+from harnesslens.benchmarks.crm import dataset_root
 from harnesslens.benchmarks.crm_eval import runtime_fingerprint, prepare_task, sandbox_command
 from harnesslens.benchmarks.crm_postgres import ReadOnlyPostgresProxy
 from harnesslens.evaluation.rollout_bridge import CellHarnessRepository, TrainRolloutService, RolloutRequest
@@ -49,7 +50,7 @@ def main():
                 raise RuntimeError(f"CRM schema preflight failed for {name}: {result.stderr[-400:]}")
             probes[name] = "readable"
         for name, code in {
-            "validator_read": f"open({str(ROOT / 'third_party/dataagentbench/query_crmarenapro/query1/validate.py')!r}).read()",
+            "validator_read": f"open({str(dataset_root(ROOT) / 'query1/validate.py')!r}).read()",
             "source_write": "open('source/data/core_crm.db','ab').write(b'bad')",
             "admin_port": "import socket;socket.create_connection(('127.0.0.1',55432),1)",
             "postgres_write": f"import psycopg2;c=psycopg2.connect(host='127.0.0.1',port={proxy.port},user='h2_crm_reader',dbname='h2_crm_support_v1');c.autocommit=True;c.cursor().execute('CREATE TABLE forbidden_probe(x int)')",

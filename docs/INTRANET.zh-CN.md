@@ -57,7 +57,7 @@ mkdir -p third_party
 tar -xzf /path/to/crm-data.tar.gz -C third_party
 ```
 
-默认从 `third_party/dataagentbench/` 读取，也可在 `.env` 设置 `HAI_DAB_ROOT=/absolute/dataagentbench`。对外提供的业务测试环境也必须有相同数据指纹；宿主评分器和验证答案只放平台端。
+默认从 `benchmarks/crm/data/dataagentbench/` 读取，也可在 `.env` 设置 `HAI_DAB_ROOT=/absolute/dataagentbench`。对外提供的业务测试环境也必须有相同数据指纹；宿主评分器和验证答案只放平台端。
 
 公司管理员在专用测试 PostgreSQL 的 loopback 55432 端口准备空实例后，可使用导入脚本。它只创建固定的新测试库/只读角色，发现已存在则拒绝修改；不要指向生产实例。管理员连接串放私有 `.env` 的 `CRM_BENCHMARK_ADMIN_DSN`，不要放终端命令或 Git。
 

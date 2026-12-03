@@ -14,6 +14,23 @@ from harnesslens.evaluation.rollout_bridge import TrainRolloutService, RolloutRe
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_crm_prefers_benchmark_data_and_keeps_existing_path_overrides(tmp_path, monkeypatch):
+    from harnesslens.benchmarks.crm import checkout
+
+    tmp_path = tmp_path.resolve()
+    monkeypatch.delenv("HAI_DAB_ROOT", raising=False)
+    legacy = tmp_path / "third_party/dataagentbench"
+    legacy.mkdir(parents=True)
+    assert checkout(tmp_path) == legacy
+
+    bundled = tmp_path / "benchmarks/crm/data/dataagentbench"
+    bundled.mkdir(parents=True)
+    assert checkout(tmp_path) == bundled
+
+    monkeypatch.setenv("HAI_DAB_ROOT", str(legacy))
+    assert checkout(tmp_path) == legacy
+
+
 @pytest.fixture
 def data(tmp_path, monkeypatch):
     checkout = tmp_path / "dab"

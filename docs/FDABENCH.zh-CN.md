@@ -68,7 +68,7 @@ uv run python scripts/prepare_fdabench.py prepare --workers 4
 
 第二条核验所有文件及任务／参考答案投影，再构建完整文档索引。首次构建耗时取决于服务器和 PDF 提取速度。索引带独占锁与输入摘要；输入改变时需使用新的索引目录，避免混用旧环境。
 
-如需临时指定路径，各命令均支持 `--data-root /data/... --index-cache /data/...`。实际任务和界面读取 `.env` 中的路径，因此常规部署建议把路径固定在 `.env`。
+默认数据目录为 `benchmarks/fdabench/data`，默认文档索引为 `benchmarks/fdabench/data/index/documents.sqlite`。各命令均支持 `--data-root` 和 `--index-cache` 临时指定路径。长期使用外部数据目录时，在 `.env` 设置两个对应路径。
 
 ```text
 /data/fdabench-lite-report/

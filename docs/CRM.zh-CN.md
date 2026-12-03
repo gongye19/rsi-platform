@@ -22,8 +22,8 @@ uv pip install --python .venv/bin/python -e '.[crm,dev]'
 .venv/bin/python scripts/run_crm.py --run-id crm-check
 ```
 
-本机 `third_party/dataagentbench` 软链到已有数据，不重复下载，也不改动共享数据。
-其他机器可在该目录放置同一 checkout，或设置 `HAI_DAB_ROOT`。
+CRM 数据默认放在 `benchmarks/crm/data/dataagentbench`，其中 `query_crmarenapro` 包含题目、数据库和本机评分文件。整个 `data` 目录由 Git 忽略。
+使用外部共享数据位置时，可在 `.env` 设置 `HAI_DAB_ROOT`。旧部署的 `third_party/dataagentbench` 在新默认目录缺失时仍可读取。
 `configs/crm_postgres_fingerprint.json` 来自既有实验的规范快照；该接入不会自动重建或修改数据库。
 
 本机 `.env` 为权限 0600 的 gitignored 文件；执行连接保留已有 GLM，分析使用 David AI GPT。两组在任务配置中明确选择，见 [模型连接](model-connections.zh-CN.md)。主要选项：

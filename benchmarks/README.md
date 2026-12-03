@@ -4,6 +4,11 @@ The console discovers `benchmarks/<id>/benchmark.toml`. Use lowercase letters,
 digits, `-` or `_`; the manifest `id` must match the directory. Adding a directory
 makes it available next time **New experiment** is opened. No frontend code change is needed.
 
+Local inputs for the built-in benchmarks live under `data/` in each benchmark directory.
+CRM uses `crm/data/dataagentbench`, DataClaw uses `dataclaw/data`, and FDABench uses
+`fdabench/data` with its retrieval index in `fdabench/data/index`. The `data/`
+directories are ignored by Git.
+
 ```text
 benchmarks/
   team-qa/

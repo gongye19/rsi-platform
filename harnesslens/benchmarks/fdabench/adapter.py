@@ -68,25 +68,17 @@ class FDABenchAdapter(BusinessBenchmark):
 
     def __init__(self, repo_root):
         self.repo_root = Path(repo_root).resolve()
-        self.data_root = (
-            Path(
-                os.environ.get(
-                    "HAI_FDABENCH_ROOT",
-                    str(self.repo_root / "third_party/fdabench-lite-report"),
-                )
-            )
-            .expanduser()
-            .resolve()
+        self.data_root = self._input_path(
+            "HAI_FDABENCH_ROOT",
+            "benchmarks/fdabench/data",
+            "runs/fdabench-assets/local-runtime-v1",
+            "third_party/fdabench-lite-report",
         )
-        self.index = (
-            Path(
-                os.environ.get(
-                    "HAI_FDABENCH_INDEX",
-                    str(self.repo_root / "runs/fdabench-assets/documents.sqlite"),
-                )
-            )
-            .expanduser()
-            .resolve()
+        self.index = self._input_path(
+            "HAI_FDABENCH_INDEX",
+            "benchmarks/fdabench/data/index/documents.sqlite",
+            "runs/fdabench-assets/local-runtime-index-v1/documents.sqlite",
+            "runs/fdabench-assets/documents.sqlite",
         )
         self.outputs = (
             Path(
@@ -100,6 +92,19 @@ class FDABenchAdapter(BusinessBenchmark):
         self._tasks = None
         self._judge = None
         self._judge_lock = threading.Lock()
+
+    def _input_path(self, variable, relative, *legacy_relative):
+        preferred = (self.repo_root / relative).resolve()
+        old_paths = [(self.repo_root / item).resolve() for item in legacy_relative]
+        if configured := os.environ.get(variable):
+            path = Path(configured).expanduser().resolve()
+            # Existing frozen profiles can still resolve a relocated local input.
+            if not path.exists() and path in old_paths and preferred.exists():
+                return preferred
+            return path
+        if preferred.exists():
+            return preferred
+        return next((path for path in old_paths if path.exists()), preferred)
 
     @property
     def max_concurrency(self):

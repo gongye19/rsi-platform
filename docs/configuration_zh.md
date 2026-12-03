@@ -105,9 +105,9 @@ OpenCode 的查找顺序为显式 `HAI_OPENCODE_BIN` → 仓库内固定的 `run
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| `HAI_FDABENCH_ROOT` | `<repo>/third_party/fdabench-lite-report` | FDABench 数据集根目录。 |
+| `HAI_FDABENCH_ROOT` | `<repo>/benchmarks/fdabench/data` | FDABench 数据集根目录。 |
 | `HAI_DATACLAW_ROOT` | `<repo>/benchmarks/dataclaw/data` | DataClawBench 已校验的离线题库和 DuckDB 数据目录。 |
-| `HAI_FDABENCH_INDEX` | `<repo>/runs/fdabench-assets/documents.sqlite` | FDABench 文档检索索引。 |
+| `HAI_FDABENCH_INDEX` | `<repo>/benchmarks/fdabench/data/index/documents.sqlite` | FDABench 文档检索索引。 |
 | `HAI_FDABENCH_ARTIFACTS` | `<repo>/runs/fdabench` | FDABench 产物输出目录。 |
 | `HAI_FDABENCH_MAX_CONCURRENCY` | `8` | FDABench 并发上限，允许 1–64。 |
 | `HAI_FDABENCH_WEB_SEARCH` | `disabled` | FDABench 工具检索模式，仅允许 `disabled` 或 `live`。 |
@@ -172,7 +172,7 @@ CRM 继续使用 `configs/experiments/crm-local.toml` 或 `crm-company.toml`，�
 
 | 变量 | 作用 |
 | --- | --- |
-| `HAI_DAB_ROOT` | 已有 DataAgentBench 数据根目录 |
+| `HAI_DAB_ROOT` | DataAgentBench 数据根目录，默认 `<repo>/benchmarks/crm/data/dataagentbench` |
 | `HAI_CRM_RUNTIME_ROOT` | 隔离运行时可读的 OpenCode 根目录 |
 | `HAI_CRM_POSTGRES_PORT` | 只读 PostgreSQL 代理端口 |
 | `HAI_CRM_MAX_CONCURRENCY` | CRM 并发上限 |
