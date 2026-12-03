@@ -38,7 +38,8 @@ run A 的经过:analyzer 首轮(08:30–09:14)产物候选为空,被框架隔离
 4. **本次 analyzer 输出在两门上的交集为空**(见 `candidate-failure-alignment.txt` 全表):
    - 12 个 `score_recovery`(通过 goal gate 的 eligible)候选,引用的经验**全部来自 pass 任务**→ headroom 全灭;
    - 引用了失败/混合任务经验的 3 个候选(2 个 `behavior_quality` 对准 medium047,1 个 `diagnostic` 对准 medium052)**全部被 goal gate deferred**。
-5. 于是 `promotion_headroom_portfolio` 返回空 → `RuntimeError("Analyzer portfolio has no unattempted candidate")`(main_agent.py:1293)→ controller.py:355 按**设计内的** except 分支 break → `publish_selected(v0)`(main_agent.py:2014)。
+5. **诊断外环 ready 候选同样死在 goal gate(模块间语义矛盾)**:诊断返回 ready 的 `diagnostic-594750d7fa5ae65d` 带着对准失败任务的 `_conversion_task_ids` 进入候选池(diagnostics.py:222-234 明确为其声明了转化任务),按 headroom 门标准它**本可晋级**;但其类型标签为 `diagnostic`,而 goal gate 在 headroom **之前**执行且只放行 `score_recovery` → 它在到达 headroom 前就被 deferred(见 `iteration-01-objective-dispositions.json` deferred 列表)。即:诊断模块的语义是 ready = "值得独立 TRAIN 验证",主控 goal gate 的语义是 diagnostic 类型 = "不许进 rollout"——**诊断外环郑重产出的候选,下游按类型一票否决,承诺的 independent TRAIN validation 从未发生**。两个 blocked 问题也无任何后续处理(每个问题只诊断一次,blocked 即接受判定,无深度复查或升级机制)。
+6. 于是 `promotion_headroom_portfolio` 返回空 → `RuntimeError("Analyzer portfolio has no unattempted candidate")`(main_agent.py:1293)→ controller.py:355 按**设计内的** except 分支 break → `publish_selected(v0)`(main_agent.py:2014)。
 
 一句话:**analyzer 从失败经验里产出的是 diagnostic/behavior_quality 假设,从 pass 经验里产出 score_recovery 假设——恰好没有一个候选既声明恢复机制又对准失败任务。**
 
@@ -50,14 +51,15 @@ run A 的经过:analyzer 首轮(08:30–09:14)产物候选为空,被框架隔离
 
 1. **候选生成方向与门的合取错位**(本次核心):任选其一——
    a. analyzer 侧:要求从失败/混合经验产出的候选声明完整 `recovery_plan` 并标 `score_recovery`(目前标成 diagnostic/behavior_quality);
-   b. gate 侧:对"失败对齐的 behavior_quality"允许进入 rollout(至少给诊断性 rollout),或对"防回归型 score_recovery"给最小验证 rollout 而非直接全灭。
+   b. gate 侧:对"失败对齐的 behavior_quality"允许进入 rollout(至少给诊断性 rollout),或对"防回归型 score_recovery"给最小验证 rollout 而非直接全灭;
+   c. **诊断与 goal gate 的语义对齐**(第 3 节第 5 条矛盾):diagnostics 判 ready 且带 conversion_task_ids 的候选,不应仅因 `objective_type=diagnostic` 被 goal gate 否决——两侧任改其一(诊断侧产出时补 recovery_plan 标 score_recovery,或 gate 侧放行带转化声明的诊断候选),否则诊断外环形同虚设。
 2. **analyzer 空候选毒化偶发仍在**(run A 首轮 `candidates: []`,与 12/01 记录的 malformed/空候选同类):12/01 的修复建议(schema 正例 + 空兜底 + 零请求 retry 排查)仍适用,本次自动隔离重试虽恢复了,但属偶发非根治。
 3. **run A 停止原因无日志**:`diagnosis_started` 后中断却查不到任何失败记录,建议给 controller/诊断阶段补结构化日志,否则此类中断无法归因。
 4. 顺带:`HAI_CANDIDATE_OBJECTIVE_GATE` / headroom 组合是否要一个"两门合取为空时降级放行 top-N"的兜底,值得讨论(否则 analyzer 侧不改,门侧不放,闭环永远空转)。
 
 ## 6. 待外部核查点(区分"文件证据"与"本机推断")
 
-- **有文件直接证据**:时间线、final.json、experience_dispositions、iteration-01-objective-dispositions、基线任务判定表、候选↔失败经验对齐表(均在 `evidence/e3a19ecd/`)。
+- **有文件直接证据**:时间线、final.json、experience_dispositions、iteration-01-objective-dispositions(其中 deferred 列表含诊断 ready 候选 `diagnostic-594750d7fa5ae65d`)、基线任务判定表、候选↔失败经验对齐表(均在 `evidence/e3a19ecd/`)。
 - **本机推断、请外部复算验证**:第 3 节第 5 步的 `RuntimeError("Analyzer portfolio has no unattempted candidate")` 路径**没有留下日志**,是从代码阅读 + 产物反推的(依据:10:19:16 一秒内完成分区+终判、无 main-agent job、无 rollout,与该 break 路径唯一吻合)。复算方式:对 `analyzer/baseline_reusable.json` 的 16 个候选依次跑 `partition_goal_portfolio` → `promotion_headroom_portfolio`,验证交集为空。
 - **未定位**:run A 在 `diagnosis_started` 停止的原因(无日志)。
 - **未取得**:test 10 题的分数——提交基线后未见 TEST 阶段分数落盘,`final.json` 不含分数字段。如需基线 test 分数,需要单独跑评测。
