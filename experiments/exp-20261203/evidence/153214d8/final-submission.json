@@ -1,0 +1,674 @@
+{
+  "budget": {
+    "baseline_used": 40,
+    "created": 95,
+    "remaining": 865,
+    "reserved": 0,
+    "total": 1000,
+    "used": 135
+  },
+  "decision": "submit_baseline",
+  "experience_dispositions": "/home/zhuhan/rsi-platform-runs/train/exp-20261203042348-153214d8/submission/experience_dispositions.json",
+  "harness_package": {
+    "path": "/home/zhuhan/rsi-platform-runs/train/exp-20261203042348-153214d8/submission/harness-0ce523aaed64abca20165b4b2d492f378fb73ec01cf48f786b0dbcc8e1f8045d.json",
+    "sha256": "0ce523aaed64abca20165b4b2d492f378fb73ec01cf48f786b0dbcc8e1f8045d",
+    "version": "v0"
+  },
+  "iteration_history": [
+    {
+      "behavior_preflight": {
+        "assessment": {
+          "action": {
+            "evidence": [
+              {
+                "message_index": 36,
+                "quote": "The alternative (industry-vs-industry) would give \"金融业\" or in English \"Finance\"... but the question doesn't name industries directly; it anchors to companies.",
+                "trial_ref": "pilot-001"
+              },
+              {
+                "message_index": 36,
+                "quote": "So the answer is \"Jin Zhi Hong Sheng Zi Chan Guan Li Co., Ltd.\" — the full company name exactly as written in the question.",
+                "trial_ref": "pilot-001"
+              },
+              {
+                "message_index": 40,
+                "quote": "{\"content\":\"Jin Zhi Hong Sheng Zi Chan Guan Li Co., Ltd.\",\"filePath\":\"output/answer.txt\"}",
+                "trial_ref": "pilot-001"
+              },
+              {
+                "message_index": 45,
+                "quote": "1: Jin Zhi Hong Sheng Zi Chan Guan Li Co., Ltd.",
+                "trial_ref": "pilot-001"
+              }
+            ],
+            "reason": "After establishing the winner and before writing, the agent explicitly considered and rejected the Finance category substitution, selected the winning company's exact question label, wrote that label, and obtained an exact read-back.",
+            "state": "observed"
+          },
+          "coverage": {
+            "trial_refs": [
+              "pilot-001"
+            ]
+          },
+          "recovery": {
+            "evidence": [
+              {
+                "message_index": 45,
+                "quote": "1: Jin Zhi Hong Sheng Zi Chan Guan Li Co., Ltd.",
+                "trial_ref": "pilot-001"
+              },
+              {
+                "quote": "Jin Zhi Hong Sheng Zi Chan Guan Li Co., Ltd.",
+                "source": "submission",
+                "trial_ref": "pilot-001"
+              }
+            ],
+            "kind": "completed_task",
+            "reason": "The execution summary reports completed/stop with has_answer=true; the graded submission originated from the artifact and contains the exact verified company label. The manifest records reward 1.0, while grader_diagnostic.score_dimensions is empty. This supports the declared score-bearing label recovery in this single completed pilot, but does not establish a paired causal gain over the parent or promotion evidence.",
+            "state": "supports_recovery"
+          },
+          "trigger": {
+            "evidence": [
+              {
+                "message_index": 1,
+                "quote": "Which is higher: the maximum cumulative citations of all patents in the corresponding industry in Shanghai, where Jin Zhi Hong Sheng Zi Chan Guan Li Co., Ltd. is located, or the same metric in the industry of Zhao Ye Hua Chang Fang Di Chan Kai Fa Co., Ltd.?",
+                "trial_ref": "pilot-001"
+              },
+              {
+                "message_index": 24,
+                "quote": "[\"上海市\", \"金融业\", \"2022\", \"11161\", \"件\"]",
+                "trial_ref": "pilot-001"
+              },
+              {
+                "message_index": 25,
+                "quote": "[\"上海市\", \"房地产业\", \"2022\", \"6946\", \"件\"]",
+                "trial_ref": "pilot-001"
+              },
+              {
+                "message_index": 27,
+                "quote": "[\"房地产业\", \"2022\", \"6946\", \"件\"]",
+                "trial_ref": "pilot-001"
+              }
+            ],
+            "reason": "The actual pilot reached the guarded preventive trigger before serialization: the question compares two company-anchored sides, and tool results established 11161 for Shanghai finance versus 6946 for real estate in the Shanghai and national interpretations before the first answer write at message 40.",
+            "state": "observed"
+          }
+        },
+        "harness_version": "candidate-01",
+        "input_sha256": "f53f91110902a5a74e7c8677cce401ebe81f941ebf72db6042062c8801b305da",
+        "passed": true,
+        "reason": "Pilot supports the declared recovery mechanism; paired screen and confirmation still required.",
+        "review_complete": true,
+        "task_ids": [
+          "enterprise_industry_analysis/medium047"
+        ]
+      },
+      "candidate_id": "adjustment-01-candidate-two-company-label-check",
+      "candidate_side": "adjustment",
+      "candidate_version": "candidate-01",
+      "champion_before": "v0",
+      "champion_comparison_review": null,
+      "champion_comparison_rollout": null,
+      "channel_diffs": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "patent-citation-comparison-category-label-mismatch"
+          ]
+        }
+      ],
+      "channel_preflight": {
+        "candidate_id": "",
+        "changed_channels": [
+          "instructions_rules"
+        ],
+        "checked_channels": [
+          "instructions_rules"
+        ],
+        "checks": [
+          {
+            "behavior_triggered": false,
+            "channel_id": "instructions_rules",
+            "detail": "Verified model_request",
+            "evidence_level": "model_request",
+            "passed": true
+          }
+        ],
+        "harness_version": "candidate-01",
+        "passed": true,
+        "request_evidence_available": true,
+        "rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261203042348-153214d8/rollout_artifacts/exp-20261203042348-153214d8/exp-20261203042348-153214d8-iteration-01-candidate-01-channel-preflight/summary.json",
+        "schema": "harnesslens.channel-preflight.v1",
+        "unchecked_channels": []
+      },
+      "confirmation_review_decision": "revise_delta",
+      "confirmation_rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261203042348-153214d8/rollout/iteration-01-confirm-candidate-01.json",
+      "confirmation_rollout_task_ids": [
+        "enterprise_industry_analysis/medium047",
+        "enterprise_industry_policy_analysis/medium008",
+        "enterprise_industry_analysis/easy104",
+        "enterprise_industry_policy_analysis/easy069",
+        "enterprise_industry_policy_analysis/medium002"
+      ],
+      "editor_summary": {
+        "changed_paths": [
+          "project/opencode.json",
+          "project/.opencode/instructions/two-company-answer-label.md"
+        ],
+        "checks": {
+          "artifact_hygiene": "The candidate contains only the two intended runtime files. A search found no evidence IDs, task-specific entities, or evidence-specific values.",
+          "closest_excluded_case": "For an industry-versus-industry comparison, the instruction explicitly continues to write only the winning category name and prohibits company-name substitution.",
+          "file_review": "Read back both resulting files and confirmed that opencode.json references the delivered instruction using a config-relative path.",
+          "preservation": "Existing company-versus-benchmark, Yes/No, Equal, and numeric serialization is explicitly preserved. No other harness behavior or configuration was changed.",
+          "runtime_preflight": "Actual OpenCode startup and agent-request verification were not run because no runtime execution or request-capture channel was available; only static file and scope checks were completed.",
+          "trigger_case": "For a two-company comparison with an established winner, the instruction selects the exact full company name before serialization, prohibits category or metric substitution, and requires trimmed read-back equality with correction if necessary."
+        },
+        "rationale": "Added one captured project instruction through the native instructions channel. It is narrowly triggered after a two-company higher/lower winner is established and before category translation or the first answer write. It requires exact binding to the winning company's full question label, an exact answer.txt write, and a matching read-back without changing lookup or comparison logic."
+      },
+      "evaluation_mode": "standard",
+      "iteration": 1,
+      "main_decision": "/home/zhuhan/rsi-platform-runs/train/exp-20261203042348-153214d8/main_agent/iteration-01.json",
+      "manifest_delta": {},
+      "origin_candidate_id": "adjustment-01-candidate-two-company-label-check",
+      "parent_review_decision": "revise_delta",
+      "parent_review_evidence": {
+        "attributable_regression_task_ids": [
+          "enterprise_industry_analysis/medium047"
+        ],
+        "preserved_task_ids": [
+          "enterprise_industry_analysis/easy104",
+          "enterprise_industry_policy_analysis/easy069",
+          "enterprise_industry_policy_analysis/medium002",
+          "enterprise_industry_policy_analysis/medium008"
+        ],
+        "recovered_task_ids": [],
+        "uncertain_recovery_task_ids": [],
+        "unresolved_findings": [
+          "No attributable target recovery was observed on medium047: one candidate branch preserved behavior already present in both references, while the other regressed to the category label `Financial`.",
+          "The easy069 and medium002 recorded-pass gains concern out-of-trigger artifact delivery and remain uncredited to instructions_rules.",
+          "No industry-versus-industry or Equal preservation trajectory was supplied; easy085, easy021, and easy008 were not rolled out, so those specific checks remain unobserved."
+        ]
+      },
+      "parent_version": "v0",
+      "post_label": "iteration-01-confirmation-post",
+      "promotion_eligible": true,
+      "promotion_metric": "pass_at_1",
+      "replan_candidate_id": null,
+      "review_decision": "revise_delta",
+      "review_evidence": {
+        "attributable_regression_task_ids": [
+          "enterprise_industry_analysis/medium047"
+        ],
+        "preserved_task_ids": [
+          "enterprise_industry_analysis/easy104",
+          "enterprise_industry_policy_analysis/easy069",
+          "enterprise_industry_policy_analysis/medium002",
+          "enterprise_industry_policy_analysis/medium008"
+        ],
+        "recovered_task_ids": [],
+        "uncertain_recovery_task_ids": [],
+        "unresolved_findings": [
+          "No attributable target recovery was observed on medium047: one candidate branch preserved behavior already present in both references, while the other regressed to the category label `Financial`.",
+          "The easy069 and medium002 recorded-pass gains concern out-of-trigger artifact delivery and remain uncredited to instructions_rules.",
+          "No industry-versus-industry or Equal preservation trajectory was supplied; easy085, easy021, and easy008 were not rolled out, so those specific checks remain unobserved."
+        ]
+      },
+      "review_rationale": "The candidate's pass_at_1 improved from 0.8 to 0.9, but this is not attributable promotion evidence: both current v0 medium047 references already performed the required full-name write/read, while easy069 and medium002 gained passes outside the instruction's two-company trigger. Acceptance is also forbidden by the preservation Analyzer's attributable medium047 regression, where the candidate wrote `Financial` and explicitly misclassified the two-company request using the added industry-versus-industry carve-out. The adjustment Analyzer's non-attribution does not erase that preservation regression. A bounded revision is justified because the implicated sentence is removable without changing lookup, comparison, configuration, or unrelated delivery behavior. Keep v0 as the parent and retest a revision that removes that carve-out while retaining the exact-two-company full-name binding and read-back mechanism; the revision receives no direct promotion.",
+      "revision_candidate_id": "candidate-02",
+      "rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.9,
+        "paired_infrastructure_failure_count": 0,
+        "paired_infrastructure_valid": true,
+        "pass_at_1": 0.9,
+        "pass_at_2": 1.0,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 9,
+        "trial_success_rate": 0.9,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261203042348-153214d8/rollout/iteration-01-confirm-candidate-01.json",
+      "rollout_task_ids": [
+        "enterprise_industry_analysis/medium047",
+        "enterprise_industry_policy_analysis/medium008",
+        "enterprise_industry_analysis/easy104",
+        "enterprise_industry_policy_analysis/easy069",
+        "enterprise_industry_policy_analysis/medium002"
+      ],
+      "rollout_task_roles": {
+        "conversion_tasks": [
+          "enterprise_industry_analysis/medium047"
+        ],
+        "diagnostic_tasks": [],
+        "positive_controls": [],
+        "preservation_canaries": [
+          "enterprise_industry_policy_analysis/medium008",
+          "enterprise_industry_analysis/easy085",
+          "enterprise_industry_analysis/easy021",
+          "enterprise_industry_analysis/easy008"
+        ]
+      },
+      "screen_review_decision": "accept_delta",
+      "screen_rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 1.0,
+        "pass_at_1": 1.0,
+        "pass_at_2": 1.0,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 10,
+        "trial_success_rate": 1.0,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "screen_rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261203042348-153214d8/rollout/iteration-01-candidate-01.json",
+      "screen_rollout_task_ids": [
+        "enterprise_industry_analysis/medium047",
+        "enterprise_industry_policy_analysis/medium008",
+        "enterprise_industry_analysis/easy085",
+        "enterprise_industry_analysis/easy021",
+        "enterprise_industry_analysis/easy008"
+      ],
+      "selected_version": "v0",
+      "workspace_delta": {
+        "files": [
+          {
+            "change": "added",
+            "content": "# Two-company comparison answer labels\n\nApply this check only when a question compares exactly two companies and asks which is higher or lower. Once the evidence establishes the winning side, but before any industry/category translation or the first `output/answer.txt` write:\n\n- Bind the winning side to that company's full name exactly as written in the question.\n- Write only that exact name to `output/answer.txt`, not an industry/category label, metric phrase, or explanation.\n- Read `output/answer.txt` back and verify that its trimmed content exactly equals the selected company name. If it does not, correct it and read it back again.\n- Keep supporting industry and comparison reasoning in `explanation.md` or the final response. Do not change data lookup or comparison logic.\n\nFor industry-versus-industry comparisons, continue to write only the winning category name; never substitute a company name. Preserve existing serialization for company-versus-benchmark, Yes/No, Equal, and numeric answers.\n",
+            "executable": false,
+            "path": ".opencode/instructions/two-company-answer-label.md",
+            "scope": "project"
+          },
+          {
+            "change": "added",
+            "content": "{\n  \"instructions\": [\n    \".opencode/instructions/two-company-answer-label.md\"\n  ]\n}\n",
+            "executable": false,
+            "path": "opencode.json",
+            "scope": "project"
+          }
+        ]
+      },
+      "workspace_diff": [
+        {
+          "after_sha256": "15cc56d64a017c0c1713d1ca8438a9cbafa4064760f0cc72775cea18c84b9108",
+          "before_sha256": "",
+          "change": "added",
+          "executable_after": false,
+          "executable_before": null,
+          "path": ".opencode/instructions/two-company-answer-label.md",
+          "scope": "project"
+        },
+        {
+          "after_sha256": "b3b62a8681a480d2848c8e4b15dadf9865b6a0f167d7f253358fa813e2b136da",
+          "before_sha256": "",
+          "change": "added",
+          "executable_after": false,
+          "executable_before": null,
+          "path": "opencode.json",
+          "scope": "project"
+        }
+      ],
+      "workspace_sha256": "57d1b01db07ce75835fc28e9842b24e0ad06df0d36e196356080750634d26ad2"
+    },
+    {
+      "candidate_id": "reusable-policy-counts-policy-count-per-side-scope-selection",
+      "candidate_version": "candidate-02",
+      "evaluation_mode": "channel_preflight",
+      "iteration": 2,
+      "origin_candidate_id": "reusable-policy-counts-policy-count-per-side-scope-selection",
+      "parent_version": "v0",
+      "promotion_eligible": false,
+      "promotion_metric": "pass_at_1",
+      "review_decision": "channel_preflight_failed",
+      "review_evidence": {
+        "attributable_regression_task_ids": [],
+        "channel_preflight": {
+          "candidate_id": "",
+          "changed_channels": [
+            "skills"
+          ],
+          "checked_channels": [
+            "skills"
+          ],
+          "checks": [
+            {
+              "behavior_triggered": false,
+              "channel_id": "skills",
+              "detail": "skill discovery description absent from request",
+              "evidence_level": "request_catalog",
+              "passed": false
+            }
+          ],
+          "harness_version": "candidate-02",
+          "passed": false,
+          "request_evidence_available": true,
+          "rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261203042348-153214d8/rollout_artifacts/exp-20261203042348-153214d8/exp-20261203042348-153214d8-iteration-02-candidate-02-channel-preflight/summary.json",
+          "schema": "harnesslens.channel-preflight.v1",
+          "unchecked_channels": []
+        },
+        "preserved_task_ids": [],
+        "recovered_task_ids": [],
+        "unresolved_findings": [
+          "skill discovery description absent from request"
+        ]
+      },
+      "review_rationale": "skill discovery description absent from request",
+      "revision_candidate_id": null,
+      "rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 1,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.0,
+        "pass_at_1": 0.0,
+        "pass_at_2": 0.0,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 1,
+        "task_count": 1,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 1,
+        "trial_success_count": 0,
+        "trial_success_rate": 0.0,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "rollout_task_ids": [
+        "enterprise_industry_policy_analysis/medium021"
+      ],
+      "selected_version": "v0"
+    },
+    {
+      "behavior_preflight": {
+        "assessment": {
+          "action": {
+            "evidence": [
+              {
+                "message_index": 44,
+                "quote": "The audit instruction explicitly covers this case: exactly two named companies, asking which side is higher/lower. Answer = full winning company name: \"Jin Zhi Hong Sheng Zi Chan Guan Li Co., Ltd.\"",
+                "trial_ref": "pilot-001"
+              },
+              {
+                "message_index": 48,
+                "quote": "Now read back answer.txt to verify per the two-company winner-label audit.",
+                "trial_ref": "pilot-001"
+              },
+              {
+                "message_index": 49,
+                "quote": "1: Jin Zhi Hong Sheng Zi Chan Guan Li Co., Ltd.",
+                "trial_ref": "pilot-001"
+              }
+            ],
+            "reason": "Before submission, the assistant applied the two-company audit to select the evidence-supported winner's exact full question wording, wrote that label, and performed the required readback. The readback tool result verifies the resulting one-line artifact rather than merely confirming a write.",
+            "state": "observed"
+          },
+          "coverage": {
+            "trial_refs": [
+              "pilot-001"
+            ]
+          },
+          "recovery": {
+            "evidence": [
+              {
+                "message_index": 49,
+                "quote": "<content>\n1: Jin Zhi Hong Sheng Zi Chan Guan Li Co., Ltd.\n\n(End of file - total 1 lines)",
+                "trial_ref": "pilot-001"
+              },
+              {
+                "quote": "Jin Zhi Hong Sheng Zi Chan Guan Li Co., Ltd.",
+                "source": "submission",
+                "trial_ref": "pilot-001"
+              }
+            ],
+            "kind": "completed_task",
+            "reason": "The tool readback verifies the declared full-company-label serialization, and the graded artifact submission contains that same label. Execution completed with an answer and reward 1.0; grader_diagnostic contains no separate score dimensions. This supports the recovery mechanism in one completed pilot, but does not by itself establish a paired causal gain or justify promotion.",
+            "state": "supports_recovery"
+          },
+          "trigger": {
+            "evidence": [
+              {
+                "message_index": 39,
+                "quote": "--- Side A: 金融业 in Shanghai ---\n[('金融业', '上海市', '上海市', 42, 11161.0)]\n\n--- Side B: 房地产业 (all regions) ---\n[('房地产业', 295, 6946.0)]",
+                "trial_ref": "pilot-001"
+              },
+              {
+                "message_index": 44,
+                "quote": "Option 2: Treat as industry-vs-industry comparison → answer = the winning category name.",
+                "trial_ref": "pilot-001"
+              }
+            ],
+            "reason": "The unequal comparison and winner were established before serialization, and the assistant explicitly considered an industry/category-label answer before writing. The anticipated namespace failure was therefore present as a live pre-write serialization fork, although no bad artifact persisted.",
+            "state": "observed"
+          }
+        },
+        "harness_version": "candidate-03",
+        "input_sha256": "72d2a380fafe471016bba926780335c14d336836a7affb649fe9538384199555",
+        "passed": true,
+        "reason": "Pilot supports the declared recovery mechanism; paired screen and confirmation still required.",
+        "review_complete": true,
+        "task_ids": [
+          "enterprise_industry_analysis/medium047"
+        ]
+      },
+      "candidate_id": "reusable-industry-metrics-part-01-two-company-winner-label-audit",
+      "candidate_side": "reusable",
+      "candidate_version": "candidate-03",
+      "champion_before": "v0",
+      "champion_comparison_review": null,
+      "champion_comparison_rollout": null,
+      "channel_diffs": [
+        {
+          "channel_id": "instructions_rules",
+          "experience_ids": [
+            "patent-citation-comparison-full-company-label"
+          ]
+        }
+      ],
+      "channel_preflight": {
+        "candidate_id": "",
+        "changed_channels": [
+          "instructions_rules"
+        ],
+        "checked_channels": [
+          "instructions_rules"
+        ],
+        "checks": [
+          {
+            "behavior_triggered": false,
+            "channel_id": "instructions_rules",
+            "detail": "Verified model_request",
+            "evidence_level": "model_request",
+            "passed": true
+          }
+        ],
+        "harness_version": "candidate-03",
+        "passed": true,
+        "request_evidence_available": true,
+        "rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261203042348-153214d8/rollout_artifacts/exp-20261203042348-153214d8/exp-20261203042348-153214d8-iteration-03-candidate-03-channel-preflight/summary.json",
+        "schema": "harnesslens.channel-preflight.v1",
+        "unchecked_channels": []
+      },
+      "confirmation_review_decision": null,
+      "confirmation_rollout_output": null,
+      "confirmation_rollout_task_ids": null,
+      "editor_summary": {
+        "changed_paths": [
+          "project/opencode.json",
+          "project/.opencode/instructions/two-company-winner-label-audit.md"
+        ],
+        "checks": {
+          "artifact_constraints": "Confirmed the candidate contains no supplied experience IDs, task IDs, benchmark-specific entities, observed answers, values, or per-example mappings.",
+          "closest_excluded_case": "Company-versus-benchmark comparisons bypass the substitution and retain their existing company-or-industry namespace. Industry-versus-industry, yes/no, and numeric-difference serialization also remain unchanged; observed ties remain Equal.",
+          "file_readback": "Re-read both files and confirmed the config references the existing captured instruction file; no other candidate files were added.",
+          "reversed_winner_and_exact_label": "The replacement is derived from the evidence-supported winner rather than a fixed company. An already exact full company label causes no edit.",
+          "runtime_request_preflight": "Not run because no executable agent-request tool was available; runtime delivery is therefore not claimed beyond the verified native config linkage.",
+          "trigger_case": "For an unequal two-company comparison with an evidence-backed winner and a planned category-style answer, the instruction changes only output/answer.txt to the winner's exact full company name, preserves the completed comparison and reasoning, and verifies the written artifact by readback."
+        },
+        "rationale": "Added one captured startup instruction through the native project instructions array. It performs a narrowly gated final-artifact audit for unequal two-company WHICH-side comparisons, replacing only an industry/category/metric answer label with the evidence-supported winner's exact full question wording and requiring answer readback."
+      },
+      "evaluation_mode": "standard",
+      "iteration": 3,
+      "main_decision": "/home/zhuhan/rsi-platform-runs/train/exp-20261203042348-153214d8/main_agent/iteration-03.json",
+      "manifest_delta": {},
+      "origin_candidate_id": "reusable-industry-metrics-part-01-two-company-winner-label-audit",
+      "parent_review_decision": "reject_delta",
+      "parent_review_evidence": {
+        "attributable_regression_task_ids": [],
+        "preserved_task_ids": [
+          "enterprise_industry_analysis/easy008",
+          "enterprise_industry_analysis/easy021",
+          "enterprise_industry_analysis/easy085",
+          "enterprise_industry_analysis/medium047",
+          "enterprise_industry_policy_analysis/medium008"
+        ],
+        "recovered_task_ids": [],
+        "uncertain_recovery_task_ids": [],
+        "unresolved_findings": [
+          "enterprise_industry_analysis/medium047 remains mixed at 1/2 in both candidate and reference; the candidate removed the visible `Finance` label but did not increase the recorded pass count, so the declared score recovery remains unconfirmed.",
+          "The failed candidate medium047 trial wrote and read a malformed path outside the pwd-confirmed active workspace, leaving the graded artifact unavailable with submission_source=response and reward 0.0; this artifact-location failure is not attributed to the changed instructions_rules channel."
+        ]
+      },
+      "parent_version": "v0",
+      "post_label": "iteration-03-post",
+      "promotion_eligible": true,
+      "promotion_metric": "pass_at_1",
+      "replan_candidate_id": null,
+      "review_decision": "reject_delta",
+      "review_evidence": {
+        "attributable_regression_task_ids": [],
+        "preserved_task_ids": [
+          "enterprise_industry_analysis/easy008",
+          "enterprise_industry_analysis/easy021",
+          "enterprise_industry_analysis/easy085",
+          "enterprise_industry_analysis/medium047",
+          "enterprise_industry_policy_analysis/medium008"
+        ],
+        "recovered_task_ids": [],
+        "uncertain_recovery_task_ids": [],
+        "unresolved_findings": [
+          "enterprise_industry_analysis/medium047 remains mixed at 1/2 in both candidate and reference; the candidate removed the visible `Finance` label but did not increase the recorded pass count, so the declared score recovery remains unconfirmed.",
+          "The failed candidate medium047 trial wrote and read a malformed path outside the pwd-confirmed active workspace, leaving the graded artifact unavailable with submission_source=response and reward 0.0; this artifact-location failure is not attributed to the changed instructions_rules channel."
+        ]
+      },
+      "review_rationale": "Reject candidate-03 and keep v0. The instruction plausibly changed local label serialization: both candidate medium047 trials used the full Jin company name rather than `Finance`. However, this produced no attributable recorded-pass gain—medium047 remained 1/2 in both versions and pass_at_1 remained 0.9. The passing candidate branch reproduces behavior already present in the passing v0 reference, while the other candidate failed through a malformed artifact-delivery path that neither Analyzer attributes to instructions_rules. Thus the local change is diagnostic rather than promotion evidence. Preservation is clean, but there is no attributable positive score recovery and no localized harmful changed channel that would justify a bounded revision.",
+      "revision_candidate_id": null,
+      "rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.9,
+        "pass_at_1": 0.9,
+        "pass_at_2": 1.0,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 9,
+        "trial_success_rate": 0.9,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261203042348-153214d8/rollout/iteration-03-candidate-03.json",
+      "rollout_task_ids": [
+        "enterprise_industry_analysis/medium047",
+        "enterprise_industry_policy_analysis/medium008",
+        "enterprise_industry_analysis/easy085",
+        "enterprise_industry_analysis/easy008",
+        "enterprise_industry_analysis/easy021"
+      ],
+      "rollout_task_roles": {
+        "conversion_tasks": [
+          "enterprise_industry_analysis/medium047"
+        ],
+        "diagnostic_tasks": [],
+        "positive_controls": [],
+        "preservation_canaries": [
+          "enterprise_industry_policy_analysis/medium008",
+          "enterprise_industry_analysis/easy085",
+          "enterprise_industry_analysis/easy008",
+          "enterprise_industry_analysis/easy021"
+        ]
+      },
+      "screen_review_decision": "reject_delta",
+      "screen_rollout_metrics": {
+        "api_trace_required": true,
+        "charged_trial_count": 10,
+        "infrastructure_failure_count": 0,
+        "mean_reward": 0.9,
+        "pass_at_1": 0.9,
+        "pass_at_2": 1.0,
+        "primary_metric": "pass_at_1",
+        "requested_trial_count": 10,
+        "task_count": 5,
+        "trajectory_retention": "harnesslens_trial_jsonl_and_api_sidecars_retained",
+        "trial_count": 10,
+        "trial_success_count": 9,
+        "trial_success_rate": 0.9,
+        "worker_error_count": 0,
+        "workspace_cleanup_enabled": true
+      },
+      "screen_rollout_output": "/home/zhuhan/rsi-platform-runs/train/exp-20261203042348-153214d8/rollout/iteration-03-candidate-03.json",
+      "screen_rollout_task_ids": [
+        "enterprise_industry_analysis/medium047",
+        "enterprise_industry_policy_analysis/medium008",
+        "enterprise_industry_analysis/easy085",
+        "enterprise_industry_analysis/easy008",
+        "enterprise_industry_analysis/easy021"
+      ],
+      "selected_version": "v0",
+      "workspace_delta": {
+        "files": [
+          {
+            "change": "added",
+            "content": "# Two-company winner-label audit\n\nImmediately before writing or finalizing `output/answer.txt`, apply this audit only when the question asks which side of exactly two named companies is higher or lower, the comparison is unequal, and evidence has already selected the winning company.\n\n1. Compare the planned machine answer with the two full company names as worded in the question.\n2. If the planned answer is already the exact full name of the evidence-supported winner, make no edit.\n3. If the planned answer is an industry, category, or metric label instead, replace only that answer label with the exact full question wording of the evidence-supported winning company. Do not change which side won, rerun or alter the completed comparison, or move reasoning into `answer.txt`; reasoning and supporting calculations belong in `output/explanation.md` or the final response.\n4. After writing, read `output/answer.txt` back. Confirm that its content is exactly the selected full company name, without a category, metric, units, or explanatory prose, and that the retained evidence still supports that same company as winner. If the readback differs, correct only the answer label and read it back again.\n\nDo not apply this substitution to company-versus-benchmark comparisons (including medians, maxima, and minima), industry-versus-industry comparisons, yes/no questions, or numeric-difference questions; their existing answer namespaces and serialization rules remain unchanged. An observed tie remains exactly `Equal`, and this audit must never change the evidence-based winner.\n",
+            "executable": false,
+            "path": ".opencode/instructions/two-company-winner-label-audit.md",
+            "scope": "project"
+          },
+          {
+            "change": "added",
+            "content": "{\n  \"instructions\": [\n    \".opencode/instructions/two-company-winner-label-audit.md\"\n  ]\n}\n",
+            "executable": false,
+            "path": "opencode.json",
+            "scope": "project"
+          }
+        ]
+      },
+      "workspace_diff": [
+        {
+          "after_sha256": "b265191ce464b83e1fc6406c595e2a63d235f958059c214dfc000e7b7046e09d",
+          "before_sha256": "",
+          "change": "added",
+          "executable_after": false,
+          "executable_before": null,
+          "path": ".opencode/instructions/two-company-winner-label-audit.md",
+          "scope": "project"
+        },
+        {
+          "after_sha256": "fd5ff39650380f9e270a641fb751b4cd3124e18fded064ea7b36a3e1307b27f5",
+          "before_sha256": "",
+          "change": "added",
+          "executable_after": false,
+          "executable_before": null,
+          "path": "opencode.json",
+          "scope": "project"
+        }
+      ],
+      "workspace_sha256": "16a587e4c1c2838240b334a21d3e2490c5f3a3bf68090916c94f40e604b9f837"
+    }
+  ],
+  "patch_digest": "722cd7f6216330ebd07b2b51e05158423efdbc18eb96aecd0fd1779579acb523",
+  "selected_version": "v0",
+  "snapshot_path": "/home/zhuhan/rsi-platform-runs/train/exp-20261203042348-153214d8/rollout_evidence/exp-20261203042348-153214d8/versions_percell/dataclaw/v0",
+  "workspace_digest": "43f19692c1217d4b953d831b0d0bf6cf8e1dcd1dfab5a7211b3153bd3af8cb15"
+}

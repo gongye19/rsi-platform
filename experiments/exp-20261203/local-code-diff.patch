@@ -1,0 +1,14 @@
+diff --git a/harnesslens/evolution/behavior_preflight.py b/harnesslens/evolution/behavior_preflight.py
+index 3fff434..c32494c 100644
+--- a/harnesslens/evolution/behavior_preflight.py
++++ b/harnesslens/evolution/behavior_preflight.py
+@@ -163,7 +163,8 @@ def _retained_review(root, base, digest, trials):
+ 
+ class BehaviorPreflightModule:
+     def __init__(self, *, run_root, budget, harness):
+-        self.run_root, self.budget, self.harness = Path(run_root), budget, harness
++        # 与 discovery/analyzer/diagnostics 一致:runs 为软链时须解析,否则 opencode 工作区判越界
++        self.run_root, self.budget, self.harness = Path(run_root).resolve(), budget, harness
+ 
+     def review(self, *, decision, rollout, label, repair_key=None):
+         destination = self.run_root / "behavior_preflight" / f"{label}.json"
