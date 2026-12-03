@@ -4,9 +4,13 @@ from __future__ import annotations
 import json
 import hashlib
 from pathlib import Path
-from harnesslens.core.artifacts import read_json, write_json, content_digest
+from typing import Mapping
+from harnesslens.core.artifacts import canonical_json_bytes, read_json, write_json, content_digest
 
 PAGE_CHARS = 12000
+ANALYZER_EVIDENCE_BYTES = 32000
+ANALYZER_TRIAL_LIMIT = 8
+ANALYZER_PAGED_BYTES = 512000
 
 
 def task_manifest_path(directory, task_id):
@@ -25,7 +29,7 @@ def _write_frozen(path, value):
 
 
 def paged_bundle(source, *, destination, messages_by_ref):
-    bundle = read_json(source)
+    bundle = source if isinstance(source, Mapping) else read_json(source)
     refs = [trial["evidence_id"] for trial in bundle.get("trials", [])]
     if len(refs) != len(set(refs)) or set(refs) != set(messages_by_ref):
         raise ValueError("message pages must match distinct source trial identities")
@@ -94,3 +98,121 @@ def admission_evidence(run_root, index):
         destination = task_manifest_path(run_root / "experience" / "admission_inputs", task_id)
         paths.append(str(paged_bundle(source, destination=destination, messages_by_ref=by_ref).resolve()))
     return paths
+
+
+def analyzer_evidence(index, experiences, *, side, max_bytes, categories=(), page_root=None):
+    """Select original TRAIN excerpts for the proposal call without adding a model stage."""
+    if not index or max_bytes <= 0:
+        return [], []
+    by_task = index.get("evidence_by_task", {})
+    task_ids = index.get("task_ids", ())
+    tasks = set(task_ids)
+    bundles = dict(zip(task_ids, index.get("task_bundle_paths", ())))
+    task_by_ref = {ref: task for task, refs in by_task.items() if task in tasks for ref in refs}
+    sources = index.get("trajectory_paths_by_evidence", {})
+    outcomes = index.get("outcomes", {})
+    preferred = "fail" if side == "adjustment" else "pass"
+    cited = [list(dict.fromkeys(ref for ref in item.get("evidence_refs", ()) if ref in task_by_ref))
+             for item in experiences]
+    # Give each passage a source trial before using extra slots for contrasts.
+    ranked = [sorted(refs, key=lambda ref: outcomes.get(ref) != preferred) for refs in cited if refs]
+    primary = list(dict.fromkeys(refs[0] for refs in ranked))
+    contrasts = []
+    for ref in primary:
+        options = [other for other in by_task[task_by_ref[ref]] if outcomes.get(other) in {"pass", "fail"}
+                   and outcomes.get(other) != outcomes.get(ref)]
+        if options:
+            contrasts.append(options[0])
+    if primary and not contrasts:
+        source_tasks = {task_by_ref[ref] for ref in primary}
+        peers = sorted({task for category in categories if source_tasks.intersection(category.get("task_ids", ()))
+                        for task in category.get("task_ids", ()) if task in tasks and task not in source_tasks})
+        contrast = next((ref for task in peers for ref in by_task.get(task, ())
+                         if ref in sources and outcomes.get(ref) == ("pass" if preferred == "fail" else "fail")), None)
+        if contrast:
+            contrasts.append(contrast)
+    ordered = dict.fromkeys([*primary, *contrasts, *(ref for refs in ranked for ref in refs)])
+    limit = min(ANALYZER_TRIAL_LIMIT, max_bytes // 2400)
+    selected = [ref for ref in ordered if ref in sources][:limit]
+    if not selected:
+        return [], []
+
+    # The same bounded payload works for controllers with and without a file reader.
+    per_trial = min(7000, (max_bytes - len(selected) - 2) // len(selected))
+    clips, manifests = [], []
+    page_bytes = ANALYZER_PAGED_BYTES
+    for ref in selected:
+        path = Path(sources[ref])
+        if path.stat().st_size > 8 * 1024 * 1024:
+            continue
+        raw_bytes = path.read_bytes()
+        trial = json.loads(raw_bytes)
+        if trial.get("scope") != "TRAIN" or trial.get("task_id") != task_by_ref[ref]:
+            raise ValueError("Analyzer evidence must match its frozen TRAIN trial")
+        digest = hashlib.sha256(raw_bytes).hexdigest()
+        if ref.startswith("ev_harnesslens_") and ref != f"ev_harnesslens_{digest}":
+            raise ValueError("Analyzer evidence content changed after the trial was archived")
+        task = task_by_ref[ref]
+        bundle = read_json(bundles[task], default={}) if task in bundles else {}
+        if bundle and bundle.get("task_id") != task:
+            raise ValueError("Analyzer question must match its frozen TRAIN task")
+        query = str(bundle.get("query") or "")
+        messages = [
+            (i, {key: message[key] for key in ("role", "content", "tool_calls", "tool_call_id", "name") if key in message})
+            for i, message in enumerate(trial.get("messages") or [])
+            if isinstance(message, Mapping) and message.get("role") in {"assistant", "tool", "function"}
+        ]
+        source = str(trial.get("submission_source") or (trial.get("grader_diagnostic") or {}).get("submission_source") or "unknown")
+        answer = trial.get("answer") if source in {"artifact", "final_response"} else None
+        clip = {"evidence_ref": ref, "task_id": task, "outcome": outcomes.get(ref),
+                "query": query[:600], "query_excerpt": len(query) > 600,
+                "reward": trial.get("reward"), "termination": trial.get("termination"),
+                "sha256": digest, "submission_source": source, "graded_submission": answer,
+                "message_count": len(messages), "messages": []}
+        if len(canonical_json_bytes(clip)) > per_trial // 3 and isinstance(answer, str):
+            clip["graded_submission"] = answer[: min(700, per_trial // 10)]
+            clip["graded_submission_excerpt"] = True
+        # Keep the original submission and ordered agent/tool messages available on demand.
+        # Each trial gets its own manifest so loading a control does not expose unrelated tasks.
+        if page_root is not None and page_bytes > 0:
+            originals = [{**message, "trace_sequence": sequence} for sequence, message in messages]
+            trial_summary = {"evidence_id": ref, "outcome": outcomes.get(ref), "reward": trial.get("reward"),
+                             "termination": trial.get("termination"), "submission_source": source,
+                             "graded_submission": answer}
+            if isinstance(answer, str) and len(answer.encode()) > 4096:
+                trial_summary["graded_submission"] = answer[:700]
+                trial_summary["graded_submission_excerpt"] = True
+                originals.append({"role": "submission", "content": answer})
+            size = len(canonical_json_bytes([query, originals, trial_summary]))
+            if size <= page_bytes:
+                destination = Path(page_root) / content_digest({"trial": ref, "content": digest}) / "manifest.json"
+                manifests.append(str(paged_bundle(
+                    {"task_id": task, "query": query, "trials": [trial_summary]},
+                    destination=destination, messages_by_ref={ref: originals},
+                )))
+                page_bytes -= size
+        # Read chronological samples throughout long traces. Keep neighboring actions and results
+        # together when possible, and mark partial messages as verbatim JSON prefixes.
+        remaining = per_trial - len(canonical_json_bytes(clip)) - 4
+        if remaining < 0:
+            continue
+        complete = [{"sequence": sequence, "message": message} for sequence, message in messages]
+        if len(canonical_json_bytes(complete)) <= remaining:
+            clip["messages"] = complete
+        elif messages:
+            pairs = min(max(1, remaining // 680), 6)
+            starts = [round(i * (len(messages) - 1) / max(1, pairs - 1)) for i in range(pairs)]
+            positions = sorted({j for i in starts for j in (max(0, i - 1), i)} | {len(messages) - 1})
+            for offset, position in enumerate(positions):
+                sequence, message = messages[position]
+                entry = {"sequence": sequence, "message": message}
+                size_limit = remaining // (len(positions) - offset)
+                if len(canonical_json_bytes(entry)) + 1 > size_limit:
+                    text = canonical_json_bytes(message).decode()
+                    entry = {"sequence": sequence, "role": message["role"], "message_json_prefix": text[:max(0, (size_limit - 96) // 4)]}
+                size = len(canonical_json_bytes(entry)) + 1
+                if size <= remaining:
+                    clip["messages"].append(entry)
+                    remaining -= size
+        clips.append(clip)
+    return clips, manifests

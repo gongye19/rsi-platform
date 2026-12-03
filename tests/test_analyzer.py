@@ -51,6 +51,115 @@ def test_baseline_analyzer_handles_an_empty_section_without_a_model_call(tmp_pat
             validate_reusable_plan({"groups": []}, experience_ids=("experience",))
 
 
+@pytest.mark.parametrize("failure", ["malformed_output", "process_error"])
+def test_failed_group_is_independent_and_its_receipt_is_reusable(tmp_path, monkeypatch, failure):
+    from types import SimpleNamespace
+    from harnesslens.core.artifacts import read_json, write_json
+    from harnesslens.core.budget import CreationBudget
+    from harnesslens.evolution import analyzer
+
+    module = AnalyzerModule(run_root=tmp_path, budget=CreationBudget(
+        tmp_path / "creation_budget.json", total=30, baseline_used=0,
+    ))
+    experiences = [{"id": "valid"}, {"id": "invalid"}]
+    write_json(tmp_path / "experience/current.json", {"reusable": experiences, "needs_adjustment": []})
+    write_json(tmp_path / "discovery/task_explorer.json", {})
+    write_json(tmp_path / "discovery/harness_query.json", {})
+    write_json(tmp_path / "discovery/task_explorer_input.json", {"environment": {}})
+    monkeypatch.setattr(module, "_run_reusable_plan", lambda **kw: {"groups": [
+        {"id": item["id"], "experience_ids": [item["id"]]} for item in kw["experiences"]
+    ]})
+    calls = []
+
+    class Runner:
+        def __init__(self, **kwargs):
+            pass
+
+        def run_json(self, *, job_id, input_payload, validator, **kwargs):
+            experience_id = input_payload["experiences"][0]["id"]
+            calls.append(experience_id)
+            if experience_id == "invalid":
+                module.budget.reserve_job(job_id)
+                module.budget.mark_launched(job_id)
+                module.budget.settle_job(job_id, outcome=failure)
+                workspace = tmp_path / "intelligent_jobs" / job_id
+                draft = write_json(workspace / "opencode.stdout", {
+                    "coverage": {"experience_ids": ["invalid"], "public_environment_reviewed": True},
+                    "candidates": [],
+                })
+                write_json(workspace / "interaction_manifest.json", {"outcome": failure, "validation_error": "bad attempt"})
+                return SimpleNamespace(output=None, outcome=failure, validation_error="bad attempt",
+                                       stdout_path=draft)
+            abstention = {
+                "coverage": {"experience_ids": ["valid"], "public_environment_reviewed": True},
+                "candidates": [],
+                "unresolved_experiences": [{"experience_id": "valid", "reason": "No available edit channel"}],
+            }
+            validator(abstention)
+            return SimpleNamespace(output=abstention, outcome="completed")
+
+    monkeypatch.setattr(analyzer, "IntelligentHarnessRunner", Runner)
+    if failure == "process_error":
+        with pytest.raises(RuntimeError, match="process_error"):
+            module.run()
+        return
+
+    result = module.run()
+    assert result.reusable["coverage"]["experience_ids"] == ["valid"]
+    assert result.reusable["pending_groups"][0]["experience_ids"] == ["invalid"]
+    dispositions_path = module.root / "baseline_experience_dispositions.json"
+    dispositions = read_json(dispositions_path)
+    assert [(item["status"], item["experience_id"]) for item in dispositions["items"]] == [
+        ("deferred", "valid"), ("review_pending", "invalid"),
+    ]
+    assert dispositions["items"][0]["reason"] == "No available edit channel"
+    assert calls.count("invalid") == 3 and calls.count("valid") == 1
+    (module.root / "baseline_reusable.json").unlink()
+    assert module.run().reusable == result.reusable
+    assert calls.count("invalid") == 3 and calls.count("valid") == 1
+    # Simulate a stop after the third model job archived its response, before the group receipt.
+    (module.root / "baseline_reusable.json").unlink()
+    (module.root / "baseline-invalid_reusable_state.json").unlink()
+    assert module.run().reusable == result.reusable
+    assert calls.count("invalid") == 3 and calls.count("valid") == 1
+
+
+def test_raw_train_evidence_is_bounded_and_staged_with_its_independent_control(tmp_path):
+    from harnesslens.core.artifacts import canonical_json_bytes, read_json, write_json
+    from harnesslens.evolution.evidence_access import analyzer_evidence
+    from harnesslens.harnesses.runner import _stage_experience_read_files
+
+    evidence = {
+        "task_ids": ["q"], "evidence_by_task": {"q": ["failed", "passed"]},
+        "outcomes": {"failed": "fail", "passed": "pass"}, "trajectory_paths_by_evidence": {},
+    }
+    for ref in ("failed", "passed"):
+        evidence["trajectory_paths_by_evidence"][ref] = str(write_json(tmp_path / f"{ref}.json", {
+            "task_id": "q", "scope": "TRAIN", "submission_source": "artifact", "answer": f"actual {ref}",
+            "expected_answer": "hidden-reference", "messages": [
+                {"role": "assistant", "reasoning_content": "private reasoning", "tool_calls": [{"name": "lookup"}]},
+                {"role": "tool", "content": f"lookup output {ref}"},
+            ],
+        }))
+    experiences = [{"id": "issue", "evidence_refs": ["failed"]}]
+    clips, paths = analyzer_evidence(evidence, experiences, side="adjustment", max_bytes=6000,
+                                     page_root=tmp_path / "experience/analyzer_inputs")
+    assert [item["evidence_ref"] for item in clips] == ["failed", "passed"]
+    assert clips[0]["messages"][1]["message"]["content"] == "lookup output failed"
+    assert len(canonical_json_bytes(clips)) <= 6000
+    payload = {"task_bundle_paths": paths}
+    _stage_experience_read_files(payload, tmp_path, tmp_path / "job")
+    manifest = read_json(payload["task_bundle_paths"][0])
+    encoded = json.dumps(manifest)
+    assert manifest["trials"][0]["graded_submission"] == "actual failed"
+    assert "hidden-reference" not in encoded and "private reasoning" not in encoded
+    assert all("/job/experience_inputs/" in page["path"] for page in manifest["message_pages"])
+    raw = read_json(evidence["trajectory_paths_by_evidence"]["failed"])
+    write_json(evidence["trajectory_paths_by_evidence"]["failed"], {**raw, "scope": "TEST"})
+    with pytest.raises(ValueError, match="frozen TRAIN trial"):
+        analyzer_evidence(evidence, experiences, side="adjustment", max_bytes=6000)
+
+
 def test_query_channel_contracts_exclude_conditional_surfaces():
     contracts = _query_channel_contracts(
         {

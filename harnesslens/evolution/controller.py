@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Iterator, Mapping, Sequence
 
 from harnesslens.evolution.analyzer import AnalyzerModule
-from harnesslens.core.artifacts import write_json
+from harnesslens.core.artifacts import read_json, write_json
 from harnesslens.evolution.baseline import ensure_baseline_event
 from harnesslens.core.budget import (
     DEFAULT_TOTAL_CREATION_BUDGET,
@@ -71,6 +71,7 @@ ANALYSIS_REUSE_WORKFLOW_FILES = (
     "harnesslens/core/artifacts.py",
     "harnesslens/benchmarks/cell_config.py",
     "harnesslens/evolution/discovery.py",
+    "harnesslens/evolution/evidence_access.py",
     "harnesslens/evolution/experience.py",
     "harnesslens/harnesses/harness_query_adapters.py",
     "harnesslens/harnesses/harness_workspace.py",
@@ -234,7 +235,12 @@ class IterationController:
                 "refusing to mix cached and regenerated analysis"
             )
 
-        self._checkpoint("analyzer_complete", {})
+        analyzer_dispositions = read_json(
+            self.run_root / "analyzer" / "baseline_experience_dispositions.json", default={},
+        )
+        pending_groups = analyzer_dispositions.get("pending_groups", [])
+        analysis_status = {"analyzer_pending_group_count": len(pending_groups)} if pending_groups else {}
+        self._checkpoint("analyzer_complete", analysis_status)
         self._assert_workflow_source(workflow_sha256)
         main = MainAgentModule(
             repo_root=self.repo_root,
@@ -867,6 +873,7 @@ class IterationController:
             {
                 "selected_version": final.harness_version,
                 "submission": final.output_path,
+                **analysis_status,
             },
         )
         return ControllerResult(
@@ -1003,18 +1010,19 @@ class IterationController:
                 item["status"] = "materialized"
                 item["candidate_ids"] = selected
                 item["reason"] = "Included in the final selected version lineage."
+            elif not candidates:
+                # The Analyzer already distinguished an unsupported edit from invalid output.
+                continue
             else:
                 item["status"] = "deferred"
                 item["reason"] = (
                     "Deferred before editing after TRAIN evidence admission; see search_dispositions. No rollout was run."
-                    if candidates and candidates <= (deferred.keys() | searches.keys()) and candidates & searches.keys()
+                    if candidates <= (deferred.keys() | searches.keys()) and candidates & searches.keys()
                     else
                     "Retained as diagnosis/behavior quality or incomplete recovery plan; not eligible for promotion rollouts."
-                    if candidates and candidates <= deferred.keys()
+                    if candidates <= deferred.keys()
                     else
                     "Candidate was not accepted or was not reached within the creation budget."
-                    if candidates
-                    else "No evidence-bounded candidate selected this experience yet."
                 )
         payload["objective_dispositions"] = list(deferred.values())
         payload["search_dispositions"] = list(searches.values())
