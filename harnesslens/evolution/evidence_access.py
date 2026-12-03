@@ -11,6 +11,9 @@ PAGE_CHARS = 12000
 ANALYZER_EVIDENCE_BYTES = 32000
 ANALYZER_TRIAL_LIMIT = 8
 ANALYZER_PAGED_BYTES = 512000
+VISIBLE_MESSAGE_FIELDS = (
+    "role", "content", "tool_calls", "tool_call_id", "call_id", "name", "tool_name", "tool_arguments", "is_error",
+)
 
 
 def task_manifest_path(directory, task_id):
@@ -38,9 +41,23 @@ def paged_bundle(source, *, destination, messages_by_ref):
         # Keep the actual scored agent output, score and execution facts in the index.
         trials.append({k: v for k, v in trial.items() if k not in {
             "tool_interactions", "assistant_observations", "user_messages", "unabridged_messages"}})
+    pages = write_message_pages(destination, {
+        ref: dict(enumerate(messages)) for ref, messages in messages_by_ref.items()
+    })
+    manifest = {"task_id": bundle["task_id"], "query": bundle.get("query", ""),
+                "trials": trials, "message_pages": pages,
+                "evidence_access": "Index is not the full trajectory. Read pages around the decision/tool results you need; reconstruct multi-part messages in part order. State missing/unread required evidence rather than infer it. Only agent-visible messages are paged, never host reference answers."}
+    # Small evidence retains full messages as before, large evidence uses the page index.
+    if len(json.dumps(messages_by_ref, ensure_ascii=False).encode()) <= 24000:
+        manifest["unabridged_messages"] = messages_by_ref
+    return _write_frozen(destination, manifest)
+
+
+def write_message_pages(destination, messages_by_ref):
+    """Archive selected messages while retaining their original trace sequence."""
     pages = []
     for ref, messages in messages_by_ref.items():
-        for sequence, message in enumerate(messages):
+        for sequence, message in sorted(messages.items()):
             text = json.dumps(message, ensure_ascii=False, sort_keys=True)
             fragments = [text[i:i + PAGE_CHARS] for i in range(0, len(text), PAGE_CHARS)]
             for part, fragment in enumerate(fragments):
@@ -53,13 +70,9 @@ def paged_bundle(source, *, destination, messages_by_ref):
                               "part": part, "parts": len(fragments), "role": message.get("role"),
                               "path": str(path.resolve()),
                               "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
-    manifest = {"task_id": bundle["task_id"], "query": bundle.get("query", ""),
-                "trials": trials, "message_pages": pages,
-                "evidence_access": "Index is not the full trajectory. Read pages around the decision/tool results you need; reconstruct multi-part messages in part order. State missing/unread required evidence rather than infer it. Only agent-visible messages are paged, never host reference answers."}
-    # Small evidence retains full messages as before, large evidence uses the page index.
-    if len(json.dumps(messages_by_ref, ensure_ascii=False).encode()) <= 24000:
-        manifest["unabridged_messages"] = messages_by_ref
-    return _write_frozen(destination, manifest)
+                if "trace_sequence" in message:
+                    pages[-1]["trace_sequence"] = message["trace_sequence"]
+    return pages
 
 
 def admission_evidence(run_root, index):
@@ -100,6 +113,24 @@ def admission_evidence(run_root, index):
     return paths
 
 
+def evidence_locations(passage):
+    """Keep optional message pointers scoped to the passage's cited trials."""
+    refs = set(passage.get("evidence_refs") or ())
+    locations = passage.get("evidence_locations")
+    if not isinstance(locations, list):
+        return []
+    valid = dict.fromkeys(
+        (location["evidence_ref"], location["sequence"])
+        for location in locations
+        if isinstance(location, Mapping)
+        and isinstance(location.get("evidence_ref"), str)
+        and location["evidence_ref"] in refs
+        and type(location.get("sequence")) is int
+        and location["sequence"] >= 0
+    )
+    return [{"evidence_ref": ref, "sequence": sequence} for ref, sequence in list(valid)[:8]]
+
+
 def analyzer_evidence(index, experiences, *, side, max_bytes, categories=(), page_root=None):
     """Select original TRAIN excerpts for the proposal call without adding a model stage."""
     if not index or max_bytes <= 0:
@@ -112,6 +143,10 @@ def analyzer_evidence(index, experiences, *, side, max_bytes, categories=(), pag
     sources = index.get("trajectory_paths_by_evidence", {})
     outcomes = index.get("outcomes", {})
     preferred = "fail" if side == "adjustment" else "pass"
+    focus_by_ref = {}
+    for experience in experiences:
+        for location in evidence_locations(experience):
+            focus_by_ref.setdefault(location["evidence_ref"], set()).add(location["sequence"])
     cited = [list(dict.fromkeys(ref for ref in item.get("evidence_refs", ()) if ref in task_by_ref))
              for item in experiences]
     # Give each passage a source trial before using extra slots for contrasts.
@@ -156,19 +191,24 @@ def analyzer_evidence(index, experiences, *, side, max_bytes, categories=(), pag
         bundle = read_json(bundles[task], default={}) if task in bundles else {}
         if bundle and bundle.get("task_id") != task:
             raise ValueError("Analyzer question must match its frozen TRAIN task")
-        query = str(bundle.get("query") or "")
+        query = bundle.get("query") or ""
+        query_text = query if isinstance(query, str) else json.dumps(query, ensure_ascii=False)
         messages = [
-            (i, {key: message[key] for key in ("role", "content", "tool_calls", "tool_call_id", "name") if key in message})
+            (i, {key: message[key] for key in VISIBLE_MESSAGE_FIELDS if key in message})
             for i, message in enumerate(trial.get("messages") or [])
             if isinstance(message, Mapping) and message.get("role") in {"assistant", "tool", "function"}
         ]
         source = str(trial.get("submission_source") or (trial.get("grader_diagnostic") or {}).get("submission_source") or "unknown")
         answer = trial.get("answer") if source in {"artifact", "final_response"} else None
+        focus = set(focus_by_ref.get(ref, ()))
         clip = {"evidence_ref": ref, "task_id": task, "outcome": outcomes.get(ref),
-                "query": query[:600], "query_excerpt": len(query) > 600,
+                "query": query_text[:600] if len(query_text) > 600 else query,
+                "query_excerpt": len(query_text) > 600,
                 "reward": trial.get("reward"), "termination": trial.get("termination"),
                 "sha256": digest, "submission_source": source, "graded_submission": answer,
-                "message_count": len(messages), "messages": []}
+                "message_count": len(messages), "messages": [], "excerpt_status": "partial"}
+        if focus:
+            clip["requested_sequences"] = sorted(focus)
         if len(canonical_json_bytes(clip)) > per_trial // 3 and isinstance(answer, str):
             clip["graded_submission"] = answer[: min(700, per_trial // 10)]
             clip["graded_submission_excerpt"] = True
@@ -184,8 +224,16 @@ def analyzer_evidence(index, experiences, *, side, max_bytes, categories=(), pag
                 trial_summary["graded_submission_excerpt"] = True
                 originals.append({"role": "submission", "content": answer})
             size = len(canonical_json_bytes([query, originals, trial_summary]))
-            if size <= page_bytes:
-                destination = Path(page_root) / content_digest({"trial": ref, "content": digest}) / "manifest.json"
+            if size > page_bytes and focus:
+                # A known decision point is still useful when the full trial cannot fit.
+                originals = [message for message in originals if message.get("trace_sequence") in focus]
+                trial_summary["source_messages_partial"] = True
+                size = len(canonical_json_bytes([query, originals, trial_summary]))
+            if originals and size <= page_bytes:
+                source_id = {"trial": ref, "content": digest}
+                if trial_summary.get("source_messages_partial"):
+                    source_id["sequences"] = sorted(focus)
+                destination = Path(page_root) / content_digest(source_id) / "manifest.json"
                 manifests.append(str(paged_bundle(
                     {"task_id": task, "query": query, "trials": [trial_summary]},
                     destination=destination, messages_by_ref={ref: originals},
@@ -193,16 +241,19 @@ def analyzer_evidence(index, experiences, *, side, max_bytes, categories=(), pag
                 page_bytes -= size
         # Read chronological samples throughout long traces. Keep neighboring actions and results
         # together when possible, and mark partial messages as verbatim JSON prefixes.
-        remaining = per_trial - len(canonical_json_bytes(clip)) - 4
+        remaining = per_trial - len(canonical_json_bytes(clip)) - 64
         if remaining < 0:
             continue
         complete = [{"sequence": sequence, "message": message} for sequence, message in messages]
         if len(canonical_json_bytes(complete)) <= remaining:
             clip["messages"] = complete
+            clip["excerpt_status"] = "complete_for_agent_and_tool_messages"
         elif messages:
             pairs = min(max(1, remaining // 680), 6)
             starts = [round(i * (len(messages) - 1) / max(1, pairs - 1)) for i in range(pairs)]
-            positions = sorted({j for i in starts for j in (max(0, i - 1), i)} | {len(messages) - 1})
+            focused = [i for i, (sequence, _) in enumerate(messages) if sequence in focus][:6]
+            sampled = {j for i in starts for j in (max(0, i - 1), i)} | {len(messages) - 1}
+            positions = list(dict.fromkeys([*focused, *sorted(sampled)]))
             for offset, position in enumerate(positions):
                 sequence, message = messages[position]
                 entry = {"sequence": sequence, "message": message}
@@ -214,5 +265,6 @@ def analyzer_evidence(index, experiences, *, side, max_bytes, categories=(), pag
                 if size <= remaining:
                     clip["messages"].append(entry)
                     remaining -= size
+            clip["messages"].sort(key=lambda entry: entry["sequence"])
         clips.append(clip)
     return clips, manifests

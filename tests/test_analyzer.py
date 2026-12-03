@@ -160,6 +160,32 @@ def test_raw_train_evidence_is_bounded_and_staged_with_its_independent_control(t
         analyzer_evidence(evidence, experiences, side="adjustment", max_bytes=6000)
 
 
+def test_proposal_evidence_prefers_cited_original_location_under_page_limit(tmp_path, monkeypatch):
+    from harnesslens.core.artifacts import read_json, write_json
+    from harnesslens.evolution import evidence_access
+
+    messages = [{"role": "tool", "content": "large unrelated result " * 300}] * 20
+    messages[14] = {"role": "tool", "content": "Previous lookup had already returned the requested denominator."}
+    trace = write_json(tmp_path / "train.json", {"task_id": "q", "scope": "TRAIN", "messages": messages})
+    index = {"task_ids": ["q"], "evidence_by_task": {"q": ["ev"]}, "outcomes": {"ev": "fail"},
+             "trajectory_paths_by_evidence": {"ev": str(trace)}}
+    passage = {"evidence_refs": ["ev"], "evidence_locations": [
+        {"evidence_ref": "other-trial", "sequence": 0}, {"evidence_ref": "ev", "sequence": 14},
+    ]}
+    monkeypatch.setattr(evidence_access, "ANALYZER_PAGED_BYTES", 2000)
+    excerpts, paths = evidence_access.analyzer_evidence(
+        index, [passage], side="adjustment", max_bytes=5000, page_root=tmp_path / "evidence",
+    )
+    assert excerpts[0]["requested_sequences"] == [14]
+    assert excerpts[0]["excerpt_status"] == "partial"
+    manifest = read_json(paths[0])
+    assert manifest["trials"][0]["source_messages_partial"] is True
+    page, = manifest["message_pages"]
+    assert page["trace_sequence"] == 14
+    message = json.loads("".join(read_json(page["path"])["message_json_fragments"]))
+    assert message["content"] == messages[14]["content"]
+
+
 def test_query_channel_contracts_exclude_conditional_surfaces():
     contracts = _query_channel_contracts(
         {

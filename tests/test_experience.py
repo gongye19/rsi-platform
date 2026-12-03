@@ -261,6 +261,50 @@ def test_visible_trial_packet_keeps_exact_calls_but_bounds_large_results(tmp_pat
     assert "events" not in packet
 
 
+def test_compact_results_keep_original_message_pages_and_match_call_ids(tmp_path):
+    from harnesslens.core.artifacts import read_json
+    from harnesslens.harnesses.runner import _stage_experience_read_files
+
+    omitted = "The original tool returned this decisive row"
+    original = json.dumps({"rows": ["first"] * 25 + [omitted]})
+    trajectory = tmp_path / "trial.jsonl"
+    trajectory.write_text(json.dumps({
+        "scope": "TRAIN", "reward": 0, "answer": "0%", "submission_source": "artifact",
+        "expected_answer": "PRIVATE_REFERENCE",
+        "messages": [
+            {"role": "user", "content": "Return a number without units."},
+            {"role": "assistant", "reasoning_content": "PRIVATE_REASONING", "tool_calls": [
+                {"id": "first", "name": "lookup", "arguments": {"scope": "national"}},
+                {"id": "second", "name": "lookup", "arguments": {"scope": "regional"}},
+            ]},
+            {"role": "tool", "tool_call_id": "second", "content": "regional result"},
+            {"role": "tool", "tool_call_id": "first", "content": original},
+        ],
+    }) + "\n")
+    sources = {}
+    packet = _visible_trial_packet(trajectory, evidence_id="ev_a", source_messages=sources, source_limit=10_000)
+    first, second = packet["tool_interactions"]
+    assert (first["result_sequence"], second["result_sequence"]) == (3, 2)
+    assert first["result_is_preview"] is True and second["result_is_preview"] is False
+    assert omitted not in first["observed_result"]
+    assert packet["graded_submission"]["answer"] == "0%"
+
+    bundle_path = experience_module._write_experience_bundle(
+        tmp_path / "experience/task.json", {"task_id": "q", "trials": [packet]}, sources,
+    )
+    payload = {"task_bundle_paths": [str(bundle_path)]}
+    _stage_experience_read_files(payload, tmp_path, tmp_path / "job")
+    bundle = read_json(payload["task_bundle_paths"][0])
+    page, = bundle["message_pages"]
+    assert page["sequence"] == 3 and page["evidence_ref"] == "ev_a"
+    reconstructed = json.loads("".join(read_json(page["path"])["message_json_fragments"]))
+    assert reconstructed["content"] == original
+    assert "PRIVATE_REFERENCE" not in json.dumps(bundle)
+    assert "PRIVATE_REASONING" not in json.dumps(sources)
+    compact_only = _visible_trial_packet(trajectory, evidence_id="ev_a", source_messages={}, source_limit=20)
+    assert compact_only["source_messages_unavailable"] == [3]
+
+
 @pytest.mark.parametrize(
     ("termination", "argument", "tool_count", "expected"),
     [
@@ -920,8 +964,12 @@ def test_synthesis_failure_retains_every_validated_draft(tmp_path, monkeypatch):
         experience_module, "IntelligentHarnessRunner", _AlwaysInvalidRunner
     )
     draft = _valid_output()
+    bundle = tmp_path / "task.json"
+    bundle.write_text(json.dumps({"task_id": "1", "query": "Return a number without units"}))
     source_index = {
         "task_ids": ["1"],
+        "task_bundle_paths": [str(bundle)],
+        "evidence_by_task": {"1": ["ev_pass", "ev_fail"]},
         "evidence_refs": ["ev_pass", "ev_fail"],
         "outcomes": {"ev_pass": "pass", "ev_fail": "fail"},
         "evaluation_contract": {"outcome_authority": "authoritative"},
@@ -936,6 +984,8 @@ def test_synthesis_failure_retains_every_validated_draft(tmp_path, monkeypatch):
     assert [item["id"] for item in output["reusable"]] == ["route-a"]
     assert [item["id"] for item in output["needs_adjustment"]] == ["failure-a"]
     assert len(_AlwaysInvalidRunner.payloads) == 3
+    assert "without units" in _AlwaysInvalidRunner.payloads[0]["public_query_previews_by_task"]["1"]
+    assert all(row["task_ids"] == ["1"] for row in _AlwaysInvalidRunner.payloads[0]["passages"])
     assert _AlwaysInvalidRunner.payloads[1]["retry_context"].endswith(
         "exact-error-1"
     )
@@ -959,18 +1009,23 @@ def test_initial_experience_group_still_hard_fails_after_three_exact_retries(
         "task_ids": ["1"],
         "task_bundle_paths": [str(bundle)],
         "evidence_by_task": {"1": ["ev_pass", "ev_fail"]},
+        "trajectory_paths_by_evidence": {"ev_pass": str(tmp_path / "original-trace.json")},
         "outcomes": {"ev_pass": "pass", "ev_fail": "fail"},
         "evaluation_contract": {"outcome_authority": "authoritative"},
     }
+    full_index = module.root / "baseline_source_index.json"
+    full_index.write_text(json.dumps(source_index))
 
     with pytest.raises(RuntimeError, match="exact-error-3"):
         module._run_group(
-            label="baseline-group",
+            label="baseline",
             source_index=source_index,
             group={"id": "group", "task_ids": ["1"]},
         )
 
     assert len(_AlwaysInvalidRunner.payloads) == 3
+    assert json.loads(full_index.read_text()) == source_index
+    assert Path(_AlwaysInvalidRunner.payloads[0]["source_index_path"]).name == "baseline_group_source_index.json"
     assert _AlwaysInvalidRunner.payloads[1]["retry_context"].endswith(
         "exact-error-1"
     )
@@ -993,6 +1048,7 @@ def test_baseline_and_comparison_accept_public_query_formats(tmp_path, monkeypat
     module.run_root = tmp_path / 'run'
     module.root = module.run_root / 'experience'
     module.cell = 'synthetic'
+    module.harness = 'opencode'
     paths = []
     for slot in range(2):
         path = tmp_path / f'trial_{slot}.jsonl'
