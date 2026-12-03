@@ -119,14 +119,18 @@ def benchmark_task_explorer_input(
     return payload
 
 
-def _normalized_query(value: Any) -> dict[str, Any]:
-    if isinstance(value, Mapping):
-        return dict(value)
-    if isinstance(value, str):
-        return {"instruction": value}
-    if value is None:
-        return {}
-    return {"instruction": str(value)}
+def public_task_query(task: Mapping[str, Any]) -> dict[str, Any]:
+    """Extract the adapter's public prompt without copying other task metadata."""
+    for field in ("query", "input", "question"):
+        value = task.get(field)
+        if value is None or (isinstance(value, str) and not value.strip()):
+            continue
+        if isinstance(value, Mapping):
+            if value:
+                return dict(value)
+            continue
+        return {"question" if field == "question" else "instruction": str(value)}
+    return {}
 
 
 def evaluation_contract(outcome_authority: str) -> dict[str, str]:

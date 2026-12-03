@@ -1040,9 +1040,14 @@ def test_initial_experience_group_still_hard_fails_after_three_exact_retries(
      {'instruction': 'Structured task', 'context': {'period': '2026'}}),
     ({'input': {'question': 'Business question', 'context': ['public context']}},
      {'question': 'Business question', 'context': ['public context']}),
+    ({'question': 'Native adapter question'}, {'question': 'Native adapter question'}),
+    ({'query': ' ', 'input': {}, 'question': 'Fallback public question'},
+     {'question': 'Fallback public question'}),
 ])
 def test_baseline_and_comparison_accept_public_query_formats(tmp_path, monkeypatch, public_task, expected):
     """Both analysis paths accept text questions and generic business inputs."""
+    from harnesslens.evolution.evidence_access import analyzer_evidence
+
     module = object.__new__(ExperienceModule)
     module.repo_root = tmp_path
     module.run_root = tmp_path / 'run'
@@ -1052,7 +1057,7 @@ def test_baseline_and_comparison_accept_public_query_formats(tmp_path, monkeypat
     paths = []
     for slot in range(2):
         path = tmp_path / f'trial_{slot}.jsonl'
-        path.write_text(json.dumps({'task_id': '1', 'trial': slot, 'reward': 1,
+        path.write_text(json.dumps({'task_id': '1', 'scope': 'TRAIN', 'trial': slot, 'reward': 1,
             'grader_diagnostic': {'submission_source': ('artifact' if slot == 0 else 'response'),
                                   'score_dimensions': {'content': 1.0}},
             'messages': [{'role': 'user', 'content': 'Public task'}]}) + '\n')
@@ -1066,6 +1071,11 @@ def test_baseline_and_comparison_accept_public_query_formats(tmp_path, monkeypat
     baseline_bundle = json.loads(Path(index['task_bundle_paths'][0]).read_text())
     assert baseline_bundle['query'] == expected
     assert 'PRIVATE_GT_MUST_NOT_ENTER_BUNDLE' not in json.dumps(baseline_bundle)
+    excerpts, manifests = analyzer_evidence(
+        index, [{'evidence_refs': ['ev_0']}], side='reusable', max_bytes=5000,
+        page_root=module.root / 'analyzer_inputs',
+    )
+    assert excerpts[0]['query'] == json.loads(Path(manifests[0]).read_text())['query'] == expected
     monkeypatch.setattr(experience_module.BaselineDataset, 'from_ingest_event', lambda _: baseline)
     rollout = tmp_path / 'rollout.json'
     rollout.write_text(json.dumps({'requested_task_ids': ['1'], 'harness_version': 'candidate',

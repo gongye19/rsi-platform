@@ -186,6 +186,37 @@ def test_proposal_evidence_prefers_cited_original_location_under_page_limit(tmp_
     assert message["content"] == messages[14]["content"]
 
 
+def test_proposal_evidence_keeps_user_submission_constraints_when_sampling(tmp_path, monkeypatch):
+    from harnesslens.core.artifacts import canonical_json_bytes, read_json, write_json
+    from harnesslens.evolution import evidence_access
+
+    requirement = "Return a number without units."
+    user_message = "What is the requested ratio? " + "public context " * 70 + requirement
+    trace = write_json(tmp_path / "train.json", {
+        "scope": "TRAIN", "task_id": "q", "expected_answer": "PRIVATE_REFERENCE",
+        "messages": [
+            {"role": "system", "content": "PRIVATE_SYSTEM_PROMPT"},
+            {"role": "user", "content": user_message},
+            *[{"role": "tool", "content": "large result " * 300}] * 20,
+        ],
+    })
+    index = {"task_ids": ["q"], "evidence_by_task": {"q": ["ev"]},
+             "trajectory_paths_by_evidence": {"ev": str(trace)}}
+    monkeypatch.setattr(evidence_access, "ANALYZER_PAGED_BYTES", 1800)
+    excerpts, paths = evidence_access.analyzer_evidence(
+        index, [{"evidence_refs": ["ev"]}], side="adjustment", max_bytes=2400, page_root=tmp_path / "evidence",
+    )
+    assert len(canonical_json_bytes(excerpts)) <= 2400
+    user_excerpt = next(message for message in excerpts[0]["messages"] if message["sequence"] == 1)
+    assert requirement in user_excerpt["content_suffix"]
+    manifest = read_json(paths[0])
+    page, = manifest["message_pages"]
+    assert page["trace_sequence"] == 1 and page["role"] == "user"
+    original = json.loads("".join(read_json(page["path"])["message_json_fragments"]))
+    assert original["content"] == user_message
+    assert "PRIVATE_" not in json.dumps([excerpts, manifest, original])
+
+
 def test_query_channel_contracts_exclude_conditional_surfaces():
     contracts = _query_channel_contracts(
         {

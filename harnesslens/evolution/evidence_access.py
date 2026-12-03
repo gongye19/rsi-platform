@@ -196,8 +196,10 @@ def analyzer_evidence(index, experiences, *, side, max_bytes, categories=(), pag
         messages = [
             (i, {key: message[key] for key in VISIBLE_MESSAGE_FIELDS if key in message})
             for i, message in enumerate(trial.get("messages") or [])
-            if isinstance(message, Mapping) and message.get("role") in {"assistant", "tool", "function"}
+            if isinstance(message, Mapping) and message.get("role") in {"user", "assistant", "tool", "function"}
         ]
+        user_positions = [i for i, (_, message) in enumerate(messages) if message["role"] == "user"]
+        task_positions = list(dict.fromkeys(user_positions[:1] + user_positions[-1:]))
         source = str(trial.get("submission_source") or (trial.get("grader_diagnostic") or {}).get("submission_source") or "unknown")
         answer = trial.get("answer") if source in {"artifact", "final_response"} else None
         focus = set(focus_by_ref.get(ref, ()))
@@ -212,7 +214,7 @@ def analyzer_evidence(index, experiences, *, side, max_bytes, categories=(), pag
         if len(canonical_json_bytes(clip)) > per_trial // 3 and isinstance(answer, str):
             clip["graded_submission"] = answer[: min(700, per_trial // 10)]
             clip["graded_submission_excerpt"] = True
-        # Keep the original submission and ordered agent/tool messages available on demand.
+        # Keep the recorded user requirements, submission and original actions available on demand.
         # Each trial gets its own manifest so loading a control does not expose unrelated tasks.
         if page_root is not None and page_bytes > 0:
             originals = [{**message, "trace_sequence": sequence} for sequence, message in messages]
@@ -224,15 +226,25 @@ def analyzer_evidence(index, experiences, *, side, max_bytes, categories=(), pag
                 trial_summary["graded_submission_excerpt"] = True
                 originals.append({"role": "submission", "content": answer})
             size = len(canonical_json_bytes([query, originals, trial_summary]))
-            if size > page_bytes and focus:
-                # A known decision point is still useful when the full trial cannot fit.
-                originals = [message for message in originals if message.get("trace_sequence") in focus]
+            requested = focus.union(messages[i][0] for i in task_positions)
+            if size > page_bytes and requested:
                 trial_summary["source_messages_partial"] = True
-                size = len(canonical_json_bytes([query, originals, trial_summary]))
+                size = len(canonical_json_bytes([query, [], trial_summary]))
+                focused_messages = sorted(
+                    (message for message in originals if message.get("trace_sequence") in requested),
+                    key=lambda message: message["trace_sequence"] not in focus,
+                )
+                originals = []
+                for message in focused_messages:
+                    added = len(canonical_json_bytes(message)) + 1
+                    if size + added <= page_bytes:
+                        originals.append(message)
+                        size += added
+                originals.sort(key=lambda message: message["trace_sequence"])
             if originals and size <= page_bytes:
                 source_id = {"trial": ref, "content": digest}
                 if trial_summary.get("source_messages_partial"):
-                    source_id["sequences"] = sorted(focus)
+                    source_id["sequences"] = [message["trace_sequence"] for message in originals]
                 destination = Path(page_root) / content_digest(source_id) / "manifest.json"
                 manifests.append(str(paged_bundle(
                     {"task_id": task, "query": query, "trials": [trial_summary]},
@@ -247,20 +259,25 @@ def analyzer_evidence(index, experiences, *, side, max_bytes, categories=(), pag
         complete = [{"sequence": sequence, "message": message} for sequence, message in messages]
         if len(canonical_json_bytes(complete)) <= remaining:
             clip["messages"] = complete
-            clip["excerpt_status"] = "complete_for_agent_and_tool_messages"
+            clip["excerpt_status"] = "complete_for_user_agent_and_tool_messages"
         elif messages:
             pairs = min(max(1, remaining // 680), 6)
             starts = [round(i * (len(messages) - 1) / max(1, pairs - 1)) for i in range(pairs)]
             focused = [i for i, (sequence, _) in enumerate(messages) if sequence in focus][:6]
             sampled = {j for i in starts for j in (max(0, i - 1), i)} | {len(messages) - 1}
-            positions = list(dict.fromkeys([*focused, *sorted(sampled)]))
+            positions = list(dict.fromkeys([*task_positions, *focused, *sorted(sampled)]))
             for offset, position in enumerate(positions):
                 sequence, message = messages[position]
                 entry = {"sequence": sequence, "message": message}
                 size_limit = remaining // (len(positions) - offset)
+                if position in task_positions:
+                    size_limit = max(size_limit, min(1600, remaining // (len(task_positions) + 1)))
                 if len(canonical_json_bytes(entry)) + 1 > size_limit:
-                    text = canonical_json_bytes(message).decode()
-                    entry = {"sequence": sequence, "role": message["role"], "message_json_prefix": text[:max(0, (size_limit - 96) // 4)]}
+                    if message["role"] == "user" and isinstance(message.get("content"), str):
+                        entry = _user_message_excerpt(sequence, message["content"], size_limit)
+                    else:
+                        text = canonical_json_bytes(message).decode()
+                        entry = {"sequence": sequence, "role": message["role"], "message_json_prefix": text[:max(0, (size_limit - 96) // 4)]}
                 size = len(canonical_json_bytes(entry)) + 1
                 if size <= remaining:
                     clip["messages"].append(entry)
@@ -268,3 +285,15 @@ def analyzer_evidence(index, experiences, *, side, max_bytes, categories=(), pag
             clip["messages"].sort(key=lambda entry: entry["sequence"])
         clips.append(clip)
     return clips, manifests
+
+
+def _user_message_excerpt(sequence, content, size_limit):
+    """Keep both ends, since a recorded user prompt can end with submission constraints."""
+    entry = {"sequence": sequence, "role": "user", "content_prefix": "", "content_suffix": ""}
+    edge = max(0, (size_limit - len(canonical_json_bytes(entry)) - 1) // 2)
+    while edge:
+        candidate = {**entry, "content_prefix": content[:edge], "content_suffix": content[-edge:]}
+        if len(canonical_json_bytes(candidate)) + 1 <= size_limit:
+            return candidate
+        edge //= 2
+    return entry

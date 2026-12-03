@@ -42,6 +42,7 @@
 | 2026-12-03 | E30/E22/E23、M05、A18/A19 | 服务器 `42c6deb` 补证。Run A 第二次 CLI 补跑由 E30 终止。当前 Analyzer 仍会让有经验的空候选组耗尽重试后阻断 TRAIN。Run B 原始诊断离线回放证实只有诊断价值，当前目标门启用时禁止原样进入候选池。 |
 | 2026-12-03 | E22/E23、A02、M05 | 在 `73c723b` 上修复 Analyzer 分组故障隔离与状态留档，初次提案可回查有限的原始 TRAIN 证据。允许按经验明确说明无可支持的编辑，保留目标门和独立配对约束。效果待服务器实测。 |
 | 2026-12-03 | E31/E32、A02/A04、M05 | 在 `595dd30` 上补 Experience 原始消息定位、压缩预览区分及单分组索引隔离。Analyzer 定向取回证据位置，既有回放确认四处被压缩内容可读取。保留 Main 准入，实际提案改进待实测。 |
+| 2026-12-03 | E01/A04 | 修复 `61aba56` 仍会遗漏的 DataClaw 顶层 `question`，保留原始用户提交要求。S019 两条冻结 TRAIN 轨迹通过基线、比较、归并及 Analyzer 零调用回放。 |
 
 ## 一、结果必须分开的几类情况
 
@@ -455,3 +456,24 @@ Claude Companion 做了设计和改动两轮只读核查。Codex 本地离线回
   对 69 条归档 TRAIN 轨迹核对可识别工具返回 ID，没有改写存量归档。离线回归 996 项通过、24 项跳过、6 项缺本地 Pi 环境排除。
   无模型调用或新增实验。模型是否会更忠实地写经验、减少重复提案以及是否提分仍待同条件实测。
   [系统审计](../runs/audits/experience-systematic-20261203/REPORT.zh-CN.md)
+
+
+### 2026-12-03 `61aba56` 独立复核：题面字段仍有断点（E01/A04）
+
+- **范围**：用户要求复核刚修改的一版。只读检查 `61aba56` 相对 `595dd30` 的六文件改动，未修改算法、未调用模型或重跑benchmark。
+- **保留的有效修复**：Experience压缩预览有原文定位；工具返回按ID配对；单分组索引隔离；Analyzer优先提取证据位置，保留按需页和原始序号。Experience及合并提示补了单位、时态、任务口径、纠错顺序等要求。Main独立准入未移除。
+- **P1工程 E01，影响A04**：原生 `DataClawAdapter.public_task` 返回 `task_id/question`，但 Experience 的基线与比较入口仍只取 `query/input`（`experience.py:1012`、`:383`）。使用真实S019两条TRAIN源文件与原生public_task输出离线复现，新的bundle.query仍为 `{}`，Analyzer摘录/manifest.query为空字符串。Analyzer原始消息页又仅包含assistant/tool/function，user题面不会作为补救进入这些页。综合归并拿到的公开题面预览也随空query丢失，尚不能视为完整闭环。
+- **建议处理**：统一保留原生question字段到两条入口的公开题面，且原始user任务/提交约束须可核对；新增覆盖原生DataClaw输出形状的回归，验证题面能到综合归并与Analyzer。无需为此新增模型阶段。此问题早于本提交存在，但本次证据衔接目标尚未覆盖它。
+- **验证**：`tests/test_experience.py`、`tests/test_analyzer.py`、`tests/test_analysis_evidence_protocol.py`共120项通过，现有参数化题面测试仅覆盖query/input，未覆盖顶层question。离线最小复现见[question-loss-repro.json](../runs/audits/review-61aba56-20261203/question-loss-repro.json)。测试通过不代表模型会读页或获得提分。
+- **当前状态**：方向正确，但建议先补这一字段/原始任务约束断点，再开展小规模同条件模型回放；未自行修改源代码，未据此否定已通过的压缩原文恢复修复。
+
+### 2026-12-03 E01/A04 修复 DataClaw 原生题面与用户约束传递
+
+- **工程。** Experience 基线和比较通过同一个公开题面提取函数接收 `query`、`input` 和顶层 `question`，空字段可回退到下一个有效字段。
+  DataClaw 保留原生 `question` 语义，FDA 和业务扩展的已有题面形状保持兼容。未复制任务记录中的参考答案等旁路字段。
+- **Analyzer 证据衔接。** 已归档 TRAIN 用户消息参与原始消息页与限量摘录。优先保留首尾用户消息，长消息取首尾原文以保留末尾交付约束，
+  仍使用既有限额和定向证据位置。系统提示、宿主评分参考和 TEST 保持隔离。保留 Main 独立准入和 `61aba56` 的其他约束。
+- **验证。** 核对 S019 两条冻结 TRAIN 轨迹的源哈希，使用真实 `DataClawAdapter` 回放 Experience 基线、比较和归并，均保留精确题面。
+  Analyzer 内嵌摘录与暂存清单保留同一题面。在 2.4 KB 摘录上限和隔离原始消息页中均验证到 `without units`。
+  新增顶层字段、空字段回退、证据截取与隔离回归。离线回归 999 项通过、24 项跳过、6 项缺本地 Pi 环境排除。
+  无模型调用，未开始付费小批实验。回退基线为 `61aba56`，存量冻结产物未改写。
