@@ -32,7 +32,11 @@ class ProviderTraceWatch:
                 status = int(row.get("upstream_status") or 0)
             except (ValueError, TypeError):
                 status = 0
-            if status >= 400 or row.get("response") is None:
-                self.problem = f"provider request failed: HTTP {status or 502}; see retained API trace"
+            if status >= 400:
+                self.problem = f"provider request failed: HTTP {status}; see retained API trace"
+                break
+            if row.get("response") is None:
+                kind = row.get("failure_kind") or "no_response"
+                self.problem = f"provider request incomplete: {kind}; see retained API trace"
                 break
         return self.problem

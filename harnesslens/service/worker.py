@@ -1,4 +1,5 @@
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -92,10 +93,26 @@ def reconcile_stage(identity, state):
                           "updated_at": time.time()})
 
 
+def worker_source_digest():
+    """Fingerprint the package, including validators that the worker imports lazily."""
+    package = ROOT / "harnesslens"
+    digest = hashlib.sha256()
+    for path in sorted(package.rglob("*.py")):
+        digest.update(path.relative_to(package).as_posix().encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
 class Worker:
     def __init__(self, store):
         self.store = store
         self.shutdown = threading.Event()
+        self.source_digest = worker_source_digest()
+
+    def require_current_source(self):
+        if worker_source_digest() != self.source_digest:
+            raise RuntimeError("HarnessLens worker source changed; restart the worker before claiming queued runs")
 
     def recover(self):
         for job in self.store.list():
@@ -107,7 +124,7 @@ class Worker:
                 self.store.event(job["id"], "interrupted", {})
 
     def run_once(self, command_override=None):
-        job = self.store.claim()
+        job = self.store.claim(before_claim=self.require_current_source)
         if not job:
             return False
         identity = job["id"]

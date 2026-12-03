@@ -467,6 +467,21 @@ def _request_progress(call_index, phase, **fields):
 
 
 class H(http.server.BaseHTTPRequestHandler):
+    def _retry_upstream(self, call_index, role, status, error_code, attempt, delay):
+        _request_progress(call_index, "retrying", status=status, attempt=attempt, retry_delay_s=delay)
+        self._trace({
+            "ts": time.time(),
+            "event": "upstream_retry",
+            "call_index": call_index,
+            "harness": "opencode",
+            "role": role,
+            "upstream_status": status,
+            "error_code": error_code,
+            "upstream_attempt": attempt,
+            "retry_delay_s": delay,
+        })
+        time.sleep(delay)
+
     def _trace(self, entry):
         for header, field in (("x-harnesslens-session-id", "session_id"), ("x-harnesslens-agent", "agent_name")):
             value = self.headers.get(header)
@@ -525,6 +540,7 @@ class H(http.server.BaseHTTPRequestHandler):
             except TimeoutError as exc:
                 self._trace({"ts": ts, "call_index": call_index, "request": req_json, "response": None,
                       "upstream_status": 503, "error": "provider capacity wait timed out"})
+                _request_progress(call_index, "failed", status=503, failure_kind="capacity_wait")
                 self._error(exc)
                 return
             slot_wait_s = time.monotonic() - started
@@ -536,6 +552,7 @@ class H(http.server.BaseHTTPRequestHandler):
                 if time.monotonic() >= deadline:
                     self._trace({"ts": ts, "call_index": call_index, "request": req_json, "response": None,
                           "upstream_status": 504, "error": "provider request retry budget exhausted"})
+                    _request_progress(call_index, "failed", status=504, failure_kind="retry_budget")
                     self._error(TimeoutError("provider request retry budget exhausted"))
                     return
                 upstream_attempt += 1
@@ -560,20 +577,7 @@ class H(http.server.BaseHTTPRequestHandler):
                     e.close()
                     delay = _jitter(delay) if delay is not None else None
                     if delay is not None and time.monotonic() + delay < deadline:
-                        self._trace(
-                            {
-                                "ts": time.time(),
-                                "event": "upstream_retry",
-                                "call_index": call_index,
-                                "harness": "opencode",
-                                "role": role,
-                                "upstream_status": e.code,
-                                "error_code": error_code,
-                                "upstream_attempt": upstream_attempt,
-                                "retry_delay_s": delay,
-                            }
-                        )
-                        time.sleep(delay)
+                        self._retry_upstream(call_index, role, e.code, error_code, upstream_attempt, delay)
                         continue
                     self._trace({"ts": ts, "call_index": call_index, "harness": "opencode", "role": role,
                           "model": (req_json or {}).get("model") if isinstance(req_json, dict) else None,
@@ -581,6 +585,7 @@ class H(http.server.BaseHTTPRequestHandler):
                           "stream": stream, "upstream_status": e.code,
                           "upstream_attempt_count": upstream_attempt,
                           "error": err_body.decode("utf-8", "replace")[:2000]})
+                    _request_progress(call_index, "failed", status=e.code, attempt=upstream_attempt)
                     try:
                         self.send_response(e.code)
                         self.send_header("Content-Type", e.headers.get("Content-Type", "application/json"))
@@ -594,25 +599,13 @@ class H(http.server.BaseHTTPRequestHandler):
                     delay = _upstream_exception_retry_delay(upstream_attempt)
                     delay = _jitter(delay) if delay is not None else None
                     if delay is not None and time.monotonic() + delay < deadline:
-                        self._trace(
-                            {
-                                "ts": time.time(),
-                                "event": "upstream_retry",
-                                "call_index": call_index,
-                                "harness": "opencode",
-                                "role": role,
-                                "upstream_status": 502,
-                                "error_code": type(e).__name__,
-                                "upstream_attempt": upstream_attempt,
-                                "retry_delay_s": delay,
-                            }
-                        )
-                        time.sleep(delay)
+                        self._retry_upstream(call_index, role, 502, type(e).__name__, upstream_attempt, delay)
                         continue
-                    self._error(e)
                     self._trace({"ts": ts, "call_index": call_index, "harness": "opencode", "role": role,
                           "request": req_json, "response": None, "usage": None,
                           "stream": stream, "upstream_status": 502, "error": str(e)})
+                    _request_progress(call_index, "failed", status=502, attempt=upstream_attempt)
+                    self._error(e)
                     return
 
             _request_progress(call_index, "response_headers", status=resp.status)
@@ -692,20 +685,24 @@ class H(http.server.BaseHTTPRequestHandler):
                     read_error = read_error or "upstream returned an error payload"
                 if isinstance(resp_json, dict) and resp_json.get("object") == "response" and resp_json.get("status") != "completed":
                     read_error = read_error or "upstream Responses generation did not complete"
+            transport = progress.summary()
             entry = {"ts": ts, "call_index": call_index, "harness": "opencode", "role": role,
                      "model": req_json.get("model") if isinstance(req_json, dict) else None, "request": req_json,
                      "response": None if read_error else resp_json, "usage": usage,
                      "stream": is_stream, "upstream_status": status,
                      "upstream_attempt_count": upstream_attempt,
-                     "transport": {**progress.summary(), "capacity_wait_s": round(slot_wait_s, 4)}}
+                     "transport": {**transport, "capacity_wait_s": round(slot_wait_s, 4)}}
             if read_error:
                 entry["failure_kind"] = ("stream_no_bytes" if not progress.raw_bytes else
                                          "stream_no_events" if not progress.events else
                                          "stream_partial" if is_stream else "response_incomplete")
-            _request_progress(call_index, "failed" if read_error else "completed", **progress.summary())
             if read_error:
                 entry.update(error=read_error, partial_response=resp_json)
             self._trace(entry)
+            if read_error:
+                _request_progress(call_index, "failed", status=status, failure_kind=entry["failure_kind"], **transport)
+            else:
+                _request_progress(call_index, "completed", status=status, **transport)
             if not is_stream:
                 if read_error:
                     self._error(RuntimeError(read_error))

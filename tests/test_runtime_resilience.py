@@ -32,6 +32,9 @@ def upstream(monkeypatch):
                 type(self).peak = max(self.peak, self.active)
             try:
                 time.sleep(.05)
+                if case == "connection_drop" and count == 1:
+                    self.close_connection = True
+                    return
                 if case == "quota" or (case in {"rate", "transient"} and count == 1):
                     status = 503 if case == "transient" else 429
                     code = {"quota": "insufficient_quota", "rate": "limit_burst_rate", "transient": "server_error"}[case]
@@ -83,6 +86,9 @@ def local_proxy(upstream, monkeypatch, tmp_path):
     monkeypatch.setenv("HAI_PROVIDER_RETRY_ATTEMPTS", "3")
     policy = proxy._upstream_retry_policy
     monkeypatch.setattr(proxy, "_upstream_retry_policy", lambda *a: .03 if policy(*a) is not None else None)
+    exception_policy = proxy._upstream_exception_retry_delay
+    monkeypatch.setattr(proxy, "_upstream_exception_retry_delay",
+                        lambda attempt: .03 if exception_policy(attempt) is not None else None)
     server = proxy.ThreadingHTTPServer(("127.0.0.1", 0), proxy.H)
     thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
     yield f"http://127.0.0.1:{server.server_address[1]}/v1/chat/completions"
@@ -98,7 +104,7 @@ def post(url, case):
         return response.code, response.read()
 
 
-@pytest.mark.parametrize("case", ["rate", "transient"])
+@pytest.mark.parametrize("case", ["rate", "transient", "connection_drop"])
 def test_proxy_recovers_temporary_failure_and_keeps_complete_trace(local_proxy, upstream, tmp_path, case):
     assert post(local_proxy, case)[0] == 200
     assert upstream.counts[case] == 2
@@ -106,6 +112,12 @@ def test_proxy_recovers_temporary_failure_and_keeps_complete_trace(local_proxy, 
     assert rows[0]["event"] == "upstream_retry"
     assert rows[-1]["upstream_attempt_count"] == 2 and rows[-1]["response"]
     assert ProviderTraceWatch(tmp_path / "api_calls.jsonl").error() == ""
+    progress = [json.loads(line) for line in (tmp_path / "provider_progress.jsonl").read_text().splitlines()]
+    assert {row["call_index"] for row in progress} == {rows[-1]["call_index"]}
+    assert [row["phase"] for row in progress] == [
+        "waiting_capacity", "connecting", "retrying", "connecting", "response_headers", "receiving", "completed",
+    ]
+    assert progress[2]["status"] == {"rate": 429, "transient": 503, "connection_drop": 502}[case]
 
 
 def test_proxy_does_not_repeat_permanent_quota_or_incomplete_stream(local_proxy, upstream, tmp_path):
@@ -116,6 +128,15 @@ def test_proxy_does_not_repeat_permanent_quota_or_incomplete_stream(local_proxy,
     rows = [json.loads(line) for line in (tmp_path / "api_calls.jsonl").read_text().splitlines()]
     assert len(rows) == 2
     assert rows[-1]["response"] is None and rows[-1]["partial_response"]
+    progress = [json.loads(line) for line in (tmp_path / "provider_progress.jsonl").read_text().splitlines()]
+    assert not any(row["phase"] == "retrying" for row in progress)
+    failures = [row for row in progress if row["phase"] == "failed"]
+    assert [row["status"] for row in failures] == [429, 200]
+    assert failures[-1]["failure_kind"] == "stream_partial"
+    assert failures[-1]["raw_bytes"] > 0
+    partial = tmp_path / "partial.jsonl"
+    partial.write_text(json.dumps(rows[-1]) + "\n")
+    assert "stream_partial" in ProviderTraceWatch(partial).error()
 
 
 def test_sse_done_is_logged_without_waiting_for_tcp_eof(local_proxy, tmp_path):
@@ -154,6 +175,20 @@ def test_intelligent_monitor_stops_terminal_provider_failure(local_proxy, tmp_pa
     _, _, outcome = _stream_process(child, prompt="input", timeout_s=10, api_trace_path=tmp_path / "api_calls.jsonl")
     assert outcome == "provider_error" and time.monotonic() - started < 4
     assert child.poll() is not None
+
+
+def test_intelligent_monitor_allows_connection_retry(local_proxy, upstream, tmp_path):
+    code = """import urllib.request, sys, time
+request = urllib.request.Request(sys.argv[1], b'{"case":"connection_drop"}')
+with urllib.request.urlopen(request) as response:
+    print(response.read(), flush=True)
+time.sleep(.3)
+"""
+    child = subprocess.Popen([sys.executable, "-c", code, local_proxy], stdin=subprocess.PIPE,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+    out, err, outcome = _stream_process(child, prompt="input", timeout_s=5, api_trace_path=tmp_path / "api_calls.jsonl")
+    assert outcome == "completed" and child.poll() == 0
+    assert upstream.counts["connection_drop"] == 2 and "OK" in out and not err
 
 
 def test_timeout_covers_a_blocked_prompt_pipe(tmp_path):

@@ -133,12 +133,14 @@ class Store:
         self.event(identity, action, {})
         return self.get(identity)
 
-    def claim(self):
+    def claim(self, *, before_claim=None):
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute("SELECT id FROM jobs WHERE state='queued' AND deleted_at IS NULL ORDER BY created LIMIT 1").fetchone()
             if row is None:
                 return None
+            if before_claim is not None:
+                before_claim()
             db.execute("UPDATE jobs SET state='running',attempt=attempt+1,updated=? WHERE id=?", (time.time(), row["id"]))
         return self.get(row["id"])
 

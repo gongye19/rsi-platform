@@ -138,6 +138,30 @@ def test_worker_recovery_does_not_kill_reused_pid(tmp_path, profile):
     assert process_identity(os.getpid())
 
 
+def test_worker_source_change_keeps_queue_intact_and_new_worker_runs_once(tmp_path, profile, monkeypatch):
+    from harnesslens.service import worker as worker_module
+
+    monkeypatch.setattr(worker_module, "ROOT", tmp_path)
+    package = tmp_path / "harnesslens"
+    package.mkdir()
+    source = package / "validator.py"
+    source.write_text("version = 1\n")
+    store = Store(tmp_path / "state")
+    store.create("one", profile)
+    old = Worker(store)
+    source.write_text("version = 2\n")
+    store.transition("one", "start")
+    command = [sys.executable, "-c", "print('local-validation')"]
+    with pytest.raises(RuntimeError, match="restart the worker"):
+        old.run_once(command)
+    queued = store.get("one")
+    assert queued["state"] == "queued" and queued["attempt"] == 0
+    assert queued["pid"] is None and not (store.directory / "jobs" / "one").exists()
+    assert Worker(store).run_once(command)
+    assert store.get("one")["state"] == "succeeded" and store.get("one")["attempt"] == 1
+    assert (store.directory / "jobs/one/attempt-1.log").read_text().strip() == "local-validation"
+
+
 def test_api_lifecycle_auth_cursor_and_path_boundaries(tmp_path, profile):
     store = Store(tmp_path / "state")
     token = "local-test-token-1234567890123456"

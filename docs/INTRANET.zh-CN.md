@@ -96,6 +96,10 @@ systemctl --user status harnesslens-api harnesslens-worker harnesslens-web
 .venv/bin/python -m harnesslens.service worker
 ```
 
+部署更新前先让在途实验结束。首次部署带源码检查的版本时，重启 API 和 Worker，使两个常驻进程均加载新代码。
+此后的 Worker 会在抢单前核对启动时记录的 Python 源码指纹。发现变化时退出，待执行任务留在队列且不增加 attempt。
+上述 systemd 配置会自动重启异常退出的 Worker，其他部署由进程管理器或运维人员重启。已有实验仍按原有源码和配置冻结规则恢复。
+
 界面使用 SSH 隧道访问，例如 `ssh -L 3000:127.0.0.1:3000 user@platform-host`，打开 `http://127.0.0.1:3000/experiments`。浏览器端没有独立登录；对多人开放时必须由公司反向代理提供 TLS/SSO/访问控制，API 仍留 loopback。API token 不等于浏览器用户权限。
 
 在服务器私有 `.env` 配置[模型连接](model-connections.zh-CN.md)。新建实验时先选 Runtime profile，再直接选择可用的执行和分析模型、组件范围、预算、重复次数和并发。更多设置可调整超时、重试、初始 Harness 与实验字段。业务 HTTP/Python 的执行模型由业务服务管理。
@@ -111,6 +115,10 @@ systemctl --user status harnesslens-api harnesslens-worker harnesslens-web
 .venv/bin/python -m harnesslens.service stop crm-001
 .venv/bin/python -m harnesslens.service resume crm-001
 ```
+
+值守以 service status 的任务状态为准。代理的 `provider_progress.jsonl` 按 `call_index` 记录请求阶段。
+`retrying` 表示当前请求在退避并等待重试，`failed` 表示该次请求已失败。HTTP 200 后断流会另记失败类型并保留部分响应。
+分析组等步骤可以按原有规则恢复。确认服务的任务终态后再决定是否介入。
 
 API 使用 `Authorization: Bearer $HAI_SERVICE_TOKEN`：
 
