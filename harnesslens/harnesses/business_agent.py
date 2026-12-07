@@ -22,13 +22,16 @@ from pathlib import Path
 from urllib.parse import urlsplit, quote
 from harnesslens.harnesses.opencode_components import EDITABLE_IDS, component_id, OPENCODE_VERSION, PROTOCOL
 
-from harnesslens.core.artifacts import write_json
+from harnesslens.core.artifacts import write_json, write_text
 from harnesslens.infrastructure.process_isolation import seatbelt_command, bubblewrap_command
 from harnesslens.harnesses.native_harness_driver import stop_process, stable_hash
 
 CONFIG_ENV = "HAI_AGENT_CONFIG"
+MIN_BUSINESS_OPENCODE_VERSION = (1, 18, 31)
 CHANNELS = EDITABLE_IDS
 _MISSING = object()
+_PENDING_STATES = {"queued", "running"}
+_TERMINAL_STATES = {"completed", "failed", "interrupted"}
 
 
 class AgentError(RuntimeError):
@@ -76,21 +79,47 @@ def template(value, context):
     return re.sub(r"\{([a-z_]+)\}", replace, value)
 
 
+def validate_business_opencode_version(version):
+    if (not isinstance(version, str)
+            or not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", version)
+            or tuple(map(int, version.split("."))) < MIN_BUSINESS_OPENCODE_VERSION):
+        raise ValueError("agent.opencode_version must be a stable version of OpenCode 1.18.31 or newer")
+    return version
+
+
+def _validate_get_endpoint(settings, section, placeholders):
+    if not isinstance(settings["url"], str) or not isinstance(settings["token_env"], str):
+        raise ValueError(f"{section}.url and {section}.token_env must be strings")
+    url = urlsplit(settings["url"])
+    local = url.scheme == "http" and url.hostname in {"127.0.0.1", "localhost", "::1"}
+    if url.username or url.password or not url.netloc or url.fragment or url.query or (url.scheme != "https" and not local):
+        raise ValueError(f"{section}.url must use HTTPS or local HTTP without credentials/query")
+    if "{" in url.netloc or "}" in url.netloc:
+        raise ValueError(f"{section} placeholders belong in the URL path")
+    template(settings["url"], placeholders)
+    headers = settings["headers_env"]
+    if not isinstance(headers, dict) or any(
+        not isinstance(v, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", v) for v in headers.values()
+    ):
+        raise ValueError(f"{section}.headers_env maps headers to environment variable names")
+
+
 def load_config(path=None):
     raw_path = path or os.environ.get(CONFIG_ENV)
     if not raw_path:
         return None
     target = Path(raw_path).expanduser().resolve()
     raw = tomllib.loads(target.read_text())
-    if set(raw) - {"agent", "capabilities", "trace"}:
-        raise ValueError("Agent TOML supports only [agent], [capabilities], and [trace]")
+    if set(raw) - {"agent", "capabilities", "trace", "status"}:
+        raise ValueError("Agent TOML supports only [agent], [capabilities], [trace], and [status]")
     given = raw.get("agent", {})
-    allowed = {"readiness", "type", "name", "revision", "python", "python_paths", "function", "arguments", "pass_env",
+    allowed = {"readiness", "type", "name", "revision", "opencode_version", "python", "python_paths", "function", "arguments", "pass_env",
                "read_roots", "timeout", "sandbox", "url", "body", "headers", "headers_env", "token_env",
                "answer_path", "usage_path", "trace_path", "trace_format", "api_calls_path", "require_trace", "cost_metric", "require_harness_receipt", "runtime_report_path", "harness_receipt_path"}
     if set(given) - allowed:
         raise ValueError(f"Unknown agent settings: {sorted(set(given) - allowed)}")
-    agent = {"readiness": "ready", "type": "python", "name": "business-agent", "revision": "", "python": sys.executable,
+    agent = {"readiness": "ready", "type": "python", "name": "business-agent", "revision": "",
+             "opencode_version": OPENCODE_VERSION, "python": sys.executable,
              "python_paths": [], "function": "", "arguments": {}, "pass_env": [], "read_roots": [],
              "timeout": 600, "sandbox": "auto", "url": "", "body": {}, "headers": {}, "headers_env": {},
              "token_env": "", "answer_path": "answer", "usage_path": "usage.total_tokens", "trace_path": "messages",
@@ -105,6 +134,7 @@ def load_config(path=None):
     for name in ("name", "revision", "python", "function", "url", "token_env", "answer_path", "usage_path", "trace_path", "api_calls_path", "runtime_report_path", "harness_receipt_path"):
         if not isinstance(agent[name], str):
             raise ValueError(f"agent.{name} must be a string")
+    validate_business_opencode_version(agent["opencode_version"])
     if type(agent["timeout"]) not in {int, float} or not math.isfinite(agent["timeout"]) or agent["timeout"] <= 0:
         raise ValueError("agent.timeout must be positive")
     if agent["sandbox"] not in {"auto", "none"} or type(agent["require_trace"]) is not bool:
@@ -159,25 +189,34 @@ def load_config(path=None):
         trace = {**defaults, **trace}
         if any(not isinstance(v, str) for k, v in trace.items() if k != "headers_env"):
             raise ValueError("Trace settings must be strings")
-        url = urlsplit(trace["url"])
-        if url.username or url.password or not url.netloc or url.fragment or url.query or (url.scheme != "https" and not (url.scheme == "http" and url.hostname in {"127.0.0.1", "localhost", "::1"})):
-            raise ValueError("Trace URL must use HTTPS or local HTTP without credentials/query")
-        if "{" in url.netloc or "}" in url.netloc:
-            raise ValueError("Trace placeholders belong in the URL path")
-        template(trace["url"], {"request_id": "id", "session_id": "id", "harness_version": "version"})
+        _validate_get_endpoint(trace, "trace", {"request_id": "id", "session_id": "id", "harness_version": "version"})
         if "{session_id}" in trace["url"] and not trace["session_id_path"]:
             raise ValueError("Session trace URL requires session_id_path")
-        if not isinstance(trace["headers_env"], dict) or any(not isinstance(v, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", v) for v in trace["headers_env"].values()):
-            raise ValueError("trace.headers_env maps headers to environment variable names")
         if trace["trace_format"] not in {"messages", "opencode"}:
             raise ValueError("Unsupported trace format")
+    status = {}
+    if "status" in raw:
+        supplied = raw["status"]
+        defaults = {"url": "", "poll_interval": 2.0, "headers_env": agent["headers_env"], "token_env": agent["token_env"]}
+        if not isinstance(supplied, dict) or set(supplied) - set(defaults):
+            raise ValueError("Unknown status settings")
+        if agent["type"] != "http" or not trace or not trace["session_id_path"]:
+            raise ValueError("[status] requires an HTTP agent and [trace] with session_id_path")
+        status = {**defaults, **supplied}
+        _validate_get_endpoint(status, "status", {"request_id": "id"})
+        if "{request_id}" not in status["url"]:
+            raise ValueError("status.url requires a {request_id} path placeholder")
+        poll = status["poll_interval"]
+        if type(poll) not in {int, float} or not math.isfinite(poll) or poll <= 0:
+            raise ValueError("status.poll_interval must be positive seconds")
     if set(channels) - {"instructions_rules"}:
         mapping = json.dumps(agent["arguments"] if agent["type"] == "python" else agent["body"])
         if not any(p in mapping for p in ("{harness_files}", "{harness_dir}")):
             raise ValueError("Native channels require harness_files or harness_dir delivery")
         if not agent["require_harness_receipt"] and not trace:
             raise ValueError("Native channels require a verified harness receipt or separate trace endpoint")
-    return {"agent": agent, "capabilities": {"channels": channels}, "trace": trace, "config_file": str(target)}
+    return {"agent": agent, "capabilities": {"channels": channels}, "trace": trace,
+            "status": status, "config_file": str(target)}
 
 
 def fingerprint(config):
@@ -194,7 +233,7 @@ def fingerprint(config):
                         if len(files) > 10000:
                             raise ValueError("python_paths is too broad; select the business package directory")
     from .component_policy import policy_contract
-    return {"agent": agent, "capabilities": config["capabilities"], "component_policy": policy_contract(config), "trace": config.get("trace", {}), "python_sources": files,
+    return {"agent": agent, "capabilities": config["capabilities"], "component_policy": policy_contract(config), "trace": config.get("trace", {}), "status": config.get("status", {}), "python_sources": files,
             "adapter_sha256": {name: hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
                                 for name in ("business_agent.py", "business_worker.py")}}
 
@@ -303,17 +342,69 @@ def normalize_messages(messages, format):
     return output
 
 
-def _verify_harness_receipt(receipt, context):
+def _verify_harness_receipt(receipt, context, *, expected_opencode_version=OPENCODE_VERSION):
     if not isinstance(receipt, dict):
         raise AgentError("Business agent did not provide a harness loading receipt")
     expected = {"request_id": context["request_id"], "harness_digest": context["harness_digest"],
-                "harness_version": context.get("harness_version"), "opencode_version": OPENCODE_VERSION,
+                "harness_version": context.get("harness_version"), "opencode_version": expected_opencode_version,
                 "component_protocol": PROTOCOL}
     for key, value in expected.items():
         if value is None or receipt.get(key) != value:
-            raise AgentError(f"Business harness receipt mismatch: {key}")
+            detail = f"Business harness receipt mismatch: {key}"
+            if key == "opencode_version":
+                detail += f" (expected {expected_opencode_version})"
+            raise AgentError(detail)
     if not isinstance(receipt.get("session_id"), str) or not receipt["session_id"]:
         raise AgentError("Business harness receipt is missing its OpenCode session_id")
+
+
+def _get_json(settings, values, *, timeout, section, limit):
+    url = template(settings["url"], {key: quote(str(value), safe="") for key, value in values.items()})
+    headers = {name: os.environ[var] for name, var in settings["headers_env"].items()}
+    if settings["token_env"]:
+        headers["Authorization"] = "Bearer " + os.environ[settings["token_env"]]
+    request = urllib.request.Request(url, headers=headers, method="GET")
+    try:
+        with urllib.request.build_opener(_NoRedirect).open(request, timeout=timeout) as response:
+            if response.status != 200:
+                raise AgentError(f"Business {section} returned HTTP {response.status}", response.status)
+            raw = response.read(limit + 1)
+    except urllib.error.HTTPError as exc:
+        code = exc.code
+        exc.close()
+        raise AgentError(f"Business {section} returned HTTP {code}", code) from None
+    if len(raw) > limit:
+        raise AgentError(f"Business {section} response exceeds {limit:,} bytes")
+    return json.loads(raw)
+
+
+def _remaining(deadline, stage):
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise AgentError(f"Business call exhausted the {stage} deadline")
+    return remaining
+
+
+def _job_state(result, request_id):
+    if not isinstance(result, dict) or result.get("request_id") != request_id:
+        raise AgentError("Business job returned a different request_id")
+    state = result.get("state")
+    if not isinstance(state, str) or state not in _PENDING_STATES | _TERMINAL_STATES:
+        raise AgentError("Business job returned an unsupported state")
+    return state
+
+
+def _wait_for_result(settings, request_id, deadline, workspace, secrets):
+    while True:
+        status = _get_json(settings, {"request_id": request_id},
+                           timeout=_remaining(deadline, "status polling"), section="status", limit=65_536)
+        state = _job_state(status, request_id)
+        write_json(workspace / "business_status.json", _redact(status, secrets))
+        if state == "completed":
+            return status
+        if state in _TERMINAL_STATES:
+            raise AgentError(f"Business job ended as {state}; inspect the retained business status")
+        time.sleep(min(settings["poll_interval"], _remaining(deadline, "status polling")))
 
 
 def _collect_trace(config, result, context, timeout):
@@ -322,17 +413,8 @@ def _collect_trace(config, result, context, timeout):
               "session_id": field(result, settings["session_id_path"], "") if settings["session_id_path"] else ""}
     if settings["session_id_path"] and (not isinstance(values["session_id"], str) or not values["session_id"]):
         raise AgentError("Business response is missing its mapped session_id")
-    url = template(settings["url"], {key: quote(str(value), safe="") for key, value in values.items()})
-    headers = {name: os.environ[var] for name, var in settings["headers_env"].items()}
-    if settings["token_env"]:
-        headers["Authorization"] = "Bearer " + os.environ[settings["token_env"]]
-    request = urllib.request.Request(url, headers=headers, method="GET")
-    with urllib.request.build_opener(_NoRedirect).open(request, timeout=max(0.01, timeout)) as response:
-        raw = response.read(32_000_001)
-    if len(raw) > 32_000_000:
-        raise AgentError("Business trace response exceeds 32 MB")
-    data = json.loads(raw)
-    _verify_harness_receipt(data, context)
+    data = _get_json(settings, values, timeout=timeout, section="trace", limit=32_000_000)
+    _verify_harness_receipt(data, context, expected_opencode_version=config["agent"]["opencode_version"])
     if values["session_id"] and data["session_id"] != values["session_id"]:
         raise AgentError("Business trace belongs to a different OpenCode session")
     return data
@@ -344,8 +426,12 @@ def invoke(config, context, workspace):
     workspace = Path(workspace).resolve()
     workspace.mkdir(parents=True, exist_ok=True)
     trace_settings = config.get("trace", {})
-    secret_names = [*agent["pass_env"], *agent["headers_env"].values(), *([agent["token_env"]] if agent["token_env"] else []),
-                    *trace_settings.get("headers_env", {}).values(), *([trace_settings["token_env"]] if trace_settings.get("token_env") else [])]
+    status_settings = config.get("status", {})
+    secret_names = list(agent["pass_env"])
+    for settings in (agent, trace_settings, status_settings):
+        secret_names.extend(settings.get("headers_env", {}).values())
+        if settings.get("token_env"):
+            secret_names.append(settings["token_env"])
     if any(name not in os.environ for name in secret_names):
         raise AgentError("Business-agent credential environment variable is missing")
     secrets = [os.environ[name] for name in secret_names]
@@ -353,6 +439,7 @@ def invoke(config, context, workspace):
     receipt = {"kind": agent["type"], "request_id": context["request_id"], "request": outgoing}
     write_json(workspace / "agent_request.json", _redact(receipt, secrets))
     started = time.monotonic()
+    deadline = started + agent["timeout"]
     try:
         if agent["type"] == "python":
             env = {name: os.environ[name] for name in ("PATH", "LANG", "LC_ALL", "TZ", *agent["pass_env"]) if name in os.environ}
@@ -379,27 +466,38 @@ def invoke(config, context, workspace):
                 raise AgentError("Business HTTP response exceeds 32 MB")
             result = json.loads(raw)
         write_json(workspace / "agent_response.json", _redact(result, secrets))
-        answer = field(result, agent["answer_path"])
-        usage = field(result, agent["usage_path"], None)
-        messages = field(result, agent["trace_path"], []) if agent["trace_path"] else []
-        api_calls = field(result, agent["api_calls_path"], []) if agent["api_calls_path"] else []
-        runtime_report = field(result, agent["runtime_report_path"], None) if agent["runtime_report_path"] else None
+        if status_settings:
+            if status not in {200, 202}:
+                raise AgentError(f"Business submit returned HTTP {status}", status)
+            state = _job_state(result, context["request_id"])
+            if status == 200 and state in _PENDING_STATES:
+                raise AgentError("A pending business submission must return HTTP 202")
+            trace_source = _wait_for_result(status_settings, context["request_id"], deadline, workspace, secrets)
+        else:
+            if status == 202:
+                raise AgentError("Business HTTP 202 requires [status] polling")
+            trace_source = result
+
         collected = None
         if trace_settings:
-            remaining = agent["timeout"] - (time.monotonic() - started)
-            if remaining <= 0:
-                raise AgentError("Business call exhausted the trace collection deadline")
-            collected = _collect_trace(config, result, context, remaining)
+            collected = _collect_trace(config, trace_source, context, _remaining(deadline, "trace collection"))
             write_json(workspace / "collected_trace.json", _redact(collected, secrets))
             messages = field(collected, trace_settings["messages_path"])
             api_calls = field(collected, trace_settings["api_calls_path"])
             usage = field(collected, trace_settings["usage_path"])
             runtime_report = field(collected, trace_settings["runtime_report_path"], None)
-        elif agent["require_harness_receipt"]:
-            _verify_harness_receipt(field(result, agent["harness_receipt_path"], None), context)
+        else:
+            usage = field(result, agent["usage_path"], None)
+            messages = field(result, agent["trace_path"], []) if agent["trace_path"] else []
+            api_calls = field(result, agent["api_calls_path"], []) if agent["api_calls_path"] else []
+            runtime_report = field(result, agent["runtime_report_path"], None) if agent["runtime_report_path"] else None
+            if agent["require_harness_receipt"]:
+                _verify_harness_receipt(field(result, agent["harness_receipt_path"], None), context,
+                                        expected_opencode_version=agent["opencode_version"])
+        answer = field(collected if status_settings else result, agent["answer_path"])
         if runtime_report is not None and (not isinstance(runtime_report, dict) or runtime_report.get("schema") != "harnesslens.channel-load-report.v1" or runtime_report.get("harness") != "opencode"):
             raise AgentError("Business runtime_report is not an OpenCode channel-load report")
-        if set(config["capabilities"]["channels"]) - {"instructions_rules"} and runtime_report is None:
+        if (status_settings or set(config["capabilities"]["channels"]) - {"instructions_rules"}) and runtime_report is None:
             raise AgentError("Native business channels require the agent's effective runtime_report")
         if not isinstance(answer, str) or not answer.strip():
             raise AgentError("Business agent must return a nonempty answer string")
@@ -407,16 +505,20 @@ def invoke(config, context, workspace):
         if not known_usage and agent["cost_metric"] == "tokens":
             raise AgentError("Business agent token usage is missing or invalid; it cannot be counted as zero")
         messages = normalize_messages(messages, trace_settings["trace_format"] if trace_settings else agent["trace_format"])
-        if agent["require_trace"] and not messages:
+        if (status_settings or agent["require_trace"]) and not messages:
             raise AgentError("Business agent must expose its existing trace via trace_path")
         if not isinstance(api_calls, list) or any(not isinstance(call, dict) or not isinstance(call.get("request"), dict) or call.get("response") is None for call in api_calls):
             raise AgentError("api_calls_path must map actual model requests and responses")
+        if status_settings:
+            if not api_calls:
+                raise AgentError("Business trace has no actual model-request evidence")
+            receipt["business_status"] = _redact(trace_source, secrets)
         receipt.update(status="succeeded", response=_redact(result, secrets), elapsed_s=time.monotonic() - started,
                        response_sha256=stable_hash(_redact(result, secrets)))
         if collected is not None:
             receipt["collected_trace"] = _redact(collected, secrets)
         transport = workspace / "agent_transport.jsonl"
-        transport.write_text(json.dumps(_redact(receipt, secrets), ensure_ascii=False) + "\n")
+        write_text(transport, json.dumps(_redact(receipt, secrets), ensure_ascii=False) + "\n")
         write_json(workspace / "agent_status.json", {"status": "succeeded", "request_id": context["request_id"]})
         return {"answer": _redact(answer, secrets), "messages": _redact(messages, secrets), "api_calls": _redact(api_calls, secrets),
                 "runtime_report": _redact(runtime_report, secrets),

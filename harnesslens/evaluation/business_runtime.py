@@ -5,7 +5,7 @@ import json
 import time
 from pathlib import Path
 
-from harnesslens.core.artifacts import write_json
+from harnesslens.core.artifacts import write_json, write_text
 from harnesslens.harnesses.business_agent import load_config, invoke, field
 from harnesslens.harnesses.native_candidate_runtime import candidate_workspace
 from harnesslens.harnesses.harness_workspace import materialize_workspace
@@ -106,7 +106,8 @@ def run_trial(*, adapter, resources, trial_root, task_id, trial, pairing_slot, s
                        "harness_digest": stable_hash(files), "task": adapter.public_task(task_id), "task_id": task_id,
                        "request_id": identity, "trial_id": f"{identity}-{trial}", "seed": seed, "scope": scope,
                        "model": config["agent"]["name"], "steps": limits.max_steps, "timeout": config["agent"]["timeout"]}
-            context.update(harness_version=version, component_protocol=protocol_manifest(),
+            context.update(harness_version=version,
+                           component_protocol=protocol_manifest(opencode_version=config["agent"]["opencode_version"]),
                            tool_patches=manifest.get("tool_desc_patches") or {}, component_policy=policy_contract(config))
             context.update(_private_roots=prepared.get("private_roots", []), _private_ports=prepared.get("private_ports", []))
             result = invoke(config, context, workspace)
@@ -116,17 +117,17 @@ def run_trial(*, adapter, resources, trial_root, task_id, trial, pairing_slot, s
             if before != after:
                 raise RuntimeError("Business agent changed fixed task inputs or harness files")
             response_trace = trial_root / "agent_transport.jsonl"
-            response_trace.write_bytes(Path(result["transport_jsonl"]).read_bytes())
+            write_text(response_trace, Path(result["transport_jsonl"]).read_text(encoding="utf-8"))
             row.update(agent_transport_jsonl=str(response_trace), agent_transport_sha256=sha(response_trace),
                        messages=result["messages"], usage=result["usage"], model_context=report,
                        n_messages=len(result["messages"]), n_tool_calls=sum(len(m.get("tool_calls", [])) for m in result["messages"]),
                        model_request_evidence=bool(result["api_calls"]))
             if result["api_calls"]:
                 path = trial_root / "api_calls.jsonl"
-                path.write_text("".join(json.dumps(call, ensure_ascii=False) + "\n" for call in result["api_calls"]))
+                write_text(path, "".join(json.dumps(call, ensure_ascii=False) + "\n" for call in result["api_calls"]))
                 row.update(api_calls_jsonl=str(path), api_trace_sha256=sha(path))
             validate_record(row, target)
-            (trial_root / "answer.txt").write_text(result["answer"])
+            write_text(trial_root / "answer.txt", result["answer"])
             outcome = adapter.grade(task_id, result["answer"])
             write_json(trial_root / "grading.json", outcome)
             row.update(answer=result["answer"], reward=outcome["reward"], verifier_completed=True,
@@ -136,7 +137,7 @@ def run_trial(*, adapter, resources, trial_root, task_id, trial, pairing_slot, s
         except Exception as exc:
             row.update(error=f"{type(exc).__name__}: {exc}", termination="infrastructure_error")
         row["elapsed_s"] = round(time.monotonic() - start, 3)
-        target.write_text(json.dumps(row, ensure_ascii=False) + "\n")
+        write_text(target, json.dumps(row, ensure_ascii=False) + "\n")
         return row
 
 

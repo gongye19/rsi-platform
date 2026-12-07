@@ -25,6 +25,8 @@ def main():
     config = load_config(args.config)
     if args.prompt is None:
         print(json.dumps({"type": config["agent"]["type"], "name": config["agent"]["name"],
+            "opencode_version": config["agent"]["opencode_version"],
+            "async_status_polling": bool(config.get("status")),
             "channels": config["capabilities"]["channels"], "model_request_evidence_configured": bool(config["agent"]["api_calls_path"] or config.get("trace")),
             "executed": False}, ensure_ascii=False, indent=2))
         return 0
@@ -46,7 +48,8 @@ def main():
         path.write_text(content)
     context = {"prompt": instructions + "\n\n" + args.prompt, "instructions": instructions,
         "harness_files": files, "harness_dir": str(delivered), "harness_digest": stable_hash(files), "workspace": str(output),
-        "harness_version": "adapter-check", "component_protocol": protocol_manifest(),
+        "harness_version": "adapter-check",
+        "component_protocol": protocol_manifest(opencode_version=config["agent"]["opencode_version"]),
         "task": {"query": args.prompt}, "task_id": "adapter-check", "scope": "CHECK", "model": config["agent"]["name"],
         "seed": 0, "steps": 40, "timeout": config["agent"]["timeout"],
         "request_id": stable_hash({"task": args.prompt, "harness": files, "agent": config["agent"]}), "trial_id": "adapter-check"}

@@ -2,18 +2,21 @@
 type = "http"
 name = "business-opencode"
 revision = "v1"
+opencode_version = "1.18.32"
 url = "https://your-business-service.example/solve"
 token_env = "BUSINESS_AGENT_TOKEN"
-answer_path = "data.answer"
+answer_path = "answer"
 timeout = 600
 
 [agent.body]
-question = "{prompt}"
+task = "{task}"
 harness_files = "{harness_files}"
 harness_digest = "{harness_digest}"
 harness_version = "{harness_version}"
-component_protocol = "{component_protocol}"
 request_id = "{request_id}"
+component_policy = "{component_policy}"
+scope = "{scope}"
+seed = "{seed}"
 
 [capabilities]
 channels = ["instructions_rules"]
@@ -21,10 +24,17 @@ channels = ["instructions_rules"]
 # This is your existing trace service, not a built-in OpenCode API endpoint.
 # It correlates business request_id -> OpenCode session -> provider trace.
 [trace]
-url = "https://your-business-service.example/traces/{request_id}"
-token_env = "BUSINESS_TRACE_TOKEN"
+url = "https://your-business-service.example/traces/{request_id}/{session_id}"
+token_env = "BUSINESS_AGENT_TOKEN"
+session_id_path = "session_id"
 trace_format = "opencode"
 messages_path = "messages"
 api_calls_path = "api_calls"
 usage_path = "usage.total_tokens"
 runtime_report_path = "runtime_report"
+
+# Presence of [status] enables async POST 202 + status polling.
+# In this mode agent.answer_path is read from the completed [trace] response.
+[status]
+url = "https://your-business-service.example/requests/{request_id}"
+poll_interval = 2.0

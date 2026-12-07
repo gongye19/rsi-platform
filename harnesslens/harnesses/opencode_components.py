@@ -67,8 +67,8 @@ def component_id(value: str) -> str:
     return ALIASES.get(value, value)
 
 
-def protocol_manifest() -> dict[str, Any]:
-    return {"schema": PROTOCOL, "opencode_version": OPENCODE_VERSION,
+def protocol_manifest(*, opencode_version: str = OPENCODE_VERSION) -> dict[str, Any]:
+    return {"schema": PROTOCOL, "opencode_version": opencode_version,
             "components": [{"number": n, "id": key, "name": name, "edit_surfaces": list(EDIT_SURFACES[key])}
                            for n, (key, name) in enumerate(COMPONENTS, 1)],
             "proposal_only": sorted(PROPOSAL_ONLY), "legacy_aliases": dict(ALIASES)}
