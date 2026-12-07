@@ -92,6 +92,7 @@ class NativeIntelligentAdapter:
         max_steps: int | None = None,
         output_validator: Any = None,
         working_directory: str | Path | None = None,
+        request_meter: Path | None = None,
     ) -> NativeRunResult:
         del output_validator
         steps = self.max_steps if max_steps is None else int(max_steps)
@@ -122,10 +123,11 @@ class NativeIntelligentAdapter:
         raw_stdout_path = run_root / f".{self.harness}.raw.stdout"
         raw_stderr_path = run_root / f".{self.harness}.raw.stderr"
         stdin_prompt: str | None = None
+        request_options = {"request_meter": request_meter} if request_meter is not None else {}
         try:
             if self.harness == "pi":
                 proxy, command, env, api_trace, config_path = self._prepare_pi(
-                    run_root, prompt
+                    run_root, prompt, **request_options
                 )
                 stdin_prompt = prompt
             else:
@@ -133,6 +135,7 @@ class NativeIntelligentAdapter:
                     run_root,
                     prompt,
                     editor_root=(run_cwd if working_directory is not None else None),
+                    **request_options,
                 )
                 stdin_prompt = prompt
             if working_directory is not None:
@@ -283,12 +286,13 @@ class NativeIntelligentAdapter:
         )
 
     def _prepare_pi(
-        self, run_root: Path, prompt: str
+        self, run_root: Path, prompt: str, *, request_meter: Path | None = None
     ) -> tuple[subprocess.Popen[str], list[str], dict[str, str], Path, Path]:
         del prompt
         executable = _pi_binary()
         api_trace = run_root / "api_calls.jsonl"
-        proxy, port = _start_chat_proxy(api_trace, call_id=run_root.name)
+        proxy, port = _start_chat_proxy(api_trace, call_id=run_root.name,
+                                        **({"request_meter": request_meter} if request_meter is not None else {}))
         home = run_root / ".pi_home"
         home.mkdir(parents=True, exist_ok=True)
         config_path = home / "models.json"
@@ -357,6 +361,7 @@ class NativeIntelligentAdapter:
         prompt: str,
         *,
         editor_root: Path | None = None,
+        request_meter: Path | None = None,
     ) -> tuple[subprocess.Popen[str], list[str], dict[str, str], Path, Path]:
         del prompt
         executable = shutil.which("codex")
@@ -364,15 +369,12 @@ class NativeIntelligentAdapter:
             raise RuntimeError("codex executable is unavailable")
         usage_log = run_root / "proxy_usage.jsonl"
         api_trace = run_root / "api_calls.jsonl"
-        proxy, port = (
-            _start_responses_proxy(
-                usage_log,
-                api_trace,
-                workspace_editor_root=editor_root,
-            )
-            if editor_root is not None
-            else _start_responses_proxy(usage_log, api_trace)
-        )
+        options = {}
+        if editor_root is not None:
+            options['workspace_editor_root'] = editor_root
+        if request_meter is not None:
+            options['request_meter'] = request_meter
+        proxy, port = _start_responses_proxy(usage_log, api_trace, **options)
         codex_home = run_root / ".codex_home"
         codex_home.mkdir(parents=True, exist_ok=True)
         config_path = codex_home / "config.toml"
@@ -523,7 +525,7 @@ def _pi_binary() -> Path:
     return pi_binary()
 
 
-def _start_chat_proxy(path: Path, *, call_id: str) -> tuple[subprocess.Popen[str], int]:
+def _start_chat_proxy(path: Path, *, call_id: str, request_meter: Path | None = None) -> tuple[subprocess.Popen[str], int]:
     script = (
         Path(__file__).resolve().parents[1]
         / "infrastructure"
@@ -544,6 +546,7 @@ def _start_chat_proxy(path: Path, *, call_id: str) -> tuple[subprocess.Popen[str
             str(path),
             "--agent-seed",
             str(seed),
+            *(["--request-meter", str(request_meter)] if request_meter is not None else []),
         ],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -564,9 +567,11 @@ def _start_responses_proxy(
     context_log: Path,
     *,
     workspace_editor_root: Path | None = None,
+    request_meter: Path | None = None,
 ) -> tuple[subprocess.Popen[str], int]:
     if connection("analysis")["api"] == "responses":
-        return _start_chat_proxy(context_log, call_id=context_log.parent.name)
+        return _start_chat_proxy(context_log, call_id=context_log.parent.name,
+                                 **({"request_meter": request_meter} if request_meter is not None else {}))
     script = (
         Path(__file__).resolve().parents[1]
         / "infrastructure"
@@ -587,6 +592,8 @@ def _start_responses_proxy(
         command.extend(
             ["--workspace-editor-root", str(workspace_editor_root.resolve())]
         )
+    if request_meter is not None:
+        command.extend(["--request-meter", str(request_meter)])
     process = subprocess.Popen(
         command,
         stdout=subprocess.PIPE,

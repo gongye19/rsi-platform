@@ -12,6 +12,7 @@ from typing import Any, Iterator, Mapping, Sequence
 
 from harnesslens.evolution.analyzer import AnalyzerModule
 from harnesslens.core.artifacts import read_json, write_json
+from harnesslens.infrastructure.request_meter import comparison_request_limit
 from harnesslens.evolution.baseline import ensure_baseline_event
 from harnesslens.core.budget import (
     DEFAULT_TOTAL_CREATION_BUDGET,
@@ -99,6 +100,7 @@ class IterationController:
         analysis_source_run: str | Path | None = None,
         initial_harness: str | Path | None = None,
     ):
+        comparison_request_limit()
         self.repo_root = Path(repo_root).resolve()
         self.run_root = self.repo_root / "runs" / "train" / str(run_id)
         self.run_root.mkdir(parents=True, exist_ok=True)
@@ -445,6 +447,7 @@ class IterationController:
                     "parent_version": parent_version,
                     "candidate_version": decision.harness_version,
                     "evaluation_mode": "channel_preflight",
+                    "mechanism_identity": decision.output["candidate"].get("mechanism_identity"),
                     "promotion_eligible": False,
                     "promotion_metric": self.promotion_metric,
                     "rollout_task_ids": list(
@@ -519,6 +522,7 @@ class IterationController:
                         "origin_candidate_id": source_id, "parent_version": parent_version,
                         "candidate_version": decision.harness_version,
                         "evaluation_mode": "behavior_preflight", "promotion_eligible": False,
+                        "mechanism_identity": decision.output["candidate"].get("mechanism_identity"),
                         "promotion_metric": self.promotion_metric,
                         "rollout_task_ids": list(preflight.output.get("requested_task_ids") or []),
                         "rollout_metrics": dict(preflight.output.get("metrics") or {}),
@@ -568,6 +572,8 @@ class IterationController:
             )
             review = screen_review
             confirmation_pair: PairedRolloutResult | None = None
+            uncertain_screen = screen_review.output.get('decision') == 'confirm_delta'
+            observed_uncertainty = confirm_observed_uncertainty(screen_review.output, behavior_report)
             if (
                 evaluation_mode == "residual_probe"
                 and str(screen_review.output.get("decision") or "") == "accept_delta"
@@ -579,6 +585,9 @@ class IterationController:
                         self.run_root / "main_agent" / f"{label}-residual-deferred.json"
                     ),
                 )
+            elif uncertain_screen and not observed_uncertainty:
+                review = defer_unobserved_gain(screen_review, parent_version, self.run_root / 'main_agent'
+                                               / f'{label}-confirmation-unobserved.json')
             elif str(screen_review.output.get("decision") or "") in {
                 "accept_delta",
                 "confirm_delta",
@@ -597,8 +606,7 @@ class IterationController:
                     parent_version=parent_version,
                 )
                 if confirmation_cached or self.budget.status()["remaining"] >= required:
-                    repeat_matched_screen = (screen_review.output["decision"] == "confirm_delta"
-                                             and integrated_screen_enabled())
+                    repeat_matched_screen = uncertain_screen
                     if repeat_matched_screen:
                         # Recheck the same target and preservation set on fresh paired slots.
                         confirmation_task_ids = tuple(rollout.output["requested_task_ids"])
@@ -607,6 +615,15 @@ class IterationController:
                             run_root=self.run_root, decision=decision, screen_review=screen_review,
                             screen_task_ids=rollout.output["requested_task_ids"], task_count=task_count,
                         )
+                    if repeat_matched_screen:
+                        plan_path = self.run_root / 'main_agent' / f'{label}-matched-confirmation-plan.json'
+                        plan = {'task_ids': list(confirmation_task_ids), 'parent_version': parent_version,
+                                'candidate_version': decision.harness_version, 'pairing_offset': TRAIN_ROLLOUT_REPEATS,
+                                'repeats_per_side': TRAIN_ROLLOUT_REPEATS,
+                                'observed_uncertain_tasks': sorted(observed_uncertainty)}
+                        if plan_path.is_file() and read_json(plan_path) != plan:
+                            raise ValueError('Matched confirmation plan differs from the frozen paired batch')
+                        write_json(plan_path, plan)
                     confirmation_pair = rollout_module.run_pair_from_main(
                         main_decision=decision.output_path,
                         label=confirmation_label,
@@ -722,6 +739,8 @@ class IterationController:
                 "champion_before": champion_before,
                 "candidate_version": decision.harness_version,
                 "candidate_side": decision.output.get("selected_candidate_side"),
+                "mechanism_identity": decision.output["candidate"].get("mechanism_identity"),
+                "goal_review_failure_ref": decision.output["candidate"].get("goal_review_failure_ref"),
                 "evaluation_mode": evaluation_mode,
                 "promotion_eligible": bool(
                     decision.output.get("promotion_eligible", True)
@@ -1737,6 +1756,22 @@ def check_combined_confirmation(*, review, parent_version, metric, comparisons, 
                                  "do not show a positive combined primary-metric gain.")
     path = write_json(run_root / "main_agent" / f"{label}-matched-confirmation.json", payload)
     return MainDecision(payload, str(path), str(payload["selected_version"]))
+
+
+def confirm_observed_uncertainty(review, behavior_report):
+    report = behavior_report or {}
+    evidence = review.get('evidence') or {}
+    if review.get('decision') != 'confirm_delta' or report.get('passed') is not True or evidence.get('attributable_regression_task_ids'):
+        return set()
+    return set(evidence.get('uncertain_recovery_task_ids') or ()) & set(report.get('observed_action_task_ids') or ())
+
+
+def defer_unobserved_gain(screen_review, parent_version, path):
+    reason = 'The uncertain gain lacks a verified intervention on the affected TRAIN task; keep the parent without adding trials.'
+    output = dict(screen_review.output, decision='review_pending', selected_version=parent_version, rationale=reason)
+    evidence = output.get('evidence') or {}
+    output['evidence'] = {**evidence, 'unresolved_findings': [*(evidence.get('unresolved_findings') or []), reason]}
+    return MainDecision(output, str(write_json(path, output)), parent_version)
 
 
 def reject_unconfirmed_candidate(

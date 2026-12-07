@@ -802,3 +802,10 @@ def test_replan_problem_returns_post_analyzer_candidate_to_portfolio():
     assert result["id"] == "replan-count-distinct"
     assert result["_portfolio_side"] == "adjustment"
     assert result["_direct_task_ids"] == ["task_1037"]
+def test_uncertain_gain_requires_the_verified_action_on_that_same_task():
+    from harnesslens.evolution.controller import confirm_observed_uncertainty
+
+    review = {'decision': 'confirm_delta', 'evidence': {'uncertain_recovery_task_ids': ['target']}}
+    assert not confirm_observed_uncertainty(review, {'passed': True, 'observed_action_task_ids': ['other']})
+    assert not confirm_observed_uncertainty(review, {'passed': False, 'observed_action_task_ids': ['target']})
+    assert confirm_observed_uncertainty(review, {'passed': True, 'observed_action_task_ids': ['target']}) == {'target'}

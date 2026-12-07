@@ -8,6 +8,9 @@ from harnesslens.core.budget import CreationBudget
 from harnesslens.evolution import diagnostics
 from harnesslens.evolution.analyzer import CAUSAL_FIELDS, relevant_post_experiences
 from harnesslens.evolution.options import evolution_options
+from harnesslens.evolution.evidence_access import delivery_observation, train_trial_bindings
+from harnesslens.evolution.analyzer import validate_adjustment_anchors
+from harnesslens.evolution.candidate_goal import partition_goal_portfolio
 
 
 def _candidate():
@@ -36,6 +39,66 @@ def _candidate():
             "local_behavior_checks": ["Answer write precedes optional exploration"],
         },
     }
+
+
+def test_train_citations_bind_task_outcome_and_original_quote(tmp_path):
+    paths = {}
+    for task, ref, trial, text in (('report', 'failure-ref', 0, 'optional search continued'),
+                                   ('control', 'control-ref', 1, 'result committed')):
+        paths[ref] = str(write_json(tmp_path/f'{task}.json', {
+            'scope': 'TRAIN', 'task_id': task, 'trial': trial,
+            'messages': [{'role': 'tool', 'content': text}],
+        }))
+    index = {'trajectory_paths_by_evidence': paths, 'evidence_by_task': {'report': ['failure-ref'], 'control': ['control-ref']},
+             'outcomes': {'failure-ref': 'fail', 'control-ref': 'pass'}}
+    trials = train_trial_bindings(index, index['outcomes'])
+    citation = {'evidence_ref': 'failure-ref', 'task_id': 'report', 'trial': 0, 'role': 'reference',
+                'outcome': 'fail', 'source': 'message', 'sequence': 0, 'quote': 'optional search continued'}
+    output = {'status': 'blocked', 'candidate': None, 'coverage': {'evidence_refs': list(trials)},
+              'missing_evidence': ['Need a public source for the required definition.'],
+              'findings': [{'observation': 'The failed attempt continued searching.', 'evidence_refs': ['failure-ref'],
+                            'citations': [citation]}]}
+    options = dict(evidence_refs=set(trials), experience_ids=set(), harness_query={}, harness='opencode', trial_bindings=trials)
+    diagnostics.validate_diagnosis(output, **options)
+    for changes in ({'task_id': 'control', 'trial': 1, 'outcome': 'pass'}, {'quote': 'result committed'}, {'role': 'candidate'}):
+        with pytest.raises(ValueError, match='TRAIN citation'):
+            changed = copy.deepcopy(output)
+            changed['findings'][0]['citations'][0].update(changes)
+            diagnostics.validate_diagnosis(changed, **options)
+
+    candidate = _candidate()
+    candidate['first_divergence'] = {'citation': citation, 'parent_action': 'Continue optional search',
+                                     'alternative_action': 'Commit the available result', 'intervention_before': 'Before optional search'}
+    validate_adjustment_anchors({'candidates': [candidate]}, [{'id': 'failure', 'evidence_refs': ['failure-ref']}], trials)
+    candidate['first_divergence']['alternative_action'] = ' continue  optional search '
+    with pytest.raises(ValueError, match='change what the parent already did'):
+        validate_adjustment_anchors({'candidates': [candidate]}, [{'id': 'failure', 'evidence_refs': ['failure-ref']}], trials)
+
+
+def test_goal_review_is_bounded_and_requires_verified_failure():
+    verified = dict(_candidate(), objective_type='behavior_quality', _verified_adjustment_anchor=True,
+                    first_divergence={'citation': {'evidence_ref': 'failed-0'}})
+    records = [{'side': 'adjustment', 'candidate': {**verified, 'id': str(i)}, 'evidence_refs': ['failed-0']}
+               for i in range(3)]
+    records[0]['candidate']['_verified_adjustment_anchor'] = False
+    eligible, deferred = partition_goal_portfolio(records, failed_refs={'failed-0'})
+    assert [(r['candidate']['id'], r['goal_review_failure_ref']) for r in eligible] == [('1', 'failed-0')]
+    assert {r['candidate_id'] for r in deferred} == {'0', '2'}
+    assert not partition_goal_portfolio(records, failed_refs={'failed-0'}, goal_review_used=True)[0]
+
+
+def test_delivery_facts_distinguish_missing_wrong_path_and_partial():
+    response = {'submission_source': 'response', 'answer': 'Returned in chat.',
+                'execution_diagnostic': {'expected_output_artifact': 'output/answer.txt'}}
+    assert delivery_observation(response)['state'] == 'not_written'
+    write = {'tool': 'write', 'write_confirmed': True, 'sequence': 12, 'arguments': {'filePath': './answer.txt'}}
+    assert delivery_observation(response, interactions=[write])['state'] == 'wrong_location'
+    assert delivery_observation(response, interactions=[{**write, 'write_confirmed': False}])['state'] == 'not_written'
+    artifact = {**response, 'submission_source': 'artifact'}
+    assert delivery_observation(artifact)['state'] == 'artifact_present'
+    for completeness, expected in ((.5, 'partial'), (1, 'complete')):
+        graded = dict(artifact, grader_diagnostic={'score_dimensions': {'COMPLETENESS': completeness}})
+        assert delivery_observation(graded)['state'] == expected
 
 
 @pytest.fixture

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Mapping
+from harnesslens.core.artifacts import content_digest
 
 
 GOAL_TYPES = {"score_recovery", "behavior_quality", "diagnostic"}
@@ -71,17 +72,54 @@ def goal_readiness(candidate: Mapping) -> tuple[bool, str]:
     return True, "Declared recovery plan still requires evidence-based Main admission."
 
 
-def partition_goal_portfolio(portfolio):
+def partition_goal_portfolio(portfolio, *, failed_refs=(), attempted_ids=(), goal_review_used=False):
     eligible, deferred = [], []
+    failed = set(failed_refs)
+    attempted = set(attempted_ids)
+    review_used = goal_review_used
     for item in portfolio:
-        ready, reason = goal_readiness(item["candidate"])
+        candidate = item["candidate"]
+        ready, reason = goal_readiness(candidate)
+        ref = _divergence_citation(candidate).get('evidence_ref')
+        plan = candidate.get('recovery_plan')
         if ready:
             eligible.append(item)
+        elif (not review_used and candidate['id'] not in attempted
+              and item.get('side') == 'adjustment' and candidate.get('objective_type') == 'behavior_quality'
+              and candidate.get('_verified_adjustment_anchor') is True
+              and ref in failed and ref in item.get('evidence_refs', ())
+              and isinstance(plan, Mapping) and all(isinstance(plan.get(field), str) and plan[field].strip()
+                                                    for field in RECOVERY_FIELDS)):
+            eligible.append({**item, 'goal_review_failure_ref': ref})
+            review_used = True
         else:
             deferred.append({"candidate_id": str(item["candidate"]["id"]),
                              "objective_type": item["candidate"].get("objective_type", "unclassified"),
                              "status": "deferred", "reason": reason})
     return eligible, deferred
+
+
+def repeated_mechanism_identity(candidate):
+    anchor = candidate.get('first_divergence') or {}
+    if not isinstance(anchor, Mapping):
+        return None
+    citation = _divergence_citation(candidate)
+    plan = candidate.get('recovery_plan') or {}
+    plan = plan if isinstance(plan, Mapping) else {}
+    task = citation.get('task_id')
+    step = anchor.get('intervention_before')
+    mechanism = anchor.get('alternative_action') or plan.get('mechanism') or candidate.get('intervention_point')
+    if not all(isinstance(value, str) and value.strip() for value in (task, step, mechanism)):
+        return None
+    return {'key': content_digest([task, ' '.join(step.casefold().split()),
+                                   ' '.join(mechanism.casefold().split())]),
+            'evidence_ref': citation.get('evidence_ref')}
+
+
+def _divergence_citation(candidate):
+    anchor = candidate.get('first_divergence')
+    citation = anchor.get('citation') if isinstance(anchor, Mapping) else None
+    return citation if isinstance(citation, Mapping) else {}
 
 
 def validate_goal_admission(admission: Mapping) -> bool:

@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 import hashlib
+from copy import deepcopy
 from difflib import get_close_matches
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -10,7 +11,7 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from harnesslens.infrastructure.analysis_concurrency import analysis_workers
-from harnesslens.core.artifacts import canonical_json_bytes, read_json, write_json
+from harnesslens.core.artifacts import canonical_json_bytes, content_digest, read_json, write_json
 from harnesslens.core.budget import CreationBudget
 from harnesslens.benchmarks.cell_config import benchmark_config
 from harnesslens.core.profiles import power_profile
@@ -21,8 +22,10 @@ from harnesslens.harnesses.runner import (
 )
 from harnesslens.benchmarks.task_data import BaselineDataset, benchmark_task_explorer_input, public_task_query
 from harnesslens.core.train_protocol import TRAIN_ROLLOUT_REPEATS
+from harnesslens.infrastructure.request_meter import comparison_request_limit, open_meter
 from harnesslens.evolution.evidence_access import (
     VISIBLE_MESSAGE_FIELDS,
+    delivery_observation,
     evidence_locations,
     recorded_submission,
     task_manifest_path,
@@ -344,8 +347,16 @@ class ExperienceModule:
                 )
             }
         tool_checks = validation.get("tool_checks") or {}
+        input_identity = {
+            role: hashlib.sha256(Path(path).read_bytes()).hexdigest()
+            for role, path in (("baseline", baseline_event), ("candidate", rollout_output),
+                               ("reference", reference_rollout_output))
+            if path is not None and Path(path).is_file()
+        }
+        cached_index = read_json(index_path, default={})
+        if cached_index.get("input_identity", input_identity) != input_identity:
+            raise ValueError("comparison checkpoint uses different input artifacts")
         if output_path.exists() and index_path.exists():
-            cached_index = json.loads(index_path.read_text(encoding="utf-8"))
             if cached_index.get("reference_rollout_output") != reference_path:
                 raise ValueError("comparison cache uses a different parent reference rollout")
             if (
@@ -401,6 +412,7 @@ class ExperienceModule:
             "reference_rollout_output": reference_path,
             "evaluation_contract": dict(task_input["evaluation_contract"]),
             "graded_observations": {},
+            "input_identity": input_identity,
         }
         if behavior_checks:
             index["behavior_checks"] = behavior_checks
@@ -462,11 +474,14 @@ class ExperienceModule:
                 side: [
                     {
                         "evidence_ref": trial["evidence_id"],
+                        "trial": trial["trial"],
+                        "role": side,
                         "reward": trial["reward"],
                         "execution": {key: trial["execution_summary"][key] for key in
                                       ("finish_reason", "request_output_limit", "timed_out", "has_answer")
                                       if key in trial.get("execution_summary", {})},
                         "submission_source": trial["graded_submission"]["source"],
+                        "delivery": trial["delivery"],
                         "score_dimensions": trial.get("grader_diagnostic", {}).get("score_dimensions", {}),
                     }
                     for trial in trials
@@ -532,6 +547,11 @@ class ExperienceModule:
         suffix = "-".join(task_ids)
         cache_path = self.root / f"{label}-{suffix}_draft.json"
         reviewed_path = self.root / f"{label}-{suffix}_reviewed.json"
+        batch_path = self.root / f"{label}-{suffix}_batch_input.json"
+        batch = {task: self._comparison_task_digest(task, index) for task in task_ids}
+        if batch_path.exists() and read_json(batch_path) != batch:
+            raise ValueError("comparison batch evidence changed since the previous attempt")
+        write_json(batch_path, batch)
         if reviewed_path.exists():
             try:
                 reviewed = canonicalize_comparison(
@@ -544,6 +564,13 @@ class ExperienceModule:
                 pass
             else:
                 return reviewed
+        reviewed_tasks = self._comparison_checkpoints(label, task_ids, index, "reviewed")
+        if len(task_ids) == 1 and reviewed_tasks:
+            return reviewed_tasks[task_ids[0]]
+        if reviewed_tasks and len(task_ids) > 1:
+            return _combine_comparison_parts(
+                self._run_comparison_group(label, (task,), index) for task in task_ids
+            )
         draft: Mapping[str, Any] | None = None
         if cache_path.exists():
             try:
@@ -555,13 +582,28 @@ class ExperienceModule:
                 validate_comparison(draft, task_ids=tuple(task_ids), index=index)
             except (OSError, json.JSONDecodeError, ValueError, KeyError, TypeError):
                 draft = None
+        draft_tasks = self._comparison_checkpoints(label, task_ids, index, "draft")
+        if draft is None and draft_tasks:
+            if len(task_ids) > 1:
+                return _combine_comparison_parts(
+                    self._run_comparison_group(label, (task,), index) for task in task_ids
+                )
+            draft = draft_tasks[task_ids[0]]
+            write_json(cache_path, draft)
         base_job_id = f"experience-compare-{label}-{'-'.join(task_ids)}"
         if draft is None:
-            for workspace in sorted(
-                (self.run_root / "intelligent_jobs").glob(f"{base_job_id}*")
-            ):
+            job_root = self.run_root / "intelligent_jobs"
+            for workspace in sorted(job_root.glob(f"{base_job_id}*")):
+                identity = workspace.relative_to(job_root).as_posix()
+                if identity != base_job_id and not re.fullmatch(re.escape(base_job_id) + r"-retry-\d+", identity):
+                    continue
                 stdout_path = intelligent_stdout_path(workspace, self.harness)
                 if not stdout_path.exists():
+                    continue
+                manifest = read_json(workspace / "interaction_manifest.json", default={})
+                attempt = read_json(workspace / "attempt_state.json", default={})
+                retained_outcome = manifest.get("outcome") or attempt.get("outcome")
+                if retained_outcome and retained_outcome not in {"completed", "malformed_output"}:
                     continue
                 try:
                     recovered = canonicalize_comparison(
@@ -590,6 +632,7 @@ class ExperienceModule:
                 workspace_root=self.run_root / "intelligent_jobs",
                 allowed_builtin_tools=("read",),
                 timeout_s=3600,
+                request_meter=self._comparison_request_meter(label),
             )
             result = None
             for attempt in range(3):
@@ -603,7 +646,9 @@ class ExperienceModule:
                             index["bundle_paths"][task] for task in task_ids
                         ],
                         "instruction": (
-                            "Read every bundle; channel changes are intentionally hidden."
+                            "Read every bundle. Keep every passage scoped to a single supplied task, "
+                            "with both trial roles identified from that task's bundle. "
+                            "Channel changes are intentionally hidden."
                         ),
                         "behavior_checks": index.get("behavior_checks", {}),
                         "evaluation_contract": dict(index["evaluation_contract"]),
@@ -613,40 +658,21 @@ class ExperienceModule:
                             else ""
                         ),
                     },
-                    validator=lambda output: validate_comparison(
-                        canonicalize_comparison(
-                            output, task_ids=tuple(task_ids), index=index
-                        ),
-                        task_ids=tuple(task_ids),
-                        index=index,
-                    ),
+                    validator=lambda output: self._validate_comparison_batch(
+                        output, label, task_ids, index, "draft"),
                 )
                 if result.output is not None:
+                    break
+                if len(task_ids) > 1 and self._comparison_checkpoints(label, task_ids, index, "draft"):
                     break
             if result is None or result.output is None:
                 if len(task_ids) > 1:
                     # The same evidence is preserved, but smaller prompts prevent a
                     # high-reasoning response from exhausting its output budget before
                     # it can emit the required comparison object.
-                    outputs = [
-                        self._run_comparison_group(label, (task_id,), index)
-                        for task_id in task_ids
-                    ]
-                    return {
-                        "task_comparisons": [
-                            item
-                            for output in outputs
-                            for item in output["task_comparisons"]
-                        ],
-                        "reusable": [
-                            item for output in outputs for item in output["reusable"]
-                        ],
-                        "needs_adjustment": [
-                            item
-                            for output in outputs
-                            for item in output["needs_adjustment"]
-                        ],
-                    }
+                    return _combine_comparison_parts(
+                        self._run_comparison_group(label, (task,), index) for task in task_ids
+                    )
                 raise RuntimeError(
                     "Experience comparison failed: "
                     f"{result.outcome if result else 'not_launched'}: "
@@ -656,6 +682,7 @@ class ExperienceModule:
                 result.output, task_ids=tuple(task_ids), index=index
             )
             write_json(cache_path, draft)
+        self._save_comparison_checkpoints(draft, label, task_ids, index, "draft")
         reviewed = self._review_comparison_group(
             label=label,
             task_ids=task_ids,
@@ -663,7 +690,63 @@ class ExperienceModule:
             draft_path=cache_path,
         )
         write_json(reviewed_path, reviewed)
+        self._save_comparison_checkpoints(reviewed, label, task_ids, index, "reviewed")
         return reviewed
+
+    def _comparison_request_meter(self, label):
+        return open_meter(self.root / f"{label}_request_meter.json", comparison_request_limit())
+
+    def _comparison_checkpoint_path(self, label, task, index, phase):
+        signature = self._comparison_task_digest(task, index)
+        return self.root / f"{label}_task_receipts" / f"{signature}-{phase}.json"
+
+    @staticmethod
+    def _comparison_task_digest(task, index):
+        bundle = Path(index["bundle_paths"][task])
+        return content_digest({
+            "task": task,
+            "bundle": hashlib.sha256(bundle.read_bytes()).hexdigest() if bundle.is_file() else str(bundle),
+            "reference": index["baseline_by_task"][task], "candidate": index["candidate_by_task"][task],
+            "contract": index.get("evaluation_contract", {}),
+            "behavior": index.get("behavior_checks", {}), "tools": index.get("tool_checks", {}),
+        })
+
+    def _comparison_checkpoints(self, label, tasks, index, phase):
+        outputs = {}
+        for task in tasks:
+            output = read_json(self._comparison_checkpoint_path(label, task, index, phase))
+            if output is not None:
+                validate_comparison(output, task_ids=(task,), index=index)
+                outputs[task] = output
+        return outputs
+
+    def _save_comparison_checkpoints(self, output, label, tasks, index, phase):
+        for task in tasks:
+            part = _single_task_comparison(output, task, index)
+            if part is not None:
+                write_json(self._comparison_checkpoint_path(label, task, index, phase), part)
+
+    def _validate_comparison_batch(self, output, label, tasks, index, phase):
+        normalized = canonicalize_comparison(deepcopy(output), task_ids=tasks, index=index)
+        try:
+            if index.get('graded_observations'):
+                for row in output.get('task_comparisons') or []:
+                    if not isinstance(row, Mapping) or row.get('task_id') not in tasks:
+                        continue  # The normal comparison validator checks coverage and shape.
+                    for side in ('baseline', 'candidate'):
+                        declared = row.get(f'{side}_refs')
+                        if not isinstance(declared, list) or any(not isinstance(ref, str) for ref in declared) or set(declared) != set(index[f'{side}_by_task'][row['task_id']]):
+                            raise ValueError('Declared parent/candidate comparison trial references do not match that task and role')
+                for section in ('reusable', 'needs_adjustment'):
+                    if any(isinstance(raw, Mapping) and raw.get('evidence_refs') != fixed.get('evidence_refs')
+                           for raw, fixed in zip(output.get(section) or (), normalized.get(section) or ())):
+                        raise ValueError('Comparison passages must cite exact supplied evidence IDs')
+            validate_comparison(normalized, task_ids=tasks, index=index)
+        except ValueError:
+            self._save_comparison_checkpoints(output, label, tasks, index, phase)
+            raise
+        write_json(self.root / f"{label}-{'-'.join(tasks)}_{phase}.json", normalized)
+        self._save_comparison_checkpoints(normalized, label, tasks, index, phase)
 
     def _review_comparison_group(
         self,
@@ -680,6 +763,7 @@ class ExperienceModule:
             workspace_root=self.run_root / "intelligent_jobs",
             allowed_builtin_tools=("read",),
             timeout_s=3600,
+            request_meter=self._comparison_request_meter(label),
         )
         result = None
         for attempt in range(3):
@@ -701,16 +785,17 @@ class ExperienceModule:
                         else ""
                     ),
                 },
-                validator=lambda output: validate_comparison(
-                    canonicalize_comparison(
-                        output, task_ids=tuple(task_ids), index=index
-                    ),
-                    task_ids=tuple(task_ids),
-                    index=index,
-                ),
+                validator=lambda output: self._validate_comparison_batch(
+                    output, label, task_ids, index, "reviewed"),
             )
             if result.output is not None:
                 break
+            if len(task_ids) > 1 and (checked := self._comparison_checkpoints(label, task_ids, index, "reviewed")):
+                # A valid draft was already saved for every task. Re-review only the missing ones.
+                sections = [checked.get(task) or self._run_comparison_group(label, (task,), index)
+                            for task in task_ids]
+                combined = _combine_comparison_parts(sections)
+                return canonicalize_comparison(combined, task_ids=task_ids, index=index)
         if result is None or result.output is None:
             fallback = canonicalize_comparison(
                 json.loads(draft_path.read_text(encoding="utf-8")),
@@ -1024,6 +1109,7 @@ class ExperienceModule:
         evidence_refs: list[str] = []
         outcomes: dict[str, str] = {}
         evidence_by_task: dict[str, list[str]] = {}
+        deliveries = {}
         for task_id in task_ids:
             source_messages: dict[str, dict[int, Mapping[str, Any]]] = {}
             trials: list[dict[str, Any]] = []
@@ -1031,6 +1117,7 @@ class ExperienceModule:
                 evidence_id = baseline.evidence_by_path[path]
                 trial = self._trial_packet(path, evidence_id, source_messages)
                 trials.append(trial)
+                deliveries[evidence_id] = trial["delivery"]
                 evidence_refs.append(evidence_id)
                 evidence_by_task.setdefault(task_id, []).append(evidence_id)
                 outcomes[evidence_id] = "pass" if float(trial["reward"] or 0.0) >= 1.0 else "fail"
@@ -1052,6 +1139,7 @@ class ExperienceModule:
             "evidence_refs": evidence_refs,
             "evidence_by_task": evidence_by_task,
             "outcomes": outcomes,
+            "delivery_by_evidence": deliveries,
             "evaluation_contract": dict(task_input["evaluation_contract"]),
         }
 
@@ -1059,7 +1147,8 @@ class ExperienceModule:
         limit = (EXPERIENCE_INLINE_SOURCE_BYTES_PER_TRIAL if self.harness == "codex"
                  else EXPERIENCE_SOURCE_BYTES_PER_TRIAL)
         return _visible_trial_packet(path, evidence_id=ref, tool_checks=tool_checks,
-                                     source_messages=source_messages, source_limit=limit)
+                                     source_messages=source_messages, source_limit=limit,
+                                     expected_artifact="output/answer.txt" if self.cell in {"fdabench", "dataclaw"} else None)
 
 
 def _write_experience_bundle(path, bundle, source_messages):
@@ -1120,6 +1209,7 @@ def _visible_trial_packet(
     tool_checks: Mapping[str, Mapping[str, str]] | None = None,
     source_messages: dict[str, dict[int, Mapping[str, Any]]] | None = None,
     source_limit: int = 0,
+    expected_artifact: str | None = None,
 ) -> dict[str, Any]:
     rows = [
         json.loads(line)
@@ -1179,6 +1269,9 @@ def _visible_trial_packet(
             interaction = pending.pop(match) if match is not None else {"call_id": call_id}
             preview, truncated = _compact_tool_result(message.get("content"))
             interaction.update(observed_result=preview, result_sequence=index, result_is_preview=truncated)
+            if interaction.get("tool", "").lower() == "write":
+                interaction["write_confirmed"] = (message.get("is_error") is False
+                    or "file written successfully" in str(message.get("content") or "").casefold())
             if match is None:
                 unpaired_results.append(interaction)
             if truncated:
@@ -1246,6 +1339,7 @@ def _visible_trial_packet(
         "assistant_observations": assistant_observations,
         "tool_interactions": interactions,
         "graded_submission": _graded_submission_evidence(raw),
+        "delivery": delivery_observation(raw, expected_artifact=expected_artifact, interactions=interactions),
         "final_response": final_response,
         **message_metadata,
         **tool_observations,
@@ -1713,6 +1807,54 @@ def _comparison_passage(item: Mapping[str, Any], used: set[str]) -> dict[str, An
         dict.fromkeys(str(ref) for ref in passage.get("evidence_refs") or [])
     )
     return passage
+
+
+def _combine_comparison_parts(parts):
+    parts = list(parts)
+    used_ids = set()
+    return {
+        "task_comparisons": [item for part in parts for item in part["task_comparisons"]],
+        **{section: [_comparison_passage(item, used_ids) for part in parts for item in part[section]]
+           for section in ("reusable", "needs_adjustment")},
+    }
+
+
+def _single_task_comparison(output, task, index):
+    comparisons = output.get("task_comparisons")
+    if not isinstance(comparisons, list):
+        return None
+    rows = [dict(row) for row in comparisons if isinstance(row, Mapping) and row.get("task_id") == task]
+    if len(rows) != 1:
+        return None
+    task_refs = set()
+    for side in ("baseline", "candidate"):
+        refs = set(index[f"{side}_by_task"][task])
+        declared = rows[0].get(f"{side}_refs")
+        if not isinstance(declared, list) or any(not isinstance(ref, str) for ref in declared) or set(declared) != refs:
+            return None
+        task_refs.update(refs)
+    part = {"task_comparisons": rows}
+    for section in ("reusable", "needs_adjustment"):
+        passages = output.get(section)
+        if not isinstance(passages, list):
+            return None
+        part[section] = []
+        for passage in passages:
+            if not isinstance(passage, Mapping):
+                return None
+            refs = passage.get("evidence_refs")
+            if not isinstance(refs, list) or any(not isinstance(ref, str) for ref in refs):
+                return None
+            if task_refs.intersection(refs):
+                if not set(refs) <= task_refs:
+                    return None  # Do not sever evidence shared between tasks.
+                part[section].append(deepcopy(passage))
+    result = canonicalize_comparison(part, task_ids=(task,), index=index)
+    try:
+        validate_comparison(result, task_ids=(task,), index=index)
+    except ValueError:
+        return None
+    return result
 
 
 def validate_comparison(

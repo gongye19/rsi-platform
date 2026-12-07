@@ -34,6 +34,7 @@ UPSTREAM_MODEL = "deepseek-v4-flash"
 _KEY = ""
 _LOG_FILE: str | None = None
 _CONTEXT_LOG: str | None = None
+_REQUEST_METER: str | None = None
 _CALL_COUNTER = 0
 _COUNTER_LOCK = threading.Lock()
 _LOG_LOCK = threading.Lock()
@@ -740,6 +741,9 @@ def _call_upstream(chat: dict[str, Any]) -> tuple[dict[str, Any], int]:
 
 
 def _direct_open(request: urllib.request.Request, *, timeout: int):
+    if _REQUEST_METER is not None and request.get_method() == 'POST':
+        from harnesslens.infrastructure.request_meter import check_meter
+        check_meter(_REQUEST_METER, claim=True)
     opener = urllib.request.build_opener(
         urllib.request.ProxyHandler({}),
         urllib.request.HTTPSHandler(context=ssl.create_default_context()),
@@ -828,6 +832,7 @@ def main() -> int:
     parser.add_argument("--key")  # deprecated: prefer DEEPSEEK_API_KEY
     parser.add_argument("--log-file", required=True)
     parser.add_argument("--context-log")
+    parser.add_argument("--request-meter")
     parser.add_argument("--tau2-socket")
     parser.add_argument("--workspace-editor-root")
     parser.add_argument("--tool-desc-patches")
@@ -835,9 +840,11 @@ def main() -> int:
     args = parser.parse_args()
     global _KEY, _LOG_FILE, _CONTEXT_LOG, _TAU2_SOCKET, _TAU2_TOOL_PATCHES, _WORKSPACE_EDITOR
     global _DISABLED_TOOLS
+    global _REQUEST_METER
     _KEY = _resolve_api_key(args.key)
     _LOG_FILE = args.log_file
     _CONTEXT_LOG = args.context_log
+    _REQUEST_METER = args.request_meter
     _TAU2_SOCKET = args.tau2_socket
     _DISABLED_TOOLS = {
         str(name).strip() for name in args.disable_tool if str(name).strip()

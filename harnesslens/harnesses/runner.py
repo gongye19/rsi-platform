@@ -17,6 +17,7 @@ from harnesslens.core.profiles import HarnessProfile
 from harnesslens.infrastructure.provider_account import (
     OUTCOME as ACCOUNT_ERROR, ProviderAccountError, check_account_receipt,
 )
+from harnesslens.infrastructure.request_meter import RequestLimitReached, check_meter
 
 
 @dataclass(frozen=True)
@@ -155,12 +156,14 @@ class IntelligentHarnessRunner:
         workspace_root: str | Path,
         timeout_s: int = 1800,
         allowed_builtin_tools: tuple[str, ...] = (),
+        request_meter: Path | None = None,
     ) -> None:
         self.profile = profile
         self.budget = budget
         self.workspace_root = Path(workspace_root)
         self.timeout_s = int(timeout_s)
         self.allowed_builtin_tools = tuple(allowed_builtin_tools)
+        self.request_meter = request_meter
         self.workspace_root.mkdir(parents=True, exist_ok=True)
 
     def run_json(
@@ -173,6 +176,8 @@ class IntelligentHarnessRunner:
     ) -> IntelligentRunResult:
         if self.profile.harness == "opencode":
             check_account_receipt(self.budget.provider_account_receipt)
+        if self.request_meter is not None:
+            check_meter(self.request_meter)
         job_root = self.workspace_root / str(job_id)
         job_root.mkdir(parents=True, exist_ok=True)
         effective_payload = deepcopy(dict(input_payload))
@@ -239,6 +244,7 @@ class IntelligentHarnessRunner:
             budget=self.budget,
             max_steps=self.profile.max_steps,
             output_validator=None,
+            **({"request_meter": self.request_meter} if self.request_meter is not None else {}),
         )
         stdout = Path(result.stdout_path).read_text(encoding="utf-8", errors="replace")
         output = None
@@ -256,6 +262,12 @@ class IntelligentHarnessRunner:
                     encoding="utf-8",
                 )
         interaction_manifest_path = job_root / "interaction_manifest.json"
+        limit_error = None
+        if output is None and self.request_meter is not None and outcome != ACCOUNT_ERROR:
+            try:
+                check_meter(self.request_meter)
+            except RequestLimitReached as exc:
+                limit_error = exc
         native_config = (
             job_root / ".pi_home" / "models.json"
             if self.profile.harness == "pi"
@@ -283,6 +295,7 @@ class IntelligentHarnessRunner:
                     "model": self.profile.model,
                     "outcome": outcome,
                     "validation_error": validation_error,
+                    **({"comparison_request_limit": str(limit_error)} if limit_error else {}),
                     "artifacts": {
                         name: {
                             "path": str(path),
@@ -313,6 +326,8 @@ class IntelligentHarnessRunner:
             _cleanup_opencode_dependency_cache(job_root)
         if outcome == ACCOUNT_ERROR:
             raise ProviderAccountError(validation_error)
+        if limit_error:
+            raise limit_error
         return IntelligentRunResult(
             job_id=str(job_id),
             harness=self.profile.harness,

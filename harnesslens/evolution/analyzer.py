@@ -17,7 +17,10 @@ from harnesslens.infrastructure.analysis_concurrency import analysis_workers
 from harnesslens.core.artifacts import write_json
 from harnesslens.core.budget import CreationBudget
 from harnesslens.evolution.experience import compact_channel_usage
-from harnesslens.evolution.evidence_access import ANALYZER_EVIDENCE_BYTES, analyzer_evidence
+from harnesslens.evolution.evidence_access import (
+    ANALYZER_EVIDENCE_BYTES, analyzer_evidence, train_trial_bindings,
+    trial_binding_table, validate_trial_citation,
+)
 from harnesslens.harnesses.opencode_harness import OpencodeHarnessAdapter
 from harnesslens.core.profiles import power_profile
 from harnesslens.harnesses.runner import (
@@ -914,14 +917,31 @@ class AnalyzerModule:
             (profile.context_limit - profile.output_limit) * 2
             - len(canonical_json_bytes(payload)) - len(system.encode()) - 16000,
         ))
+        evidence_index = read_json(self.run_root / "experience" / "baseline_source_index.json")
         excerpts, manifests = analyzer_evidence(
-            read_json(self.run_root / "experience" / "baseline_source_index.json"),
+            evidence_index,
             experiences, side=side, max_bytes=allowance,
             categories=discovery["task_categories"].get("categories", ()),
             page_root=self.run_root / "experience" / "analyzer_inputs" / side / label
             if profile.harness == "opencode" else None,
         )
         payload["train_evidence"] = excerpts
+        trials = train_trial_bindings(evidence_index or {}, [item['evidence_ref'] for item in excerpts]) if side == "adjustment" else {}
+        if trials:
+            payload["trial_bindings"] = trial_binding_table(trials)
+            system += (
+                '\nFor adjustment candidates supported by a recorded failure, supply first_divergence '
+                'with citation={evidence_ref,task_id,trial,role,outcome,source,sequence,quote} and '
+                'parent_action, alternative_action, and intervention_before. Cite the first observable departure you can '
+                'actually substantiate. A late submission only supports an earlier intervention if '
+                'there is visible evidence of that earlier step. Identify what the parent already '
+                'did and what action would differ. Use source=message, submission, or delivery, with '
+                'an exact quote from that source. Leave the experience as an unresolved problem if '
+                'the relevant definition, observation, or a concrete different action is missing. '
+                'When score impact is unclear but the failure and action are grounded, retain a '
+                'behavior_quality label and give a tentative recovery_plan for Main to verify. '
+                'Do not classify by the size or kind of edit.'
+            )
         if manifests:
             payload["task_bundle_paths"] = manifests
         digest = content_digest({"payload": payload, "profile": vars(profile), "system": system})
@@ -929,6 +949,12 @@ class AnalyzerModule:
         if receipt and receipt["input_sha256"] != digest:
             raise RuntimeError("analysis group input differs from frozen receipt")
         def save(output):
+            if trials:
+                validate_adjustment_anchors(output, experiences, trials)
+            for candidate in output['candidates']:
+                candidate.pop('_verified_adjustment_anchor', None)
+                if trials and candidate.get('first_divergence'):
+                    candidate['_verified_adjustment_anchor'] = True
             write_json(output_path, output)
             write_json(receipt_path, {"input_sha256": digest, "status": "completed"})
             return output
@@ -943,6 +969,8 @@ class AnalyzerModule:
                     channel_contracts=channel_contracts,
                     harness=self.harness,
                 )
+                if trials:
+                    validate_adjustment_anchors(cached, experiences, trials)
             except ValueError:
                 pass
             else:
@@ -981,6 +1009,8 @@ class AnalyzerModule:
                     harness=self.harness,
                     require_behavior_scope=True,
                 )
+                if trials:
+                    validate_adjustment_anchors(recovered, experiences, trials)
             except (ValueError, KeyError, TypeError, AttributeError):
                 manifest = read_json(workspace / "interaction_manifest.json", default={})
                 if manifest.get("outcome") == "malformed_output":
@@ -998,6 +1028,16 @@ class AnalyzerModule:
             allowed_builtin_tools=("read",) if manifests else (),
         )
         saw_runtime_failure = False
+
+        def validate(output):
+            normalized = canonicalize_analyzer_output(output, harness_query=harness_query,
+                                                      expected_experience_ids=experience_ids)
+            validate_analyzer_output(normalized, side=side, experience_ids=experience_ids,
+                                     channel_ids=channel_ids, channel_contracts=channel_contracts,
+                                     harness=self.harness, require_behavior_scope=True)
+            if trials:
+                validate_adjustment_anchors(normalized, experiences, trials)
+
         for _ in range(max(0, 3 - invalid_outputs)):
             previous_error = result.validation_error if result is not None else ""
             result = runner.run_json(
@@ -1023,19 +1063,7 @@ class AnalyzerModule:
                         else ""
                     ),
                 },
-                validator=lambda output: validate_analyzer_output(
-                    canonicalize_analyzer_output(
-                        output,
-                        harness_query=harness_query,
-                        expected_experience_ids=experience_ids,
-                    ),
-                    side=side,
-                    experience_ids=experience_ids,
-                    channel_ids=channel_ids,
-                    channel_contracts=channel_contracts,
-                    harness=self.harness,
-                    require_behavior_scope=True,
-                ),
+                validator=validate,
             )
             if result.output is not None:
                 return save(canonicalize_analyzer_output(result.output, harness_query=harness_query,
@@ -1051,6 +1079,26 @@ class AnalyzerModule:
         raise RuntimeError(
             f"Analyzer {side} failed: {result.outcome}: {result.validation_error}"
         )
+
+
+def validate_adjustment_anchors(output, experiences, trials):
+    refs_by_id = {row['id']: set(row.get('evidence_refs') or ()) for row in experiences}
+    for candidate in output['candidates']:
+        refs = {ref for plan in candidate['channel_plan'] for experience in plan['experience_ids']
+                for ref in refs_by_id.get(experience, ())}
+        failures = {ref for ref in refs if ref in trials and trials[ref]['outcome'] == 'fail'}
+        anchor = candidate.get('first_divergence')
+        if not failures and anchor is None:
+            continue  # Successful-example transfer is independently grounded at Main.
+        if not isinstance(anchor, Mapping) or any(
+            not isinstance(anchor.get(key), str) or not anchor[key].strip()
+            for key in ('parent_action', 'alternative_action', 'intervention_before')
+        ):
+            raise ValueError('Grounded adjustment requires first_divergence with parent_action, alternative_action and intervention_before')
+        if ' '.join(anchor['parent_action'].casefold().split()) == ' '.join(anchor['alternative_action'].casefold().split()):
+            raise ValueError('The intervention must change what the parent already did')
+        if validate_trial_citation(anchor.get('citation'), trials) not in failures:
+            raise ValueError('First divergence must cite the candidate’s own observed failed TRAIN trial')
 
 
 def collect_analyzer_groups(futures, *, side):

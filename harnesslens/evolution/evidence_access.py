@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import json
 import hashlib
-from pathlib import Path
+import posixpath
+from pathlib import Path, PurePosixPath
 from typing import Mapping
 from harnesslens.core.artifacts import canonical_json_bytes, read_json, write_json, content_digest
 
@@ -20,8 +21,120 @@ def recorded_submission(trial):
     diagnostic = trial.get("grader_diagnostic")
     diagnostic = diagnostic if isinstance(diagnostic, Mapping) else {}
     source = str(trial.get("submission_source") or diagnostic.get("submission_source") or "unknown")
-    answer = trial.get("answer") if source in {"artifact", "response", "final_response"} else None
+    answer = trial.get("answer") if source in {"artifact", "response", "final_response", "adapter_answer"} else None
     return source, answer
+
+
+def delivery_observation(trial, *, expected_artifact=None, interactions=()):
+    """Describe recorded delivery separately from score or conversational claims."""
+    source, answer = recorded_submission(trial)
+    execution = trial.get("execution_diagnostic") or {}
+    execution = execution if isinstance(execution, Mapping) else {}
+    expected = execution.get("expected_output_artifact") or expected_artifact
+    grader = trial.get("grader_diagnostic") or {}
+    grader = grader if isinstance(grader, Mapping) else {}
+    dimensions = grader.get("score_dimensions") or {}
+    dimensions = dimensions if isinstance(dimensions, Mapping) else {}
+    completeness = next((value for key, value in dimensions.items()
+                         if key.casefold() == 'completeness' and type(value) in (int, float)), None)
+    state = "unknown"
+    details = {"state": state, "submission_source": source}
+    if expected:
+        details["expected_artifact"] = expected
+    if source == "artifact" and isinstance(answer, str):
+        if not answer.strip():
+            state = "empty_artifact"
+        elif completeness is not None and completeness == 1:
+            state = "complete"
+        elif completeness is not None and 0 <= completeness < 1:
+            state = "partial"
+            details["observed_completeness_score"] = completeness
+        else:
+            state = "artifact_present"
+    elif source in {"response", "final_response"} and expected:
+        state = "not_written"
+        for action in interactions:
+            arguments = action.get("arguments") or {}
+            if not isinstance(arguments, Mapping):
+                continue  # A preview or unparsed tool argument is not proof of a path.
+            location = arguments.get("filePath") or arguments.get("path")
+            if isinstance(location, str):
+                location = posixpath.normpath(location)
+            if (str(action.get("tool", "")).lower() == "write" and action.get("write_confirmed")
+                    and isinstance(location, str) and PurePosixPath(location).name == PurePosixPath(expected).name
+                    and location != expected and not location.endswith('/' + expected)):
+                state = "wrong_location"
+                details.update(written_path=location, evidence_sequence=action["sequence"])
+                break
+    if execution.get("finish_reason"):
+        details["finish_reason"] = execution["finish_reason"]
+    details["state"] = state
+    return details
+
+
+def train_trial_bindings(index, refs):
+    """Bind selected references to their frozen, agent-visible TRAIN evidence."""
+    wanted = set(refs)
+    locations = index.get('trajectory_paths_by_evidence') or {}
+    trials = {}
+    for task, task_refs in (index.get('evidence_by_task') or {}).items():
+        for ref in wanted.intersection(task_refs):
+            if ref not in locations:
+                continue
+            path = Path(locations[ref])
+            if path.stat().st_size > 8 * 1024 * 1024:
+                continue
+            raw_bytes = path.read_bytes()
+            raw = json.loads(raw_bytes)
+            if raw.get('task_id') != task or raw.get('scope') != 'TRAIN' or ref in trials:
+                raise ValueError('Trial citation must match frozen TRAIN task identity')
+            if ref.startswith('ev_harnesslens_') and ref != 'ev_harnesslens_' + hashlib.sha256(raw_bytes).hexdigest():
+                raise ValueError('Trial citation source changed after archiving')
+            _, submission = recorded_submission(raw)
+            trials[ref] = {
+                'task_id': task, 'trial': raw.get('trial'), 'role': 'reference',
+                'outcome': (index.get('outcomes') or {}).get(ref),
+                'submission': submission, 'messages': raw.get('messages') or [],
+                'delivery': (index.get('delivery_by_evidence') or {}).get(ref) or delivery_observation(raw),
+            }
+    return trials
+
+
+def trial_binding_table(trials):
+    return {ref: {key: row[key] for key in ('task_id', 'trial', 'role', 'outcome', 'delivery')}
+            for ref, row in trials.items()}
+
+
+def validate_trial_citation(citation, trials):
+    if not isinstance(citation, Mapping):
+        raise ValueError('Provide a structured TRAIN citation')
+    ref = citation.get('evidence_ref')
+    trial = trials.get(ref) if isinstance(ref, str) else None
+    if trial is None or any(citation.get(key) != trial[key] for key in ('task_id', 'trial', 'role', 'outcome')):
+        raise ValueError('Citation task, trial, role or recorded outcome differs from its TRAIN reference')
+    quote = citation.get('quote')
+    if not isinstance(quote, str) or not quote.strip() or len(quote) > 500:
+        raise ValueError('Citation requires a short exact source quote')
+    source = citation.get('source')
+    if source == 'submission':
+        values = [trial['submission']]
+    elif source == 'delivery':
+        values = [json.dumps(trial['delivery'], ensure_ascii=False, sort_keys=True)]
+    elif source == 'message':
+        sequence = citation.get('sequence')
+        messages = trial['messages']
+        if type(sequence) is not int or not 0 <= sequence < len(messages):
+            raise ValueError('Citation message sequence was not recorded for this trial')
+        message = messages[sequence]
+        if not isinstance(message, Mapping) or message.get('role') not in {'user', 'assistant', 'tool', 'function'}:
+            raise ValueError('Only agent-visible TRAIN messages can be cited')
+        values = [message.get('content'), json.dumps({key: message[key] for key in VISIBLE_MESSAGE_FIELDS
+                                                    if key in message}, ensure_ascii=False, sort_keys=True)]
+    else:
+        raise ValueError('Citation source must be message, submission or delivery')
+    if not any(isinstance(text, str) and quote in text for text in values):
+        raise ValueError('Citation quote was not found at the declared TRAIN source')
+    return ref
 
 
 def task_manifest_path(directory, task_id):
@@ -215,6 +328,7 @@ def analyzer_evidence(index, experiences, *, side, max_bytes, categories=(), pag
                 "query_excerpt": len(query_text) > 600,
                 "reward": trial.get("reward"), "termination": trial.get("termination"),
                 "sha256": digest, "submission_source": source, "graded_submission": answer,
+                "delivery": (index.get("delivery_by_evidence") or {}).get(ref) or delivery_observation(trial),
                 "message_count": len(messages), "messages": [], "excerpt_status": "partial"}
         if focus:
             clip["requested_sequences"] = sorted(focus)
@@ -228,6 +342,7 @@ def analyzer_evidence(index, experiences, *, side, max_bytes, categories=(), pag
             trial_summary = {"evidence_id": ref, "outcome": outcomes.get(ref), "reward": trial.get("reward"),
                              "termination": trial.get("termination"), "submission_source": source,
                              "graded_submission": answer}
+            trial_summary["delivery"] = clip["delivery"]
             if isinstance(answer, str) and len(answer.encode()) > 4096:
                 trial_summary["graded_submission"] = answer[:700]
                 trial_summary["graded_submission_excerpt"] = True

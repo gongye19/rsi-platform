@@ -76,7 +76,9 @@ def load_profile(path):
         files['dataset_selection'] = digest(result['dataset_selection'])
     # Older CLI deployments can still explicitly select both roles in their private environment.
     from harnesslens.core.model_config import generation_options, models_from_environment, normalize_models
+    from harnesslens.infrastructure.request_meter import comparison_request_limit
     model_env = profile_environment(result) if not result["env_file"] or Path(result["env_file"]).is_file() else dict(os.environ)
+    comparison_request_limit(model_env)
     if "models" not in result:
         defaults = models_from_environment(model_env, business=bool(result["agent_config"]))
         if all(row.get("managed_by") or all(row[key] for key in ("model", "api", "base_url")) for row in defaults.values()):

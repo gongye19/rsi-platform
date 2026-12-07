@@ -7,7 +7,10 @@ from types import SimpleNamespace
 from harnesslens.core.artifacts import canonical_json_bytes, content_digest, read_json, write_json
 from harnesslens.core.budget import CreationBudget
 from harnesslens.core.profiles import power_profile
-from harnesslens.evolution.evidence_access import paged_bundle, task_manifest_path
+from harnesslens.evolution.evidence_access import (
+    paged_bundle, task_manifest_path, train_trial_bindings,
+    trial_binding_table, validate_trial_citation,
+)
 from harnesslens.evolution.analysis_contract import CANDIDATE_PROTOCOL, repair_payload
 from harnesslens.evolution.candidate_goal import goal_readiness, objective_gate_enabled
 from harnesslens.evolution.analyzer import (
@@ -76,8 +79,13 @@ candidate_protocol object; EVERY channel_plan item requires its own experience_i
 exact short aliases from evidence_aliases; never concatenate or invent a trial hash. Do not edit files or emit manifest_delta.
 
 Return exactly {"status":"ready|blocked","coverage":{"evidence_refs":["..."]},
-"findings":[{"observation":"...","evidence_refs":["..."]}],
+"findings":[{"observation":"...","evidence_refs":["..."],"citations":[{"evidence_ref":"...","task_id":"...","trial":0,"role":"reference","outcome":"fail","source":"message|submission|delivery","sequence":0,"quote":"..."}]}],
 "missing_evidence":["..."],"candidate":null}.
+When trial_bindings is supplied, every finding ref must have a citation with that
+binding's exact task, trial, role and outcome plus a matching source quote. A passing
+control's observation cannot be reassigned to the failed task or the reverse. Copy
+the original message sequence for message quotes. For delivery facts use a literal
+fragment of the recorded delivery object. Keep unverified explanations as gaps.
 """.strip()
     + "\n"
     + BEHAVIOR_SCOPE_PROMPT
@@ -198,6 +206,10 @@ class DiagnosticModule:
             evidence_fingerprints = diagnostic_evidence_fingerprints(selected_paths)
             aliases = {f"trial-{i+1:03d}": ref for i, ref in enumerate(sorted(refs))}
             payload["evidence_aliases"] = aliases
+            trials = train_trial_bindings(index, refs)
+            if trials:
+                bindings = trial_binding_table(trials)
+                payload["trial_bindings"] = {alias: bindings[ref] for alias, ref in aliases.items() if ref in bindings}
             if self.options.get("diagnostic_strategy", "legacy") == "incremental":
                 context_path = self.root / "context" / f"{key}.json"
                 context = read_json(context_path)
@@ -227,6 +239,7 @@ class DiagnosticModule:
                     failed_evidence_refs={
                         ref for ref in refs if index["outcomes"].get(ref) == "fail"
                     },
+                    trial_bindings=trials,
                 )
 
             if record is None:
@@ -488,6 +501,7 @@ def bounded_diagnostic_inputs(paths, *, payload, context_limit, output_limit):
 def validate_diagnosis(
     output, *, evidence_refs, experience_ids, harness_query, harness,
     failed_evidence_refs=None, require_score_recovery=True,
+    trial_bindings=None,
 ):
     if not isinstance(output, Mapping):
         raise ValueError("diagnosis must be an object")
@@ -517,6 +531,15 @@ def validate_diagnosis(
             errors.append(f"findings[{index}]: diagnostic findings require supplied TRAIN evidence; "
                           f"unexpected={sorted(refs - expected)}; allowed={sorted(expected)}. "
                           "Runtime/channel references do not belong in this field; do not invent replacement evidence.")
+        if trial_bindings:
+            try:
+                citations = finding.get('citations')
+                if not isinstance(citations, list):
+                    raise ValueError('structured citations are required')
+                if {validate_trial_citation(item, trial_bindings) for item in citations} != refs:
+                    raise ValueError('structured citations must match the finding references exactly')
+            except ValueError as exc:
+                errors.append(f'findings[{index}] TRAIN citation: {exc}')
     if not isinstance(output.get("missing_evidence"), list):
         errors.append("diagnosis must retain missing evidence")
     if output.get("status") == "blocked":
@@ -559,8 +582,15 @@ def normalize_diagnostic_refs(output, aliases):
     """Only exact controller-issued aliases may become actual TRAIN evidence IDs."""
     from copy import deepcopy
     result = deepcopy(dict(output))
-    if "coverage" in result:
-        result["coverage"]["evidence_refs"] = [aliases.get(ref, ref) for ref in result["coverage"].get("evidence_refs", [])]
-    for finding in result.get("findings", []):
-        finding["evidence_refs"] = [aliases.get(ref, ref) for ref in finding.get("evidence_refs", [])]
+    def resolve_refs(record):
+        if isinstance(record, dict) and isinstance(refs := record.get('evidence_refs'), list):
+            record['evidence_refs'] = [aliases.get(ref, ref) if isinstance(ref, str) else ref for ref in refs]
+    resolve_refs(result.get('coverage'))
+    findings = result.get('findings')
+    for finding in findings if isinstance(findings, list) else ():
+        resolve_refs(finding)
+        citations = finding.get('citations') if isinstance(finding, dict) else None
+        for citation in citations if isinstance(citations, list) else ():
+            if isinstance(citation, dict) and isinstance(ref := citation.get('evidence_ref'), str):
+                citation['evidence_ref'] = aliases.get(ref, ref)
     return result

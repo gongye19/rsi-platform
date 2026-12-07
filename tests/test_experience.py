@@ -453,7 +453,7 @@ def test_visible_trial_packet_exposes_only_sanitized_grader_diagnostic(tmp_path)
     assert "gold_sql" not in packet
 
 
-@pytest.mark.parametrize("source", ["artifact", "final_response", "response"])
+@pytest.mark.parametrize("source", ["artifact", "final_response", "response", "adapter_answer"])
 @pytest.mark.parametrize("answer", ["42\n", "Equal", 0, ""])
 def test_visible_packet_separates_graded_submission_from_chat(tmp_path, source, answer):
     path = tmp_path / "trial.jsonl"
@@ -499,11 +499,12 @@ def test_visible_packet_uses_recorded_grader_submission_source(tmp_path):
     assert packet["graded_submission"]["source"] == "artifact"
 
 
-def test_analyzer_exposes_archived_response_to_excerpt_and_detail_reader(tmp_path):
+@pytest.mark.parametrize("source", ["response", "adapter_answer"])
+def test_analyzer_exposes_archived_response_to_excerpt_and_detail_reader(tmp_path, source):
     path = tmp_path / "trial.jsonl"
     answer = "A scored response."
     path.write_text(json.dumps({
-        "scope": "TRAIN", "task_id": "task", "answer": answer, "submission_source": "response",
+        "scope": "TRAIN", "task_id": "task", "answer": answer, "grader_diagnostic": {"submission_source": source},
         "messages": [{"role": "assistant", "content": "A different closing message."}],
     }) + "\n")
     clips, manifests = analyzer_evidence({
@@ -1014,6 +1015,59 @@ def test_comparison_account_refusal_never_retries_or_splits(tmp_path, monkeypatc
     with pytest.raises(ProviderAccountError, match="billing_error"):
         module._run_comparison_group("comparison", ("1", "2"), index)
     assert module.budget.calls == 1
+
+
+def test_comparison_resumes_only_unreviewed_tasks(tmp_path, monkeypatch):
+    module = _experience_module_for_retry(tmp_path)
+    index = {
+        'baseline_by_task': {'a': ['pa'], 'b': ['pb']},
+        'candidate_by_task': {'a': ['ca'], 'b': ['cb']},
+        'bundle_paths': {task: str(tmp_path/f'{task}.json') for task in ('a', 'b')},
+        'evaluation_contract': {'outcome_authority': 'behavioral'},
+    }
+    for task, path in index['bundle_paths'].items():
+        Path(path).write_text(json.dumps({'task_id': task}))
+
+    def response(tasks):
+        return {'task_comparisons': [{'task_id': task, 'status': 'mixed',
+                    'baseline_refs': index['baseline_by_task'][task], 'candidate_refs': index['candidate_by_task'][task],
+                    'text': 'The recorded candidate and parent took different actions with distinct observed outcomes. ' * 2}
+                    for task in tasks], 'reusable': [], 'needs_adjustment': []}
+
+    class InterruptedReview:
+        def __init__(self, **kwargs): pass
+
+        def run_json(self, *, input_payload, validator, **kwargs):
+            reviewed = 'draft_path' in input_payload
+            if reviewed:
+                with pytest.raises(ValueError, match='exactly one record'):
+                    validator(response(['a']))
+                raise RuntimeError('interrupt after one checked task')
+            output = response(input_payload['task_ids'])
+            validator(output)
+            return SimpleNamespace(output=output)
+
+    monkeypatch.setattr(experience_module, 'IntelligentHarnessRunner', InterruptedReview)
+    with pytest.raises(RuntimeError, match='interrupt after one checked task'):
+        module._run_comparison_group('pair', ('a', 'b'), index)
+
+    calls = []
+    class ResumeReview:
+        def __init__(self, **kwargs): pass
+
+        def run_json(self, *, input_payload, validator, **kwargs):
+            calls.append((input_payload['task_ids'], 'draft_path' in input_payload))
+            output = response(input_payload['task_ids'])
+            validator(output)
+            return SimpleNamespace(output=output)
+
+    monkeypatch.setattr(experience_module, 'IntelligentHarnessRunner', ResumeReview)
+    output = module._run_comparison_group('pair', ('a', 'b'), index)
+    assert [row['task_id'] for row in output['task_comparisons']] == ['a', 'b']
+    assert calls == [(['b'], True)]
+    Path(index['bundle_paths']['a']).write_text('{"task_id":"a","changed":true}')
+    with pytest.raises(ValueError, match='batch evidence changed'):
+        module._run_comparison_group('pair', ('a', 'b'), index)
 
 
 def test_synthesis_failure_retains_every_validated_draft(tmp_path, monkeypatch):

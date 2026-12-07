@@ -17,6 +17,7 @@ from harnesslens.core.budget import CreationBudget
 from harnesslens.core.profiles import HarnessProfile
 from harnesslens.harnesses.runner import IntelligentHarnessRunner
 from harnesslens.infrastructure.provider_account import ProviderAccountError, trace_account_error
+from harnesslens.infrastructure.request_meter import open_meter
 from harnesslens.infrastructure.trace_watch import ProviderTraceWatch
 from harnesslens.harnesses.opencode_runtime import _start_proxy, _stop_process, _stream_process
 from harnesslens.benchmarks.crm_eval import run_process, crm_workers
@@ -100,10 +101,10 @@ def local_proxy(upstream, monkeypatch, tmp_path):
     server.shutdown(); server.server_close(); thread.join()
 
 
-def post(url, case):
+def post(url, case, *, timeout=5):
     body = json.dumps({"model": "local", "case": case, "messages": [{"role": "user", "content": "test"}]}).encode()
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, body, {"Content-Type": "application/json"}), timeout=5) as response:
+        with urllib.request.urlopen(urllib.request.Request(url, body, {"Content-Type": "application/json"}), timeout=timeout) as response:
             return response.status, response.read()
     except urllib.error.HTTPError as response:
         return response.code, response.read()
@@ -284,6 +285,33 @@ for case in ("ok", "billing"):
         assert receipt.exists() and not budget.provider_account_receipt.exists()
     finally:
         _stop_process(sibling)
+
+
+def test_comparison_request_cap_covers_retries_and_other_proxy_processes(upstream, monkeypatch, tmp_path):
+    monkeypatch.setenv('HAI_PROVIDER_SLOT_DIR', str(tmp_path/'slots'))
+    meter = open_meter(tmp_path/'comparison.json', 3)
+    proxies = []
+    try:
+        urls = []
+        for index in range(2):
+            directory = tmp_path/f'comparison-{index}'
+            directory.mkdir()
+            child, port = _start_proxy(run_root=directory, call_id=directory.name, request_meter=meter)
+            proxies.append(child)
+            urls.append(f'http://127.0.0.1:{port}/v1/chat/completions')
+        assert post(urls[0], 'transient', timeout=12)[0] == 200
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            statuses = sorted(workers.map(lambda url: post(url, 'ok')[0], urls))
+        assert statuses == [200, 429]
+        assert upstream.counts['transient'] == 2 and upstream.counts['ok'] == 1
+        assert json.loads(open_meter(meter, 3).read_text())['started_requests'] == 3
+        assert post(urls[1], 'never_sent')[0] == 429
+        assert 'never_sent' not in upstream.counts
+        with pytest.raises(ValueError, match='durable receipt'):
+            open_meter(meter, 4)
+    finally:
+        for child in proxies:
+            _stop_process(child)
 
 
 def test_crm_concurrency_honors_configured_cap(monkeypatch):

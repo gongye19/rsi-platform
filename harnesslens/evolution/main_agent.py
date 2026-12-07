@@ -17,7 +17,7 @@ from harnesslens.evolution.options import evolution_options
 from harnesslens.evolution.candidate_transfer import resolve_transfer, validate_search_disposition
 from harnesslens.evolution.candidate_goal import (
     GOAL_GUIDANCE, objective_gate_enabled, partition_goal_portfolio, validate_goal_admission,
-    behavior_review_cost,
+    behavior_review_cost, repeated_mechanism_identity,
 )
 from harnesslens.evolution.analyzer import (
     BEHAVIOR_SCOPE_PROMPT,
@@ -350,6 +350,10 @@ where the stated preservation check applies.
 For a candidate with validation.trigger, check admission before asking the Editor to act.
 With the objective gate enabled, all offered candidates declare score_recovery and a recovery_plan.
 Independently assess objective_state=supported|unsupported|unknown and explain objective_reason.
+An entry carrying goal_review_failure_ref is a single unconfirmed goal review. Read that
+specific failed TRAIN trial. Admit only if its tentative recovery_plan addresses the actual
+unmet requirement with a concrete intervention before the observed deviation. For a positive
+assessment set objective_state=supported and failure_ref to exactly goal_review_failure_ref.
 Supported means the cited failure and public task requirements support a concrete mechanism
 for obtaining a correct result or improving the supplied scored criterion. Do not approve a
 candidate on a promise of a higher score. Supported is a falsifiable evidence-backed hypothesis,
@@ -1296,9 +1300,18 @@ class MainAgentModule:
             raise ValueError("Analyzer portfolio candidate IDs must be globally unique")
         portfolio = prioritize_incumbent_controls(portfolio)
         if objective_gate_enabled():
-            portfolio, deferred = partition_goal_portfolio(portfolio)
-            write_json(self.root / f"{label}-objective-dispositions.json", {
-                "metric": self.promotion_metric, "deferred_candidates": deferred,
+            objective_path = self.root / f"{label}-objective-dispositions.json"
+            previous_objectives = [json.loads(path.read_text()) for path in self.root.glob('*-objective-dispositions.json')
+                                   if path != objective_path]
+            portfolio, deferred = partition_goal_portfolio(
+                portfolio, failed_refs=[ref for ref, outcome in evidence_outcomes.items() if outcome == 'fail'],
+                attempted_ids=attempted_candidate_ids,
+                goal_review_used=any(row.get('parent_version') == parent_version and row.get('targeted_goal_review')
+                                     for row in previous_objectives),
+            )
+            write_json(objective_path, {
+                "parent_version": parent_version, "metric": self.promotion_metric, "deferred_candidates": deferred,
+                "targeted_goal_review": [item['candidate']['id'] for item in portfolio if item.get('goal_review_failure_ref')],
                 "eligible_candidate_ids": [item["candidate"]["id"] for item in portfolio],
             })
         baseline_task_outcomes = {
@@ -1346,6 +1359,10 @@ class MainAgentModule:
             available = defer_failure_only_portfolio(available)
         else:
             available = grounded_portfolio_order(available)
+        prior_mechanisms = [row['mechanism_identity'] for row in iteration_history
+                            if row.get('parent_version') == parent_version and row.get('mechanism_identity')]
+        if prior_mechanisms:
+            available.sort(key=lambda item: repeated_mechanism_identity(item['candidate']) in prior_mechanisms)
         if not available:
             raise RuntimeError("Analyzer portfolio has no unattempted candidate")
         if cached_payload is not None:
@@ -1373,6 +1390,8 @@ class MainAgentModule:
             if objective_gate_enabled() and not validate_goal_admission(cached_payload.get("admission") or {}):
                 raise CandidateMaterializationError(candidate_id=str(cached_payload["candidate"]["source_candidate_ids"][0]),
                     reason="Cached decision has no supported task-success recovery assessment", stage="admission")
+            if cached_record.get('goal_review_failure_ref') and cached_payload['admission'].get('failure_ref') != cached_record['goal_review_failure_ref']:
+                raise ValueError('Cached goal assessment cites a different failed trial')
             return MainDecision(
                 cached_payload,
                 str(output_path),
@@ -1523,6 +1542,10 @@ class MainAgentModule:
                         conversion_tasks=candidate_conversion_tasks[selected_id],
                         require_objective_alignment=objective_gate_enabled(),
                     )
+                    if ready and record.get('goal_review_failure_ref'):
+                        ready = normalized['admission'].get('failure_ref') == record['goal_review_failure_ref']
+                        if not ready:
+                            raise ValueError('Targeted goal assessment must cite its verified failed TRAIN trial')
                 except ValueError as exc:
                     last_admission_error = CandidateMaterializationError(
                         candidate_id=selected_id, reason=str(exc), stage="admission"
@@ -1635,6 +1658,8 @@ class MainAgentModule:
         )
         selected_record["conversion_task_ids"] = list(candidate_conversion_tasks[selected_id])
         selected_candidate = dict(selected_record["candidate"])
+        if selected_record.get('goal_review_failure_ref'):
+            selected_candidate['objective_type'] = 'score_recovery'
         editor = HarnessEditor(
             harness=self.harness,
             budget=self.budget,
@@ -1694,6 +1719,9 @@ class MainAgentModule:
                 if selected_candidate.get(field)
             },
             "source_candidate_ids": [selected_id],
+            **{key: selected_candidate[key] for key in ('first_divergence',) if key in selected_candidate},
+            "mechanism_identity": repeated_mechanism_identity(selected_candidate),
+            "goal_review_failure_ref": selected_record.get('goal_review_failure_ref'),
             "origin_candidate_id": selected_candidate.get(
                 "origin_candidate_id", selected_id
             ),

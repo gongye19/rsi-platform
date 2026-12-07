@@ -585,6 +585,16 @@ class H(http.server.BaseHTTPRequestHandler):
                     _request_progress(call_index, "failed", status=504, failure_kind="retry_budget")
                     self._error(TimeoutError("provider request retry budget exhausted"))
                     return
+                if meter := getattr(self.server, 'request_meter', None):
+                    from harnesslens.infrastructure.request_meter import RequestLimitReached, check_meter
+                    try:
+                        check_meter(meter, claim=True)
+                    except RequestLimitReached as exc:
+                        self._trace({"ts": ts, "call_index": call_index, "request": req_json,
+                                     "response": None, "upstream_status": 429,
+                                     "failure_kind": "comparison_request_limit", "error": str(exc)})
+                        self.send_error(429, "Local comparison request allowance reached")
+                        return
                 upstream_attempt += 1
                 _request_progress(call_index, "connecting", attempt=upstream_attempt)
                 try:
@@ -812,6 +822,7 @@ def main():
     p.add_argument("--log-file", required=True)
     p.add_argument("--agent-seed", type=int)
     p.add_argument("--account-receipt", type=Path)
+    p.add_argument("--request-meter", type=Path)
     a = p.parse_args()
     global KEY, LOG_FILE, AGENT_SEED
     KEY = _resolve_api_key(a.key)
@@ -823,6 +834,7 @@ def main():
     signal.signal(signal.SIGINT, _graceful_shutdown)
     s = ThreadingHTTPServer((a.host, a.port), H)
     s.account_receipt = a.account_receipt
+    s.request_meter = a.request_meter
     print(f"PORT={s.server_address[1]}", flush=True)
     s.serve_forever()
 

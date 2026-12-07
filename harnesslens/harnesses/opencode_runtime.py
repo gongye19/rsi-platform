@@ -107,6 +107,7 @@ class OpenCodeIntelligentAdapter:
         max_steps: int | None = None,
         output_validator: Callable[[str], Any] | None = None,
         working_directory: str | Path | None = None,
+        request_meter: Path | None = None,
     ) -> OpenCodeRunResult:
         account_receipt = budget.provider_account_receipt
         check_account_receipt(account_receipt)
@@ -137,7 +138,8 @@ class OpenCodeIntelligentAdapter:
             write_json(run_root / "attempt_state.json", {"phase": "prepared", "job_id": call_id})
             check_account_receipt(account_receipt)
             proxy, port = _start_proxy(run_root=run_root, call_id=call_id,
-                                       account_receipt=account_receipt)
+                                       account_receipt=account_receipt,
+                                       **({"request_meter": request_meter} if request_meter is not None else {}))
             config_path = write_opencode_config(
                 run_root,
                 model=self.model,
@@ -398,7 +400,7 @@ def collect_opencode_usage(stdout: str) -> dict[str, int] | None:
 
 
 def _start_proxy(*, run_root: Path, call_id: str, role: str = "analysis", connection_override=None,
-                 account_receipt: Path | None = None) -> tuple[subprocess.Popen[str], int]:
+                 account_receipt: Path | None = None, request_meter: Path | None = None) -> tuple[subprocess.Popen[str], int]:
     script = (
         Path(__file__).resolve().parents[1]
         / "infrastructure"
@@ -420,6 +422,7 @@ def _start_proxy(*, run_root: Path, call_id: str, role: str = "analysis", connec
             "--agent-seed",
             str(seed),
             *(["--account-receipt", str(account_receipt)] if account_receipt is not None else []),
+            *(["--request-meter", str(request_meter)] if request_meter is not None else []),
         ],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,

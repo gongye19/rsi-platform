@@ -84,6 +84,7 @@ OpenCode 的查找顺序为显式 `HAI_OPENCODE_BIN` → 仓库内固定的 `run
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
 | `HAI_TOTAL_CREATION_BUDGET` | `200` | 一次 run 允许创建的隔离智能会话总数（硬上限）。 |
+| `HAI_COMPARISON_REQUEST_LIMIT` | `48` | 每次 TRAIN 对照比较的上游模型请求尝试上限，正整数。比较初稿、复审、拆组及 HTTP 重试共享持久计数；到达上限后保存已核验结果并停止新请求。 |
 | `HAI_TRAIN_ROLLOUT_REPEATS` | `2` | 每个 TRAIN 任务的 trial 数，只允许 `1` 或 `2`。论文实验用 2。 |
 | `HAI_MAX_ROLLOUT_CONCURRENCY` | `20` | rollout 并发，允许 1–64。 |
 | `HAI_MAX_ANALYSIS_CONCURRENCY` | `20` | 分析类角色的并发，允许 1–64。 |

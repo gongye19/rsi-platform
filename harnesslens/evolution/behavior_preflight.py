@@ -140,6 +140,20 @@ def expansion_verdict(output, trials, promotion_metric="pass_at_1"):
     return True, "Pilot supports the declared recovery mechanism; paired screen and confirmation still required."
 
 
+def _observed_action_tasks(assessment, trials):
+    action = assessment['action']
+    if action['state'] != 'observed':
+        return []
+    observed = set()
+    for citation in action['evidence']:
+        trial = trials[citation['trial_ref']]
+        role = ('submission' if citation.get('source') == 'submission'
+                else trial['messages'][citation['message_index']].get('role'))
+        if trial['pilot'] and role in {'assistant', 'tool', 'submission'}:
+            observed.add(trial['task_id'])
+    return sorted(observed)
+
+
 def _retained_review(root, base, digest, trials):
     malformed = None
     for workspace in sorted(root.glob(f"{base}*")):
@@ -220,7 +234,8 @@ class BehaviorPreflightModule:
         cached = read_json(destination)
         if cached and cached.get("input_sha256") == digest and cached.get("review_complete"):
             passed, reason = expansion_verdict(cached["assessment"], trials, decision.get("promotion_metric", "pass_at_1"))
-            return {**cached, "passed": passed, "reason": reason}
+            return {**cached, "passed": passed, "reason": reason,
+                    "observed_action_task_ids": _observed_action_tasks(cached['assessment'], trials)}
         if cached and cached.get("input_sha256") == digest and cached.get("review_final"):
             return cached
         def review_once(job_id, inputs):
@@ -277,6 +292,7 @@ class BehaviorPreflightModule:
             return pending
         passed, reason = expansion_verdict(result.output, trials, decision.get("promotion_metric", "pass_at_1"))
         report = {"harness_version": decision["harness_version"], "input_sha256": digest, "passed": passed, "review_complete": True,
-                  "reason": reason, "assessment": result.output, "task_ids": sorted(requested)}
+                  "reason": reason, "assessment": result.output, "task_ids": sorted(requested),
+                  "observed_action_task_ids": _observed_action_tasks(result.output, trials)}
         write_json(destination, report)
         return report
