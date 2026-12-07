@@ -1,0 +1,34 @@
+[agent]
+type = "http"
+name = "demo-invoice-service"
+revision = "invoice-demo-v5"
+opencode_version = "1.18.32"
+url = "http://127.0.0.1:8791/solve"
+token_env = "DEMO_BUSINESS_TOKEN"
+timeout = 65
+cost_metric = "tokens"
+require_harness_receipt = true
+
+[agent.body]
+task = "{task}"
+request_id = "{request_id}"
+harness_version = "{harness_version}"
+harness_files = "{harness_files}"
+harness_digest = "{harness_digest}"
+component_policy = "{component_policy}"
+scope = "{scope}"
+seed = "{seed}"
+
+[capabilities]
+channels = ["instructions_rules"]
+
+[trace]
+url = "http://127.0.0.1:8791/traces/{request_id}/{session_id}"
+token_env = "DEMO_BUSINESS_TOKEN"
+session_id_path = "session_id"
+usage_path = "usage.total_tokens"
+
+[status]
+url = "http://127.0.0.1:8791/requests/{request_id}"
+token_env = "DEMO_BUSINESS_TOKEN"
+poll_interval = 0.2
