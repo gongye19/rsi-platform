@@ -1,0 +1,44 @@
+# Copy to platform.toml and replace the example service settings.
+schema = "rsi.platform-config.v1"
+
+[storage]
+state_dir = "../.rsi"
+
+[defaults]
+worker = "reflection@v1"
+
+[defaults.budget]
+max_trials = 40
+max_proposals = 4
+
+[defaults.validation]
+repeats = 1
+
+[businesses."invoice-staging@v1"]
+agent_id = "invoice-service"
+deployment_revision = "invoice.v1"
+default_slot = "invoice"
+
+[businesses."invoice-staging@v1".connection]
+adapter = "http@v1"
+base_url = "https://invoice-staging.example.invalid"
+token_env = "RSI_INVOICE_TOKEN"
+
+[businesses."invoice-staging@v1".slots.invoice]
+harness_repository = "invoice-harness@v1"
+harness_id = "invoice"
+expected_runtime = "opencode@1.18.32"
+
+[harness_repositories."invoice-harness@v1"]
+repository = "git@github.com:example/invoice-harness.git"
+allowed_namespaces = ["invoice-service/invoice"]
+
+[benchmarks."invoice-payable@v2".source]
+adapter = "directory@v1"
+path = "../datasets/invoice-payable/v2"
+
+[workers."reflection@v1"]
+mode = "chat-completions"
+url = "https://models.example.invalid/v1"
+model = "reflection-model"
+token_env = "RSI_REFLECTION_TOKEN"

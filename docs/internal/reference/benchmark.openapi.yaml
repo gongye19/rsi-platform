@@ -1,0 +1,425 @@
+openapi: 3.1.0
+info:
+  title: RSI External Benchmark API
+  version: 3.0.0
+  description: >-
+    The version export supplies snapshots for platform scoring. The manifest, paged cases,
+    and grades routes document the rsi.benchmark-http.v2 scoring contract used by registered HTTP evaluators and historical runs.
+security:
+  - benchmarkBearer: []
+paths:
+  /v1/benchmarks/{benchmark_id}/versions/{version}:
+    parameters:
+      - $ref: '#/components/parameters/BenchmarkId'
+      - $ref: '#/components/parameters/Version'
+    get:
+      operationId: exportBenchmarkSnapshot
+      security:
+        - benchmarkExportBearer: []
+      responses:
+        '200':
+          description: Complete versioned snapshot including evaluator-private references
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SnapshotExport' }
+        default: { $ref: '#/components/responses/Problem' }
+  /v1/benchmarks/{benchmark_id}/versions/{version}/manifest:
+    parameters:
+      - $ref: '#/components/parameters/BenchmarkId'
+      - $ref: '#/components/parameters/Version'
+    get:
+      operationId: getBenchmarkManifest
+      responses:
+        '200':
+          description: Immutable version manifest
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Manifest' }
+        default: { $ref: '#/components/responses/Problem' }
+  /v1/benchmarks/{benchmark_id}/versions/{version}/cases:
+    parameters:
+      - $ref: '#/components/parameters/BenchmarkId'
+      - $ref: '#/components/parameters/Version'
+    get:
+      operationId: listBenchmarkCases
+      parameters:
+        - name: benchmark_digest
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/Digest' }
+        - name: split
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/Split' }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 100 }
+        - name: cursor
+          in: query
+          schema: { $ref: '#/components/schemas/Identifier' }
+      responses:
+        '200':
+          description: One ordered page of public task inputs
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CasePage' }
+        default: { $ref: '#/components/responses/Problem' }
+  /v1/benchmarks/{benchmark_id}/versions/{version}/grades:
+    parameters:
+      - $ref: '#/components/parameters/BenchmarkId'
+      - $ref: '#/components/parameters/Version'
+    post:
+      operationId: submitBenchmarkGrade
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { $ref: '#/components/schemas/Identifier' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GradeRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/GradeJob' }
+        '202': { $ref: '#/components/responses/GradeJob' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+  /v1/benchmarks/{benchmark_id}/versions/{version}/grades/{grade_id}:
+    parameters:
+      - $ref: '#/components/parameters/BenchmarkId'
+      - $ref: '#/components/parameters/Version'
+      - name: grade_id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/PathSegment' }
+    get:
+      operationId: getBenchmarkGrade
+      responses:
+        '200': { $ref: '#/components/responses/GradeJob' }
+        default: { $ref: '#/components/responses/Problem' }
+components:
+  securitySchemes:
+    benchmarkExportBearer:
+      type: http
+      scheme: bearer
+      description: Credential authorized to export private references for the selected Benchmark version.
+    benchmarkBearer:
+      type: http
+      scheme: bearer
+      description: Version- and split-scoped service credentials with separate search and finalization grants.
+  parameters:
+    BenchmarkId:
+      name: benchmark_id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/PathSegment' }
+    Version:
+      name: version
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/PathSegment' }
+  responses:
+    GradeJob:
+      description: Persisted scoring job in its current state
+      headers:
+        Retry-After:
+          description: Optional minimum wait before polling an unfinished job.
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/GradeJob' }
+    Problem:
+      description: Protocol, authorization, capability or temporary service error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    SnapshotExport:
+      type: object
+      additionalProperties: false
+      required: [manifest, cases]
+      properties:
+        manifest:
+          oneOf:
+            - $ref: '#/components/schemas/ImportV2Manifest'
+            - $ref: '#/components/schemas/ImportV3Manifest'
+        cases:
+          type: object
+          additionalProperties: false
+          required: [train, val]
+          properties:
+            train: { type: array, minItems: 1, items: { $ref: '#/components/schemas/ImportCase' } }
+            val: { type: array, minItems: 1, items: { $ref: '#/components/schemas/ImportCase' } }
+    ImportCase:
+      type: object
+      additionalProperties: false
+      required: [id, split, public, expected]
+      properties:
+        id: { type: string, minLength: 1 }
+        split: { $ref: '#/components/schemas/Split' }
+        public: { type: object }
+        expected:
+          description: Private reference in the shape required by the selected scoring method.
+        tags: { type: array, items: { type: string, minLength: 1 } }
+        fixture_ids: { type: array, items: { type: string, minLength: 1 } }
+    ImportV2Manifest:
+      type: object
+      additionalProperties: false
+      required: [format, benchmark_id, version, splits, grading]
+      properties:
+        format: { const: rsi.benchmark.v2 }
+        benchmark_id: { $ref: '#/components/schemas/ImportIdentity' }
+        version: { $ref: '#/components/schemas/ImportIdentity' }
+        splits:
+          type: object
+          additionalProperties: false
+          required: [train, val]
+          properties:
+            train: { type: string, minLength: 1 }
+            val: { type: string, minLength: 1 }
+        grading:
+          type: object
+          additionalProperties: false
+          required: [method]
+          properties:
+            method: { $ref: '#/components/schemas/ImportMethod' }
+        context: { type: object }
+    ImportV3Manifest:
+      type: object
+      additionalProperties: false
+      required: [format, benchmark_id, version, dataset_digest, splits, input_schema, output_schema, evaluator, fixtures]
+      properties:
+        format: { const: rsi.benchmark.v3 }
+        benchmark_id: { $ref: '#/components/schemas/ImportIdentity' }
+        version: { $ref: '#/components/schemas/ImportIdentity' }
+        dataset_digest: { $ref: '#/components/schemas/ImportDigest' }
+        splits:
+          type: object
+          additionalProperties: false
+          required: [train, val]
+          properties:
+            train: { $ref: '#/components/schemas/ImportSplit' }
+            val: { $ref: '#/components/schemas/ImportSplit' }
+        input_schema: { type: object }
+        output_schema: { type: object }
+        evaluator:
+          type: object
+          additionalProperties: false
+          required: [id, version, digest, required_evidence, failure_policy]
+          if:
+            properties:
+              id: { const: http }
+          then:
+            required: [upstream]
+            properties:
+              version: { const: '1' }
+          else:
+            not:
+              required: [upstream]
+          properties:
+            id: { enum: [text_exact, json_exact, json_fields, artifact_checks, http] }
+            version:
+              type: string
+              enum: ['1', '2']
+              description: Version 2 is supported by json_exact and json_fields
+            digest: { $ref: '#/components/schemas/ImportDigest' }
+            required_evidence: { type: array, items: { type: object } }
+            failure_policy: { const: ungraded }
+            upstream:
+              type: object
+              additionalProperties: false
+              required: [benchmark_digest, evaluator_digest, score_kind]
+              properties:
+                benchmark_digest: { $ref: '#/components/schemas/Digest' }
+                evaluator_digest: { $ref: '#/components/schemas/Digest' }
+                score_kind: { enum: [binary, continuous] }
+        fixtures:
+          type: array
+          items:
+            type: object
+            required: [id, version, digest]
+            properties:
+              id: { $ref: '#/components/schemas/ImportIdentity' }
+              version: { $ref: '#/components/schemas/ImportIdentity' }
+              digest: { $ref: '#/components/schemas/ImportDigest' }
+        context: { type: object }
+    ImportSplit:
+      type: object
+      additionalProperties: false
+      required: [count, sha256]
+      properties:
+        count: { type: integer, minimum: 1 }
+        sha256: { $ref: '#/components/schemas/ImportDigest' }
+        path: { type: string }
+    ImportIdentity: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$' }
+    ImportDigest: { type: string, pattern: '^[a-f0-9]{64}$' }
+    ImportMethod: { type: string, enum: [text_exact, json_exact, json_fields, artifact_checks] }
+    Identifier: { type: string, minLength: 1, maxLength: 512 }
+    PathSegment: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$' }
+    Digest: { type: string, pattern: '^sha256:[a-f0-9]{64}$' }
+    Split: { type: string, enum: [train, val] }
+    SplitManifest:
+      type: object
+      additionalProperties: false
+      required: [count, sha256]
+      properties:
+        count: { type: integer, minimum: 1 }
+        sha256: { $ref: '#/components/schemas/Digest' }
+    EvidenceRequirement:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [kind, id, event_types]
+          properties:
+            kind: { const: trace_events }
+            id: { $ref: '#/components/schemas/Identifier' }
+            event_types:
+              type: array
+              minItems: 1
+              uniqueItems: true
+              items: { $ref: '#/components/schemas/Identifier' }
+        - type: object
+          additionalProperties: false
+          required: [kind, id]
+          properties:
+            kind: { const: attachment }
+            id: { $ref: '#/components/schemas/Identifier' }
+            media_type: { type: string, minLength: 1 }
+    Manifest:
+      type: object
+      additionalProperties: false
+      required: [format, benchmark_id, version, benchmark_digest, dataset_digest, evaluator_digest,
+                 splits, input_schema, output_media_type, score_kind]
+      properties:
+        format: { const: rsi.benchmark-http.v2 }
+        benchmark_id: { $ref: '#/components/schemas/PathSegment' }
+        version: { $ref: '#/components/schemas/PathSegment' }
+        benchmark_digest: { $ref: '#/components/schemas/Digest' }
+        dataset_digest: { $ref: '#/components/schemas/Digest' }
+        evaluator_digest: { $ref: '#/components/schemas/Digest' }
+        splits:
+          type: object
+          additionalProperties: false
+          required: [train, val]
+          properties:
+            train: { $ref: '#/components/schemas/SplitManifest' }
+            val: { $ref: '#/components/schemas/SplitManifest' }
+        input_schema:
+          type: object
+          description: Draft 2020-12 JSON Schema for the business task. Any references must be local to this schema.
+        output_media_type: { type: string, minLength: 1 }
+        score_kind: { type: string, enum: [binary, continuous] }
+        success_threshold:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Declared threshold for a mode requiring a hard success signal. Binary success is score 1.
+        required_evidence:
+          type: array
+          items: { $ref: '#/components/schemas/EvidenceRequirement' }
+        environment_revision: { $ref: '#/components/schemas/Identifier' }
+    Case:
+      type: object
+      additionalProperties: false
+      required: [case_id, public_input]
+      properties:
+        case_id: { $ref: '#/components/schemas/Identifier' }
+        public_input: { type: object }
+        tags:
+          type: array
+          items: { $ref: '#/components/schemas/Identifier' }
+    CasePage:
+      type: object
+      additionalProperties: false
+      required: [benchmark_digest, split, cases, next_cursor]
+      properties:
+        benchmark_digest: { $ref: '#/components/schemas/Digest' }
+        split: { $ref: '#/components/schemas/Split' }
+        cases:
+          type: array
+          maxItems: 200
+          items: { $ref: '#/components/schemas/Case' }
+        next_cursor: { type: [string, 'null'], minLength: 1, maxLength: 512 }
+    Evidence:
+      type: object
+      additionalProperties: false
+      required: [kind, id, media_type, size_bytes, sha256]
+      properties:
+        kind: { type: string, enum: [trace_events, attachment] }
+        id: { $ref: '#/components/schemas/Identifier' }
+        media_type: { type: string, minLength: 1 }
+        size_bytes: { type: integer, minimum: 0 }
+        sha256: { $ref: '#/components/schemas/Digest' }
+        uri: { type: string, format: uri, pattern: '^https://' }
+        content_b64: { type: string, contentEncoding: base64 }
+      oneOf:
+        - required: [uri]
+        - required: [content_b64]
+    GradeResult:
+      type: object
+      additionalProperties: false
+      required: [output, media_type, evidence]
+      properties:
+        output: { type: string }
+        media_type: { type: string, minLength: 1 }
+        evidence:
+          type: array
+          items: { $ref: '#/components/schemas/Evidence' }
+    GradeRequest:
+      type: object
+      additionalProperties: false
+      required: [evaluation_id, trial_id, business_request_id, candidate_id, case_id, split,
+                 benchmark_digest, evaluator_digest, result_digest, trace_digest, result]
+      properties:
+        evaluation_id: { $ref: '#/components/schemas/Identifier' }
+        trial_id: { $ref: '#/components/schemas/Identifier' }
+        business_request_id: { type: string, pattern: '^[a-f0-9]{64}$' }
+        candidate_id: { $ref: '#/components/schemas/Identifier' }
+        case_id: { $ref: '#/components/schemas/Identifier' }
+        split: { $ref: '#/components/schemas/Split' }
+        benchmark_digest: { $ref: '#/components/schemas/Digest' }
+        evaluator_digest: { $ref: '#/components/schemas/Digest' }
+        result_digest: { $ref: '#/components/schemas/Digest' }
+        trace_digest: { $ref: '#/components/schemas/Digest' }
+        environment_revision: { $ref: '#/components/schemas/Identifier' }
+        result: { $ref: '#/components/schemas/GradeResult' }
+    Feedback:
+      type: object
+      additionalProperties: false
+      required: [score]
+      properties:
+        score: { type: number, minimum: 0, maximum: 1 }
+        metrics:
+          type: object
+          additionalProperties: { type: number }
+        reason: { type: string, minLength: 1, maxLength: 4000 }
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [code, message, retryable]
+      properties:
+        code: { $ref: '#/components/schemas/Identifier' }
+        message: { type: string, minLength: 1, maxLength: 4000 }
+        retryable: { type: boolean }
+    GradeJob:
+      type: object
+      additionalProperties: false
+      required: [grade_id, evaluation_id, benchmark_digest, evaluator_digest, case_id, split, state]
+      properties:
+        grade_id: { $ref: '#/components/schemas/PathSegment' }
+        evaluation_id: { $ref: '#/components/schemas/Identifier' }
+        benchmark_digest: { $ref: '#/components/schemas/Digest' }
+        evaluator_digest: { $ref: '#/components/schemas/Digest' }
+        case_id: { $ref: '#/components/schemas/Identifier' }
+        split: { $ref: '#/components/schemas/Split' }
+        state: { type: string, enum: [queued, running, completed, failed] }
+        feedback: { $ref: '#/components/schemas/Feedback' }
+        problem: { $ref: '#/components/schemas/Problem' }
+      allOf:
+        - if: { properties: { state: { const: completed } } }
+          then: { required: [feedback] }
+          else: { not: { required: [feedback] } }
+        - if: { properties: { state: { const: failed } } }
+          then: { required: [problem] }
+          else: { not: { required: [problem] } }

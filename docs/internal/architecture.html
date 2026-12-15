@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RSI Platform · 模块架构与数据流</title>
+<style>
+:root{color-scheme:light;--ink:#192b45;--muted:#566a83;--rule:#d7e2ef;--paper:#f3f6fb;--platform:#315fae;--api:#077f8f;--business:#258360;--storage:#7449ab;--delivery:#a66b23}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.35 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}button,select{font:inherit}button,select{border:1px solid #cbd8e8;background:#fff;color:var(--ink);border-radius:7px;padding:7px 11px}button{cursor:pointer}button:hover,select:hover{border-color:#6b8dc6}button:focus-visible,select:focus-visible{outline:3px solid #6995d9;outline-offset:2px}button[aria-pressed=true]{background:#dbe8fd;border-color:#88a9dc;color:#214f91;font-weight:650}
+header{padding:22px clamp(18px,3.5vw,54px) 16px;background:#fff;border-bottom:1px solid var(--rule)}h1{margin:0;color:#223f6a;font-size:clamp(23px,3vw,36px);letter-spacing:-.02em}header p{margin:6px 0 13px;color:var(--muted);font-size:15px}.toolbar{display:flex;gap:14px 25px;flex-wrap:wrap;align-items:center}.tools{display:flex;gap:5px;align-items:center;flex-wrap:wrap}.tools label{margin-right:5px;color:var(--muted)}.legend{display:flex;flex-wrap:wrap;gap:10px 20px;margin:0;padding:11px clamp(18px,3.5vw,54px);list-style:none;border-bottom:1px solid var(--rule);background:#f9fbfe;color:#425674}.legend i{display:inline-block;width:23px;height:0;margin-right:6px;vertical-align:middle;border-top:2px solid var(--color)}.legend i.dash{border-style:dashed;border-width:1px 0 0}
+.viewport{position:relative;overflow:auto;padding:14px;background:radial-gradient(#cfdaeb 0.8px,transparent 0.8px) 0 0/18px 18px}.canvas{position:relative;margin:0 auto}.board{position:absolute;inset:0;width:1600px;height:1030px;transform-origin:top left}.zone{position:absolute;border:1px solid var(--frame);background:var(--tint);border-radius:13px;pointer-events:none}.zone h2{margin:0;position:absolute;top:14px;left:16px;color:var(--tone);font-size:15px;letter-spacing:.015em}.zone small{position:absolute;top:37px;left:16px;color:var(--muted);font-size:12px}.platform{--tone:var(--platform);--frame:#a9c3ed;--tint:#eaf1fcba}.api{--tone:var(--api);--frame:#a6cfda;--tint:#e7f4f7bb}.business{--tone:var(--business);--frame:#a7ccbd;--tint:#e7f4edbf}.storage{--tone:var(--storage);--frame:#cfbde9;--tint:#f2ecf9c9}.delivery{--tone:var(--delivery);--frame:#dcc098;--tint:#fcf4e6e8}
+.wires{position:absolute;inset:0;pointer-events:none;overflow:visible}.path{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.path[data-type=read]{stroke-dasharray:4 5}.wire text{font:600 10.8px -apple-system,"PingFang SC",sans-serif;paint-order:stroke;stroke:#f4f7fce8;stroke-width:4;stroke-linejoin:round}.node{position:absolute;display:flex;flex-direction:column;justify-content:center;text-align:left;padding:9px 13px 10px;border:1px solid var(--frame);border-left:4px solid var(--tone);border-radius:8px;background:#fffffffa;box-shadow:0 2px 3px #223f6913;cursor:pointer;overflow:hidden}.node:hover,.node[aria-expanded=true]{border-color:var(--tone);box-shadow:0 0 0 2px var(--frame)}.node b{font-size:15px;line-height:19px;color:var(--ink);display:block;margin:1px 0 4px}.node small{font-size:12px;line-height:17px;color:var(--muted);display:block}.node .tech{color:var(--tone);font:600 11.5px/17px ui-monospace,SFMono-Regular,Consolas,monospace;white-space:nowrap}.node.api{background:#f8fdfe}.node.storage{background:#fdfaff}.node.delivery{background:#fffdfa}.node[data-kind=record]{border-left-width:1px;border-top:3px solid var(--tone)}.dim{opacity:.22}.node,.wire{transition:opacity .18s ease}.node.dim:hover,.node.dim:focus{opacity:1}
+#detail{position:fixed;right:18px;bottom:18px;z-index:5;width:min(458px,calc(100vw - 36px));background:white;border:1px solid var(--rule);border-top:4px solid #416cba;border-radius:12px;box-shadow:0 12px 38px #243c6a35;padding:17px 23px 21px}#detail[hidden]{display:none}#detail h2{margin:5px 32px 9px 0;font-size:21px}#detail p{color:#435976;font-size:14px;margin:0 0 12px}#detail .io{display:grid;grid-template-columns:48px 1fr;gap:5px;margin:0;color:#415773}#detail .io dt{font-weight:700}#detail dd{margin:0}.close{position:absolute;right:13px;top:12px;padding:4px 8px}footer{border-top:1px solid var(--rule);padding:10px 22px;color:var(--muted);background:#fff;font-size:12px}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<header>
+<h1>RSI Platform × 业务 Agent</h1>
+<p>模块架构与数据流 · 实验经 HTTP 下发整套 harness，正式业务启动时同步指定版本 tag 到本地目录。</p>
+<div class="toolbar">
+  <div class="tools"><label for="runtime">查看版本</label><select id="runtime"><optgroup label="支持新实验"><option value="opencode:1.18.31" selected>OpenCode 1.18.31</option><option value="opencode:1.18.32">OpenCode 1.18.32</option><option value="opencode:1.18.33">OpenCode 1.18.33</option><option value="dsh:0.2.3-alpha.4">DSH 0.2.3-alpha.4</option><option value="claude-code:2.1.334">Claude Code 2.1.334</option></optgroup><optgroup label="历史回放"><option value="opencode:2.4.0">OpenCode 2.4.0</option><option value="opencode:2.4.6">OpenCode 2.4.6</option><option value="dsh:0.2.2-rc.5">DSH 0.2.2-rc.5</option><option value="dsh:0.2.3-alpha.3">DSH 0.2.3-alpha.3</option></optgroup></select></div>
+  <div class="tools" id="flows" aria-label="突出显示数据流"><button data-phase="all" aria-pressed="true">全链路</button><button data-phase="discover" aria-pressed="false">组件发现</button><button data-phase="search" aria-pressed="false">搜索与评测</button><button data-phase="deliver" aria-pressed="false">Git 交付</button></div>
+  <div class="tools" aria-label="缩放"><button id="fit" aria-pressed="true">适合窗口</button><button id="actual" aria-pressed="false">实际大小</button></div>
+</div>
+</header>
+<ul class="legend" aria-label="连线说明">
+<li><i style="--color:#3763b0"></i>平台执行 / 发起 HTTP</li><li><i style="--color:#058092"></i>业务 HTTP 响应</li><li><i style="--color:#328766"></i>业务原生执行</li><li><i class="dash" style="--color:#7650a7"></i>文件读写 / 反馈</li><li><i style="--color:#ac712d"></i>Git 提交与重载</li>
+</ul>
+<div class="viewport" id="viewport"><div class="canvas" id="canvas"><main class="board" id="board" aria-label="RSI Platform 架构图"></main></div></div>
+<aside id="detail" hidden aria-labelledby="node-title"><button class="close" id="close" aria-label="关闭">关闭</button><h2 id="node-title"></h2><p id="node-description"></p><dl class="io"><dt>输入</dt><dd id="node-in"></dd><dt>输出</dt><dd id="node-out"></dd></dl></aside>
+<footer>点击模块查看输入和输出。版本切换用于对照原生组件映射。此页面可独立打开，内容与实验状态无实时连接。</footer>
+<script>
+const opencodeV1 = ['OpenCode 1.x 原生资源', 'agent.<id>.prompt · skills.paths', 'plugin 指向文件，tool.definition 取证'];
+const runtimes = {
+  'opencode:1.18.31': opencodeV1,
+  'opencode:1.18.32': opencodeV1,
+  'opencode:1.18.33': opencodeV1,
+  'claude-code:2.1.334': ['Claude Code 原生资源', 'CLAUDE.md · .claude/skills', '原生 Agent 和配置回执'],
+  'opencode:2.4.0': ['16 类 · OpenCode 2.4 配置', 'agents.<id>.system · skills[]', 'plugins 目录，session.context 取证'],
+  'opencode:2.4.6': ['16 类 · OpenCode 2.4 配置', 'agents.<id>.system · skills[]', 'plugins 目录，支持 model.request hook'],
+  'dsh:0.2.2-rc.5': ['13 类 · DSH RC 模块', 'system-prompt.personaPrefix · tool-executor', 'Cordis patch 行 + 原生 Skill 根目录'],
+  'dsh:0.2.3-alpha.3': ['14 类 · DSH alpha 模块', 'system-prompt.personaPrefix · tool-registry', 'Cordis patch 行 + Agent preset'],
+  'dsh:0.2.3-alpha.4': ['16 类 · DSH alpha 模块', 'tool-registry · agent-preset-registry', '另有会话恢复与 SSH 环境配置'],
+};
+const zones = [
+ ['platform',12,12,538,803,'RSI Platform','实验配置、原版优化器和平台账本'],
+ ['api',582,12,272,803,'HTTP 与共用 Git 版本库','平台读写候选，正式业务同步指定发布 tag'],
+ ['business',886,12,702,803,'独立业务 Agent 服务','业务负责原生装配、执行与产出证据'],
+ ['delivery',12,846,1576,171,'验证与 Git 交付','固定的版本和题单用于验收与回放'],
+];
+const nodes = [
+ ['registry','platform','discover',32,82,221,93,'Runtime 版本目录','rsi catalog','固定版本、组件原生映射','列出每个已登记 runtime 版本允许的平台组件类型、文件形态、选择器和证据类型。','runtime family、精确版本','版本目录及 catalog revision'],
+ ['inventory','platform','discover',302,82,225,93,'读取 Git 组件索引','rsi discover','版本目录 × Git harness.json','平台从基线 commit 读取显式索引，按精确版本验证其中的文件与字段坐标。','Git 基线版本、harness.json、原生文件','具体资源 ID、类型、角色及候选生效证据要求'],
+ ['config','platform','discover search',32,217,221,90,'统一登记与实验配置','platform.toml + 实验 TOML','选择业务、题包和算法','统一配置登记业务、题包、仓库和模型。实验配置选本轮组合，平台从版本兼容清单和 Git 基线推导可编辑组件。','依赖登记、模型、算法和预算','本轮依赖与编辑范围'],
+ ['admit','platform','discover search',302,217,225,90,'预检与编辑计划','rsi preflight','锁定基线、角色与操作','检查候选资源的类型、加载位置和证据。GEPA 支持命名文本投影，SkillAdam 需要一个已有 Skill。','平台选择、发现清单、算法 profile','可复核的版本锁、基线摘要、投影与候选范围'],
+ ['worker','platform','search',32,361,221,86,'作者原版优化器','固定源码提交 + 隔离执行','GEPA / SkillOpt / SkillAdam / ACE','作者优化器读取获准的任务和反馈。宿主通过 HTTP 评估候选，并只把获准结果返回给算法。','虚拟资源、训练样例、反馈','局部文本或文件编辑建议'],
+ ['candidate','platform','search',302,361,225,86,'原生候选装配','Candidate + selection','写回精确文件和结构化字段','平台把编辑回写至冻结的原生基线，并校验未选内容。候选身份绑定基线、选择和原生内容。','编辑提案、基线、平台编辑计划','candidate_id、原生文件集、资源摘要'],
+ ['benchmark','storage','search deliver',32,512,221,87,'Benchmark','train.jsonl / val.jsonl','训练与验证题','平台保留题目分割和标准答案，业务只收到任务输入。Benchmark 使用版本化 JSONL 题包，平台在实验环境评分。','题库与评分规则版本','任务输入、独立分数、验证样本'],
+ ['score','platform','search deliver',302,512,225,87,'独立评分与反馈','Benchmark scorer','先校验证据，再评分','核对远程回执中的候选、版本、组件与全量受管文件摘要。平台评分并把搜索反馈交回算法。','输出、trace、回执、参考答案','分数、请求关联、算法反馈'],
+ ['records','storage','search deliver',32,664,495,92,'实验账本与原始产物','ledger.sqlite3 · traces/ · experiment.lock.json','候选谱系、分数、trace 摘要、选择与版本锁','候选、执行和评分通过 request_id、candidate_id 与摘要关联。完整远程结果落盘，便于定位具体业务会话。','运行决策、候选、回执、分数、原始 trace','可追溯的运行目录与报告','record'],
+ ['getcap','api','discover',604,82,227,93,'GET /v1/capabilities','runtime + bundle format','运行时与 Git 命名空间','业务报告当前运行时和其配置的 Git 命名空间。基线内容由平台读取 Git。','业务身份请求','runtime、evidence_stage、命名空间和上传格式'],
+ ['git_store','storage','discover search deliver',604,217,227,90,'本地候选与远端发布库','harness.json + files/','本地试跑，验收后手动发布','平台从远端按 SHA 读基线。在本轮目录的 harness.git 写候选，再按精确 SHA 组装 HTTP 请求。正式版本经后端审核后推送远端。','路径、manifest、原生文件','固定基线、本地候选 SHA、正式 tag','record'],
+ ['post','api','search deliver',604,361,227,86,'POST /v1/runs','harness_bundle + task','发送原生文件和精确 SHA','平台取出指定 SHA 的整套原生文件，把任务、清单与文件一并发送。','原生文件、Git 版本、任务、request_id','接单状态与幂等的 request_id'],
+ ['poll','api','search deliver',604,512,227,87,'GET /v1/runs/{id}','运行状态 + 完整结果','完成时带 output、receipt、trace','平台按请求 ID 轮询。完成结果自带业务会话与生效证据。','request_id','状态、实际输出、回执、trace 与用量'],
+ ['contract','api','search deliver',604,664,227,92,'请求 · 回执关联','request_id / candidate_id','候选、任务、会话与证据关联','平台把回执内的会话、资源观察、原生文件树摘要与本次候选对齐。Git 回放另外核对 commit 和 bundle 摘要。','候选身份及预期摘要','可用于评分的已验收执行结果','record'],
+ ['snapshot','business','discover',910,82,281,93,'业务 Git 命名空间','business_id / harness_id','标识对应的业务和 harness','实验服务配置业务 ID 和 harness ID，通过 HTTP 报告运行时、命名空间和接收格式。','业务实验服务配置','实验归属和上传能力','record'],
+ ['identity','business','discover',1269,82,295,93,'业务 runtime 身份','<runtime>','固定发行物及版本','平台用实际运行时版本匹配独立组件目录，业务只提供身份与事实。','业务部署和 CLI 发行物','业务身份、版本号、发行物摘要'],
+ ['runbox','business','search deliver',910,217,281,90,'接单与执行工作区','request_id / result.json','解包到每次请求的独立目录','业务核对上传的候选身份、清单、文件和基线摘要，把收到的原生文件写到本次请求目录。','幂等请求、清单及整套文件','隔离执行工作区、本次运行状态'],
+ ['loader','business','search deliver',1269,217,295,90,'原生装配器','<mapping>','<loader>','OpenCode 读其配置、规则、Agent 或 Skill；DSH 以 profile 和 Cordis patch 组装模块。选择不同版本可以对照差异。','经过校验的 checkout 或候选文件','本次实际加载的运行配置'],
+ ['runtime','business','search deliver',1269,361,295,86,'运行自己的业务 Agent','OpenCode / DSH / Claude Code','调用业务工具，生成答案或产物','运行发生在业务环境。原生运行时继续使用业务代码、模型客户端、工具和数据。','任务、原生配置、运行环境','工具调用、模型请求、答案与会话'],
+ ['businessdata','business','search deliver',910,361,281,86,'业务工具与数据','业务自有服务','查表、报告、图表等','数据和工具留在业务执行端。业务结束后返回结果以及可供评分和优化的执行证据。','Agent 的工具调用','业务结果与工具返回','record'],
+ ['sources','storage','search deliver',1269,512,295,87,'原生证据采集','session / effective config','可见 prompt、Skill、hook 等','按组件类型采集模型请求、有效配置、工具或 hook 事件。自定义模块需要对应的业务证据。','原生会话及加载结果','原生事件、逐组件证据及用量','record'],
+ ['response','business','search deliver',910,512,281,87,'结果与回执','receipt + trace','输出与摘要一起返回','业务打包任务输出和执行证据。v2 回执携带受管文件树摘要及逐资源摘要，Git 回放带 commit。','任务结果、会话、文件树与组件观察','output、receipt、trace、usage'],
+ ['native_store','storage','search deliver',910,664,654,92,'业务侧运行产物','实验工作区 · 模型请求 · 原生会话','候选加载、业务输出和实际生效证据留在业务侧','业务保留自身日志。HTTP 返回实验所需的 trace 和证据，平台用本次候选摘要关联这一套运行记录。','业务运行与原生 loader','本地执行记录和对应 HTTP 响应','record'],
+ ['sealed','delivery','deliver',37,911,330,81,'冻结候选，val 对照','Baseline vs candidate','按实验验收规则判定','在完整 val 上比较基线与冻结候选，逐题记录得分和验收结论。启用二值重复验证时，提升题数大于退步题数即通过。','冻结候选、基线、val Benchmark','validation-report.json、接受或无升级'],
+ ['bundle','delivery','deliver',425,911,330,81,'保存验收结果','harness-bundle.json','实验 commit + 验证报告摘要','通过 val 验收后记录候选、算法、基线和证据摘要，发布时再次核对。','已验收候选、验证结果','关联原始实验 commit 的验收包'],
+ ['git','delivery','deliver',817,911,330,81,'发布正式 harness 版本','rsi publish <run-dir> --version','发布分支 + 不可变版本 tag','接受的候选追加到独立发布分支并同时打 tag。发布 manifest 保留原算法和验收来历。','实验 commit 与验收包','可固定的发布 tag 和 commit'],
+ ['replay','delivery','deliver',1205,911,359,81,'正式同步与实验回放','启动加载 tag / rsi replay','业务从本地版本目录加载','正式业务同步指定发布 tag 到单独的本地目录，也可切回旧 tag。实验回放由平台取指定 SHA 并经 HTTP 发送原生文件。','正式发布 tag 或固定的历史 SHA','正式本地目录或独立实验回放'],
+];
+const colors={work:'#3763b0',return:'#058092',business:'#328766',read:'#7650a7',git:'#ac712d'};
+const wires = [
+ ['discover','work','M253 129H297'],['discover','return','M604 119H533'],['discover','work','M527 144H598'],['discover','return','M910 130H837'],
+ ['discover','business','M1269 128H1197'],['discover','git','M604 250H572V167H532'],['discover','work','M415 175V211'],['discover','work','M253 264H298'],
+ ['search','work','M415 307V355'],['search','work','M415 332H142V355'],['search','work','M253 405H297'],
+ ['search','work','M527 405H599'],['search','git','M527 383H558V275H598'],['search deliver','git','M717 307V355'],['search deliver','work','M831 389H866V251H904'],
+ ['search deliver','business','M1191 262H1264'],['search deliver','business','M1416 307V355'],
+ ['search deliver','business','M1191 406H1264'],['search deliver','business','M1416 447V506'],
+ ['search deliver','business','M1269 555H1197'],['search deliver','return','M910 555H836'],
+ ['search deliver','return','M604 555H532'],['search deliver','work','M527 532H598'],['search deliver','read','M717 599V658'],
+ ['search','read','M253 555H297'],['search','read','M365 512V480H142V453',328,475,'搜索分数 / trace'],
+ ['search deliver','read','M413 599V658'],['search deliver','read','M1047 599V658'],
+ ['search deliver','read','M1490 599V658'],['deliver','git','M306 756V821H204V905'],
+ ['deliver','git','M367 950H419'],['deliver','git','M755 950H811'],['deliver','git','M1147 950H1199'],
+ ['deliver','git','M1385 911V834H870V349H733V356',870,824,'实验回放重新下发文件'],
+ ['deliver','business','M1564 950H1577V268H1569'],
+];
+const ns='http://www.w3.org/2000/svg';
+const board=document.getElementById('board'), viewport=document.getElementById('viewport'), canvas=document.getElementById('canvas');
+const runtime=document.getElementById('runtime'), detail=document.getElementById('detail');
+const nodeElements=new Map(); let phase='all', fit=true, selected;
+function box(el,x,y,w,h){Object.assign(el.style,{left:`${x}px`,top:`${y}px`,width:`${w}px`,height:`${h}px`});}
+function el(tag,text,klass){const node=document.createElement(tag); if(text)node.textContent=text;if(klass)node.className=klass;return node;}
+function svg(tag,attrs={}){const node=document.createElementNS(ns,tag);for(const [name,value] of Object.entries(attrs))node.setAttribute(name,value);return node;}
+function fill(value){const entry=runtimes[runtime.value];return value.replace('<runtime>',entry[0]).replace('<mapping>',entry[1]).replace('<loader>',entry[2]);}
+for(const [type,x,y,w,h,title,sub] of zones){const zone=el('section',null,`zone ${type}`);box(zone,x,y,w,h);zone.append(el('h2',title),el('small',sub));board.append(zone);}
+const diagram=svg('svg',{width:1600,height:1030,'aria-hidden':'true',class:'wires'}),defs=svg('defs');
+for(const [type,color] of Object.entries(colors)){const mark=svg('marker',{id:`arrow-${type}`,markerWidth:7,markerHeight:7,refX:8,refY:5,viewBox:'0 0 10 10',orient:'auto'});mark.append(svg('path',{d:'M0 0L10 5L0 10Z',fill:color}));defs.append(mark);}
+diagram.append(defs);
+for(const [phases,type,route,x,y,caption] of wires){const group=svg('g',{class:'wire','data-phases':phases});group.append(svg('path',{d:route,stroke:colors[type],class:'path','data-type':type,'marker-end':`url(#arrow-${type})`}));if(caption){const label=svg('text',{x,y,fill:colors[type],'text-anchor':'middle'});label.textContent=caption;group.append(label);}diagram.append(group);}
+board.append(diagram);
+function showDetails(id){
+  const record=nodeElements.get(id);if(selected)nodeElements.get(selected).button.setAttribute('aria-expanded','false');selected=id;
+  record.button.setAttribute('aria-expanded','true');document.getElementById('node-title').textContent=record.title;
+  document.getElementById('node-description').textContent=fill(record.explanation);
+  document.getElementById('node-in').textContent=record.input;document.getElementById('node-out').textContent=record.output;detail.hidden=false;
+}
+function closeDetails(){detail.hidden=true;if(selected){nodeElements.get(selected).button.setAttribute('aria-expanded','false');nodeElements.get(selected).button.focus();}selected=undefined;}
+for(const [id,type,phases,x,y,w,h,title,tech,sub,explanation,input,output,kind] of nodes){
+  const button=el('button',null,`node ${type}`), label=el('span',null,'tech'), summary=el('small');
+  box(button,x,y,w,h);button.dataset.phases=phases;if(kind)button.dataset.kind=kind;button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls','detail');
+  button.append(el('b',title),label,summary);button.addEventListener('click',()=>showDetails(id));board.append(button);
+  nodeElements.set(id,{button,label,summary,title,tech,sub,explanation,input,output});
+}
+function updateRuntime(){for(const node of nodeElements.values()){node.label.textContent=fill(node.tech);node.summary.textContent=fill(node.sub);}if(selected)showDetails(selected);}
+function zoom(){const available=viewport.clientWidth-28;const scale=fit?Math.max(.67,Math.min(1,available/1600)):1;board.style.transform=`scale(${scale})`;canvas.style.width=`${1600*scale}px`;canvas.style.height=`${1030*scale}px`;}
+runtime.addEventListener('change',updateRuntime);
+document.getElementById('flows').addEventListener('click',event=>{const chosen=event.target.closest('[data-phase]');if(!chosen)return;phase=chosen.dataset.phase;for(const button of document.querySelectorAll('[data-phase]'))button.setAttribute('aria-pressed',button===chosen);for(const item of board.querySelectorAll('[data-phases]'))item.classList.toggle('dim',phase!=='all'&&!item.dataset.phases.split(' ').includes(phase));});
+function setFit(value){fit=value;document.getElementById('fit').setAttribute('aria-pressed',fit);document.getElementById('actual').setAttribute('aria-pressed',!fit);zoom();}
+document.getElementById('fit').addEventListener('click',()=>setFit(true));document.getElementById('actual').addEventListener('click',()=>setFit(false));
+document.getElementById('close').addEventListener('click',closeDetails);
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!detail.hidden)closeDetails();});
+window.addEventListener('resize',zoom);updateRuntime();zoom();
+</script>
+</html>

@@ -1,0 +1,159 @@
+schema = "rsi.runtime-source-inventory.v1"
+family = "opencode"
+version = "1.18.31"
+commit = "014614d35b397775e5d397a490fc72368c894ec2"
+scope = "按可单独描述的任务执行入口计数。合并别名和同用途入口，排除纯 UI、发布、鉴权及任意插件内部实现。这样的归组是 RSI 的维护口径。"
+
+[[surface]]
+id = "instructions_rules"
+capability_group = "instructions"
+label = "项目规则与附加指令"
+entry = "AGENTS.md / instructions"
+sources = ["packages/opencode/src/session/instruction.ts#L64", "packages/opencode/src/session/instruction.ts#L124", "packages/opencode/src/session/instruction.ts#L155"]
+
+[[surface]]
+id = "system_prompt"
+capability_group = "instructions"
+label = "Agent 系统 Prompt"
+entry = "agent.<id>.prompt 或 Agent Markdown 正文"
+sources = ["packages/opencode/src/config/agent.ts#L23", "packages/opencode/src/agent/agent.ts#L281", "packages/opencode/src/session/llm/request.ts#L56"]
+
+[[surface]]
+id = "skills"
+capability_group = "skills_references"
+label = "Skill 定义与正文"
+entry = "SKILL.md 的发现、登记和显式加载"
+sources = ["packages/opencode/src/skill/index.ts#L23", "packages/opencode/src/tool/skill.ts#L47", "packages/opencode/src/session/prompt.ts#L1257"]
+
+[[surface]]
+id = "reference_sources"
+capability_group = "skills_references"
+label = "外部参考资料"
+entry = "references 命名的外部 Git 或本地目录。来源配置指向资料，description 字符串用于模型可见的参考资料列表。"
+sources = ["packages/core/src/config/plugin/reference.ts#L22", "packages/core/src/reference.ts#L52", "packages/opencode/src/session/system.ts#L71", "packages/opencode/src/session/system.ts#L86"]
+
+[[surface]]
+id = "tool_definition"
+capability_group = "tools_connections"
+label = "工具描述与参数定义"
+entry = "tool.definition Hook 变换模型看到的定义"
+sources = ["packages/opencode/src/tool/registry.ts#L310", "packages/plugin/src/index.ts#L331"]
+
+[[surface]]
+id = "custom_tools"
+capability_group = "tools_connections"
+label = "自定义工具实现"
+entry = "工具 JS/TS 模块或插件的 tool 注册"
+sources = ["packages/opencode/src/tool/registry.ts#L183", "packages/opencode/src/tool/registry.ts#L199"]
+
+[[surface]]
+id = "mcp_servers"
+capability_group = "tools_connections"
+label = "MCP 连接与工具"
+entry = "mcp 服务器配置和工具发现"
+sources = ["packages/opencode/src/mcp/index.ts#L496", "packages/opencode/src/mcp/index.ts#L666"]
+
+[[surface]]
+id = "language_server"
+capability_group = "tools_connections"
+label = "LSP 语言服务"
+entry = "lsp 服务器定义及文件的符号查询"
+sources = ["packages/opencode/src/lsp/lsp.ts#L150", "packages/opencode/src/session/prompt.ts#L835"]
+
+[[surface]]
+id = "subagent_description"
+capability_group = "workflows_subagents"
+label = "子 Agent 委派说明"
+entry = "Agent description 进入 task 工具的可选 Agent 说明"
+sources = ["packages/opencode/src/tool/registry.ts#L265", "packages/opencode/src/tool/registry.ts#L271", "packages/opencode/src/tool/registry.ts#L323"]
+
+[[surface]]
+id = "commands"
+capability_group = "workflows_subagents"
+label = "命令模板"
+entry = "command 配置或 Markdown 模板展开为任务输入"
+sources = ["packages/opencode/src/config/command.ts#L15", "packages/opencode/src/session/prompt.ts#L1356"]
+
+[[surface]]
+id = "agent_scheduling"
+capability_group = "workflows_subagents"
+label = "Agent 路由与执行编排"
+entry = "default_agent、mode、子 Agent 深度和循环步数"
+sources = ["packages/opencode/src/agent/agent.ts#L328", "packages/opencode/src/tool/task.ts#L111", "packages/opencode/src/session/prompt.ts#L1178"]
+
+[[surface]]
+id = "message_transforms"
+capability_group = "lifecycle_extensions"
+label = "消息与系统提示变换"
+entry = "用 chat.message、消息变换及系统提示变换 Hook 处理模型输入"
+sources = ["packages/opencode/src/session/prompt.ts#L1000", "packages/opencode/src/session/prompt.ts#L1255", "packages/opencode/src/session/llm/request.ts#L68"]
+
+[[surface]]
+id = "command_tool_hooks"
+capability_group = "lifecycle_extensions"
+label = "命令与工具执行前后处理"
+entry = "command.execute.before 和 tool.execute.before/after"
+sources = ["packages/opencode/src/session/prompt.ts#L308", "packages/opencode/src/session/prompt.ts#L390", "packages/opencode/src/session/prompt.ts#L1461"]
+
+[[surface]]
+id = "formatter"
+capability_group = "lifecycle_extensions"
+label = "代码格式化"
+entry = "formatter 配置控制格式化程序的启用与运行"
+sources = ["packages/opencode/src/format/index.ts#L120", "packages/opencode/src/tool/write.ts#L65"]
+
+[[surface]]
+id = "compaction"
+capability_group = "context_session_memory"
+label = "会话压缩和压缩 Prompt"
+entry = "compaction 配置和 experimental.session.compacting"
+sources = ["packages/opencode/src/session/compaction.ts#L228", "packages/opencode/src/session/compaction.ts#L371"]
+
+[[surface]]
+id = "tool_output_truncation"
+capability_group = "context_session_memory"
+label = "工具输出截断"
+entry = "tool_output 的最大行数和字节数"
+sources = ["packages/opencode/src/tool/truncate.ts#L79"]
+
+[[surface]]
+id = "attachments"
+capability_group = "context_session_memory"
+label = "附件处理"
+entry = "attachment.image 配置和发送前的图片归一化"
+sources = ["packages/core/src/v1/config/attachment.ts#L6", "packages/opencode/src/image/image.ts#L75", "packages/opencode/src/session/prompt.ts#L1012"]
+
+[[surface]]
+id = "snapshot_revert"
+capability_group = "context_session_memory"
+label = "工作区快照与撤销"
+entry = "snapshot 配置及会话撤销时还原补丁"
+sources = ["packages/opencode/src/snapshot/index.ts#L167", "packages/opencode/src/session/revert.ts#L69"]
+
+[[surface]]
+id = "model_provider"
+capability_group = "permissions_execution"
+label = "模型与 Provider 选择"
+entry = "默认 model、small_model、Agent model/variant 和已启用 Provider 配置"
+sources = ["packages/opencode/src/agent/agent.ts#L281", "packages/opencode/src/provider/provider.ts#L1440", "packages/opencode/src/provider/provider.ts#L1939", "packages/opencode/src/provider/provider.ts#L2010"]
+
+[[surface]]
+id = "model_request_parameters"
+capability_group = "permissions_execution"
+label = "模型采样与请求参数"
+entry = "temperature、top_p、options 和 chat.params"
+sources = ["packages/core/src/v1/config/agent.ts#L17", "packages/opencode/src/session/llm/request.ts#L114", "packages/opencode/src/session/llm/request.ts#L124"]
+
+[[surface]]
+id = "permissions"
+capability_group = "permissions_execution"
+label = "工具可见性与权限"
+entry = "旧 tools 开关归一化为 permission，按规则限制工具调用"
+sources = ["packages/core/src/v1/config/agent.ts#L67", "packages/opencode/src/session/llm/request.ts#L208", "packages/opencode/src/tool/skill.ts#L27"]
+
+[[surface]]
+id = "execution_environment"
+capability_group = "permissions_execution"
+label = "Shell 与环境变量"
+entry = "shell 配置及 shell.env 注入"
+sources = ["packages/opencode/src/session/prompt.ts#L523", "packages/opencode/src/session/prompt.ts#L554"]

@@ -1,0 +1,102 @@
+"""Validate and materialize a published release on the business host."""
+from __future__ import annotations
+
+import fcntl
+import json
+import tempfile
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+
+from rsi_platform.infrastructure.files import write_json
+from rsi_platform.infrastructure.git import HarnessRepository
+from rsi_platform.integrations.harnesses.paths import relative_path
+from rsi_platform.integrations.harnesses.git_manifest import (
+    OBJECT_ID,
+    GitSnapshot,
+    segment,
+    validate_execution_ref,
+    validate_manifest,
+)
+from rsi_platform.protocols.model import ActivationRejected, Candidate
+
+
+@dataclass(frozen=True)
+class StartupRelease:
+    repository: str
+    version: str
+
+    @classmethod
+    def from_environment(cls, environment: Mapping[str, str]) -> StartupRelease | None:
+        repository = environment.get("BUSINESS_RSI_REPOSITORY")
+        version = environment.get("BUSINESS_RSI_HARNESS_VERSION")
+        if repository is None and version is None:
+            return None
+        if not repository or not version:
+            raise ValueError("Set both BUSINESS_RSI_REPOSITORY and BUSINESS_RSI_HARNESS_VERSION")
+        return cls(repository, segment(version, "release version"))
+
+
+class ReleaseCache:
+    def __init__(self, state: Path, business_id: str, harness_id: str, runtime: dict,
+                 validate_candidate: Callable[[Candidate], None]):
+        self.state = state.resolve()
+        self.business_id = segment(business_id, "business ID")
+        self.harness_id = segment(harness_id, "harness ID")
+        self.runtime = runtime
+        self.validate_candidate = validate_candidate
+
+    def active(self) -> dict:
+        return json.loads((self.state / "active.json").read_bytes())
+
+    def load(self, reference: dict) -> tuple[Path, Candidate]:
+        commit = reference["git_commit"]
+        if not isinstance(commit, str) or not OBJECT_ID.fullmatch(commit):
+            raise ValueError("Invalid local release commit")
+        version = self.state / "versions" / commit
+        manifest = json.loads((version / "harness.json").read_bytes())
+        files = {name: (version / "files" / relative_path(name)).read_bytes().decode("utf-8")
+                 for name in manifest["files"]}
+        validate_manifest(manifest, files, self.business_id, self.harness_id)
+        snapshot = GitSnapshot(commit, manifest, files)
+        validate_execution_ref(snapshot, reference["git_ref"])
+        candidate = self._accepted(snapshot)
+        if snapshot.delivery(reference["git_ref"]).reference(candidate.id) != reference:
+            raise ActivationRejected("Local harness does not match its activated release")
+        return version / "files", candidate
+
+    def sync(self, remote: str, version: str | None = None) -> dict:
+        repository = HarnessRepository(remote, self.business_id, self.harness_id)
+        ref = repository.release_branch if version is None else repository.release_ref(version)
+        versions = self.state / "versions"
+        versions.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with (self.state / "sync.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            snapshot = repository.load_reference(ref)
+            candidate = self._accepted(snapshot)
+            reference = snapshot.delivery(ref).reference(candidate.id)
+            with tempfile.TemporaryDirectory(prefix="sync-", dir=self.state) as directory:
+                staging = Path(directory)
+                local = versions / snapshot.commit
+                if not local.exists():
+                    pending = staging / "version"
+                    for name, content in snapshot.files.items():
+                        path = pending / "files" / relative_path(name)
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        path.write_bytes(content.encode())
+                    write_json(pending / "harness.json", snapshot.manifest)
+                    pending.rename(local)
+                self.load(reference)
+                write_json(self.state / "active.json", reference)
+            return reference
+
+    def _accepted(self, snapshot: GitSnapshot) -> Candidate:
+        manifest = snapshot.manifest
+        origin = manifest["origin"]
+        if (manifest["runtime"] != self.runtime or manifest["business_id"] != self.business_id
+                or manifest["harness_id"] != self.harness_id or origin["stage"] != "released"
+                or origin.get("acceptance", {}).get("state") != "accepted"):
+            raise ActivationRejected("Expected an accepted release for this business and runtime")
+        candidate = snapshot.candidate()
+        self.validate_candidate(candidate)
+        return candidate

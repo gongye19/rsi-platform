@@ -1,0 +1,40 @@
+schema = "rsi.author-optimizer.v1"
+name = "gepa"
+upstream_version = "0.1.4"
+id = "author.gepa.v1"
+repository = "https://github.com/gepa-ai/gepa"
+commit = "ce5b0d6e3d6af6c6dbec6de2c54536bbb961d309"
+archive_sha256 = "f450834c57d965634d3b183131c1161612653caacc49dd8deaf37d8da9bd75a9"
+image = "python@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34"
+entrypoint = "gepa_guest.py"
+strategy = "gepa"
+operation = "replace_native_resources"
+default = true
+version = "v1"
+
+[benchmark_adapter]
+id = "rsi.benchmark-adapter.gepa"
+version = "1"
+required_splits = ["train", "val"]
+grading_methods = ["text_exact", "json_exact", "json_fields", "artifact_checks", "http"]
+startup_inputs = "ids"
+train_references = false
+validation_feedback = "scores"
+train_component_trace = true
+
+[[edit]]
+role = "prompt"
+value_type = "str"
+operations = ["replace_text", "create_text_file"]
+evidence = ["model_system_text", "model_context_text", "named_agent_system_text", "model_skill_body", "model_tool_metadata"]
+
+[[edit]]
+role = "skill"
+value_type = "str"
+operations = ["replace_skill_body"]
+evidence = ["model_system_text", "model_context_text", "named_agent_system_text", "model_skill_body", "model_tool_metadata"]
+
+[trace]
+adapter = "component-feedback@v1"
+formats = ["rsi.business-trace.v2"]
+events = ["runtime.activation", "step.output", "call.request", "call.result", "harness.used"]

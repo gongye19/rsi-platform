@@ -1,0 +1,216 @@
+schema = "rsi.runtime-resources.v1"
+
+[[resource]]
+component = "instructions_rules"
+location = "project/AGENTS.md"
+kind = "file"
+evidence = "model_system_text"
+text = { role = "prompt", create = true }
+
+
+[[resource]]
+component = "instructions_rules"
+location = "project/opencode.json"
+kind = "json"
+selectors = [["instructions"]]
+evidence = "model_system_text"
+
+[[resource]]
+component = "system_prompt"
+location = "project/opencode.json"
+kind = "json"
+selectors = [["agent", "<id>", "prompt"]]
+evidence = "named_agent_system_text"
+text = { role = "prompt" }
+
+
+[[resource]]
+component = "system_prompt"
+location = "project/.opencode/agent/<id>.md"
+kind = "markdown"
+selectors = [["body"]]
+evidence = "named_agent_system_text"
+text = { role = "prompt" }
+
+
+[[resource]]
+component = "system_prompt"
+location = "project/.opencode/agents/<id>.md"
+kind = "markdown"
+selectors = [["body"]]
+evidence = "named_agent_system_text"
+text = { role = "prompt" }
+
+
+[[resource]]
+component = "skills"
+location = "skills/<id>/SKILL.md"
+kind = "file"
+evidence = "model_skill_body"
+text = { role = "skill" }
+
+
+[[resource]]
+component = "skills"
+location = "project/.opencode/skills"
+kind = "directory"
+evidence = "model_skill_body"
+text = { role = "skill" }
+
+
+[[resource]]
+component = "skills"
+location = "project/opencode.json"
+kind = "json"
+selectors = [["skills", "paths"], ["skills", "urls"]]
+evidence = "skill_registry"
+
+[[resource]]
+component = "agent_definitions"
+location = "project/opencode.json"
+kind = "json"
+selectors = [["agent", "<id>", "description"], ["agent", "<id>", "mode"], ["agent", "<id>", "hidden"], ["agent", "<id>", "disable"]]
+evidence = "agent_registry"
+text = { role = "prompt", selectors = [["agent", "<id>", "description"]] }
+
+
+[[resource]]
+component = "agent_definitions"
+location = "project/.opencode/agent/<id>.md"
+kind = "markdown"
+selectors = [["frontmatter", "description"], ["frontmatter", "mode"], ["frontmatter", "hidden"], ["frontmatter", "disable"]]
+evidence = "agent_registry"
+text = { role = "prompt", selectors = [["frontmatter", "description"]] }
+
+
+[[resource]]
+component = "agent_definitions"
+location = "project/.opencode/agents/<id>.md"
+kind = "markdown"
+selectors = [["frontmatter", "description"], ["frontmatter", "mode"], ["frontmatter", "hidden"], ["frontmatter", "disable"]]
+evidence = "agent_registry"
+text = { role = "prompt", selectors = [["frontmatter", "description"]] }
+
+
+[[resource]]
+component = "execution_policy"
+location = "project/opencode.json"
+kind = "json"
+selectors = [["default_agent"], ["agent", "<id>", "steps"], ["subagent_depth"]]
+evidence = "session_scheduling"
+
+[[resource]]
+component = "tool_description"
+location = "project/.opencode/tool-metadata.json"
+kind = "json"
+selectors = [["<id>", "description"]]
+evidence = "model_tool_metadata"
+text = { role = "prompt" }
+
+
+[[resource]]
+component = "tool_parameter_description"
+location = "project/.opencode/tool-metadata.json"
+kind = "json"
+selectors = [["<id>", "parameters", "<id>", "description"]]
+evidence = "model_tool_metadata"
+text = { role = "prompt" }
+
+
+[[resource]]
+component = "tool_availability"
+location = "project/opencode.json"
+kind = "json"
+selectors = [["tools", "<id>"], ["agent", "<id>", "tools", "<id>"]]
+evidence = "visible_tool_registry"
+
+[[resource]]
+component = "permissions"
+location = "project/opencode.json"
+kind = "json"
+selectors = [["permission"], ["agent", "<id>", "permission"]]
+evidence = "permission_decision"
+
+[[resource]]
+component = "commands"
+location = "project/opencode.json"
+kind = "json"
+selectors = [["command", "<id>"]]
+evidence = "native_command_use"
+
+[[resource]]
+component = "commands"
+location = "project/.opencode/command"
+kind = "directory"
+evidence = "native_command_use"
+
+[[resource]]
+component = "commands"
+location = "project/.opencode/commands"
+kind = "directory"
+evidence = "native_command_use"
+
+[[resource]]
+component = "reference_sources"
+location = "project/opencode.json"
+kind = "json"
+selectors = [["references"]]
+evidence = "reference_read"
+
+[[resource]]
+component = "reference_sources"
+location = "project/references"
+kind = "directory"
+evidence = "reference_read"
+
+[[resource]]
+component = "context_management"
+location = "project/opencode.json"
+kind = "json"
+selectors = [["compaction"], ["tool_output"], ["attachment"]]
+evidence = "context_event"
+
+[[resource]]
+component = "custom_tools"
+location = "project/.opencode/tool"
+kind = "directory"
+evidence = "native_tool_call"
+
+[[resource]]
+component = "custom_tools"
+location = "project/.opencode/tools"
+kind = "directory"
+evidence = "native_tool_call"
+
+[[resource]]
+component = "plugin_tool_system"
+location = "project/.opencode/plugin"
+kind = "directory"
+evidence = "native_hook_event"
+
+[[resource]]
+component = "plugin_tool_system"
+location = "project/.opencode/plugins"
+kind = "directory"
+evidence = "native_hook_event"
+
+[[resource]]
+component = "plugin_tool_system"
+location = "project/opencode.json"
+kind = "json"
+selectors = [["plugin"]]
+evidence = "native_hook_event"
+
+[[resource]]
+component = "mcp_servers"
+location = "project/opencode.json"
+kind = "json"
+selectors = [["mcp", "<id>"]]
+evidence = "mcp_server_handshake"
+
+[[resource]]
+component = "experimental_policies"
+location = "project/opencode.json"
+kind = "json"
+selectors = [["experimental", "primary_tools"], ["experimental", "continue_loop_on_deny"], ["experimental", "mcp_timeout"]]
+evidence = "feature_event"

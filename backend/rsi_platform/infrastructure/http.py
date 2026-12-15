@@ -1,0 +1,87 @@
+"""JSON HTTP transport shared by the business, Benchmark, and model clients."""
+from __future__ import annotations
+
+import http.client
+import json
+import os
+import time
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlparse
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+from rsi_platform.protocols.model import InfrastructureError, canonical
+from rsi_platform.protocols.validation import required_text
+
+
+class HttpFailure(InfrastructureError):
+    def __init__(self, status: int | None, method: str, path: str, retry_after: str | None = None):
+        self.status = status
+        self.retry_after = retry_after
+        super().__init__(f"{method} {path}: {'HTTP ' + str(status) if status else 'transport failure'}")
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+class JsonHttp:
+    def __init__(self, base_url: str, token: str = "", *, socket_timeout: float = 15):
+        url = urlparse(base_url)
+        if url.scheme not in {"http", "https"} or not url.hostname or url.username or url.password or url.params or url.query or url.fragment:
+            raise ValueError("Expected an HTTP(S) service URL without credentials, query, or fragment")
+        self.base_url = base_url.rstrip("/")
+        self.token = token
+        self.socket_timeout = socket_timeout
+        self.opener = build_opener(NoRedirect())
+
+    def request(self, path: str, *, body: dict | None = None, deadline: float, idempotency_key: str | None = None) -> dict:
+        payload = self.read(path, body=body, deadline=deadline, limit=32_000_000, accept="application/json",
+                             idempotency_key=idempotency_key)
+        try:
+            value = json.loads(payload, parse_constant=_reject_constant)
+        except (UnicodeError, ValueError) as exc:
+            raise InfrastructureError(f"Invalid JSON from {path}") from exc
+        if not isinstance(value, dict):
+            raise InfrastructureError(f"Expected a JSON object from {path}")
+        return value
+
+    def read(self, path: str, *, body: dict | None, deadline: float, limit: int, accept: str,
+              idempotency_key: str | None = None) -> bytes:
+        method = "POST" if body is not None else "GET"
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise InfrastructureError(f"Deadline expired for {method} {path}")
+        headers = {"Accept": accept}
+        if self.token:
+            headers["Authorization"] = f"Bearer {self.token}"
+        if idempotency_key is not None:
+            headers["Idempotency-Key"] = idempotency_key
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+        req = Request(self.base_url + path, data=None if body is None else canonical(body), headers=headers, method=method)
+        try:
+            with self.opener.open(req, timeout=min(remaining, self.socket_timeout)) as response:
+                payload = response.read(limit + 1)
+        except HTTPError as exc:
+            exc.close()
+            raise HttpFailure(exc.code, method, path, exc.headers.get("Retry-After")) from None
+        except (URLError, OSError, http.client.HTTPException):
+            raise HttpFailure(None, method, path) from None
+        if len(payload) > limit:
+            raise InfrastructureError(f"Business response exceeds {limit} bytes")
+        return payload
+
+
+def _reject_constant(constant: str):
+    raise ValueError(f"Invalid JSON constant: {constant}")
+
+
+def connection(section: dict, *, socket_timeout: float = 15) -> JsonHttp:
+    token_env = section.get("token_env")
+    token = ""
+    if token_env is not None:
+        token = os.environ.get(required_text(section, "token_env"), "")
+        if not token:
+            raise ValueError(f"Required environment variable {token_env} is empty")
+    return JsonHttp(required_text(section, "url"), token, socket_timeout=socket_timeout)

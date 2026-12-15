@@ -1,0 +1,303 @@
+"""Versioned author optimizer declarations and source identity."""
+
+import hashlib
+import re
+import tomllib
+from dataclasses import asdict, dataclass
+from importlib import import_module
+from importlib.resources import files
+from pathlib import Path
+
+from rsi_platform.integrations.harnesses.runtimes import text_edits_for
+from rsi_platform.integrations.optimizers.benchmark import BenchmarkAdapter
+from rsi_platform.protocols.model import digest
+from rsi_platform.protocols.validation import IDENTIFIER
+
+REPLACE_TEXT = "replace_text"
+CREATE_TEXT_FILE = "create_text_file"
+REPLACE_SKILL_BODY = "replace_skill_body"
+TEXT_ROLES = {
+    "prompt": {REPLACE_TEXT, CREATE_TEXT_FILE},
+    "skill": {REPLACE_SKILL_BODY},
+}
+
+
+@dataclass(frozen=True)
+class EditCapability:
+    role: str
+    value_type: str
+    operations: tuple[str, ...]
+    evidence: tuple[str, ...]
+
+    def allows(self, role: str, value_type: str, operation: str, evidence: str) -> bool:
+        return (role == self.role and value_type == self.value_type and operation in self.operations
+                and evidence in self.evidence)
+
+
+@dataclass(frozen=True)
+class RuntimeRule:
+    family: str
+    versions: tuple[str, ...]
+    component: str
+    location: str
+    operation: str
+    status: str
+    reference: str
+    selector: tuple[str, ...] | None = None
+
+
+@dataclass(frozen=True)
+class AuthorOptimizer:
+    name: str
+    id: str
+    repository: str
+    commit: str
+    archive_sha256: str
+    image: str | None
+    entrypoint: str
+    strategy: str
+    operation: str
+    edits: tuple[EditCapability, ...]
+    benchmark_adapter: BenchmarkAdapter
+    target_limit: int | None = None
+    runtime_rules: tuple[RuntimeRule, ...] = ()
+    upstream_version: str | None = None
+    version: str = "v1"
+    trace_formats: tuple[str, ...] = ()
+    trace_events: tuple[str, ...] = ()
+    trace_adapter: str = "legacy"
+    exports: tuple[dict, ...] = ()
+    manifest_digest: str = ""
+    implementation: str | None = None
+
+    @property
+    def url(self) -> str:
+        return self.repository.replace("github.com", "codeload.github.com") + "/tar.gz/" + self.commit
+
+    @property
+    def identity(self) -> dict:
+        identity = asdict(self)
+        for key in ("runtime_rules", "version", "trace_formats", "trace_events", "trace_adapter", "exports",
+                    "manifest_digest", "implementation"):
+            del identity[key]
+        identity["benchmark_adapter"] = self.benchmark_adapter.identity
+        if self.upstream_version is None:
+            del identity["upstream_version"]
+        return {**identity, "roles": tuple(edit.role for edit in self.edits),
+                "evidence": tuple(dict.fromkeys(kind for edit in self.edits for kind in edit.evidence)),
+                "archive_url": self.url, "execution": "offline-docker-stdio"}
+
+    @property
+    def package(self) -> str:
+        family = f"{__package__}.plugins.{self.name}"
+        return family if self.implementation is None else f"{family}.implementations.{self.implementation}"
+
+    def component_trace(self):
+        if self.benchmark_adapter.train_component_trace:
+            return import_module(f"{self.package}.trace").component_feedback
+        return None
+
+    @property
+    def registration(self) -> dict:
+        root = files(__package__)
+        plugin = files(self.package)
+        code = [root.joinpath(name) for name in ("host.py", "benchmark.py", "feedback.py", "text_projection.py",
+                                                 "shared/guest_wire.py", "shared/skills.py")]
+        code.extend(plugin.joinpath(name) for name in ("host.py", "guest.py", "trace.py"))
+        return {"ref": f"{self.name}@{self.version}", "manifest_digest": self.manifest_digest,
+                "implementation_digest": digest([hashlib.sha256(path.read_bytes()).hexdigest()
+                                                  for path in code if path.is_file()]),
+                "compatibility_digest": digest([asdict(rule) for rule in self.runtime_rules]),
+                "trace": {"adapter": self.trace_adapter, "formats": self.trace_formats, "events": self.trace_events}}
+
+
+def _strings(value) -> tuple[str, ...]:
+    if not isinstance(value, list) or not value or not all(isinstance(item, str) and item for item in value):
+        raise ValueError("Expected a nonempty list of strings in the optimizer manifest")
+    if len(set(value)) != len(value):
+        raise ValueError("Duplicate values in the optimizer manifest")
+    return tuple(value)
+
+
+def _edit(row: dict) -> EditCapability:
+    if row.keys() != {"role", "value_type", "operations", "evidence"}:
+        raise ValueError("Invalid optimizer edit declaration")
+    role, value_type = row["role"], row["value_type"]
+    operations = _strings(row["operations"])
+    if value_type != "str" or not set(operations) <= TEXT_ROLES.get(role, set()):
+        raise ValueError(f"No platform text adapter for {role}, {value_type}, {operations}")
+    return EditCapability(role, value_type, operations, _strings(row["evidence"]))
+
+
+def _runtime_rule(row: dict, edits: tuple[EditCapability, ...]) -> RuntimeRule:
+    fields = {"family", "component", "location", "operation", "status", "reference"}
+    if (not fields | {"versions"} <= row.keys() <= fields | {"versions", "selector"}
+            or not all(isinstance(row[key], str) and row[key] for key in fields)
+            or row["status"] not in {"verified", "blocked"}):
+        raise ValueError("Invalid optimizer runtime rule")
+    selector = row.get("selector")
+    if selector is not None and (not isinstance(selector, list)
+                                 or any(not isinstance(part, str) or not part for part in selector)):
+        raise ValueError("Invalid selector in optimizer runtime rule")
+    rule = RuntimeRule(**{**row, "versions": _strings(row["versions"]),
+                          "selector": tuple(selector) if selector is not None else None})
+    for version in rule.versions:
+        native = text_edits_for(rule.family, version)
+        if not any(spec.component == rule.component and spec.location == rule.location
+                   and (rule.selector or ()) in target.selectors
+                   and (rule.operation != CREATE_TEXT_FILE or target.create)
+                   and (rule.operation != REPLACE_SKILL_BODY or target.role == "skill")
+                   and (rule.operation != REPLACE_TEXT or target.role == "prompt")
+                   and any(edit.allows(target.role, "str", rule.operation, spec.evidence) for edit in edits)
+                   for spec, target in native.items()):
+            raise ValueError(f"Optimizer runtime rule references an unsupported edit in {rule.family} {version}")
+    return rule
+
+
+def _compatibility(plugin, version: str, edits: tuple[EditCapability, ...]) -> tuple[RuntimeRule, ...]:
+    root = plugin.joinpath("compatibility", version)
+    if not root.is_dir():
+        return ()
+    rules = []
+    for family in sorted((path for path in root.iterdir() if path.is_dir()), key=lambda item: item.name):
+        for path in sorted(family.iterdir(), key=lambda item: item.name):
+            if not path.name.endswith(".toml"):
+                continue
+            native_version = path.name.removesuffix(".toml")
+            raw = tomllib.loads(path.read_text(encoding="utf-8"))
+            if (set(raw) != {"schema", "optimizer", "runtime", "revision", "targets"}
+                    or raw["schema"] != "rsi.optimizer-compatibility.v1"
+                    or raw["optimizer"] != f"{plugin.name}@{version}"
+                    or raw["runtime"] != f"{family.name}@{native_version}"
+                    or type(raw["revision"]) is not int or raw["revision"] < 1
+                    or not isinstance(raw["targets"], list)):
+                raise ValueError(f"Invalid optimizer compatibility declaration: {path}")
+            rules.extend(_runtime_rule({**item, "family": family.name, "versions": [native_version]}, edits)
+                         for item in raw["targets"])
+    return tuple(rules)
+
+
+def _exports(data: dict) -> tuple[dict, ...]:
+    if not data:
+        return ()
+    if not isinstance(data, dict) or set(data) != {"exports"} or not isinstance(data["exports"], list):
+        raise ValueError("Invalid optimizer artifacts declaration")
+    result = data["exports"]
+    ids = set()
+    for item in result:
+        if (not isinstance(item, dict) or set(item) != {"id", "kind", "path", "media_type", "required"}
+                or not all(isinstance(item[key], str) and item[key] for key in ("id", "kind", "path", "media_type"))
+                or not IDENTIFIER.fullmatch(item["id"]) or not IDENTIFIER.fullmatch(item["path"])
+                or item["id"] in ids or type(item["required"]) is not bool):
+            raise ValueError("Invalid optimizer export")
+        ids.add(item["id"])
+    return tuple(result)
+
+
+def _load_manifest(path, plugin) -> tuple[AuthorOptimizer, bool]:
+    data = tomllib.loads(path.read_text(encoding="utf-8"))
+    required = {"schema", "name", "id", "repository", "commit", "archive_sha256", "entrypoint", "strategy",
+                "operation", "edit", "default", "benchmark_adapter", "version", "trace"}
+    fields = required - {"schema", "default", "edit", "benchmark_adapter", "trace"}
+    if (not required <= data.keys() <= required | {"image", "target_limit", "upstream_version", "artifacts", "implementation"}
+            or not all(isinstance(data[key], str) and data[key] for key in fields)
+            or data["schema"] != "rsi.author-optimizer.v1" or data["name"] != plugin.name
+            or not IDENTIFIER.fullmatch(data["version"]) or path.name != data["version"] + ".toml"
+            or not re.fullmatch(r"[0-9a-f]{40}", data["commit"])
+            or not re.fullmatch(r"[0-9a-f]{64}", data["archive_sha256"])
+            or not re.fullmatch(r"[A-Za-z0-9_]+\.py", data["entrypoint"])
+            or type(data["default"]) is not bool):
+        raise ValueError(f"Invalid optimizer manifest: {path}")
+    edits = tuple(_edit(row) for row in data["edit"])
+    if not edits or len({edit.role for edit in edits}) != len(edits):
+        raise ValueError(f"Empty or duplicate edits: {path}")
+    image, limit = data.get("image"), data.get("target_limit")
+    upstream_version = data.get("upstream_version")
+    if (image is not None and not re.fullmatch(r"(?:[A-Za-z0-9./:_-]+@)?sha256:[0-9a-f]{64}", image)
+            or limit is not None and (type(limit) is not int or limit <= 0)
+            or upstream_version is not None and (not isinstance(upstream_version, str) or not upstream_version.strip())):
+        raise ValueError(f"Invalid image, target limit or upstream version: {path}")
+    trace = data["trace"]
+    if (not isinstance(trace, dict) or set(trace) != {"adapter", "formats", "events"}
+            or not isinstance(trace["adapter"], str) or not trace["adapter"]):
+        raise ValueError(f"Invalid optimizer Trace declaration: {path}")
+    rules = _compatibility(plugin, data["version"], edits)
+    benchmark = BenchmarkAdapter.load(data["benchmark_adapter"])
+    implementation = data.get("implementation")
+    code = plugin
+    if implementation is not None:
+        if not isinstance(implementation, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", implementation):
+            raise ValueError(f"Invalid optimizer implementation: {path}")
+        code = plugin.joinpath("implementations", implementation)
+    required_code = ("host.py", "guest.py", "trace.py") if benchmark.train_component_trace else ("host.py", "guest.py")
+    if not all(code.joinpath(name).is_file() for name in required_code):
+        raise ValueError(f"Missing optimizer implementation files: {path}")
+    return AuthorOptimizer(**{key: data[key] for key in fields}, image=image, target_limit=limit,
+                           edits=edits, runtime_rules=rules, upstream_version=upstream_version,
+                           trace_formats=_strings(trace["formats"]), trace_events=_strings(trace["events"]),
+                           trace_adapter=trace["adapter"], exports=_exports(data.get("artifacts", {})),
+                           manifest_digest=digest(data), implementation=implementation,
+                           benchmark_adapter=benchmark), data["default"]
+
+
+def _load_optimizers() -> tuple[dict, dict]:
+    defaults, versions = {}, {}
+    benchmark_adapters = {}
+    root = files(__package__).joinpath("plugins")
+    for family in sorted(root.iterdir(), key=lambda path: path.name):
+        releases = family.joinpath("releases")
+        if not releases.is_dir():
+            continue
+        for path in sorted(releases.iterdir(), key=lambda path: path.name):
+            if not path.name.endswith(".toml"):
+                continue
+            optimizer, default = _load_manifest(path, family)
+            adapter = optimizer.benchmark_adapter
+            if benchmark_adapters.setdefault((adapter.id, adapter.version), adapter) != adapter:
+                raise ValueError(f"Conflicting declarations for Benchmark adapter {adapter.id}@{adapter.version}")
+            versions[optimizer.name, optimizer.version] = optimizer
+            if default:
+                if optimizer.name in defaults:
+                    raise ValueError(f"More than one default optimizer revision for {optimizer.name}")
+                defaults[optimizer.name] = optimizer
+        if family.name not in defaults:
+            raise ValueError(f"No default optimizer revision for {family.name}")
+    return defaults, versions
+
+
+OPTIMIZERS, _VERSIONS = _load_optimizers()
+GEPA = OPTIMIZERS["gepa"]
+SKILLOPT = OPTIMIZERS["skillopt"]
+SKILLADAM = OPTIMIZERS["skilladam"]
+ACE = OPTIMIZERS["ace"]
+
+
+def optimizer_versions(name: str) -> tuple[AuthorOptimizer, ...]:
+    return tuple(optimizer for optimizer in _VERSIONS.values() if optimizer.name == name)
+
+
+def resolve_author(name: str, commit: str | None = None, *, version: str | None = None) -> AuthorOptimizer:
+    try:
+        if version is not None:
+            optimizer = _VERSIONS[name, version]
+            if commit is not None and commit != optimizer.commit:
+                raise ValueError(f"Optimizer {name}@{version} does not match the pinned author commit")
+            return optimizer
+        default = OPTIMIZERS[name]
+        if commit is None or default.commit == commit:
+            return default
+        matches = [item for item in optimizer_versions(name) if item.commit == commit]
+        if len(matches) == 1:
+            return matches[0]
+        if matches:
+            raise ValueError(f"Multiple platform versions use the author commit {commit}; choose {name}@<version>")
+        raise KeyError(commit)
+    except KeyError:
+        selection = name if commit is None and version is None else f"{name}@{version or commit}"
+        raise ValueError(f"AUTHOR_OPTIMIZER_NOT_INTEGRATED: {selection}. Available: {', '.join(OPTIMIZERS)}") from None
+
+
+def verify_source(path: Path, optimizer: AuthorOptimizer) -> None:
+    with path.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != optimizer.archive_sha256:
+            raise ValueError("Author archive SHA-256 differs from the platform pin")
