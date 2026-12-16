@@ -62,11 +62,11 @@ class ModelGateway(ThreadingHTTPServer):
         self.local_token = local_token
         self.log_path, self.request_id, self.provider = path, request_id, provider
         self.request_options = request_options or {}
-        self.lock, self.call_index = threading.Lock(), 0
+        self.mutex, self.call_index = threading.Lock(), 0
         super().__init__(("127.0.0.1", 0), GatewayHandler)
 
     def begin(self, request, session_id):
-        with self.lock:
+        with self.mutex:
             self.call_index += 1
             call_index = self.call_index
         return {
@@ -78,7 +78,7 @@ class ModelGateway(ThreadingHTTPServer):
     def record(self, entry):
         safe_entry = redact(redact(entry, self.key), self.local_token)
         line = json.dumps(safe_entry, ensure_ascii=False) + "\n"
-        with self.lock:
+        with self.mutex:
             fd = os.open(self.log_path, os.O_CREAT | os.O_APPEND | os.O_WRONLY, 0o600)
             with os.fdopen(fd, "a", encoding="utf-8") as out:
                 out.write(line)

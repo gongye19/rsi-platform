@@ -34,9 +34,9 @@ export const gain = `+${(candidateMean - baselineMean) * 100} 个百分点`;
 
 export const algorithms = [
   { id: "GEPA 0.1.4", detail: "结合分数和业务 Trace 诊断并改写指令", compatible: true },
-  { id: "SkillAdam", detail: "需要选择基线中的现有 Skill 文件", compatible: false },
+  { id: "RRSI v1", detail: "按试跑分数和 token 成本选择多组件候选。支持 OpenCode 1.18.31、1.18.32、2.5.1。", compatible: ["OpenCode 1.18.31", "OpenCode 1.18.32", "OpenCode 2.5.1"].includes(harness.runtime) },
 ] as const;
-export type Algorithm = "GEPA 0.1.4";
+export type Algorithm = (typeof algorithms)[number]["id"];
 export type Phase = "queued" | "searching" | "validating" | "accepted";
 
 export type Experiment = {

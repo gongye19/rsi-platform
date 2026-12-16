@@ -6,15 +6,15 @@ from dataclasses import dataclass
 
 from rsi_platform.integrations.harnesses.activation import restore_business_candidate
 from rsi_platform.integrations.harnesses.bundle import NativeBundle
-from rsi_platform.integrations.harnesses.registry import resolve
-from rsi_platform.integrations.harnesses.inventory import indexed_resources
-from rsi_platform.integrations.harnesses.paths import relative_path
-from rsi_platform.integrations.harnesses.selectors import checked_files
+from rsi_platform.integrations.harnesses.runtime_releases import resolve
+from rsi_platform.integrations.harnesses.inventory import discover_resources, indexed_resources
+from rsi_platform.integrations.harnesses.selectors import checked_files, relative_path
 from rsi_platform.protocols.model import ActivationRejected, Binding, Candidate, digest
+from rsi_platform.protocols.validation import HEX
 
 LEGACY_FORMAT = "rsi.git-harness.v1"
-LEGACY_SOURCE = "65055e96fc772833d30a2fa1ba2cfde64d4c04a4"
 FORMAT = "rsi.git-harness.v2"
+COMPACT_FORMAT = "rsi.git-harness.v3"
 UPLOAD_FORMAT = "rsi.git-harness-upload.v1"
 OBJECT_ID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
 SEGMENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}")
@@ -38,6 +38,37 @@ def source_ref(value: str) -> str:
     return value
 
 
+def compact_manifest(manifest: dict) -> dict:
+    """The business repository declares the Harness identity and compatible runtime."""
+    runtime = manifest["runtime"]
+    return {"format": COMPACT_FORMAT, "business_id": manifest["business_id"], "harness_id": manifest["harness_id"],
+            "runtime": {"family": runtime["family"], "version": runtime["version"]}}
+
+
+def validate_compact_manifest(manifest: dict, business_id: str, harness_id: str) -> None:
+    if (not isinstance(manifest, dict) or manifest.keys() != {"format", "business_id", "harness_id", "runtime"}
+            or manifest["format"] != COMPACT_FORMAT or manifest["business_id"] != business_id
+            or manifest["harness_id"] != harness_id):
+        raise ValueError("Compact Git harness manifest does not match the registered business and harness")
+    runtime = manifest["runtime"]
+    if (not isinstance(runtime, dict) or runtime.keys() != {"family", "version"}
+            or not all(isinstance(value, str) for value in runtime.values())):
+        raise ValueError("Compact Git harness runtime requires family and exact version")
+    resolve(runtime["family"], runtime["version"])
+
+
+def expand_baseline(manifest: dict, files: dict, artifact_digest: str | None) -> dict:
+    """Build the internal manifest used by the existing candidate and upload protocols."""
+    if not isinstance(artifact_digest, str) or not HEX.fullmatch(artifact_digest):
+        raise ValueError("Compact baseline requires a runtime artifact_digest from business capabilities or the platform slot")
+    runtime = manifest["runtime"]
+    resources = discover_resources(runtime["family"], runtime["version"], files)
+    return {**manifest, "format": FORMAT, "runtime": {**runtime, "artifact_digest": artifact_digest},
+            "files": sorted(files), "origin": {"stage": "baseline"},
+            "resources": [{"component": row.component, "path": row.path, "selector": list(row.selector)}
+                          for row in resources.values()]}
+
+
 @dataclass(frozen=True)
 class GitDelivery:
     commit: str
@@ -47,7 +78,7 @@ class GitDelivery:
     def __post_init__(self):
         if not OBJECT_ID.fullmatch(self.commit):
             raise ValueError("Git delivery requires a full lowercase commit ID")
-        if not re.fullmatch(r"[0-9a-f]{64}", self.bundle_digest):
+        if not HEX.fullmatch(self.bundle_digest):
             raise ValueError("Git delivery requires a SHA-256 bundle digest")
 
     def reference(self, candidate_id: str) -> dict:
@@ -62,6 +93,7 @@ class GitSnapshot:
     commit: str
     manifest: dict
     files: dict[str, str]
+    compact_baseline: bool = False
 
     def candidate(self) -> Candidate:
         packed = self.manifest.get("candidate")
@@ -96,7 +128,7 @@ def validate_execution_ref(snapshot: GitSnapshot, ref: str) -> None:
         raise ActivationRejected("Git ref is outside the candidate's experiment or release namespace")
 
 
-def restore_execution_upload(upload: dict, facts: dict, stage: str, *, business_id: str,
+def restore_execution_upload(upload: dict, runtime: dict, stage: str, *, business_id: str,
                              harness_id: str) -> tuple[Candidate, NativeBundle, GitDelivery]:
     """Validate the uploaded native tree without a Git client or baseline checkout."""
     try:
@@ -109,8 +141,8 @@ def restore_execution_upload(upload: dict, facts: dict, stage: str, *, business_
             raise ValueError("Git harness upload requires an exact commit")
         manifest, files = upload["manifest"], upload["files"]
         validate_manifest(manifest, files, business_id, harness_id)
-        if manifest["runtime"] != {"family": facts["family"], "version": facts["runtime_version"],
-                                   "artifact_digest": facts["artifact_digest"]}:
+        if manifest["runtime"] != {"family": runtime["family"], "version": runtime["runtime_version"],
+                                   "artifact_digest": runtime["artifact_digest"]}:
             raise ValueError("Git harness upload has a different runtime")
         snapshot = GitSnapshot(commit, manifest, files)
         validate_execution_ref(snapshot, ref)
@@ -130,8 +162,8 @@ def restore_execution_upload(upload: dict, facts: dict, stage: str, *, business_
                 del baseline[path]
             else:
                 baseline[path] = before
-        verified, adapter = restore_business_candidate(candidate.record(), facts, baseline, stage)
-        return verified, adapter, delivery
+        verified, native_bundle = restore_business_candidate(candidate.record(), runtime, baseline, stage)
+        return verified, native_bundle, delivery
     except (TypeError, ValueError, KeyError, AttributeError) as exc:
         raise ActivationRejected("Invalid Git harness upload") from exc
 
@@ -144,7 +176,7 @@ def validate_manifest(manifest: dict, files: dict, business_id: str, harness_id:
         raise ValueError("Git harness manifest does not match the registered business and native files")
     runtime = manifest["runtime"]
     if (not isinstance(runtime, dict) or set(runtime) != {"family", "version", "artifact_digest"}
-            or not isinstance(runtime["artifact_digest"], str) or not re.fullmatch(r"[0-9a-f]{64}", runtime["artifact_digest"])):
+            or not isinstance(runtime["artifact_digest"], str) or not HEX.fullmatch(runtime["artifact_digest"])):
         raise ValueError("Git harness runtime requires exact family, version and artifact digest")
     resolve(runtime["family"], runtime["version"])
     origin = manifest["origin"]

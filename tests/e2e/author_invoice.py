@@ -1,6 +1,7 @@
 """Exercise an author optimizer over HTTP and Git against a native invoice runtime."""
 
 import argparse
+import hashlib
 import json
 import os
 import secrets
@@ -8,127 +9,159 @@ import subprocess
 import threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from shutil import copyfile, copytree, ignore_patterns
 
-from invoice.claude_code import PROMPT, RULES, SKILL, run_claude
-from invoice.driver import cli, git, seed_git_demo
+from platform_driver import cli, commit, git, seed_git_demo
 from invoice.receiver import NativeInvoiceService, QuietHandler
+from invoice.runtimes import OPENCODE_MODEL
 from invoice.scenario import (
     BASE,
     BASE_SKILL,
     BETTER,
     OPENCODE_AGENT_FILE,
-    PERSONA_SELECTOR,
     SKILL_PATH,
+    agent_prompt_selector,
 )
-from invoice.slots import artifact_digest
 from rsi_platform.infrastructure.files import write_json
 from rsi_platform.integrations.benchmarks.contracts import VALIDATION_BENCHMARK_FORMAT
-from rsi_platform.integrations.harnesses.registry import ACTIVE_RELEASES
+from rsi_platform.integrations.harnesses.runtime_releases import ACTIVE_RELEASES
 from rsi_platform.integrations.harnesses.inventory import resource_id
-from rsi_platform.integrations.optimizers.registry import OPTIMIZERS
 from rsi_platform.receiver import (
-    BUNDLE_COMPONENT,
     BUNDLE_PROTOCOL,
     Binding,
     HarnessRepository,
     catalog_revision,
+    digest,
     runtime_identity,
 )
 
 HERE = Path(__file__).resolve().parent
 
 
-def native_seed(family, target):
-    if family == "claude-code":
-        files = {RULES: BASE, PROMPT: "Return the invoice as USD n.nn.", SKILL: BASE_SKILL}
-        locations = [("instructions_rules", RULES, []), ("system_prompt", PROMPT, []), ("skills", SKILL, [])]
-    elif family == "dsh":
-        files = {"cordis.patch.yml": json.dumps([{"id": "system-prompt", "config": {"personaPrefix": BASE}}])}
-        locations = [("system-prompt.personaPrefix", "cordis.patch.yml", PERSONA_SELECTOR)]
-    elif target == "system-prompt":
+def native_seed(target, version):
+    if target == "system-prompt":
+        group, agent_name, field = agent_prompt_selector(version)
         files = {OPENCODE_AGENT_FILE: json.dumps({
             "$schema": "https://opencode.ai/config.json",
-            "agent": {"invoice-auditor": {"mode": "primary", "prompt": BASE}},
+            group: {agent_name: {"mode": "primary", field: BASE}},
         })}
-        locations = [("system_prompt", OPENCODE_AGENT_FILE, ["agent", "invoice-auditor", "prompt"])]
+        locations = [("system_prompt", OPENCODE_AGENT_FILE, [group, agent_name, field])]
     else:
         files = {"project/AGENTS.md": BASE}
         locations = [("instructions_rules", "project/AGENTS.md", [])]
-    if target == "skill" and family != "claude-code":
+    if target == "skill":
         files[SKILL_PATH] = BASE_SKILL
         locations.append(("skills", SKILL_PATH, []))
-    if target == "system-prompt" and family == "dsh":
-        raise ValueError("Select rules to test the DSH Persona")
-    position = -1 if target == "skill" else 1 if target == "system-prompt" and family == "claude-code" else 0
-    return files, [{"component": component, "path": path, "selector": selector}
-                   for component, path, selector in locations], resource_id(*locations[position])
+    return files, resource_id(*locations[-1])
 
 
 def optimizer_fixture(root, algorithm):
-    if algorithm == "gepa":
-        (root / "reflection.md").write_text(f"```\n{BETTER}\n```\n", encoding="utf-8")
-        return "fixture", "reflection.md"
-    instruction = "Then subtract adjustment_cents from the gross."
-    if algorithm == "skillopt":
-        edits = [{"op": "append", "content": instruction}]
-        replies = [
-            {"contains": "merge", "message": {"content": json.dumps({"edits": edits, "patch": {"edits": edits}})}},
-            {"contains": "skill", "message": {"content": json.dumps({"patch": {"edits": edits}, "edits": edits})}},
-        ]
-    elif algorithm == "skilladam":
-        patch = f"--- a/SKILL.md\n+++ b/SKILL.md\n@@ -1 +1,2 @@\n {BASE}\n+{instruction}"
-        momentum = {"id": "call_examples", "type": "function", "function": {
-            "name": "set_examples_state", "arguments": json.dumps({"label": "absent", "examples_present": False})}}
-        replies = [
-            {"contains": "problem tracking list", "message": {"content": None, "tool_calls": [momentum]}},
-            {"contains": "unified diff", "message": {"content": json.dumps({"reasoning": "Apply adjustments.", "patch": patch})}},
-        ]
+    if algorithm == "rrsi":
+        rule = "project/AGENTS.md"
+        skill_edit = {"action": "edit_file", "path": SKILL_PATH, "old": BASE, "new": BETTER}
+        rule_edit = {"action": "edit_file", "path": rule, "old": BASE, "new": "Load the invoice-check skill first."}
+        done = {"action": "done", "summary": "Use invoice adjustment workflow",
+                "edits": [{"id": "invoice-workflow", "component": "skill", "hypothesis": "Clarify adjustments",
+                           "targets_mode": "workflow", "predicted_affected": ["task-0001"],
+                           "retroactive_check": "Check payable amount"}]}
+        replies = [("strict reviewer", {"verdict": "accept", "reasons": [], "risk_notes": []}),
+                   ("You do NOT read traces yourself", {"action": "report"}),
+                   (f"OK: edited {SKILL_PATH}", done), (f"OK: edited {rule}", skill_edit),
+                   ("CONSTITUTION", rule_edit)]
+        write_json(root / "reflection.json", [{"contains": pattern, "message": {"content": json.dumps(reply)}}
+                                                for pattern, reply in replies])
+        return "chat-fixture", "reflection.json"
+    (root / "reflection.md").write_text(f"```\n{BETTER}\n```\n", encoding="utf-8")
+    return "fixture", "reflection.md"
+
+
+def write_configuration(root, args, binding, repository, port, selected):
+    worker_mode, proposal_file = optimizer_fixture(root, args.algorithm)
+    platform = root / "platform.toml"
+    optimizer = f"{args.algorithm}@v1"
+    image = f"sandbox_image = {json.dumps(args.image)}\n" if args.image and args.algorithm == "rrsi" else ""
+    successor = """[workers."reflection-successor@v1"]
+mode = "fixture"
+proposal_file = "reflection-v2.md"
+""" if args.verify_rollback else ""
+    platform.write_text(f"""schema = "rsi.platform-config.v1"
+[storage]
+state_dir = ".rsi"
+[defaults]
+worker = "reflection@v1"
+[workers."reflection@v1"]
+mode = "{worker_mode}"
+proposal_file = "{proposal_file}"
+{successor}[optimizer_artifacts."{optimizer}"]
+source_archive = {json.dumps(str(args.source.resolve()))}
+{image}[benchmarks."author-invoice@author-invoice.v2".source]
+adapter = "directory@v1"
+path = "."
+[businesses."invoice@v1"]
+agent_id = "{binding.agent_id}"
+deployment_revision = "{binding.business_revision}"
+default_slot = "invoice"
+[businesses."invoice@v1".connection]
+base_url = "http://127.0.0.1:{port}"
+token_env = "RSI_AUTHOR_DEMO_TOKEN"
+poll_seconds = 0.03
+[businesses."invoice@v1".slots.invoice]
+harness_repository = "invoice@v1"
+harness_id = "invoice"
+expected_runtime = "opencode@{binding.runtime_version}"
+[harness_repositories."invoice@v1"]
+repository = {json.dumps(repository.repository)}
+allowed_namespaces = ["{binding.agent_id}/invoice"]
+""", encoding="utf-8")
+
+    if args.algorithm == "rrsi":
+        options = """[parameters]
+T = 1
+m = 1
+k = 2
+[budget]
+max_trials = 40
+max_proposals = 12
+[validation]
+repeats = 3
+min_correct_delta = 2
+"""
     else:
-        operations = {"reasoning": "Keep the invoice adjustment rule.", "operations": [{"type": "ADD", "section": "FORMULAS & CALCULATIONS", "content": instruction}]}
-        replies = [
-            {"contains": "You are a master curator", "message": {"content": json.dumps(operations)}},
-            {"contains": "You are an expert analyst and educator", "message": {"content": json.dumps({"analysis": instruction, "bullet_tags": []})}},
-        ]
-    filename = "optimizer-chat.json"
-    write_json(root / filename, replies)
-    return "chat-fixture", filename
+        operation = "replace_skill_body" if args.target == "skill" else "replace_text"
+        options = f"""[parameters]
+reflection_minibatch_size = 2
+[budget]
+max_trials = 18
+max_proposals = 3
+[[targets]]
+id = {json.dumps(selected)}
+operation = "{operation}"
+"""
+    config = root / "experiment.toml"
+    config.write_text(f"""schema = "rsi.experiment.v1"
+business = "invoice@v1"
+benchmark = "author-invoice@author-invoice.v2"
+optimizer = "{optimizer}"
+{options}""", encoding="utf-8")
+    return platform, config
 
 
 def run(args):
     family, root = args.family, args.output.resolve()
     binary = args.runtime.resolve()
-    node = args.node.resolve() if args.node else None
-    command = [str(binary)] if not node else [str(node), str(binary)]
-    artifact = artifact_digest(binary, node)
+    command = [str(binary)]
+    with binary.open("rb") as source:
+        artifact = digest({"launcher": hashlib.file_digest(source, "sha256").hexdigest()})
     reported = subprocess.check_output([*command, "--version"], text=True, timeout=15).split()
     supported = sorted(version for runtime, version in ACTIVE_RELEASES if runtime == family)
     matches = set(supported) & {token.removeprefix("v") for token in reported}
     if len(matches) != 1:
         raise ValueError(f"Expected {family} ({', '.join(supported)}), got {' '.join(reported)}")
     version, = matches
-    files, resources, selected = native_seed(family, args.target)
-    if args.algorithm == "ace":
-        if args.target != "rules":
-            raise ValueError("The ACE fixture uses project rules or DSH Persona")
-        playbook = f"## FORMULAS & CALCULATIONS\n{BASE}\n\n## OTHERS"
-        if family == "dsh":
-            files["cordis.patch.yml"] = json.dumps([{"id": "system-prompt", "config": {"personaPrefix": playbook}}])
-        else:
-            files[resources[0]["path"]] = playbook
-    if args.target == "multi":
-        if family != "claude-code":
-            raise ValueError("The two-component scenario uses the Claude Code invoice service")
-        second = resource_id("system_prompt", PROMPT)
-        targets = f"id = {json.dumps(selected)}\n[[optimization.targets]]\nid = {json.dumps(second)}"
-    elif args.target == "create-rules":
-        if family != "claude-code":
-            raise ValueError("The create-rules scenario uses the Claude Code invoice service")
-        rule_path = RULES
-        files.pop(rule_path)
-        resources = [entry for entry in resources if entry["path"] != rule_path]
-        targets = f"component = \"instructions_rules\"\npath = {json.dumps(rule_path)}\ncreate = true"
-    else:
-        targets = f"id = {json.dumps(selected)}"
+    rrsi = args.algorithm == "rrsi"
+    if rrsi and (not args.image or args.verify_rollback):
+        raise ValueError("The RRSI fixture requires --image and uses its own release verification")
+    files, selected = native_seed("skill" if rrsi else args.target, version)
     root.mkdir(parents=True)
     origin, editor = root / "origin.git", root / "editor"
     origin.mkdir()
@@ -140,92 +173,65 @@ def run(args):
     business = f"invoice-author-{family}"
     repository = HarnessRepository(str(origin), business, "invoice")
     runtime = {"family": family, "version": version, "artifact_digest": artifact}
-    baseline_ref, baseline_commit = seed_git_demo(root, editor, env, repository, runtime, files, resources)
+    _, baseline_commit = seed_git_demo(root, editor, env, repository, runtime, files)
     revision = catalog_revision(family, version)
     binding = Binding(business, "invoice.author.v1", "invoice.runtime", family, version, BUNDLE_PROTOCOL, revision, "invoice")
+    business_source = root / "business-source"
+    copytree(HERE / "invoice", business_source, ignore=ignore_patterns("__pycache__", "*.jsonl"))
+    git(business_source, "init", "-b", "main")
+    code_commit = commit(business_source, "Snapshot the mock invoice business code", timestamp="2000-01-01T00:00:00Z")
+    model_revision = digest({name: (business_source / name).read_text(encoding="utf-8")
+                             for name in ("runtimes.py", "http_fixture.py")})
+    business_versions = {"code_commit": code_commit, "data_version": None,
+                         "model": {"id": OPENCODE_MODEL, "version": model_revision}}
     for split in ("train", "val"):
-        src = HERE / "invoice" / f"{split}.jsonl"
-        rows = [json.loads(line) for line in src.read_text(encoding="utf-8").splitlines()]
-        for idx, row in enumerate(rows):
-            if args.target == "multi":
-                stage = "system prompt" if idx % 2 else "project rules"
-                row["public"].update(question=f"{row['public']['question']} [{stage}]", adjustment_cents=33 + idx)
-                task = row["public"]
-                amount = task["quantity"] * task["unit_price_cents"] - task["adjustment_cents"]
-                row["expected"] = f"USD {amount // 100}.{amount % 100:02d}"
-        (root / f"{split}.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        source = HERE / "invoice" / f"{split}.jsonl"
+        copyfile(source, root / source.name)
     write_json(root / "benchmark.json", {
         "format": VALIDATION_BENCHMARK_FORMAT, "benchmark_id": "author-invoice", "version": "author-invoice.v2",
         "splits": {"train": "train.jsonl", "val": "val.jsonl"}, "grading": {"method": "text_exact"},
     })
-    worker_mode, proposal_file = optimizer_fixture(root, args.algorithm)
-    params = {"source_archive": str(args.source.resolve())}
-    if args.algorithm == "gepa":
-        params["reflection_minibatch_size"] = 2
-    if args.image:
-        params["sandbox_image"] = args.image
-    author_parameters = ", ".join(f"{key} = {json.dumps(value)}" for key, value in params.items())
-    max_proposals = 3 if args.algorithm == "gepa" else 12
-    capture = '\n[capture]\noptimizer_debug = true\noptimizer_exports = ["best-skill"]\n' if args.capture_optimizer else ""
-    config = root / "experiment.toml"
     namespace = {"business_id": business, "harness_id": "invoice"}
     with ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler) as server:
         server.business = NativeInvoiceService(root / "business", token, runtime_identity(binding, artifact),
-                                               command, args.modules, namespace)
+                                               command, args.modules, namespace, baseline_commit=baseline_commit,
+                                               business_versions=business_versions)
         worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
         worker.start()
         try:
-            config.write_text(f"""[business]
-agent_id = "{business}"
-revision = "{binding.business_revision}"
-url = "http://127.0.0.1:{server.server_port}"
-token_env = "RSI_AUTHOR_DEMO_TOKEN"
-poll_seconds = 0.03
-[runtime]
-id = "{binding.runtime_id}"
-family = "{family}"
-version = "{version}"
-protocol = "{BUNDLE_PROTOCOL}"
-catalog_revision = "{revision}"
-slot = "invoice"
-artifact_digest = "{artifact}"
-allowed_operations = ["{BUNDLE_COMPONENT.operation}"]
-[git]
-repository = {json.dumps(str(origin))}
-harness_id = "invoice"
-baseline = "{baseline_ref}"
-baseline_commit = "{baseline_commit}"
-[algorithm]
-name = "{args.algorithm}"
-trace_events = ["runtime.activation", "model.requests", "business.output"]
-parameters = {{ {author_parameters} }}
-[budget]
-max_trials = 18
-max_proposals = {max_proposals}
-[worker]
-mode = "{worker_mode}"
-proposal_file = "{proposal_file}"
-[benchmark]
-manifest = "benchmark.json"
-[[optimization.targets]]
-{targets}
-{capture}""", encoding="utf-8")
+            platform, config = write_configuration(root, args, binding, repository, server.server_port, selected)
+            env["RSI_CONFIG"] = str(platform)
+            cli(env, "benchmark", "import", "--ref", "author-invoice@author-invoice.v2")
             inventory = cli(env, "discover", config)
-            cli(env, "preflight", config)
-            search = cli(env, "run", config, "--output", root, "--run-id", "search")
+            prepared = root / "preflight.lock.json"
+            cli(env, "preflight", config, "--write-lock", prepared)
+            server.business.business_versions = {**business_versions, "data_version": "changed-fixture-data"}
+            try:
+                drift = cli(env, "run", "--lock", prepared, "--output", root, "--run-id", "drift-check", expect=1)
+                if "Experiment conditions changed since preflight" not in drift["error"]:
+                    raise ValueError(f"The experiment did not reject preflight version drift: {drift}")
+            finally:
+                server.business.business_versions = business_versions
+            search = cli(env, "run", "--lock", prepared, "--output", root, "--run-id", "search")
             if search["state"] != "accepted":
                 raise ValueError(f"Author optimizer did not pass independent evaluation: {search}")
-            if args.capture_optimizer:
-                index = json.loads((root / "search" / "artifact-index.json").read_bytes())
-                indexed = {entry["path"] for entry in index["artifacts"]}
-                expected = {"optimizer/native/best_skill.md", "optimizer/reflections.jsonl"}
-                if not expected <= indexed:
-                    raise ValueError(f"Optimizer capture is missing {expected - indexed}")
             bundle = root / "search" / "harness-bundle.json"
+            lock = json.loads((bundle.parent / "experiment.lock.json").read_text())
+            if (lock["business"].get("versions") != business_versions
+                    or lock["business"]["active_harness_commit"] != baseline_commit
+                    or lock["harness"]["git"]["baseline_commit"] != baseline_commit
+                    or lock["harness"]["runtime_lock"]["version"] != version
+                    or not lock["benchmark"]["snapshot"]["evaluator_digest"]):
+                raise ValueError("The experiment lock did not capture the mock business and Benchmark versions")
             changed = json.loads(bundle.read_text(encoding="utf-8"))["changed_slots"]
-            if args.target == "multi" and set(changed) != {selected, second}:
-                raise ValueError("The selected multi-component candidate must change both named text slots")
-            release = cli(env, "publish", config, bundle, "--version", "v1")
+            if rrsi and set(changed) != {selected, resource_id("instructions_rules", "project/AGENTS.md")}:
+                raise ValueError("The selected multi-component candidate must change both slots")
+            if rrsi:
+                native = root / "search" / "optimizer" / "native"
+                for name in ("frontier.json", "edit-history.jsonl"):
+                    if not (native / name).is_file():
+                        raise ValueError(f"RRSI experiment is missing {name}")
+            release = cli(env, "publish", Path(bundle).parent, "--version", "v1")
             reloaded = cli(env, "replay", config, bundle, "--git-ref", repository.release_branch,
                            "--output", root, "--run-id", "release-reload")
             old = cli(env, "replay", config, bundle, "--git-commit", search["git_candidate"]["git_commit"],
@@ -233,14 +239,6 @@ manifest = "benchmark.json"
             if (reloaded["score"], old["score"], reloaded["git_commit"]) != (1.0, 1.0, release["git_commit"]):
                 raise ValueError("Git release or exact SHA did not reload the accepted candidate")
             rollback = verify_rollback(env, root, config, bundle, repository, release) if args.verify_rollback else None
-            if rollback is not None and family == "claude-code":
-                first_case = json.loads((root / "val.jsonl").read_text(encoding="utf-8").splitlines()[0])
-                rollback["production_claude"] = [
-                    verify_production_checkout(binary, root / "production-v2", repository, repository.release_branch,
-                                               rollback["v2_release"]["git_commit"], first_case),
-                    verify_production_checkout(binary, root / "production-v1", repository, release["git_ref"],
-                                               release["git_commit"], first_case),
-                ]
         finally:
             server.shutdown()
             worker.join()
@@ -253,12 +251,14 @@ manifest = "benchmark.json"
 
 def verify_rollback(env, root, config, first_bundle, repository, first_release):
     second_config = root / "successor.toml"
-    second_config.write_text(config.read_text(encoding="utf-8").replace("reflection.md", "reflection-v2.md"),
+    original = config.read_text(encoding="utf-8")
+    second_config.write_text(original.replace('optimizer = "gepa@v1"',
+                                              'optimizer = "gepa@v1"\nworker = "reflection-successor@v1"'),
                              encoding="utf-8")
     (root / "reflection-v2.md").write_text(f"```\n{BETTER} Use the invoice payable field.\n```\n", encoding="utf-8")
     cli(env, "run", second_config, "--output", root, "--run-id", "search-v2")
     second_bundle = root / "search-v2" / "harness-bundle.json"
-    second_release = cli(env, "publish", second_config, second_bundle, "--version", "v2")
+    second_release = cli(env, "publish", Path(second_bundle).parent, "--version", "v2")
     latest = cli(env, "replay", second_config, second_bundle, "--git-ref", repository.release_branch,
                  "--output", root, "--run-id", "v2-release-reload")
     rollback = cli(env, "replay", config, first_bundle, "--git-ref", first_release["git_ref"],
@@ -270,35 +270,16 @@ def verify_rollback(env, root, config, first_bundle, repository, first_release):
     return {"v2_release": second_release, "v2_reload": latest, "v1_rollback": rollback}
 
 
-def verify_production_checkout(binary, workspace, repository, ref, commit, case):
-    workspace.mkdir()
-    checkout = workspace / "checkout"
-    checkout.mkdir()
-    git(checkout, "init")
-    git(checkout, "fetch", "--no-tags", "--", repository.repository, ref)
-    git(checkout, "checkout", "--detach", "FETCH_HEAD")
-    if git(checkout, "rev-parse", "HEAD") != commit:
-        raise ValueError("Production checkout resolved to a different commit")
-    snapshot = repository.read(checkout, commit)
-    session, result, _, visible, _ = run_claude(
-        binary, workspace, checkout / repository.scope / "files", snapshot.files, case["public"])
-    if result != case["expected"]:
-        raise ValueError("Claude Code did not load the checked-out release")
-    return {"ref": ref, "commit": commit, "session_id": session, "output": result, "visible_assets": visible}
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--family", choices=sorted({family for family, _ in ACTIVE_RELEASES}), required=True)
+    parser.add_argument("--family", choices=("opencode",), required=True)
     parser.add_argument("--runtime", type=Path, required=True)
-    parser.add_argument("--node", type=Path)
     parser.add_argument("--modules", type=Path)
-    parser.add_argument("--target", choices=["rules", "skill", "system-prompt", "create-rules", "multi"], default="rules")
+    parser.add_argument("--target", choices=("rules", "skill", "system-prompt"), default="rules")
     parser.add_argument("--verify-rollback", action="store_true")
     parser.add_argument("--source", type=Path, required=True)
-    parser.add_argument("--algorithm", choices=OPTIMIZERS, default="gepa")
-    parser.add_argument("--image", help="Content-addressed runtime image for SkillOpt and ACE")
-    parser.add_argument("--capture-optimizer", action="store_true", help="Verify SkillOpt debug and native export capture")
+    parser.add_argument("--algorithm", choices=("gepa", "rrsi"), default="gepa")
+    parser.add_argument("--image", help="Content-addressed RRSI worker image")
     parser.add_argument("--output", type=Path, required=True)
     print(json.dumps(run(parser.parse_args()), ensure_ascii=False))
 

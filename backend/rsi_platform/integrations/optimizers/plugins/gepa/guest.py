@@ -6,17 +6,8 @@ import sys
 import tarfile
 from pathlib import Path
 
-wire = sys.stdout
-incoming = sys.stdin
-
-
-def notify(operation, **args):
-    print(json.dumps({"operation": operation, **args}, allow_nan=False), file=wire, flush=True)
-
-
-def request(operation, **args):
-    notify(operation, **args)
-    return json.loads(incoming.readline())["value"]
+sys.path.append(str(Path(__file__).parent))
+from guest_wire import notify, request
 
 
 def main():
@@ -42,7 +33,7 @@ def main():
                                          "trace": row.get("component_trace", {}).get(name, row["trace"])}}
                            for row in eval_batch.trajectories] for name in components_to_update}
 
-    config = json.loads(incoming.readline())
+    config = json.loads(sys.stdin.readline())
     proposals = 0
 
     def reflect(prompt):

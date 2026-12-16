@@ -11,7 +11,7 @@ from referencing import Registry
 from referencing.exceptions import Unresolvable
 
 from rsi_platform.integrations.benchmarks.cases import parse_cases, validate_split_isolation
-from rsi_platform.integrations.benchmarks.contracts import Benchmark, GRADERS, VALIDATION_BENCHMARK_FORMAT, Case, Grade, SearchSnapshot
+from rsi_platform.integrations.benchmarks.contracts import GRADERS, VALIDATION_BENCHMARK_FORMAT, Case, Grade, RemoteGrader, SearchSnapshot
 from rsi_platform.integrations.benchmarks.graders.local import JSON_METHODS, decode_json_output, score_case
 from rsi_platform.protocols.model import canonical, digest
 from rsi_platform.protocols.validation import HEX, IDENTIFIER
@@ -103,8 +103,7 @@ class RegisteredBenchmark:
     cases: dict[str, list[dict]]
     _parsed: dict[str, tuple[Case, ...]] = field(repr=False)
     _output_schema: Draft202012Validator = field(repr=False)
-    _grader: Benchmark | None = field(default=None, repr=False, compare=False)
-    validation_split = "val"
+    _grader: RemoteGrader | None = field(default=None, repr=False, compare=False)
 
     @classmethod
     def from_source(cls, manifest, cases) -> RegisteredBenchmark:
@@ -180,7 +179,7 @@ class RegisteredBenchmark:
         return digest(self.manifest)
 
     @property
-    def lock(self) -> dict:
+    def identity(self) -> dict:
         return {"format": SNAPSHOT_FORMAT, "benchmark_id": self.manifest["benchmark_id"], "version": self.version,
                 "dataset_digest": self.manifest["dataset_digest"], "evaluator_digest": self.manifest["evaluator"]["digest"],
                 "package_digest": self.package_digest}
@@ -188,7 +187,7 @@ class RegisteredBenchmark:
     def search_snapshot(self) -> SearchSnapshot:
         val, validation_digest = self.validation_cases()
         search_digest = digest({split: self.manifest["splits"][split]["sha256"] for split in SPLITS})
-        return SearchSnapshot(self._parsed["train"] + val, search_digest, validation_digest, len(val), "val")
+        return SearchSnapshot(self._parsed["train"] + val, search_digest, validation_digest, len(val))
 
     def validation_cases(self) -> tuple[tuple[Case, ...], str]:
         return self._parsed["val"], self.manifest["splits"]["val"]["sha256"]

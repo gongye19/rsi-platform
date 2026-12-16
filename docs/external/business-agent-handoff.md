@@ -31,7 +31,21 @@
 
 文件路径按业务的实际 Harness 目录约定。平台可以用不同的候选对同一条任务重复试跑。
 
-## 2. 每次运行要回传什么
+## 2. 实验开跑前回报的业务版本
+
+平台在预检和开跑时调用 `GET /v1/capabilities`，将业务实际使用的五项版本写入实验锁。
+
+| 版本 | 响应字段 |
+| --- | --- |
+| 业务代码 | `business_versions.code_commit`，完整 Git SHA |
+| 当前 Harness 组件 | `active_harness.git_commit`，整套原生文件的 Git SHA。有已激活版本时返回。 |
+| 业务数据 | `business_versions.data_version`，数据集或快照标识。没有独立数据源或固定快照时填 `null`。 |
+| 业务模型 | `business_versions.model.id`，有部署版本时也返回 `model.version` |
+| OpenCode | `runtime.runtime_version`，另附实际运行制品的 `runtime.artifact_digest` |
+
+接收器声明 `business_versions` 后，试跑回执要填写本次实际用到的同一组版本。平台核对版本后才会对试跑结果评分。Benchmark 和题内评分规则、进化算法、反思模型及候选验收配置由平台登记。 [完整响应样例](../internal/data-contracts.md#标准业务-http)
+
+## 3. 每次运行要回传什么
 
 | 数据 | 需要提供的信息 |
 | --- | --- |
@@ -69,7 +83,7 @@
 
 加载回执以实际加载环节产生的版本、文件摘要或事件为依据。需要验证规则或 Skill 在任务中实际生效时，请给出对应的执行证据。执行失败时，返回请求 ID、失败状态、错误阶段与原因，以及已采集的记录。
 
-## 3. 联调时请提供
+## 4. 联调时请提供
 
 - **接口说明和测试地址**。提供请求方式、鉴权方式、超时，以及同步返回或异步查询的方式。
 - **现有 Harness 与环境信息**。提供业务部署版本、Runtime 的实际版本和加载阶段、现有 Harness 原生文件或已登记仓库的基线 Git tag／SHA。如能提供实际运行制品的指纹，请一并附上。
@@ -77,13 +91,13 @@
 
 业务团队负责运行入口、候选加载和原始数据交付。平台团队根据接口样例实现数据映射，并负责派发实验、评测和优化。
 
-## 4. 实际案例：OpenCode 发票核算
+## 5. 实际案例：OpenCode 发票核算
 
 这个发票演示接入使用 **OpenCode 1.18.32**。业务先校验发票参数，在本次请求的临时目录加载 `project/AGENTS.md`，再由 OpenCode 调用 `invoice_lookup`，最后整理应付金额和交付附件。以下是实际验证运行的字段节选，长 ID 和部分字段已省略。
 
 | 实际路由 | 请求或返回的主要字段 |
 | --- | --- |
-| `GET /v1/capabilities` | 返回当前 `runtime`、Harness 归属和 Trace 格式，已启用正式版本时也可提供活动 SHA。 |
+| `GET /v1/capabilities` | 返回当前 `runtime`、Harness 归属和 Trace 格式，已启用正式版本时也可提供活动 SHA。仓库内的发票 mock 提供 `business_versions` 扩展示例。 |
 | `POST /v1/runs` | 接收 `request_id`、`task` 和 `harness_bundle`，异步接单。 |
 | `GET /v1/runs/{request_id}` | 查询状态。终态返回业务输出、回执、Trace 和错误字段。 |
 | `GET /v1/runs/{request_id}/artifacts/{artifact_id}` | 下载终态索引中列出的附件。 |
@@ -137,3 +151,5 @@
 | **产物与变更** | `invoice-result` 附件记录最终金额。原生会话和日志可按终态清单下载，并校验附件长度及 SHA-256。 |
 
 平台用请求 ID 找到同一轮的记录，再用原生会话 ID 对齐加载回执与模型调用。发票规则出现在模型实际收到的系统指令中时，可以形成 `harness.used` 事件。已有 API 可以保留自己的字段和响应形状，由平台连接器转换后供算法使用。
+
+仓库内的发票 mock 用独立 Git 快照标识本次运行的 mock 代码，回报确定性模型版本。发票输入随任务提供，因此样例的 `data_version` 为 `null`。 [发票 mock 接收器](../../tests/e2e/invoice/receiver.py) · [版本联调脚本](../../tests/e2e/author_invoice.py)

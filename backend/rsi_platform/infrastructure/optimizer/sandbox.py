@@ -10,7 +10,6 @@ from importlib.resources import files
 from pathlib import Path
 from uuid import uuid4
 
-from rsi_platform.integrations.optimizers.registry import verify_source
 from rsi_platform.protocols.model import InfrastructureError, canonical
 
 _MAX_LINE = 4 * 1024 * 1024
@@ -33,7 +32,7 @@ def fetch_source(optimizer, destination: Path) -> None:
         download = Path(directory) / "source.tar.gz"
         with urllib.request.urlopen(optimizer.url, timeout=45) as response, download.open("wb") as stream:
             shutil.copyfileobj(response, stream)
-        verify_source(download, optimizer)
+        optimizer.verify_source(download)
         download.replace(destination)
 
 
@@ -45,13 +44,13 @@ async def run_guest(optimizer, source: Path, start: dict, handle, *, timeout: fl
     with tempfile.TemporaryDirectory(prefix="rsi-author-source-", dir=cache) as directory:
         pinned = Path(directory) / "author.tar.gz"
         shutil.copyfile(source, pinned)
-        verify_source(pinned, optimizer)
+        optimizer.verify_source(pinned)
         pinned.chmod(0o444)
         adapters = Path(directory) / "adapters"
         adapters.mkdir(mode=0o755)
         entrypoint = files(optimizer.package).joinpath("guest.py")
         for filename, packaged in ((optimizer.entrypoint, entrypoint),
-                                  ("guest_wire.py", resources.joinpath("shared", "guest_wire.py"))):
+                                  ("guest_wire.py", resources.joinpath("guest_wire.py"))):
             filename_path = adapters / filename
             filename_path.write_bytes(packaged.read_bytes())
             filename_path.chmod(0o444)

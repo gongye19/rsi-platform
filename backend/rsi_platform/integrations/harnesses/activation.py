@@ -14,23 +14,23 @@ def runtime_identity(binding: Binding, artifact: str) -> dict:
             "artifact_digest": artifact}
 
 
-def restore_business_candidate(value: dict, facts: dict, files: dict, stage: str) -> tuple[Candidate, NativeBundle]:
+def restore_business_candidate(value: dict, runtime: dict, files: dict, stage: str) -> tuple[Candidate, NativeBundle]:
     """Validate and rebuild a v2 execution plan from the submitted candidate and local baseline."""
     try:
         binding = Binding(**value["binding"])
-        artifact = facts["artifact_digest"]
-        if binding.protocol != BUNDLE_PROTOCOL or runtime_identity(binding, artifact) != facts:
+        artifact = runtime["artifact_digest"]
+        if binding.protocol != BUNDLE_PROTOCOL or runtime_identity(binding, artifact) != runtime:
             raise ValueError("Candidate has a different business runtime")
         candidate = Candidate(binding, value["base_digest"], value["native"])
         if candidate.record() != value:
             raise ValueError("Candidate identity mismatch")
         selections = candidate.native["selection"]
-        adapter = NativeBundle(binding, artifact, files, selections, [item["id"] for item in selections], None, {},
+        native_bundle = NativeBundle(binding, artifact, files, selections, [item["id"] for item in selections],
                                evidence_stage=stage)
-        for item in adapter.grants:
+        for item in native_bundle.grants:
             if item.id != resource_id(item.component, item.path, item.selector):
                 raise ValueError("Candidate has a non-canonical resource ID")
-        adapter.verify(candidate)
+        native_bundle.verify(candidate)
     except (TypeError, ValueError, KeyError, AttributeError) as exc:
         raise ActivationRejected("Invalid platform candidate for the business baseline") from exc
-    return candidate, adapter
+    return candidate, native_bundle

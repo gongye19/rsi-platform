@@ -15,8 +15,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from queue import Empty, Queue
 
-from invoice.driver import cli, git, seed_git_demo
-from rsi_platform.integrations.businesses.connectors.http import submit_and_wait
+from platform_driver import cli, git, seed_git_demo
+from rsi_platform.integrations.businesses.http_runner import submit_and_wait
 from rsi_platform.infrastructure.http import JsonHttp
 from rsi_platform.integrations.benchmarks.contracts import VALIDATION_BENCHMARK_FORMAT
 from rsi_platform.receiver import (
@@ -203,8 +203,7 @@ def main():
         model.token = reflection_token
         facts = http.request("/v1/capabilities", deadline=time.monotonic() + 10)["runtime"]
         descriptor = {"family": facts["family"], "version": facts["runtime_version"], "artifact_digest": facts["artifact_digest"]}
-        baseline_ref, baseline_commit = seed_git_demo(root, editor, cli_env, repo, descriptor, {RULE: BASE},
-                                                      [{"component": "instructions_rules", "path": RULE, "selector": []}])
+        baseline_ref, baseline_commit = seed_git_demo(root, editor, cli_env, repo, descriptor, {RULE: BASE})
         platform, experiment = write_configuration(root, http, facts, repo, args.source, model.server_port)
         cli_env["RSI_CONFIG"] = str(platform)
         benchmark = cli(cli_env, "benchmark", "import", "--ref", "harnesslens-invoice@startup-fixture.v1")

@@ -4,13 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Protocol
 
-from rsi_platform.integrations.businesses.ports import BusinessEndpoint, BusinessRunner, BundleRunner, GitRefRunner, NativeBusinessRunner
 from rsi_platform.protocols.model import BusinessResult, Candidate
-
-
-class TraceArchive(Protocol):
-    def save(self, raw: dict, attachments: dict[str, bytes]) -> str: ...
-    def read(self, trace_digest: str) -> dict: ...
 
 
 class TrialLedger(Protocol):

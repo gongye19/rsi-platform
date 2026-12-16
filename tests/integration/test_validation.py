@@ -1,96 +1,116 @@
 import json
 import unittest
+from itertools import cycle
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from rsi_platform.integrations.benchmarks.sources.local import BenchmarkSpec
-from rsi_platform.infrastructure.files import write_json
 from rsi_platform.infrastructure.ledger import Ledger
-from rsi_platform.infrastructure.trace import LocalTraceArchive
-from rsi_platform.application.bootstrap.config import load_settings
-from rsi_platform.integrations.benchmarks.contracts import BENCHMARK_FORMAT, VALIDATION_BENCHMARK_FORMAT, Case, Grade
+from rsi_platform.infrastructure.trace_archive import LocalTraceArchive
+from rsi_platform.integrations.benchmarks.contracts import Case, Grade
 from rsi_platform.application.experiments.replay import replay
 from rsi_platform.application.experiments.run import validate_selection
-from rsi_platform.application.experiments.trials import author_feedback, independent_eval
-from rsi_platform.application.experiments.validation import compare_case, compare_validation
-from rsi_platform.integrations.optimizers.registry import GEPA
-from rsi_platform.protocols.model import Binding, BusinessResult, Candidate
+from rsi_platform.application.experiments.trials import ACCEPTANCE_PHASE, search_feedback, independent_eval
+from rsi_platform.application.experiments.comparison import compare_case, compare_validation
+from rsi_platform.protocols.model import ActivationRejected, Binding, BusinessResult, Candidate
+
+from support import GEPA, phases, trial_settings
 
 
 class ValidationTest(unittest.IsolatedAsyncioTestCase):
-    async def test_gepa_receives_mean_and_acceptance_reuses_the_same_runs(self):
+    async def test_unmatched_business_version_receipt_is_archived_without_a_grade(self):
+        versions = {"code_commit": "a" * 40, "data_version": "snapshot-1", "model": {"id": "test-model"}}
+        binding = Binding("invoice", "v1", "test", "opencode", "1", "test", "catalog", "rules")
+        candidate = Candidate(binding, "base", {})
+        case = Case("claim", "val", {"question": "Check a claim"}, True)
+
+        def run(_candidate, _public, request_id):
+            return BusinessResult("correct", {}, {}, {"request_id": request_id, "receipt": {
+                "business_versions": {**versions, "data_version": "snapshot-2"},
+            }})
+
+        settings = trial_settings(run, business_capabilities={"business_versions": versions})
+        with TemporaryDirectory() as directory:
+            root = Path(directory) / "run"
+            with Ledger(root, "drift", 1, LocalTraceArchive(root)) as ledger:
+                ledger.register(candidate)
+                with self.assertRaisesRegex(ActivationRejected, "business_versions"):
+                    await independent_eval(settings, ledger, candidate, (case,), "val")
+                entry, = ledger.db.execute("SELECT state, score, trace_digest, error FROM trials")
+                state, score, trace_digest, error = entry
+                self.assertEqual((state, score, error), ("failed", None, "activation_rejected"))
+                self.assertEqual(ledger.result(trace_digest)["receipt"]["business_versions"]["data_version"], "snapshot-2")
+
+    async def test_gepa_receives_mean_and_acceptance_runs_fresh_trials(self):
         with TemporaryDirectory() as directory:
             root = Path(directory) / "run"
             binding = Binding("battery", "v1", "test", "opencode", "1", "test", "catalog", "rules")
             candidate = Candidate(binding, "base", {})
             case = Case("claim", "val", {"question": "Check a claim"}, True)
-            scores = iter(("0", "1", "1"))
+            scores = iter(("0", "1", "1", "1", "1", "1"))
             request_ids = []
 
-            def run(_candidate, _public, request_id, phase):
-                self.assertEqual(phase, "val")
+            def run(_candidate, _public, request_id):
                 request_ids.append(request_id)
                 return BusinessResult(next(scores), {}, {}, {"request_id": request_id})
 
-            settings = SimpleNamespace(
-                service=SimpleNamespace(run=run), git=None, author=GEPA, trace_events=(),
+            settings = trial_settings(
+                run, validation_repeats=3,
                 benchmark=SimpleNamespace(method="text_exact", grade=lambda case, result, *_args, **_kw:
-                                          Grade(float(result.output), "Fixture score")),
-                max_parallel_trials=1, validation_repeats=3, validation_min_correct_delta=None,
-                validation_trial_score_delta=None,
-            )
-            with Ledger(root, "repeat", 3, LocalTraceArchive(root)) as ledger:
-                row, = await author_feedback(settings, ledger, candidate, [case], capture_traces=True)
+                                          Grade(float(result.output), "Fixture score")))
+            with Ledger(root, "repeat", 6, LocalTraceArchive(root)) as ledger:
+                row, = await search_feedback(settings, ledger, candidate, [case], capture_traces=True)
                 self.assertEqual(row["score"], 2 / 3)
                 self.assertEqual(row["trace"], ())
                 self.assertEqual(row["output"], "")
-                reused, = await independent_eval(settings, ledger, candidate, (case,), "val", reuse_validation=True)
-            self.assertEqual(len(set(request_ids)), 3)
-            self.assertEqual(reused["score"], row["score"])
-            self.assertEqual([run["request_id"] for run in reused["repetitions"]], request_ids)
-            self.assertTrue(all(run["reused"] for run in reused["repetitions"]))
+                again, = await search_feedback(settings, ledger, candidate, [case], capture_traces=True)
+                self.assertEqual(again["score"], row["score"])
+                self.assertEqual(len(request_ids), 3)
+                accepted, = await independent_eval(settings, ledger, candidate, (case,), ACCEPTANCE_PHASE)
+                self.assertEqual(phases(ledger), ["val"] * 3 + ["acceptance"] * 3)
+            self.assertEqual(len(set(request_ids)), 6)
+            self.assertEqual(accepted["score"], 1)
+            self.assertEqual([run["request_id"] for run in accepted["repetitions"]], request_ids[3:])
+            self.assertFalse(any("reused" in run for run in accepted["repetitions"]))
 
     async def test_thresholded_validation_accepts_when_improved_cases_outnumber_regressions(self):
         with TemporaryDirectory() as directory:
             root = Path(directory) / "run"
             binding = Binding("battery", "v1", "test", "opencode", "1", "test", "catalog", "rules")
-            baseline = Candidate(binding, "base", {"rule": "baseline"})
-            candidate = Candidate(binding, "base", {"rule": "candidate"})
+            baseline = Candidate(binding, "base", {"resource_digests": {"rule": "baseline"}})
+            candidate = Candidate(binding, "base", {"resource_digests": {"rule": "candidate"}})
             cases = tuple(Case(key, "val", {"question": key}, True)
                           for key in ("small-loss", "first-win", "second-win", "large-loss"))
             scores = {
-                (baseline.id, "small-loss"): iter("100"),
-                (candidate.id, "small-loss"): iter("000"),
-                (baseline.id, "first-win"): iter("000"),
-                (candidate.id, "first-win"): iter("101"),
-                (baseline.id, "second-win"): iter("100"),
-                (candidate.id, "second-win"): iter("111"),
-                (baseline.id, "large-loss"): iter("111"),
-                (candidate.id, "large-loss"): iter("000"),
+                (baseline.id, "small-loss"): cycle("100"),
+                (candidate.id, "small-loss"): cycle("000"),
+                (baseline.id, "first-win"): cycle("000"),
+                (candidate.id, "first-win"): cycle("101"),
+                (baseline.id, "second-win"): cycle("100"),
+                (candidate.id, "second-win"): cycle("111"),
+                (baseline.id, "large-loss"): cycle("111"),
+                (candidate.id, "large-loss"): cycle("000"),
             }
-
-            def run(current, public, request_id, phase):
-                self.assertEqual(phase, "val")
+            def run(current, public, request_id):
                 return BusinessResult(next(scores[current.id, public["question"]]), {}, {}, {"request_id": request_id})
 
-            settings = SimpleNamespace(
-                service=SimpleNamespace(run=run), git=None, author=GEPA, algorithm="gepa", trace_events=(),
-                benchmark=SimpleNamespace(method="text_exact", grade=lambda case, result, *_args, **_kw:
-                                          Grade(float(result.output), "Fixture score")),
-                adapter=None, benchmark_version="v1", max_parallel_trials=1, validation_repeats=3,
-                validation_min_correct_delta=2, validation_trial_score_delta=None,
-            )
+            settings = trial_settings(
+                run, validation_repeats=3, validation_min_correct_delta=2,
+                benchmark=SimpleNamespace(method="text_exact", validation_cases=lambda: (cases, "validation"),
+                                          grade=lambda case, result, *_args, **_kw:
+                                          Grade(float(result.output), "Fixture score")))
             decision = {"search_digest": "search", "validation_digest": "validation", "validation_split": "val",
                         "validation_min_correct_delta": 2}
-            with Ledger(root, "repeat", 24, LocalTraceArchive(root)) as ledger:
-                old = await author_feedback(settings, ledger, baseline, list(cases), capture_traces=False, baseline=baseline)
-                new = await author_feedback(settings, ledger, candidate, list(cases), capture_traces=False, baseline=baseline)
+            with Ledger(root, "repeat", 48, LocalTraceArchive(root)) as ledger:
+                old = await search_feedback(settings, ledger, baseline, list(cases), capture_traces=False, baseline=baseline)
+                new = await search_feedback(settings, ledger, candidate, list(cases), capture_traces=False, baseline=baseline)
                 self.assertEqual([row["score"] for row in old], [0.5, 0.5, 0.5, 0.5])
                 self.assertEqual([row["score"] for row in new], [0.5, 1.0, 1.0, 0.0])
-                result = await validate_selection(settings, ledger, candidate, baseline, cases, decision, 1)
+                result = await validate_selection(settings, ledger, candidate, baseline, decision, 1, lock_digest="d" * 64)
                 report = json.loads((ledger.root / "validation-report.json").read_bytes())
+                self.assertEqual(phases(ledger), ["val"] * 24 + ["acceptance"] * 24)
+            self.assertEqual(report["validation_runs"], "independent")
             self.assertEqual(result["state"], "accepted")
             self.assertEqual(result["baseline_mean"], result["candidate_mean"])
             self.assertEqual(report["validation_comparison"]["score"], 1)
@@ -135,8 +155,9 @@ class ValidationTest(unittest.IsolatedAsyncioTestCase):
     async def test_replay_rejects_changed_benchmark_adapter(self):
         binding = Binding("invoice", "v1", "test", "opencode", "1", "test", "catalog", "rules")
         candidate = Candidate(binding, "base", {})
-        settings = SimpleNamespace(adapter=SimpleNamespace(binding=binding), author=GEPA,
-                                   benchmark=SimpleNamespace(), benchmark_version="v1")
+        settings = trial_settings(
+            None, native_bundle=SimpleNamespace(binding=binding, files={}, selection=None, runtime_lock=None),
+            benchmark=SimpleNamespace(identity=None, package_digest=None, validation_cases=lambda: ((), None)))
         bundle = {"validation": {"benchmark_version": "v1"},
                   "compatibility": {"author_optimizer": {"benchmark_adapter": {
                       **GEPA.benchmark_adapter.identity, "version": "different",
@@ -145,85 +166,37 @@ class ValidationTest(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(ValueError, "changed the frozen Benchmark adapter"):
                 await replay(settings, None, bundle, None)
 
-    def test_new_experiments_require_local_train_val_before_connecting(self):
-        settings = """
-[business]
-agent_id = "invoice"
-revision = "v1"
-[runtime]
-id = "invoice.opencode"
-family = "opencode"
-version = "1.18.31"
-protocol = "rsi.native-bundle.v2"
-catalog_revision = "catalog"
-slot = "rules"
-[algorithm]
-name = "gepa"
-[worker]
-[benchmark]
-"""
+    async def test_acceptance_ignores_search_scores_and_runs_both_versions_again(self):
         with TemporaryDirectory() as directory:
-            root = Path(directory)
-            config = root / "run.toml"
-            write_json(root / "old-benchmark.json", {
-                "format": BENCHMARK_FORMAT, "benchmark_id": "invoice", "version": "v1",
-                "splits": {"search": "search.jsonl", "sealed": "sealed.jsonl"}, "grading": {"method": "text_exact"},
-            })
-            for benchmark, message in (
-                ('provider = "http"', "local benchmark.manifest"),
-                ('manifest = "old-benchmark.json"', "train and val"),
-            ):
-                with self.subTest(benchmark=benchmark), patch("rsi_platform.application.bootstrap.config.business_endpoint") as connect:
-                    config.write_text(settings + benchmark)
-                    with self.assertRaisesRegex(ValueError, message):
-                        load_settings(config, author_only=True)
-                    connect.assert_not_called()
-
-    async def test_val_reuses_only_existing_scores_and_fills_missing_cases(self):
-        with TemporaryDirectory() as directory:
-            root = Path(directory)
-            manifest = root / "benchmark.json"
-            write_json(manifest, {
-                "format": VALIDATION_BENCHMARK_FORMAT, "benchmark_id": "invoice", "version": "v2",
-                "splits": {"train": "train.jsonl", "val": "val.jsonl"}, "grading": {"method": "text_exact"},
-            })
-            for split, questions in (("train", ["learn"]), ("val", ["check-one", "check-two"])):
-                rows = [{"id": key, "split": split, "public": {"question": key}, "expected": "correct"} for key in questions]
-                (root / f"{split}.jsonl").write_text("\n".join(map(json.dumps, rows)))
-
-            benchmark = BenchmarkSpec.load(manifest)
-            snapshot = benchmark.search_snapshot()
-            self.assertEqual(snapshot.split_counts, {"train": 1, "val": 2})
+            cases = tuple(Case(key, "val", {"question": key}, "correct") for key in ("check-one", "check-two"))
+            benchmark = SimpleNamespace(
+                method="text_exact", version="v2", validation_split="val",
+                validation_cases=lambda: (cases, "validation"),
+                grade=lambda case, result, *_args, **_kw: Grade(float(result.output == case.expected), "Fixture score"))
             binding = Binding("invoice", "v1", "test", "opencode", "1", "test", "catalog", "rules")
-            baseline = Candidate(binding, "base", {"rules": "wrong"})
-            candidate = Candidate(binding, "base", {"rules": "correct"})
+            baseline = Candidate(binding, "base", {"resource_digests": {"rules": "wrong"}})
+            candidate = Candidate(binding, "base", {"resource_digests": {"rules": "correct"}})
             calls = []
 
-            def run(current, public, request_id, phase):
-                calls.append((current.id, public["question"], phase))
-                return BusinessResult(current.native["rules"], {}, {}, {"request_id": request_id})
+            def run(current, public, request_id):
+                calls.append((current.id, public["question"]))
+                return BusinessResult(current.native["resource_digests"]["rules"], {}, {}, {"request_id": request_id})
 
-            settings = SimpleNamespace(
-                git=None, service=SimpleNamespace(run=run), benchmark=benchmark,
-                benchmark_version=benchmark.version, algorithm="test", adapter=None, max_parallel_trials=2,
-                validation_repeats=1,
-            )
-            decision = {"search_digest": snapshot.search_digest, "validation_split": "val",
-                        "validation_digest": snapshot.validation_digest}
-            cases, _ = benchmark.validation_cases()
-            run = root / "run"
-            with Ledger(run, "run", 4, LocalTraceArchive(run)) as ledger:
+            settings = trial_settings(run, benchmark=benchmark, benchmark_version=benchmark.version, max_parallel_trials=2)
+            decision = {"search_digest": "search", "validation_split": "val", "validation_digest": "validation"}
+            run_root = Path(directory) / "run"
+            with Ledger(run_root, "run", 7, LocalTraceArchive(run_root)) as ledger:
                 ledger.register(baseline)
                 ledger.register(candidate)
                 await independent_eval(settings, ledger, baseline, cases, "val")
                 await independent_eval(settings, ledger, candidate, cases[:1], "val")
-                result = await validate_selection(settings, ledger, candidate, baseline, None, decision, 1)
+                result = await validate_selection(settings, ledger, candidate, baseline, decision, 1, lock_digest="d" * 64)
                 report = json.loads((ledger.root / "validation-report.json").read_bytes())
-                self.assertFalse((ledger.root / "sealed-report.json").exists())
-                self.assertTrue((ledger.root / "harness-bundle.json").exists())
+                bundle = json.loads((ledger.root / "harness-bundle.json").read_bytes())
+                unchanged = await validate_selection(settings, ledger, baseline, baseline, decision, 1, lock_digest="d" * 64)
+                self.assertEqual(phases(ledger), ["val"] * 3 + ["acceptance"] * 4)
             self.assertEqual(result["state"], "accepted")
-            self.assertEqual(len(calls), 4)
-            self.assertEqual(calls[-1], (candidate.id, "check-two", "val"))
-            self.assertTrue(all(row["reused"] for row in report["baseline"]))
-            self.assertTrue(report["candidate"][0]["reused"])
-            self.assertNotIn("reused", report["candidate"][1])
+            self.assertEqual(bundle["changed_slots"], ["rules"])
+            self.assertEqual(unchanged["state"], "no_upgrade")
+            self.assertEqual(set(calls[3:]), {(version.id, case.id) for version in (baseline, candidate) for case in cases})
+            self.assertFalse(any("reused" in row for row in report["baseline"] + report["candidate"]))

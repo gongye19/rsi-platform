@@ -47,8 +47,48 @@ def validate_trace(trace: dict, request_id: str, *, receipt: dict | None, error:
         raise ValueError("Invalid business trace identity or format")
     if not isinstance(trace.get("spans"), list) or not isinstance(trace.get("events"), list):
         raise ValueError("Trace requires spans and events")
+    spans, root_id = _validate_spans(trace["spans"])
+    artifact_ids = _validate_attachments(trace.get("attachments"), request_id)
+    _validate_events(trace["events"], spans, artifact_ids)
+
+    coverage = trace.get("coverage")
+    required_coverage = CANONICAL_COVERAGE if trace["format"] == CANONICAL_TRACE_FORMAT else COVERAGE
+    if not isinstance(coverage, dict) or not required_coverage <= coverage.keys():
+        raise ValueError("Missing trace coverage categories")
+    if trace["format"] == CANONICAL_TRACE_FORMAT:
+        if coverage.keys() != CANONICAL_COVERAGE:
+            raise ValueError("Unexpected normalized coverage categories")
+        validate_calls(trace["events"], artifact_ids)
+    for entry in coverage.values():
+        if (not isinstance(entry, dict) or entry.get("status") not in ("captured", "partial", "unavailable", "not_applicable")
+                or entry["status"] in ("partial", "unavailable")
+                and (not isinstance(entry.get("reason"), str) or not entry["reason"].strip())):
+            raise ValueError("Invalid trace coverage status")
+
+    if receipt is not None:
+        if trace.get("activation") != receipt.get("activation_evidence") or not isinstance(trace.get("activation"), dict):
+            raise ValueError("Trace activation differs from the run receipt")
+        identity = {"session_id": receipt["session_id"], "runtime_id": receipt["binding"]["runtime_id"],
+                    "git_commit": receipt["git_commit"]}
+        activated = any(span["kind"] == "runtime" and all(span.get("attributes", {}).get(k) == v
+                                                           for k, v in identity.items()) for span, _, _ in spans.values())
+        if trace["format"] == CANONICAL_TRACE_FORMAT and not activated:
+            activated = any(event["type"] == "runtime.started" and spans[event["span_id"]][0]["kind"] == "runtime"
+                            and all(event["data"].get(k) == v for k, v in identity.items() if k != "git_commit")
+                            and event["data"].get("git_commit", identity["git_commit"]) == identity["git_commit"]
+                            for event in trace["events"])
+        if (error is None and spans[root_id][0]["status"] != "completed") or not activated:
+            raise ValueError("Trace is missing the completed business run or activated runtime session")
+    if error is not None:
+        if (not isinstance(error, dict) or not all(isinstance(error.get(k), str) and error[k] for k in ("code", "message"))
+                or spans[root_id][0]["status"] not in {"failed", "interrupted", "cancelled"}
+                or (error.get("span_id") is not None and error["span_id"] not in spans)):
+            raise ValueError("Invalid trace failure status or error")
+
+
+def _validate_spans(entries: list) -> tuple[dict, str]:
     spans = {}
-    for span in trace["spans"]:
+    for span in entries:
         if not isinstance(span, dict) or not {"span_id", "parent_span_id", "name", "kind", "started_at", "ended_at", "status"} <= span.keys():
             raise ValueError("Incomplete trace span")
         sid, parent = span["span_id"], span["parent_span_id"]
@@ -83,8 +123,10 @@ def validate_trace(trace: dict, request_id: str, *, receipt: dict | None, error:
         pending.extend(children[sid])
     if len(reached) != len(spans):
         raise ValueError("Trace contains unreachable spans")
+    return spans, roots[0]
 
-    items = trace.get("attachments")
+
+def _validate_attachments(items, request_id: str) -> set[str]:
     if not isinstance(items, list) or len(items) > 128:
         raise ValueError("Invalid trace attachment list")
     artifact_ids, total = set(), 0
@@ -107,9 +149,12 @@ def validate_trace(trace: dict, request_id: str, *, receipt: dict | None, error:
         total += size
     if total > MAX_ATTACHMENTS_BYTES:
         raise ValueError("Trace attachments exceed the run limit")
+    return artifact_ids
 
+
+def _validate_events(entries: list, spans: dict, artifact_ids: set[str]) -> None:
     previous = 0
-    for event in trace["events"]:
+    for event in entries:
         if (not isinstance(event, dict) or not {"seq", "span_id", "at", "type", "data"} <= event.keys()
                 or type(event["seq"]) is not int or event["seq"] <= previous
                 or not isinstance(event["span_id"], str) or event["span_id"] not in spans
@@ -122,40 +167,6 @@ def validate_trace(trace: dict, request_id: str, *, receipt: dict | None, error:
         if "artifact_id" in event and (not isinstance(event["artifact_id"], str) or event["artifact_id"] not in artifact_ids):
             raise ValueError("Unknown artifact in trace event")
         previous = event["seq"]
-
-    coverage = trace.get("coverage")
-    required_coverage = CANONICAL_COVERAGE if trace["format"] == CANONICAL_TRACE_FORMAT else COVERAGE
-    if not isinstance(coverage, dict) or not required_coverage <= coverage.keys():
-        raise ValueError("Missing trace coverage categories")
-    if trace["format"] == CANONICAL_TRACE_FORMAT:
-        if coverage.keys() != CANONICAL_COVERAGE:
-            raise ValueError("Unexpected normalized coverage categories")
-        validate_calls(trace["events"], artifact_ids)
-    for entry in coverage.values():
-        if (not isinstance(entry, dict) or entry.get("status") not in ("captured", "partial", "unavailable", "not_applicable")
-                or entry["status"] in ("partial", "unavailable")
-                and (not isinstance(entry.get("reason"), str) or not entry["reason"].strip())):
-            raise ValueError("Invalid trace coverage status")
-
-    if receipt is not None:
-        if trace.get("activation") != receipt.get("activation_evidence") or not isinstance(trace.get("activation"), dict):
-            raise ValueError("Trace activation differs from the run receipt")
-        identity = {"session_id": receipt["session_id"], "runtime_id": receipt["binding"]["runtime_id"],
-                    "git_commit": receipt["git_commit"]}
-        activated = any(span["kind"] == "runtime" and all(span.get("attributes", {}).get(k) == v
-                                                           for k, v in identity.items()) for span, _, _ in spans.values())
-        if trace["format"] == CANONICAL_TRACE_FORMAT and not activated:
-            activated = any(event["type"] == "runtime.started" and spans[event["span_id"]][0]["kind"] == "runtime"
-                            and all(event["data"].get(k) == v for k, v in identity.items() if k != "git_commit")
-                            and event["data"].get("git_commit", identity["git_commit"]) == identity["git_commit"]
-                            for event in trace["events"])
-        if (error is None and spans[roots[0]][0]["status"] != "completed") or not activated:
-            raise ValueError("Trace is missing the completed business run or activated runtime session")
-    if error is not None:
-        if (not isinstance(error, dict) or not all(isinstance(error.get(k), str) and error[k] for k in ("code", "message"))
-                or spans[roots[0]][0]["status"] not in {"failed", "interrupted", "cancelled"}
-                or (error.get("span_id") is not None and error["span_id"] not in spans)):
-            raise ValueError("Invalid trace failure status or error")
 
 
 def validate_content(value, artifact_ids):

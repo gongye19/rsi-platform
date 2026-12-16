@@ -1,10 +1,10 @@
 """Prepare the data and budget for an original optimizer run."""
 
-from rsi_platform.integrations.optimizers.host import AuthorSearch, SearchConfig
+from rsi_platform.integrations.optimizers.host import SearchHost, SearchConfig
 from rsi_platform.protocols.validation import positive
 
 
-class GepaSearch(AuthorSearch):
+class GepaSearch(SearchHost):
     def __init__(self, config: SearchConfig, reflection, launch):
         super().__init__(config, reflection, launch)
         batch = positive(self.options.pop("reflection_minibatch_size", 3), "reflection_minibatch_size", integer=True)

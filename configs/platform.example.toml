@@ -1,7 +1,9 @@
-# Copy to platform.toml and replace the example service settings.
+# Copy to configs/platform.toml. Fill in the business, Git and model settings.
+# See docs/quickstart.md for installation and the first experiment.
 schema = "rsi.platform-config.v1"
 
 [storage]
+# Relative paths are resolved from this TOML file. Use a persistent absolute path on servers.
 state_dir = "../.rsi"
 
 [defaults]
@@ -23,6 +25,8 @@ default_slot = "invoice"
 adapter = "http@v1"
 base_url = "https://invoice-staging.example.invalid"
 token_env = "RSI_INVOICE_TOKEN"
+# timeout_seconds = 120 # Set to cover business execution and attachment downloads.
+# poll_seconds = 1
 
 [businesses."invoice-staging@v1".slots.invoice]
 harness_repository = "invoice-harness@v1"
@@ -35,10 +39,24 @@ allowed_namespaces = ["invoice-service/invoice"]
 
 [benchmarks."invoice-payable@v2".source]
 adapter = "directory@v1"
-path = "../datasets/invoice-payable/v2"
+path = "../examples/invoice_benchmark"
 
 [workers."reflection@v1"]
 mode = "chat-completions"
 url = "https://models.example.invalid/v1"
 model = "reflection-model"
+# model_version = "deployment-01"
 token_env = "RSI_REFLECTION_TOKEN"
+
+# Required for rrsi@v1. Replace the image value with docker image inspect output.
+# [optimizer_artifacts."rrsi@v1"]
+# sandbox_image = "sha256:<64 hex characters>"
+# source_archive = "/path/to/rrsi-v1.tar.gz" # Optional override for a preinstalled archive.
+
+# Optional versioned input for a plugin that declares expert_guidance.
+# [evidence."invoice-guidance@v1"]
+# kind = "expert_guidance"
+# business = "invoice-staging@v1"
+# [evidence."invoice-guidance@v1".source]
+# adapter = "json@v1"
+# path = "../.rsi/evidence/invoice-guidance.v1.json"

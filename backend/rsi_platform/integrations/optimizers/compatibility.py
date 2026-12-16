@@ -2,10 +2,18 @@
 
 from rsi_platform.integrations.harnesses.capabilities import COMPONENT_GROUP
 from rsi_platform.integrations.harnesses.inventory import NativeResource, compile_edit_plan, resource_id
-from rsi_platform.integrations.harnesses.paths import relative_path
+from rsi_platform.integrations.harnesses.selectors import (
+    declared_text_role,
+    match_native_spec,
+    matches_selector,
+    relative_path,
+    whole_agent_file,
+)
+from rsi_platform.integrations.harnesses.runtime_releases import BUNDLE_OPERATION
 from rsi_platform.integrations.harnesses.runtimes import specs_for, text_edits_for
-from rsi_platform.integrations.harnesses.selectors import declared_text_role, match_native_spec, matches_selector
-from rsi_platform.integrations.optimizers.registry import REPLACE_SKILL_BODY, REPLACE_TEXT, CREATE_TEXT_FILE
+from rsi_platform.integrations.optimizers.manifests import (
+    CREATE_NATIVE, CREATE_TEXT_FILE, DELETE_NATIVE, REPLACE_NATIVE, REPLACE_SKILL_BODY, REPLACE_TEXT,
+)
 from rsi_platform.protocols.model import Binding, digest
 
 
@@ -19,15 +27,17 @@ def match_target(optimizer, spec, native_edit, *, family, version, path, selecto
     role = declared_text_role(native_edit, path, selector)
     if role is None or (operation == CREATE_TEXT_FILE and not native_edit.create):
         return None
+    return _admitted(optimizer, spec, family, version, selector, role, value_type, operation)
+
+
+def _admitted(optimizer, spec, family, version, selector, role, value_type, operation) -> dict | None:
+    """Return the compatibility record when the optimizer declares and has a rule for this edit."""
     if not any(edit.allows(role, value_type, operation, spec.evidence) for edit in optimizer.edits):
         return None
-
-    rules = [
-        rule for rule in optimizer.runtime_rules
-        if (rule.family == family and version in rule.versions and rule.component == spec.component
-            and rule.location == spec.location and rule.operation == operation
-            and matches_selector(rule.selector or (), selector))
-    ]
+    rules = [rule for rule in optimizer.runtime_rules
+             if (rule.family == family and version in rule.versions and rule.component == spec.component
+                 and rule.location == spec.location and rule.operation == operation
+                 and matches_selector(rule.selector or (), selector))]
     # A block takes precedence over historical evidence that a combination ran.
     policy = next((rule for rule in rules if rule.status == "blocked"), None) or next(iter(rules), None)
     if policy is None:
@@ -38,6 +48,17 @@ def match_target(optimizer, spec, native_edit, *, family, version, path, selecto
             "status": policy.status, "reference": policy.reference}
 
 
+def native_match(optimizer, spec, resource, family, version, operation):
+    if resource.role == "skill" and not resource.path.endswith("/SKILL.md"):
+        return None
+    if resource.role in {"tool", "hook"}:
+        directory, _, filename = resource.path.rpartition("/")
+        if directory != spec.location or not filename.endswith((".js", ".ts")):
+            return None
+    value_type = "str" if operation == CREATE_NATIVE else resource.value_type
+    return _admitted(optimizer, spec, family, version, resource.selector, resource.role, value_type, operation)
+
+
 def require_runtime_pair(optimizer, family: str, version: str) -> None:
     if not any(rule.status == "verified" and rule.family == family and version in rule.versions
                for rule in optimizer.runtime_rules):
@@ -45,6 +66,21 @@ def require_runtime_pair(optimizer, family: str, version: str) -> None:
 
 
 def catalog_targets(specs, optimizer, *, family, version) -> list[dict]:
+    if optimizer.operation == BUNDLE_OPERATION:
+        targets = []
+        samples = {"str": "", "int": 1, "bool": False, "list": [], "dict": {}}
+        for spec in specs:
+            path = spec.location
+            if spec.kind == "directory":
+                path += "/<id>/SKILL.md" if spec.component == "skills" else "/<id>.ts"
+            for selector in (*spec.selectors, ()) if whole_agent_file(spec) else spec.selectors or ((),):
+                for kind in sorted({edit.value_type for edit in optimizer.edits}):
+                    resource = NativeResource.resolve(spec, path, selector, samples[kind], None)
+                    for operation in (REPLACE_NATIVE, CREATE_NATIVE, DELETE_NATIVE) if not selector else (REPLACE_NATIVE,):
+                        match = native_match(optimizer, spec, resource, family, version, operation)
+                        if match is not None and match not in targets:
+                            targets.append(match)
+        return targets
     targets = []
     edits = text_edits_for(family, version)
     for spec in specs:
@@ -70,6 +106,22 @@ def automatic_edit_plan(binding: Binding, files: dict[str, str], resources: dict
     family, version = binding.family, binding.runtime_version
     specs, edits = specs_for(family, version), text_edits_for(family, version)
     choices = {}
+    if optimizer.operation == BUNDLE_OPERATION:
+        whole_agents = {resource.path for resource in resources.values()
+                        if resource.component == "agent_definitions" and not resource.selector}
+        selected_files = set()
+        for resource in resources.values():
+            if (resource.path in whole_agents and resource.selector) or resource.path in selected_files:
+                continue
+            spec = match_native_spec(resource.component, resource.path, resource.selector, specs)
+            match = native_match(optimizer, spec, resource, family, version, REPLACE_NATIVE)
+            if match and match["status"] == "verified":
+                choices[resource.id] = {"id": resource.id,
+                                        "projection": resource.path if not resource.selector else resource.project_as()}
+                if not resource.selector:
+                    selected_files.add(resource.path)
+        return compile_edit_plan(binding, files, {"targets": list(choices.values()), "baseline_digest": digest(files)},
+                                 native_paths=True, resources=resources)
     for resource in resources.values():
         spec = match_native_spec(resource.component, resource.path, resource.selector, specs)
         match = match_target(optimizer, spec, edits.get(spec), family=family, version=version, path=resource.path,
@@ -105,7 +157,7 @@ def automatic_edit_plan(binding: Binding, files: dict[str, str], resources: dict
         raise ValueError(f"{optimizer.id} requires exactly {optimizer.target_limit} writable target(s)."
                          f"{hint} Available: {', '.join(sorted(choices))}")
     selection = {"targets": [choices[key] for key in sorted(choices)], "baseline_digest": digest(files)}
-    return compile_edit_plan(binding, files, selection, optimizer, resources=resources)
+    return compile_edit_plan(binding, files, selection, native_paths=False, resources=resources)
 
 
 def group_coverage(targets: list[dict]) -> dict[str, list[str]]:

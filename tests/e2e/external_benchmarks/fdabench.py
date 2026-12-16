@@ -14,8 +14,9 @@ from pathlib import Path
 
 from rsi_platform.infrastructure.files import write_json
 from rsi_platform.infrastructure.ledger import Ledger
-from rsi_platform.infrastructure.trace import LocalTraceArchive
-from rsi_platform.application.bootstrap.config import load_settings
+from rsi_platform.infrastructure.trace_archive import LocalTraceArchive
+from rsi_platform.application.setup.config import load_settings
+from rsi_platform.application.setup.registrations import read_experiment
 from rsi_platform.integrations.benchmarks.snapshot import SNAPSHOT_FORMAT, http_evaluator
 from rsi_platform.application.experiments.trials import independent_eval
 from rsi_platform.integrations.harnesses.inventory import resource_id
@@ -65,13 +66,13 @@ def export_package(dataset, manifest, directory):
 
 
 async def smoke(config, root):
-    settings = load_settings(config, author_only=True)
+    settings = load_settings(read_experiment(config))
     case = next(case for case in settings.benchmark.search_snapshot().cases if case.id == "FDA0023" and case.split == "train")
     baseline = settings.baseline_candidate()
     with Ledger(root, "smoke", 1, LocalTraceArchive(root)) as ledger:
         ledger.register(baseline)
         row, = await independent_eval(settings, ledger, baseline, (case,), "train")
-        ledger.write_report("smoke-report.json", {"benchmark_lock": settings.benchmark.lock, **row})
+        ledger.write_report("smoke-report.json", {"benchmark_lock": settings.benchmark.identity, **row})
         return row
 
 

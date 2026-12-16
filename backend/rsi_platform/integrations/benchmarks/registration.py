@@ -1,4 +1,4 @@
-"""Load a platform-scored Benchmark or restore a historical grading source."""
+"""Import, load, and connect registered Benchmark snapshots."""
 from __future__ import annotations
 
 import os
@@ -6,11 +6,9 @@ import tomllib
 from dataclasses import replace
 from pathlib import Path
 
-from rsi_platform.integrations.benchmarks.graders.http import RemoteBenchmark
-from rsi_platform.integrations.benchmarks.sources.local import BenchmarkSpec
-from rsi_platform.integrations.benchmarks.registry import BenchmarkRegistry
-from rsi_platform.integrations.benchmarks.sources.snapshots import directory_snapshot, http_snapshot
-from rsi_platform.integrations.benchmarks.contracts import Benchmark
+from rsi_platform.integrations.benchmarks.graders.remote import RemoteBenchmark
+from rsi_platform.integrations.benchmarks.store import BenchmarkRegistry
+from rsi_platform.integrations.benchmarks.importing import directory_snapshot, http_snapshot
 from rsi_platform.integrations.benchmarks.snapshot import RegisteredBenchmark, http_evaluator
 from rsi_platform.protocols.validation import positive, required_text
 
@@ -20,44 +18,10 @@ BENCHMARK_REGISTRATION = "rsi.benchmark-registration.v1"
 BENCHMARK_FIELDS = {"source", "expected_package_digest", "grader"}
 
 
-def load_run_benchmark(benchmark: dict, directory: Path, *, registry_path: Path | None = None) -> Benchmark:
-    if BENCHMARK_SELECTOR <= benchmark.keys() <= BENCHMARK_SELECTOR | BENCHMARK_RUN_OPTIONS:
-        return _registered(benchmark, registry_path)
-    if set(benchmark) != {"manifest"}:
-        raise ValueError("Select a registered Benchmark with benchmark_id and version, or supply a local benchmark.manifest snapshot")
-    suite = BenchmarkSpec.load(directory / required_text(benchmark, "manifest"))
-    if suite.validation_split != "val":
-        raise ValueError("New experiments require a rsi.benchmark.v2 package with train and val")
-    return suite
-
-
-def load_replay_benchmark(benchmark: dict, directory: Path, facts: dict, *, allows_remote: bool,
-                          registry_path: Path | None = None) -> Benchmark:
-    if BENCHMARK_SELECTOR <= benchmark.keys() <= BENCHMARK_SELECTOR | BENCHMARK_RUN_OPTIONS:
-        return _registered(benchmark, registry_path)
-    if benchmark.get("provider") == "http":
-        if not allows_remote:
-            raise ValueError("Remote Benchmarks require the author optimizer and HTTP bundle flow")
-        token_key = "token_env" if "token_env" in benchmark else "search_token_env"
-        search_token = os.environ.get(required_text(benchmark, token_key), "")
-        sealed_token = os.environ.get(required_text(benchmark, "sealed_token_env"), "") if "sealed_token_env" in benchmark else None
-        suite = RemoteBenchmark(required_text(benchmark, "url"), required_text(benchmark, "benchmark_id"),
-                                required_text(benchmark, "version"), search_token, sealed_token,
-                                timeout=positive(benchmark.get("timeout_seconds", 300), "benchmark.timeout_seconds"),
-                                interval=positive(benchmark.get("poll_seconds", 0.25), "benchmark.poll_seconds"))
-        verify_grader_business(suite, facts)
-        return suite
-    if "manifest" in benchmark:
-        if set(benchmark) != {"manifest"}:
-            raise ValueError("A benchmark package uses only benchmark.manifest")
-        return BenchmarkSpec.load(directory / required_text(benchmark, "manifest"))
-    if required_text(benchmark, "adapter") != "jsonl-exact":
-        raise ValueError("Unsupported benchmark adapter")
-    search = (directory / required_text(benchmark, "search")).resolve()
-    sealed = (directory / required_text(benchmark, "sealed")).resolve()
-    if search == sealed:
-        raise ValueError("Search and sealed cases must use separate files")
-    return BenchmarkSpec(required_text(benchmark, "version"), search, sealed)
+def load_run_benchmark(benchmark: dict, *, registry_path: Path | None = None) -> RegisteredBenchmark:
+    if not BENCHMARK_SELECTOR <= benchmark.keys() <= BENCHMARK_SELECTOR | BENCHMARK_RUN_OPTIONS:
+        raise ValueError("Select a registered Benchmark with benchmark_id and version")
+    return _registered(benchmark, registry_path)
 
 
 def _registered(benchmark: dict, registry_path: Path | None) -> RegisteredBenchmark:
@@ -69,12 +33,12 @@ def _registered(benchmark: dict, registry_path: Path | None) -> RegisteredBenchm
     return snapshot
 
 
-def verify_grader_business(suite: RemoteBenchmark, facts: dict) -> None:
-    environment = suite.manifest.get("environment_revision")
-    if environment is not None and facts.get("benchmark_environment_revision") != environment:
+def verify_grader_business(registered: RemoteBenchmark, capabilities: dict) -> None:
+    environment = registered.manifest.get("environment_revision")
+    if environment is not None and capabilities.get("benchmark_environment_revision") != environment:
         raise ValueError("Business cannot attest to the configured Benchmark environment")
-    supported = facts.get("benchmark_evidence", {})
-    for requirement in suite.manifest.get("required_evidence", []):
+    supported = capabilities.get("benchmark_evidence", {})
+    for requirement in registered.manifest.get("required_evidence", []):
         if requirement["kind"] == "trace_events":
             present = set(requirement["event_types"]) <= set(supported.get("event_types", []))
         else:
@@ -83,9 +47,9 @@ def verify_grader_business(suite: RemoteBenchmark, facts: dict) -> None:
             raise ValueError("Business does not advertise required Benchmark evidence")
 
 
-def connect_registered_grader(suite: Benchmark, benchmark: dict, facts: dict) -> Benchmark:
-    if not isinstance(suite, RegisteredBenchmark) or suite.method != "http":
-        return suite
+def connect_registered_grader(registered: RegisteredBenchmark, benchmark: dict, capabilities: dict) -> RegisteredBenchmark:
+    if registered.method != "http":
+        return registered
     config = benchmark["grader"]
     if not isinstance(config, dict) or not {"url", "token_env"} <= config.keys() <= {
         "url", "token_env", "timeout_seconds", "poll_seconds",
@@ -95,19 +59,19 @@ def connect_registered_grader(suite: Benchmark, benchmark: dict, facts: dict) ->
     token = os.environ.get(token_env, "")
     if not token:
         raise ValueError(f"Required environment variable {token_env} is empty")
-    remote = RemoteBenchmark(required_text(config, "url"), suite.manifest["benchmark_id"], suite.version, token,
+    remote = RemoteBenchmark(required_text(config, "url"), registered.manifest["benchmark_id"], registered.version, token,
                              timeout=positive(config.get("timeout_seconds", 300), "benchmark.grader.timeout_seconds"),
                              interval=positive(config.get("poll_seconds", 0.25), "benchmark.grader.poll_seconds"))
     upstream = {key: remote.manifest[key] for key in ("benchmark_digest", "evaluator_digest", "score_kind")}
-    if remote.validation_split != "val" or suite.manifest["evaluator"] != http_evaluator(
+    if registered.manifest["evaluator"] != http_evaluator(
             upstream, remote.manifest.get("required_evidence", [])):
         raise ValueError("Registered Benchmark does not match its live grader contract")
-    verify_grader_business(remote, facts)
+    verify_grader_business(remote, capabilities)
     live = {(case.split, case.id): case.public for case in remote.search_snapshot().cases}
-    frozen = {(case.split, case.id): case.public for case in suite.search_snapshot().cases}
+    frozen = {(case.split, case.id): case.public for case in registered.search_snapshot().cases}
     if live != frozen:
         raise ValueError("Registered Benchmark case inputs differ from the grading service")
-    return replace(suite, _grader=remote)
+    return replace(registered, _grader=remote)
 
 
 def import_benchmark_directory(directory: Path, *, registry_path: Path | None = None) -> dict:
@@ -154,4 +118,4 @@ def list_benchmarks(benchmark_id: str | None, *, registry_path: Path | None = No
 
 def show_benchmark(benchmark_id: str, version: str, *, registry_path: Path | None = None) -> dict:
     snapshot = BenchmarkRegistry(registry_path).load(benchmark_id, version)
-    return {"manifest": snapshot.manifest, "lock": snapshot.lock}
+    return {"manifest": snapshot.manifest, "lock": snapshot.identity}

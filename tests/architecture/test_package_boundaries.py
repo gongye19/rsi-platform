@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import os
 import subprocess
 import sys
 import unittest
@@ -12,21 +13,41 @@ import rsi_platform
 
 _ALLOWED = {
     "application": set(),
-    "application.bootstrap": {"protocols", "integrations", "infrastructure", "application.experiments", "application.releases"},
+    "application.commands": {"protocols", "integrations", "infrastructure", "application.setup",
+                             "application.experiments", "application.releases"},
+    "application.setup": {"protocols", "integrations", "infrastructure", "application.experiments", "application.releases"},
     "application.experiments": {"protocols", "integrations", "application.releases"},
     "application.releases": {"protocols", "integrations.harnesses", "infrastructure.files"},
     "integrations": set(),
+    "integrations.inputs": {"protocols"},
     "integrations.harnesses": {"protocols"},
     "integrations.businesses": {"protocols", "integrations.harnesses", "infrastructure.http"},
     "integrations.benchmarks": {"protocols", "infrastructure.http"},
-    "integrations.optimizers": {"protocols", "integrations.harnesses"},
-    "infrastructure": {"protocols", "integrations.harnesses", "integrations.optimizers", "application.experiments.ports"},
-    "receiver": {"protocols", "integrations.harnesses", "infrastructure.files", "infrastructure.git"},
+    "integrations.optimizers": {"protocols", "integrations.harnesses", "integrations.inputs"},
+    "infrastructure": {"protocols"},
+    "receiver": {"protocols", "integrations.harnesses", "infrastructure.files"},
     "protocols": set(),
 }
 
 
 class PackageBoundariesTest(unittest.TestCase):
+    def test_source_files_stay_below_one_thousand_lines(self):
+        root = Path(__file__).resolve().parents[2]
+        suffixes = {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".css", ".html", ".sh"}
+        generated = {"__pycache__", "node_modules", "out", "dist", "build"}
+        oversized = []
+        for folder in ("backend", "console", "deploy", "docs", "examples", "tests"):
+            for directory, children, names in os.walk(root / folder):
+                children[:] = [name for name in children if name not in generated and not name.startswith(".")]
+                for name in names:
+                    path = Path(directory) / name
+                    if path.suffix in suffixes or "Dockerfile" in name:
+                        with path.open(encoding="utf-8") as source:
+                            lines = sum(1 for _ in source)
+                        if lines >= 1000:
+                            oversized.append(f"{path.relative_to(root)} ({lines} lines)")
+        self.assertFalse(oversized, "Split large source files along clear responsibilities")
+
     def test_dependencies_follow_package_ownership(self):
         package_dir = Path(rsi_platform.__file__).parent
         paths = tuple(package_dir.rglob("*.py"))
@@ -74,7 +95,9 @@ assert len(catalog_revision("opencode", "1.18.31")) == 64
         examples = Path(__file__).resolve().parents[2] / "tests/e2e"
         allowed = {
             "external_benchmarks/business_service.py": {"rsi_platform.receiver", "rsi_platform.infrastructure.files"},
-            "invoice/receiver.py": {"rsi_platform.receiver", "rsi_platform.infrastructure.files", "rsi_platform.integrations.harnesses.legacy.runtime"},
+            "invoice/receiver.py": {"rsi_platform.receiver", "rsi_platform.infrastructure.files"},
+            "invoice/runtimes.py": {"rsi_platform.receiver"},
+            "invoice/scenario.py": {"rsi_platform.receiver"},
         }
         for name, allowed_imports in allowed.items():
             tree = ast.parse((examples / name).read_text(encoding="utf-8"), name)

@@ -3,10 +3,12 @@
 from dataclasses import dataclass
 
 from rsi_platform.integrations.harnesses.bundle import NativeBundle
+from rsi_platform.integrations.harnesses.runtime_releases import BUNDLE_OPERATION
 from rsi_platform.integrations.harnesses.runtimes import text_edits_for
-from rsi_platform.integrations.harnesses.skills import split_skill_document
+from rsi_platform.integrations.harnesses.selectors import split_skill_document
 from rsi_platform.integrations.optimizers.compatibility import edit_operation, match_target
-from rsi_platform.integrations.optimizers.registry import AuthorOptimizer
+from rsi_platform.integrations.optimizers.native_projection import NativeProjection
+from rsi_platform.integrations.optimizers.manifests import OptimizerManifest
 
 
 @dataclass(frozen=True)
@@ -18,7 +20,7 @@ class TextSlot:
 
 
 class TextProjection:
-    def __init__(self, bundle: NativeBundle, author: AuthorOptimizer):
+    def __init__(self, bundle: NativeBundle, optimizer: OptimizerManifest):
         self.bundle = bundle
         self.slots: dict[str, TextSlot] = {}
         self.matches: dict[str, dict] = {}
@@ -29,14 +31,14 @@ class TextProjection:
             spec = bundle.mappings[grant.id]
             baseline = bundle.projection.baseline.get(grant.projection)
             value_type = bundle.value_types[grant.id]
-            match = match_target(author, spec, edits.get(spec), family=bundle.binding.family, version=bundle.binding.runtime_version,
+            match = match_target(optimizer, spec, edits.get(spec), family=bundle.binding.family, version=bundle.binding.runtime_version,
                                  path=grant.path, selector=grant.selector,
                                  value_type="str" if grant.create and value_type is type(None) else value_type.__name__,
                                  operation=edit_operation(grant.label, create=grant.create))
             if grant.delete or match is None or match["role"] != grant.label:
-                raise ValueError(f"AUTHOR_TARGET_UNSUPPORTED: {grant.id} for {author.id}")
+                raise ValueError(f"AUTHOR_TARGET_UNSUPPORTED: {grant.id} for {optimizer.id}")
             if match["status"] == "blocked":
-                raise ValueError(f"AUTHOR_TARGET_UNSUPPORTED: {grant.id} blocked for {author.id}: {match['reference']}")
+                raise ValueError(f"AUTHOR_TARGET_UNSUPPORTED: {grant.id} blocked for {optimizer.id}: {match['reference']}")
             if grant.label == "skill":
                 if baseline is None:
                     raise ValueError("Skill body optimization requires a seeded SKILL.md with frontmatter")
@@ -46,10 +48,10 @@ class TextProjection:
                 slot = TextSlot(grant.projection, baseline or "", absent=baseline is None)
             self.slots[grant.id] = slot
             self.matches[grant.id] = {**match, "path": grant.path}
-        if author.target_limit is not None and len(self.slots) != author.target_limit:
-            raise ValueError(f"{author.id} requires exactly {author.target_limit} writable target(s)")
+        if optimizer.target_limit is not None and len(self.slots) != optimizer.target_limit:
+            raise ValueError(f"{optimizer.id} requires exactly {optimizer.target_limit} writable target(s)")
         if not self.slots:
-            raise ValueError(f"{author.id} requires at least one writable target")
+            raise ValueError(f"{optimizer.id} requires at least one writable target")
 
     @property
     def seed(self) -> dict[str, str]:
@@ -67,3 +69,9 @@ class TextProjection:
                 continue
             files[slot.path] = slot.prefix + value
         return self.bundle.candidate_files(files)
+
+
+def optimizer_projection(bundle, optimizer):
+    if optimizer.operation == BUNDLE_OPERATION:
+        return NativeProjection(bundle, optimizer)
+    return TextProjection(bundle, optimizer)

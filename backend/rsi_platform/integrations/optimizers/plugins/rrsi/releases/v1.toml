@@ -1,0 +1,81 @@
+schema = "rsi.author-optimizer.v1"
+name = "rrsi"
+id = "author.rrsi.v1"
+repository = "https://github.com/google-research/rrsi"
+commit = "be50316e1db05914068a973f322770ef08ed7ba1"
+archive_sha256 = "49435c1b25b658d843edd002b72a497830fdae25d415bd32216d3795a5d1def0"
+entrypoint = "rrsi_guest.py"
+strategy = "rrsi"
+operation = "edit_native_resources"
+default = true
+version = "v1"
+
+[benchmark_adapter]
+id = "rsi.benchmark-adapter.rrsi"
+version = "1"
+required_splits = ["train", "val"]
+grading_methods = ["text_exact", "json_exact", "json_fields", "artifact_checks", "http"]
+startup_inputs = "ids"
+train_references = false
+validation_feedback = "scores"
+train_component_trace = false
+
+[[edit]]
+role = "prompt"
+value_type = "str"
+operations = ["replace_native_resource"]
+evidence = ["model_system_text", "named_agent_system_text", "agent_registry", "model_tool_metadata"]
+
+[[edit]]
+role = "skill"
+value_type = "str"
+operations = ["replace_native_resource", "create_native_file", "delete_native_file"]
+evidence = ["model_skill_body"]
+
+[[edit]]
+role = "tool"
+value_type = "str"
+operations = ["replace_native_resource", "create_native_file", "delete_native_file"]
+evidence = ["native_tool_call"]
+
+[[edit]]
+role = "hook"
+value_type = "str"
+operations = ["replace_native_resource", "create_native_file", "delete_native_file"]
+evidence = ["native_hook_event"]
+
+[[edit]]
+role = "config"
+value_type = "int"
+operations = ["replace_native_resource"]
+evidence = ["session_scheduling"]
+
+[[edit]]
+role = "file"
+value_type = "str"
+operations = ["replace_native_resource", "create_native_file", "delete_native_file"]
+evidence = ["agent_registry"]
+
+[trial]
+evaluation_splits = ["train"]
+target_token_usage = true
+score_agent_failures = true
+
+[trace]
+adapter = "rrsi-trial@v1"
+formats = ["rsi.business-trace.v2"]
+events = ["runtime.activation", "step.output", "call.request", "call.result", "harness.used", "model.summary"]
+
+[[artifacts.exports]]
+id = "frontier"
+kind = "rrsi-frontier"
+path = "frontier.json"
+media_type = "application/json"
+required = true
+
+[[artifacts.exports]]
+id = "edit-history"
+kind = "rrsi-edit-history"
+path = "edit-history.jsonl"
+media_type = "application/x-ndjson"
+required = true

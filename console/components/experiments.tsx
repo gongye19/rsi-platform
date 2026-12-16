@@ -62,16 +62,16 @@ export function ExperimentWizard({ workspace, onStart }: {
   const [agentPicked, pickAgent] = useState(false);
   const [benchPicked, pickBench] = useState(false);
   const [component, pickComponent] = useState(false);
-  const [algo, setAlgo] = useState<Algorithm>("GEPA 0.1.4");
+  const [algo, setAlgo] = useState<Algorithm | null>(null);
   const [budget, setBudget] = useState(6);
   const [checked, setChecked] = useState(false);
   const inputValid = workspace.agentReady && workspace.benchmarkReady && agentPicked && benchPicked && !!name.trim();
   const budgetValid = Number.isInteger(budget) && budget >= 1 && budget <= 20;
-  const enabled = [inputValid, component, budgetValid, checked && inputValid && component && budgetValid][step];
+  const enabled = [inputValid, component, !!algo && budgetValid, checked && inputValid && component && !!algo && budgetValid][step];
   function advance() {
     if (!enabled) return;
     if (step < 3) { setStep(step + 1); setChecked(false); }
-    else onStart({ name: name.trim(), algorithm: algo, proposals: budget });
+    else if (algo) onStart({ name: name.trim(), algorithm: algo, proposals: budget });
   }
   return <>
     <PageHeading title="新建实验" detail="锁定基线、优化目标和验证集后开始实验。" />
@@ -102,7 +102,7 @@ export function ExperimentWizard({ workspace, onStart }: {
           {step === 3 && <><p className="subtle">用锂电池示例模拟预检。</p>
             <div className="check-list">{["业务入口与 Runtime 已登记", "Git 基线与组件匹配", `${algo} 可优化当前规则`, "训练与验证数据可用"].map(label => <div key={label}>
               {checked ? <CircleCheck size={17} className="green-text" /> : <span className="circle-empty" />}{label}</div>)}</div>
-            <Button onClick={() => setChecked(true)} disabled={checked || !inputValid || !component || !budgetValid}><Zap size={16} />{checked ? "预检已通过" : "运行预检"}</Button></>}
+            <Button onClick={() => setChecked(true)} disabled={checked || !inputValid || !component || !algo || !budgetValid}><Zap size={16} />{checked ? "预检已通过" : "运行预检"}</Button></>}
         </div>
         <footer className="wizard-footer">{step === 0 ? <a href="#experiments" className="button secondary">取消</a>
           : <Button onClick={() => { setStep(step - 1); setChecked(false); }}><ArrowLeft size={16} /> 上一步</Button>}
@@ -113,7 +113,7 @@ export function ExperimentWizard({ workspace, onStart }: {
         <div className="config-line"><Server size={17} /><div><span>业务 Agent</span><strong>{agentPicked ? workspace.agent.name : "待选择"}</strong></div></div>
         <div className="config-line"><Layers3 size={17} /><div><span>Benchmark</span><strong>{benchPicked ? benchmark.name : "待选择"}</strong></div></div>
         <div className="config-line"><FileCode2 size={17} /><div><span>优化组件</span><strong>{component ? harness.path : "待选择"}</strong></div></div>
-        <div className="config-line"><FlaskConical size={17} /><div><span>算法</span><strong>{step >= 2 ? algo : "待选择"}</strong></div></div>
+        <div className="config-line"><FlaskConical size={17} /><div><span>算法</span><strong>{algo ?? "待选择"}</strong></div></div>
       </aside>
     </div>
   </>;

@@ -1,60 +1,87 @@
-# Harness Git 仓库接入规范
+# Harness Git 仓库接入指南
 
-每个业务可以提供自己的 GitHub 或 GitLab 仓库。该仓库存放业务可加载的 Harness 原生文件和正式发布记录。实验平台从仓库读取基线，试跑候选留在平台本地，人工审核后才把正式版本推回登记的仓库。业务正式部署按发布 tag 同步。
+每个业务建一个独立的 Harness 仓库，例如 `battery-agent-harness`。业务可以把它检出到 `battery-agent/harness/`。每个分支根目录放一套完整的 Harness。平时修改规则、Skill、Agent 或插件，通过 commit 和 tag 管理版本。需要同时维护两套 Harness 时，再给第二套分配独立的 Harness ID 和发布分支。
 
-## 交付清单
+## 目录怎么放
 
-| 项目 | 提供内容 |
-| --- | --- |
-| 仓库地址 | 可访问的 Git clone 地址。私有库通过 Git 凭据或 SSH 接入，地址中使用无凭据的形式。 |
-| 归属 | 业务 ID、Harness ID、业务中负责加载它的槽位。三者与业务 API 的能力回执一致。 |
-| 初始基线 | 已提交的原生 Harness 文件及稳定 tag 或完整 commit SHA。业务已在运行的版本，也可由能力接口回报实际启用的 SHA。 |
-| 运行身份 | 实际 Runtime 家族、精确版本、发行物摘要。从业务实际部署取得，用于校验原生文件适用的版本。 |
-| 权限 | 平台试跑身份能读取仓库和相关引用。人工发布身份能向约定的发布分支和发布 tag 写入。业务部署身份拥有读取权限。 |
-
-业务可把现有原生文件和加载路径交给平台协助打包。组件 ID 和字段选择器由平台内置 Runtime 映射确认。将同一 Runtime 用于多个不同业务时，各业务仍有各自的 Harness 文件和基线。
-
-## 仓库布局
-
-采用以下目录结构。单业务独立仓库和多个 Harness 共用的仓库都能使用同一套规则。
+以 OpenCode `1.18.31` 和 `1.18.32` 的项目布局为例。交付时保留业务实际使用的 Harness 文件及其依赖的相对路径。
 
 ```text
-businesses/
-  invoice-service/
-    invoice/
-      harness.json
-      files/
-        project/AGENTS.md
+battery-agent/harness/
+├── harness.json
+├── AGENTS.md
+├── opencode.json                               # 或 opencode.jsonc
+└── .opencode/
+    ├── agents/<agent-id>.md
+    ├── skills/<skill-id>/SKILL.md
+    ├── commands/<command-id>.md
+    ├── tools/<tool-id>.ts
+    └── plugins/<plugin-id>.ts
 ```
 
-`files/` 的路径按实际 Runtime 加载方式组织。上例使用 OpenCode 项目规则。这里存放业务实际加载的全套 Harness 文件。每套支持 1–128 个 UTF-8 普通文件，单文件最多 64 KiB，清单索引与目录内容一致。更换 Runtime 版本或制品后，按实际部署重新登记基线，即使原生文件相同也要更新 Runtime 身份。
+目录树展示文件的放置位置。MCP、权限、上下文压缩等能力通过 `opencode.json` 或 `opencode.jsonc` 的配置字段设置。
 
-`harness.json` 由平台按 `rsi.git-harness.v2` 生成。它包含 `business_id`、`harness_id`、`runtime`、完整文件索引、原生资源索引及 `origin`。首次接入时可用 `rsi git-seed <登记说明.json> <原生文件目录> <本地检出目录>` 生成基线清单和文件，再提交到仓库并创建初始 tag。以下是登记说明示例，发行物摘要应替换为部署环境中的实际 SHA-256。
+业务准备原生文件并提供实际的加载方式。配置引用的本地文件按原相对路径一起提交。每版可包含 1–128 个 UTF-8 普通文件，每个文件最多 64 KiB。把鉴权凭据通过部署环境提供。
+
+## Harness 清单
+
+`harness.json` 放在仓库根目录，登记这套 Harness 的归属和适用运行时。下面是 OpenCode `1.18.32` 的完整示例。
 
 ```json
 {
-  "business_id": "invoice-service",
-  "harness_id": "invoice",
+  "format": "rsi.git-harness.v3",
+  "business_id": "battery-agent",
+  "harness_id": "opencode",
   "runtime": {
     "family": "opencode",
-    "version": "1.18.32",
-    "artifact_digest": "REPLACE_WITH_DEPLOYED_RUNTIME_SHA256"
-  },
-  "files": ["project/AGENTS.md"],
-  "resources": [
-    {"component": "instructions_rules", "path": "project/AGENTS.md", "selector": []}
-  ]
+    "version": "1.18.32"
+  }
 }
 ```
 
-## 版本、发布和回滚
+平台从所选 commit 读取原生文件，并按运行时识别组件。日常改规则、增删 Skill 或调整配置时，直接提交对应文件。更新业务 ID、Harness ID 或适用运行时时，同步更新清单。已发布的旧版清单可继续使用原 tag 加载。
 
-| Git 引用 | 约定 |
-| --- | --- |
-| `refs/tags/harness/<业务 ID>/<Harness ID>/<版本>` | 初始基线可用 `v0`。验收后的正式版本使用新 tag。每个 tag 固定对应一个提交。业务启动加载已验收的 tag。 |
-| `refs/heads/releases/<业务 ID>/<Harness ID>` | 平台追加正式发布提交。仓库的默认分支由仓库负责人管理。 |
-| `refs/tags/harness-baselines/<业务 ID>/<Harness ID>/<SHA>` | 当本轮基线无法从正式分支历史取回时，平台随发布保留其固定引用。 |
+## 第一次怎么推
 
-发布需要远端支持原子 push，使正式分支和对应 tag 一起更新。将正式分支和上述固定 tag 的写权限限定到发布身份，禁止重写已发布 tag。平台记录候选、本轮基线和验收来源。修改正式 Harness 时创建新版本，回滚时把业务启动配置改为上一发布 tag 并重启。
+1. 建一个空的私有 Harness 仓库。把当前实际运行的基线文件整理到 `battery-agent/harness/`，按上面的示例准备 `harness.json`。也可以把目录和运行时信息交给平台生成清单。
+2. 在 `battery-agent/` 下执行下面的命令。按实际情况换掉仓库地址、业务 ID 和 Harness ID。
 
-业务实验服务按请求收到全量候选文件，通常只需要为每次任务创建独立临时目录。Git 仓库的读取权限由平台试跑环境以及业务正式部署进程分别配置。Trace、逐题评分和额外实验日志保留在实验平台侧。
+```sh
+repo="git@github.com:your-org/battery-agent-harness.git"
+branch="releases/battery-agent/opencode"
+baseline_tag="harness/battery-agent/opencode/v0"
+
+git init --initial-branch="$branch" harness
+git -C harness remote add origin "$repo"
+git -C harness add --all
+git -C harness commit -m "Seed the current Battery Agent Harness"
+git -C harness tag "$baseline_tag"
+git -C harness push --atomic origin "HEAD:refs/heads/$branch" "refs/tags/$baseline_tag"
+git -C harness rev-parse HEAD
+```
+
+3. 把仓库地址、业务 ID、Harness ID、加载槽位、初始 tag 或完整 commit SHA 发给平台。业务能力接口报告实际运行时的家族、精确版本和制品 SHA-256。平台开跑时校验运行时，并记录实际使用的基线 commit SHA。
+
+业务更新基线后，可推送新的基线 tag，例如 `harness/battery-agent/opencode/baseline-r2`。沿用旧版清单的仓库，可以在新基线 commit 中把清单换成上面的格式。平台验收并人工发布后，会推进对应的发布分支并创建新 tag。为平台配置仓库读取权限，并为发布身份开放该发布分支及 tag 的写权限。已发布 tag 应保持指向原 commit。
+
+## 之后怎么拉、切换和回滚
+
+业务部署配置记录**运行时版本和 Harness tag**。首次部署到新的工作目录时，先检出这个仓库。已有仓库时，从 `fetch` 开始。下面以正式版本 `r003` 为例。
+
+```sh
+repo="git@github.com:your-org/battery-agent-harness.git"
+tag="harness/battery-agent/opencode/r003"
+
+git clone --no-checkout "$repo" harness
+git -C harness fetch origin "refs/tags/$tag:refs/tags/$tag"
+git -C harness switch --detach "refs/tags/$tag"
+git -C harness rev-parse HEAD
+```
+
+在部署前确认运行时与该版本的 `harness.json` 一致，然后让业务启动器从 `battery-agent/harness/` 加载，并重启服务。如果业务原本从其他目录读配置，上线时要同步更新实际加载路径。业务用能力接口回报实际加载的 commit SHA。回滚时，把 `tag` 改为上一个已部署版本，重复拉取和切换步骤。跨 OpenCode 版本或跨框架回滚时，同时切回与该 tag 配套的运行时。若使用 RSI 发布接收器，在部署配置中把 `BUSINESS_RSI_HARNESS_VERSION` 设为正式版本号（如 `r003`），重启时由接收器校验和加载。
+
+## 什么时候开另一个分支
+
+一次性升级 OpenCode 时，可以沿用 `releases/battery-agent/opencode`，用新 tag 记录新版本，保留旧 tag 供回滚。需要并行维护 OpenCode 旧版和新版，或需要在保留 OpenCode 的同时试验另一种框架时，在同一个仓库为第二套 Harness 建立自己的 ID 和分支，例如 `releases/battery-agent/opencode-v2`。按首次推送的方式准备该分支的根目录、清单和初始 tag，每个分支独立发布。业务部署仍只加载本次选定的一套。
+
+实验期间，候选文件按请求发给业务，由业务在独立的运行目录加载。正式部署的 `harness/` 目录只在业务切换版本时更新。

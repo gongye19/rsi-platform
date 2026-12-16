@@ -1,0 +1,87 @@
+# Copy to platform.toml and replace the service, repository, model and dataset paths.
+schema = "rsi.platform-config.v1"
+
+[storage]
+state_dir = "../.rsi"
+
+[defaults]
+worker = "reflection@v1"
+
+[defaults.budget]
+max_trials = 400
+max_proposals = 60
+
+[defaults.validation]
+repeats = 3
+
+[businesses."fda@v1"]
+agent_id = "fdabench-opencode-business"
+deployment_revision = "native-http-v1"
+default_slot = "report"
+
+[businesses."fda@v1".connection]
+base_url = "https://fda-staging.example.invalid"
+token_env = "RSI_FDA_BUSINESS_TOKEN"
+# Reference budget for the FDA report executor. Match the deployed endpoint's limit.
+timeout_seconds = 7320
+poll_seconds = 1
+
+[businesses."fda@v1".slots.report]
+harness_repository = "fda@v1"
+harness_id = "fdabench"
+expected_runtime = "opencode@1.18.32"
+
+[harness_repositories."fda@v1"]
+repository = "git@github.com:example/fda-harness.git"
+allowed_namespaces = ["fdabench-opencode-business/fdabench"]
+
+[businesses."nmc@v1"]
+agent_id = "nmc-research"
+deployment_revision = "nmc.v3"
+default_slot = "verification"
+
+[businesses."nmc@v1".connection]
+base_url = "https://nmc-staging.example.invalid"
+token_env = "RSI_NMC_BUSINESS_TOKEN"
+timeout_seconds = 520
+poll_seconds = 0.4
+
+[businesses."nmc@v1".slots.verification]
+harness_repository = "nmc@v1"
+harness_id = "verification"
+expected_runtime = "opencode@1.18.31"
+
+[harness_repositories."nmc@v1"]
+repository = "git@github.com:example/nmc-harness.git"
+allowed_namespaces = ["nmc-research/verification"]
+
+[benchmarks."fdabench-report@lite-rs-train40-val20-s42"]
+expected_package_digest = "5af0b5023a5ce42728839866de7849c5ccae4aa9139a946d1e9d6ebd5732a767"
+
+[benchmarks."fdabench-report@lite-rs-train40-val20-s42".source]
+adapter = "directory@v1"
+path = "../datasets/fdabench-report/lite-rs-train40-val20-s42"
+
+[benchmarks."fdabench-report@lite-rs-train40-val20-s42".grader]
+adapter = "http@v1"
+base_url = "https://fda-grader.example.invalid"
+token_env = "RSI_FDA_GRADER_TOKEN"
+timeout_seconds = 720
+poll_seconds = 1
+
+[benchmarks."nmc-claims-retrieval@train35-val15-json2-339f1b02e2c5"]
+expected_package_digest = "2c2dce3a13ef4d1aa3cc9a780d1481b33a7e7d960f8379bc67b5f1dcd2cc673e"
+
+[benchmarks."nmc-claims-retrieval@train35-val15-json2-339f1b02e2c5".source]
+adapter = "directory@v1"
+path = "../datasets/nmc-claims-retrieval/train35-val15-json2-339f1b02e2c5"
+
+[workers."reflection@v1"]
+mode = "chat-completions"
+url = "https://models.example.invalid/v1"
+model = "reflection-model"
+token_env = "RSI_REFLECTION_TOKEN"
+
+# Register the content ID from the locally built RRSI worker image.
+# [optimizer_artifacts."rrsi@v1"]
+# sandbox_image = "sha256:<64 hex digits>"

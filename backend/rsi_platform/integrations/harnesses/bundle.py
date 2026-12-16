@@ -6,19 +6,18 @@ import re
 from dataclasses import asdict
 from pathlib import Path
 
-from rsi_platform.integrations.harnesses.registry import BUNDLE_OPERATION, Component, resolve
-from rsi_platform.integrations.harnesses.paths import check_distinct_paths
-from rsi_platform.integrations.harnesses.projection import Projection, Resource
-from rsi_platform.integrations.harnesses.runtimes import catalog_revision, specs_for
+from rsi_platform.integrations.harnesses.runtime_releases import BUNDLE_OPERATION, Component, resolve
 from rsi_platform.integrations.harnesses.selectors import (
-    Grant,
+    check_distinct_paths,
     checked_files,
-    is_prompt,
+    Grant,
     locate_value,
     match_grant,
     parse_document,
     serialize_document,
 )
+from rsi_platform.integrations.harnesses.projection import Projection, Resource
+from rsi_platform.integrations.harnesses.runtimes import catalog_revision, specs_for
 from rsi_platform.protocols.model import (
     ActivationRejected,
     Binding,
@@ -27,30 +26,28 @@ from rsi_platform.protocols.model import (
     digest,
 )
 
-LEGACY_BUNDLE_PROTOCOL = "rsi.native-bundle.v1"
 BUNDLE_PROTOCOL = "rsi.native-bundle.v2"
-BUNDLE_PROTOCOLS = {LEGACY_BUNDLE_PROTOCOL, BUNDLE_PROTOCOL}
 BUNDLE_COMPONENT = Component("native_bundle", BUNDLE_OPERATION, BUNDLE_PROTOCOL, "business_native_loader",
                              "native_resources_loaded")
 
 
-def bundle_lock(binding: Binding, artifact: str) -> dict:
+def runtime_lock(binding: Binding, artifact: str) -> dict:
     release = resolve(binding.family, binding.runtime_version)
     revision = catalog_revision(binding.family, binding.runtime_version)
-    if (binding.protocol not in BUNDLE_PROTOCOLS or binding.catalog_revision != revision
+    if (binding.protocol != BUNDLE_PROTOCOL or binding.catalog_revision != revision
             or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", binding.slot)):
         raise ValueError("Invalid native bundle binding or catalog revision")
-    return release.lock(artifact, binding_revision=revision)
+    return release.runtime_lock(artifact, catalog_revision=revision)
 
 
 class NativeBundle:
     """Bind a platform edit plan to a frozen native baseline."""
 
-    def __init__(self, binding: Binding, artifact: str, baseline: dict, grants: list, selected: list[str], profile, parameters,
+    def __init__(self, binding: Binding, artifact: str, baseline: dict, grants: list, selected: list[str],
                  *, evidence_stage: str = "native"):
         self.binding = binding
         self.component = BUNDLE_COMPONENT
-        self.lock = bundle_lock(binding, artifact)
+        self.runtime_lock = runtime_lock(binding, artifact)
         if evidence_stage not in {"native", "fixture"}:
             raise ValueError("Unknown native bundle evidence stage")
         self.evidence_stage = evidence_stage
@@ -69,12 +66,6 @@ class NativeBundle:
         self.value_types = {}
         for grant in self.grants:
             value = self._value(self.files, grant)
-            if grant.writable and profile is not None and profile.label == "skill" and (
-                    grant.component != "skills" or not grant.path.endswith("/SKILL.md")):
-                raise ValueError("NO_COMPATIBLE_SLOT: skill algorithms require native skill files")
-            if grant.writable and profile is not None and profile.label == "prompt" and (
-                    not isinstance(value, str) or not is_prompt(grant.component, grant.selector)):
-                raise ValueError("NO_COMPATIBLE_SLOT: prompt algorithms require an editable instruction or description")
             if grant.selector and (grant.create or grant.delete):
                 raise ValueError("Field grants may replace values; file grants govern create/delete")
             if (grant.writable and grant.choices is None and grant.component in
@@ -84,8 +75,8 @@ class NativeBundle:
             self.value_types[grant.id] = type(value)
             text = value if isinstance(value, str) or value is None and not grant.selector else canonical(value).decode()
             resources.append(Resource(grant.projection, grant.label, text, grant.writable, grant.create, grant.delete))
-        self.projection = Projection(tuple(resources), profile, parameters)
-        self.base_digest = digest({"runtime_lock": self.lock, "files": self.files, "evidence_stage": evidence_stage,
+        self.projection = Projection(tuple(resources))
+        self.base_digest = digest({"runtime_lock": self.runtime_lock, "files": self.files, "evidence_stage": evidence_stage,
                                    "grants": [asdict(grant) for grant in self.grants]})
 
     @property
@@ -141,10 +132,9 @@ class NativeBundle:
         checked_files(files)
         receipts = {grant.id: digest({"path": grant.path, "selector": grant.selector, "value": self._value(files, grant)})
                     for grant in self.grants}
-        native = {"runtime_lock": self.lock, "files": files, "resource_digests": receipts,
-                  "removed": {p: digest(self.files[p]) for p in self.files.keys() - files.keys()}}
-        if self.binding.protocol == BUNDLE_PROTOCOL:
-            native["selection"] = self.selection
+        native = {"runtime_lock": self.runtime_lock, "files": files, "resource_digests": receipts,
+                  "removed": {p: digest(self.files[p]) for p in self.files.keys() - files.keys()},
+                  "selection": self.selection}
         return Candidate(self.binding, self.base_digest, native)
 
     def observations(self, digests: dict[str, str]) -> dict:

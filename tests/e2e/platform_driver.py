@@ -2,22 +2,26 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 from rsi_platform.infrastructure.files import write_json
+from rsi_platform.integrations.harnesses.repository import flat_file_paths
 
 PROJECT = Path(__file__).resolve().parents[2]
 
 
-def git(root: Path, *args: str) -> str:
-    return subprocess.check_output(["git", "-C", str(root), *args], stderr=subprocess.STDOUT, text=True, timeout=25).strip()
+def git(root: Path, *args: str, env: dict | None = None) -> str:
+    return subprocess.check_output(["git", "-C", str(root), *args], stderr=subprocess.STDOUT,
+                                   text=True, timeout=25, env=env).strip()
 
-def commit(root: Path, title: str) -> str:
+def commit(root: Path, title: str, *, timestamp: str | None = None) -> str:
     git(root, "add", "--all")
+    env = None if timestamp is None else {**os.environ, "GIT_AUTHOR_DATE": timestamp, "GIT_COMMITTER_DATE": timestamp}
     git(root, "-c", "user.name=RSI synthetic fixture", "-c", "user.email=rsi@example.invalid",
-        "-c", "commit.gpgSign=false", "commit", "-m", title)
+        "-c", "commit.gpgSign=false", "commit", "-m", title, env=env)
     return git(root, "rev-parse", "HEAD")
 
 def cli(env: dict, *args, expect=0, timeout=420) -> dict:
@@ -27,16 +31,19 @@ def cli(env: dict, *args, expect=0, timeout=420) -> dict:
         raise RuntimeError(proc.stderr + proc.stdout)
     return json.loads(proc.stdout) if expect == 0 else {"error": proc.stderr.strip()}
 
-def seed_git_demo(root, editor, env, repository, runtime, files, index):
+def seed_git_demo(root, editor, env, repository, runtime, files, index=None):
     baseline_ref = repository.release_ref("v0")
     source = root / "baseline-source"
-    for name, value in files.items():
-        target = source / name
+    for name, git_path in flat_file_paths(files).items():
+        target = source / git_path
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(value, encoding="utf-8")
+        target.write_text(files[name], encoding="utf-8")
     seed_spec = root / "git-seed.json"
-    write_json(seed_spec, {"business_id": repository.business_id, "harness_id": repository.harness_id,
-                           "runtime": runtime, "files": sorted(files), "resources": index})
+    spec = {"business_id": repository.business_id, "harness_id": repository.harness_id,
+            "runtime": {"family": runtime["family"], "version": runtime["version"]}}
+    if index is not None:
+        spec.update(runtime=runtime, files=sorted(files), resources=index)
+    write_json(seed_spec, spec)
     cli(env, "git-seed", seed_spec, source, editor)
     baseline_commit = commit(editor, "Initial version of the business harness")
     git(editor, "push", "--atomic", "--", repository.repository, "main", f"{baseline_commit}:{baseline_ref}")

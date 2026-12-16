@@ -6,39 +6,43 @@ from statistics import mean
 
 from rsi_platform.integrations.benchmarks.contracts import Case, Grade
 from rsi_platform.application.experiments.context import Settings
-from rsi_platform.application.experiments.ports import (
-    BundleRunner,
-    GitRefRunner,
-    TrialLedger,
-)
-from rsi_platform.application.experiments.validation import compare_case
+from rsi_platform.application.experiments.ports import TrialLedger
+from rsi_platform.application.experiments.comparison import compare_case
 from rsi_platform.integrations.harnesses.git_manifest import GitDelivery
 from rsi_platform.protocols.model import (
+    BusinessResult,
+    canonical,
     BusinessRunFailed,
     Candidate,
     ExperimentError,
     InfrastructureError,
 )
+from rsi_platform.protocols.validation import check_fields, require
+
+
+# Trials recorded under this phase are kept apart from the `val` scores an optimizer saw during search.
+ACCEPTANCE_PHASE = "acceptance"
+
+
+def _verify_trial_versions(settings: Settings, terminal: dict) -> None:
+    versions = (settings.business_capabilities or {}).get("business_versions")
+    if versions is not None:
+        receipt = terminal.get("receipt")
+        require(isinstance(receipt, dict), "Missing receipt for the locked business versions")
+        check_fields(receipt, {"business_versions": versions})
 
 
 async def trial(settings: Settings, ledger: TrialLedger, candidate: Candidate, case: Case, phase: str,
                 delivery: GitDelivery | None = None):
     key = ledger.reserve(candidate, phase, case.id, case.public)
     try:
-        if delivery is None and settings.git is not None:
-            delivery = await stage(settings, ledger, candidate)
         if delivery is None:
-            result = await asyncio.to_thread(settings.service.run, candidate, case.public, key, phase)
-        elif settings.git is not None and settings.git.transport == "bundle":
-            if not isinstance(settings.service, BundleRunner):
-                raise ValueError("This business adapter does not implement Git harness uploads")
-            upload = await asyncio.to_thread(settings.git.execution_upload, delivery, candidate)
-            result = await asyncio.to_thread(settings.service.run_bundle, candidate, case.public, key, delivery, upload)
-        else:
-            if not isinstance(settings.service, GitRefRunner):
-                raise ValueError("This business adapter does not implement Git-ref replay")
-            result = await asyncio.to_thread(settings.service.run_git, candidate, case.public, key, delivery)
-        return key, result, ledger.collect(key, result)
+            delivery = await stage(settings, ledger, candidate)
+        upload = await asyncio.to_thread(settings.git.execution_upload, delivery, candidate)
+        result = await asyncio.to_thread(settings.service.run_bundle, candidate, case.public, key, delivery, upload)
+        trace_digest = ledger.collect(key, result)
+        _verify_trial_versions(settings, result.raw_trace)
+        return key, result, trace_digest
     except BusinessRunFailed as exc:
         ledger.archive(key, exc.result, exc.attachments)
         ledger.fail(key, exc.code)
@@ -52,9 +56,10 @@ async def trial(settings: Settings, ledger: TrialLedger, candidate: Candidate, c
 
 
 async def independent_eval(settings: Settings, ledger: TrialLedger, candidate: Candidate, cases: tuple[Case, ...], phase: str,
-                           delivery: GitDelivery | None = None, *, reuse_validation: bool = False):
+                           delivery: GitDelivery | None = None):
+    """Run every case afresh. Search-phase scores are never reused here."""
     async def evaluate(case):
-        return await validation_score(settings, ledger, candidate, case, phase, delivery, reuse=reuse_validation)
+        return await validation_score(settings, ledger, candidate, case, phase, delivery, reuse=False)
 
     return await ordered_trials(settings, cases, evaluate)
 
@@ -77,20 +82,20 @@ async def validation_score(settings, ledger, candidate, case, phase, delivery=No
 
 
 async def stage(settings: Settings, ledger: TrialLedger, candidate: Candidate) -> GitDelivery:
-    delivery = await asyncio.to_thread(settings.git.stage, candidate, ledger.run_id, settings.algorithm,
-                                       settings.profile.id, settings.benchmark_version,
-                                       algorithm_source=settings.author.commit)
+    delivery = await asyncio.to_thread(settings.git.stage, candidate, ledger.run_id, settings.optimizer.name,
+                                       settings.optimizer.id, settings.benchmark_version,
+                                       algorithm_source=settings.optimizer.commit)
     if settings.git.local is not None:
         ledger.candidate_commit(candidate.id, delivery.reference(candidate.id))
     return delivery
 
 
-async def grade_trial(suite, ledger, case, candidate, request_id, result, trace_digest) -> Grade:
+async def grade_trial(benchmark, ledger, case, candidate, request_id, result, trace_digest) -> Grade:
     def record(kind, body):
         ledger.write_report(f"grades/{request_id}/{kind}.json", body)
 
     try:
-        grade = await asyncio.to_thread(suite.grade, case, result, trace_digest, request_id=request_id,
+        grade = await asyncio.to_thread(benchmark.grade, case, result, trace_digest, request_id=request_id,
                                         candidate_id=candidate.id, record=record)
     except (InfrastructureError, KeyError, ValueError, TypeError) as exc:
         ledger.fail(request_id, getattr(exc, "code", "grading_failed"))
@@ -125,14 +130,16 @@ async def ordered_trials(settings, cases, evaluate):
     return rows
 
 
-async def author_feedback(settings: Settings, ledger: TrialLedger, candidate: Candidate, cases: list[Case], *,
+async def search_feedback(settings: Settings, ledger: TrialLedger, candidate: Candidate, cases: list[Case], *,
                           capture_traces: bool, baseline: Candidate | None = None) -> list[dict]:
     """Run a batch selected by the optimizer and expose only its allowed feedback."""
     ledger.register(candidate)
-    adapter = settings.author.benchmark_adapter
-    component_feedback = settings.author.component_trace() if capture_traces else None
+    benchmark_adapter = settings.optimizer.benchmark_adapter
+    component_feedback = settings.optimizer.component_trace() if capture_traces else None
+    include_usage = settings.optimizer.target_token_usage
 
     async def evaluate(case: Case) -> dict:
+        failed = False
         if case.split == "val" and settings.validation_repeats > 1:
             row = await validation_score(settings, ledger, candidate, case, "val", reuse=True)
             score = row["score"]
@@ -149,10 +156,36 @@ async def author_feedback(settings: Settings, ledger: TrialLedger, candidate: Ca
                 score = (outcome["score"] + 1) / 2
             grade, result, trace_digest = Grade(score, row["reason"]), None, None
         else:
-            request_id, result, trace_digest = await trial(settings, ledger, candidate, case, case.split)
-            grade = await grade_trial(settings.benchmark, ledger, case, candidate, request_id, result, trace_digest)
-        return adapter.feedback(case, result, grade, trace_digest, capture_traces=capture_traces,
-                                trace_events=settings.trace_events, grading_method=settings.benchmark.method,
-                                component_feedback=component_feedback)
+            try:
+                request_id, result, trace_digest = await trial(settings, ledger, candidate, case, case.split)
+                if include_usage and result.usage.get("total_tokens") is None:
+                    # Preserve the incomplete attempt and obtain a new measurement instead of
+                    # letting one rate-limited model request invalidate the whole search baseline.
+                    ledger.fail(request_id, "agent_usage_unavailable")
+                    request_id, result, trace_digest = await trial(settings, ledger, candidate, case, case.split)
+            except BusinessRunFailed as error:
+                if not settings.optimizer.score_agent_failures or error.result["error"]["code"] not in {
+                    "agent_error", "agent_timeout", "tool_error", "tool_timeout",
+                }:
+                    raise
+                _verify_trial_versions(settings, error.result)
+                failed = True
+                raw = error.result
+                result = BusinessResult("", {}, raw.get("usage") or {}, raw)
+                trace_digest = None
+                grade = Grade(0, str(error))
+            else:
+                grade = await grade_trial(settings.benchmark, ledger, case, candidate, request_id, result, trace_digest)
+        row = benchmark_adapter.feedback(case, result, grade, trace_digest, capture_traces=capture_traces,
+                               trace_events=settings.trace_events, grading_method=settings.benchmark.method,
+                               component_feedback=component_feedback)
+        if include_usage and result is not None:
+            public = canonical(row["input"])
+            if len(public) > 16_000:
+                row["input"] = {"truncated": public[:16_000].decode("utf-8", errors="ignore")}
+            row["reason"] = row["reason"][:4_000]
+            row.update(total_tokens=result.usage.get("total_tokens") if isinstance(result.usage, dict) else None,
+                       failed=failed)
+        return row
 
     return await ordered_trials(settings, cases, evaluate)

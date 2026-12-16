@@ -16,7 +16,7 @@ from rsi_platform.infrastructure.files import write_json
 from rsi_platform.integrations.benchmarks.contracts import VALIDATION_BENCHMARK_FORMAT
 from rsi_platform.integrations.harnesses.inventory import resource_id
 from rsi_platform.protocols.trace import CANONICAL_TRACE_FORMAT
-from rsi_platform.receiver import (BUNDLE_COMPONENT, BUNDLE_PROTOCOL, Binding, HarnessRepository,
+from rsi_platform.receiver import (BUNDLE_PROTOCOL, Binding, HarnessRepository,
                                    catalog_revision, canonical, runtime_identity)
 from rsi_platform.receiver.model_gateway import serving
 

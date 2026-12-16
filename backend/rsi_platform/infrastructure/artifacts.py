@@ -23,9 +23,9 @@ def index_artifacts(root: Path, run_id: str, lock_digest: str, trials: list[tupl
 
     rows = []
     files = (*root.glob("*.json"), *root.glob("*.toml"), *(root / "traces").glob("*.json"),
-             *(root / "grades").rglob("*.json"), *(root / "artifacts").glob("*"), *(root / "optimizer").rglob("*"))
+             *(root / "evidence").glob("*.json"), *(root / "grades").rglob("*.json"), *(root / "artifacts").glob("*"), *(root / "optimizer").rglob("*"))
     kinds = {"traces": "business-trace", "grades": "assessment", "artifacts": "business-attachment",
-             "optimizer": "optimizer-artifact"}
+             "optimizer": "optimizer-artifact", "evidence": "optimizer-input"}
     for path in sorted(set(files)):
         path_id = path.relative_to(root).as_posix()
         if path_id in {"state.json", "artifact-index.json"} or not path.is_file() or path.is_symlink():

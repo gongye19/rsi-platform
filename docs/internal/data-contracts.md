@@ -10,13 +10,13 @@
 
 | 接口 | 请求与返回 | 行为 |
 | --- | --- | --- |
-| `GET /v1/capabilities` | 返回 `runtime`、`evidence_stage`、`git_harness`、`harness_bundle_format`。采用统一 trace 的接入声明 `trace_format`。有已激活版本时返回 `active_harness.git_commit`。 | `runtime` 标识本轮可接收候选的内部执行阶段。`active_harness.git_commit` 从本部署用于正式请求的实际加载指针读取，作为新实验的默认基线。 |
+| `GET /v1/capabilities` | 返回 `runtime`、`evidence_stage`、`git_harness`、`harness_bundle_format` 和 `trace_format`。通过 `business_versions` 声明实际业务代码、数据和模型版本。有已激活版本时返回 `active_harness.git_commit`。 | `runtime` 锁定实际运行时。平台使用活动 Harness SHA 作为默认实验基线，实验显式选定基线时保留两个 SHA。 |
 | `POST /v1/runs` | `{request_id, task, harness_bundle}`。接单后可返回 `202` 和 `{request_id, state}` | `task` 是业务的公开输入对象。执行完整业务流程，把候选写在本次请求的独立目录，并在目标 runtime 阶段加载。 |
 | `GET /v1/runs/{request_id}` | 返回 `request_id` 和 `state`。完成时一次返回 `output`、`receipt`、整条 `trace` 和可用的 `usage`。 | 运行中返回轻量状态。终态说明输出、证据和产物清单是否齐全。失败时也提供已记录的 trace 和对应错误阶段。 |
 
 `request_id` 由平台生成，当前为 64 位小写十六进制。相同 ID 和相同载荷重试应返回原状态或原结果。同一 ID 对应不同载荷时返回 `409`。平台会在部分暂时性错误后重试，业务应在接单时保存请求与状态，避免执行两次。业务运行失败与业务成功返回错误答案是两种状态。前者进入执行诊断，后者由 Benchmark 正常评分。
 
-能力响应示例。`artifact_digest` 的值应是实际部署发行物的 SHA-256 指纹，与平台配置和 Git 清单一致。直接交付统一记录时声明 `rsi.business-trace.v2`。沿用旧响应的接入声明其实际格式，由入站适配器完成映射。
+能力响应示例。`artifact_digest` 是实际部署发行物的 SHA-256 指纹。平台将其写入实验锁，并核对正式发布记录或已有完整 Git 清单中的摘要。精简 Git 清单声明运行时家族和精确版本。直接交付统一记录时声明 `rsi.business-trace.v2`。沿用旧响应的接入声明其实际格式，由入站适配器完成映射。
 
 ```json
 {
@@ -36,10 +36,17 @@
   "active_harness": {
     "git_commit": "0123456789abcdef0123456789abcdef01234567"
   },
+  "business_versions": {
+    "code_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "data_version": "invoices-snapshot-01",
+    "model": {"id": "invoice-model", "version": "deployment-01"}
+  },
   "harness_bundle_format": "rsi.git-harness-upload.v1",
   "trace_format": "rsi.business-trace.v2"
 }
 ```
+
+`business_versions.code_commit` 是部署代码的完整小写 Git SHA。`data_version` 是实际使用的数据集或快照标识，业务没有独立数据源或快照无法固定时填 `null`。`model.id` 是实际执行的模型 ID，有部署版本时再填 `model.version`。旧接收器可以省略整个 `business_versions`，实验锁只记录业务已提供的版本。接收器声明后，需要在成功试跑的 `receipt.business_versions` 报告本次执行使用的同一组字段。平台归档回执并核对锁定版本，发现不一致就记录失败并中止本轮实验。可计作评分结果的业务失败也须有匹配的版本回执。
 
 ### 请求体和候选文件
 
@@ -75,7 +82,7 @@
 }
 ```
 
-示例中用空对象展示 `manifest` 的位置，实际请求填 Git 中完整的 `harness.json`，包括 runtime、资源索引、候选记录和来源。`files` 为全量 UTF-8 原生文件，键为相对路径。`baseline_delta` 的值是变更路径的旧内容，新增文件的旧内容用 `null`。`bundle_digest` 对应 Git 清单摘要。接收校验会核对候选身份、文件以及变更是否符合该候选的选择范围。算法、参考答案和评分由平台内部管理。 [Git 版本规则](runbook.md#git-仓库与版本规则) · [请求校验代码](../../backend/rsi_platform/protocols/trace.py)
+示例中用空对象展示 `manifest` 的位置，实际请求填平台生成的完整内部候选清单，包括 runtime、资源索引、候选记录和来源。`files` 为全量 UTF-8 原生文件，键为相对路径。`baseline_delta` 的值是变更路径的旧内容，新增文件的旧内容用 `null`。`bundle_digest` 对应完整内部清单的摘要。接收校验会核对候选身份、文件以及变更是否符合该候选的选择范围。算法、参考答案和评分由平台内部管理。 [Git 版本规则](runbook.md#git-仓库与版本规则) · [请求校验代码](../../backend/rsi_platform/protocols/trace.py)
 
 正式运行可走业务原有入口，使用业务本地已激活的发布版本。
 
@@ -109,6 +116,7 @@
 | `session_id` | string 或 null | 必填。填实际原生会话 ID。无会话概念的 Harness 填 `null`，仍用 `request_id` 关联执行。 |
 | `binding` | object | 必填。使用候选锁定的绑定。包含业务 `agent_id`、`business_revision`，执行入口 `runtime_id`、`family`、`runtime_version`，以及 `protocol`、`catalog_revision`、`slot`。 |
 | `runtime_lock` | object | 必填。记录实际 Runtime 的 `family`、`version`、启动 `profile`、`source_commit`、`catalog_revision`、发行物 `artifact_digest`，与平台发出的锁一致。 |
+| `business_versions` | object | 条件。能力响应声明过该字段时，在回执中记录本次实际使用的代码、数据和模型版本。 |
 | `activation_evidence` | object | 必填。含 `kind`（原生 Bundle 使用 `native_resources_loaded`）、`request_id`、`session_id`、`stage`、`tree_digest`、`observations`。 `observations` 以实际资源 ID 为键，值为 `{kind, digest}`。 |
 
 #### Trace 与共用结构
@@ -221,7 +229,7 @@
 
 JSON 评分器版本 `2` 从答复中提取单个完整 JSON 对象或数组，支持前后解释和 Markdown 代码块。提取后的值按原有 Schema 和参考答案评分。多个同类型 JSON 答案、截断、重复键或非有限数值判为无有效答案。新导入的 `rsi.benchmark.v2` 题包默认使用此版本。已登记的题包保留锁定的评分器，升级评分规则时登记新的 Benchmark 版本。
 
-每题评分关联试跑、用例 ID、候选和 Trace。训练集用于优化，验证集用于选优和平台验收。平台按已锁定的算法版本读取 Benchmark 适配器，校验分组及评分方法，并按声明交付数据。默认以完整 `val` 均分提高且逐题无回退为验收条件。重复运行的二值任务可以按与基线相比的正确次数差判定逐题变化，提升题数大于退步题数时通过验收。验收结论对应锁定的验证集。 [评分代码](../../backend/rsi_platform/integrations/benchmarks/graders/local.py) · [验收配置](runbook.md#gepa-014-的配置项) · [算法版本与适配](#原版算法能读取什么)
+每题评分关联试跑、用例 ID、候选和 Trace。训练集用于优化，验证集用于选优和平台验收。算法在搜索阶段可以按 `val` 分数选优。候选冻结后，平台对基线和候选各自重新试跑完整 `val`，账本以 `acceptance` 阶段记录，验收只使用这批独立试跑的分数，报告中标注 `validation_runs = "independent"`。两个阶段使用同一组验证题，因此验收排除了单次试跑噪声带来的选优偏差，但不等同于未参与选优的留出集。平台按已锁定的算法版本读取 Benchmark 适配器，校验分组及评分方法，并按声明交付数据。默认以完整 `val` 均分提高且逐题无回退为验收条件。重复运行的二值任务可以按与基线相比的正确次数差判定逐题变化，提升题数大于退步题数时通过验收。验收结论对应锁定的验证集。 [评分代码](../../backend/rsi_platform/integrations/benchmarks/graders/local.py) · [验收配置](runbook.md#gepa-014-的配置项) · [算法版本与适配](#原版算法能读取什么)
 
 ## 原版算法能读取什么
 
@@ -250,10 +258,17 @@ JSON 评分器版本 `2` 从答复中提取单个完整 JSON 对象或数组，�
 
 GEPA 训练回调按 `resource_id` 从统一记录选择证据，每个组件优先保留使用事件、关联模型与工具调用、关键业务阶段，并在超过预算时标记截断。旧来源没有可定位组件使用证据时，仍可按实验配置给出已有的 Trace 片段。验证回调隐藏任务正文、结果、评语和 Trace。 [当前 GEPA 适配](../../backend/rsi_platform/integrations/optimizers/plugins/gepa/trace.py) · [当前评估入口](../../backend/rsi_platform/application/experiments/trials.py)
 
-### SkillOpt、SkillAdam 和 ACE
+### RRSI v1
 
-| 算法 | 平台内部数据转换 |
-| --- | --- |
-| SkillOpt | 用公开任务、归档事件、最终输出和评分反馈生成作者原版读取的 `conversation.json`。 |
-| SkillAdam | 按同一用例关联旧、新候选的两条试跑，组织配对评分和执行证据。 |
-| ACE | 用任务、结果、分数和轨迹生成反思输入。授权的训练参考来自 Benchmark。若有 Playbook bullet 使用证据则提供归因，当前适配读取 `ace.bullets_used`。 |
+RRSI 搜索阶段只收到 `train` 用例。每次试跑交付分数、目标 Agent 总 token、可共享输出与 Trace。隔离 Worker 以候选和用例为单位重复试跑并调用原版 RRSI 的校准、分析、审查及选优。缺少真实用量的整组测量无效。平台在候选冻结后独立跑 `val`，按实验配置处理重复试跑和验收。FDAbench 的旧版接收器提供的 `model.summary` 也可以进入这份反馈。优化器保存 `frontier.json` 和 `edit-history.jsonl`。
+
+
+## 证据快照
+
+额外的优化输入在 `platform.toml` 的 `[evidence."<id>@<version>"]` 登记。每个快照声明 `kind` 和 `source`，可选 `business` 用于约束来源，`expected_digest` 用于核对事先发布的内容摘要。实验用 `evidence = ["<id>@<version>"]` 选择需要的快照。
+
+本地 `json@v1` 接受 UTF-8 JSON 文件，外层为 `{"schema":"rsi.evidence.v1","kind":"expert_guidance","items":[...]}`，每条 `item` 为 JSON 对象。专家经验可以包含适用条件、操作规则和来源。历史 Trace 应由业务导出或适配为平台的业务终态，带上可用的执行证据。快照引用、类型、来源 Adapter 和内容摘要写入实验锁，文件归档到 `evidence/<digest>.json`。题目、参考答案与验收评分规则仍由 Benchmark 契约管理。
+
+作者插件可以在版本清单的 `[evidence]` 中声明 `required` 和 `optional` 类型。带 `[benchmark_adapter]` 的算法可以把证据作为补充输入。以历史证据为主的算法登记至少一种必需证据，并使用 `EvidenceAnalysis` 入口。沙箱启动参数中的 `evidence` 列出各快照的 `ref`、`kind`、`adapter`、`digest` 和 `count`，作者适配器用 `evidence_item(ref, index)` 读取单条内容。没有声明该类型的插件会在预检拒绝这份输入。GEPA 和 RRSI 继续使用当前评分契约，专用插件可以按需声明并消费这些材料。
+
+仅用历史证据生成候选时，实验须显式指定 Git 基线。目标 Runtime 从该基线清单解析，Runtime ID 来自与目标部署匹配的加载回执，或业务槽位登记的 `runtime_id`。完成过评分验收的历史实验回放时，从该轮运行目录按原摘要读取证据快照。

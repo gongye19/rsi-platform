@@ -1,0 +1,36 @@
+# Use with configs/platform.example.toml. See docs/quickstart.md.
+schema = "rsi.experiment.v1"
+business = "invoice-staging@v1"
+benchmark = "invoice-payable@v2"
+optimizer = "rrsi@v1"
+
+[parameters]
+T = 1
+m = 1
+k = 2
+b_min = 1
+b_max = 4
+
+[budget]
+max_trials = 120
+max_proposals = 60
+
+# Uses the active Git commit reported by the business when omitted.
+# [baseline]
+# tag = "v0"
+
+# Omit target tables to search compatible resources in the Git baseline.
+# To allow a multi-component candidate, list its possible resources together.
+# [[targets]]
+# id = "instructions_rules:project/AGENTS.md"
+# operation = "replace_native_resource"
+#
+# [[targets]]
+# component = "agent_definitions"
+# path = "project/.opencode/agents/invoice-checker.md"
+# operation = "create_native_file"
+#
+# [[targets]]
+# component = "custom_tools"
+# path = "project/.opencode/tools/invoice-summary.ts"
+# operation = "create_native_file"

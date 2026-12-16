@@ -6,19 +6,20 @@ from pathlib import PurePosixPath
 from urllib.parse import quote
 
 from rsi_platform.integrations.harnesses.capabilities import COMPONENT_GROUP, group_catalog
-from rsi_platform.integrations.harnesses.paths import relative_path
-from rsi_platform.integrations.harnesses.runtimes import specs_for, text_edits_for
 from rsi_platform.integrations.harnesses.selectors import (
-    Grant,
     checked_files,
     declared_text_role,
+    Grant,
     locate_value,
     match_grant,
     matches_part,
     matches_path,
     parse_document,
+    relative_path,
     text_role,
+    whole_agent_file,
 )
+from rsi_platform.integrations.harnesses.runtimes import specs_for, text_edits_for
 from rsi_platform.protocols.model import Binding, digest
 
 
@@ -135,8 +136,11 @@ def indexed_resources(family: str, version: str, files: dict, index: list) -> di
     return dict(sorted(resources.items()))
 
 
-def compile_edit_plan(binding: Binding, files: dict, selection: dict, profile, *, resources=None) -> list[dict]:
-    """Compile experiment selections locally. Provider metadata never enters this API."""
+def compile_edit_plan(binding: Binding, files: dict, selection: dict, *, native_paths: bool, resources=None) -> list[dict]:
+    """Compile experiment selections locally. Provider metadata never enters this API.
+
+    `native_paths` projects whole files at their native path, for optimizers that edit a native worktree.
+    """
     if not isinstance(selection, dict) or selection.keys() - {"targets", "baseline_digest"}:
         raise ValueError("Expected [optimization] with [[optimization.targets]] entries")
     entries = selection.get("targets")
@@ -161,7 +165,8 @@ def compile_edit_plan(binding: Binding, files: dict, selection: dict, profile, *
             component, path = entry["component"], relative_path(entry["path"])
             if path in files:
                 raise ValueError("An existing native file must be selected by inventory ID")
-            spec = next((item for item in specs if item.component == component and not item.selectors
+            spec = next((item for item in specs if item.component == component
+                         and (not item.selectors or whole_agent_file(item))
                          and matches_path(item.location, path, directory=item.kind == "directory")), None)
             if spec is None:
                 raise ValueError(f"Runtime has no creation location for {component} at {path}")
@@ -173,10 +178,10 @@ def compile_edit_plan(binding: Binding, files: dict, selection: dict, profile, *
             target = resources[selected]
             if baseline is None and any(key.isdecimal() for key in target.selector):
                 raise ValueError("Indexed selections require the baseline_digest from rsi discover")
-        writable = entry.get("writable", True)
-        label = "config" if getattr(profile, "name", None) == "evo_harness" and writable is False else target.role
+        native_path = native_paths and not target.selector
         item = {"id": target.id, "component": target.component, "path": target.path, "selector": list(target.selector),
-                "label": label, "projection": entry.get("projection", target.project_as()), "writable": writable,
+                "label": target.role, "projection": entry.get("projection", target.path if native_path else target.project_as()),
+                "writable": entry.get("writable", True),
                 "create": create, "delete": entry.get("delete", False)}
         if "choices" in entry:
             item["choices"] = entry["choices"]

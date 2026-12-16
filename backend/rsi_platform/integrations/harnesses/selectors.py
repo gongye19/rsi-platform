@@ -1,4 +1,4 @@
-"""Parse and resolve native files and selectors shared by inventory and materialization."""
+"""Paths, selectors and document parsing shared by inventory, materialization and Git delivery."""
 from __future__ import annotations
 
 import json
@@ -8,9 +8,23 @@ from pathlib import PurePosixPath
 
 import yaml
 
-from rsi_platform.integrations.harnesses.paths import check_distinct_paths, relative_path
 from rsi_platform.integrations.harnesses.runtimes.spec import NativeSpec, NativeTextEdit
 from rsi_platform.protocols.model import canonical
+
+
+def relative_path(path: str) -> str:
+    if (not isinstance(path, str) or not path or len(path) > 300 or
+            not all(re.fullmatch(r"[A-Za-z0-9_.-]+", part) and part.casefold() not in {".", "..", ".git"}
+                    for part in path.split("/"))):
+        raise ValueError("Expected a safe literal relative file path")
+    return path
+
+
+def check_distinct_paths(paths) -> None:
+    normalized = [relative_path(path).casefold() for path in paths]
+    names = set(normalized)
+    if len(names) != len(normalized) or any(str(parent) in names for path in names for parent in PurePosixPath(path).parents):
+        raise ValueError("File paths overlap")
 
 
 def matches_part(template: str, part: str) -> bool:
@@ -22,6 +36,10 @@ def matches_part(template: str, part: str) -> bool:
 
 
 def matches_path(template: str, path: str, *, directory: bool) -> bool:
+    if template == "project/opencode.json" and path in {
+        "project/opencode.jsonc", "project/.opencode/opencode.json", "project/.opencode/opencode.jsonc",
+    }:
+        return not directory
     parts, actual = template.rstrip("/").split("/"), path.split("/")
     return ((len(actual) > len(parts) if directory else len(actual) == len(parts))
             and all(matches_part(pattern, value) for pattern, value in zip(parts, actual)))
@@ -61,6 +79,10 @@ class Grant:
                    None if choices is None else tuple(choices))
 
 
+def whole_agent_file(spec: NativeSpec) -> bool:
+    return spec.component == "agent_definitions" and spec.kind == "markdown"
+
+
 def match_grant(grant: Grant, specs: tuple[NativeSpec, ...]) -> NativeSpec:
     return match_native_spec(grant.component, grant.path, grant.selector, specs)
 
@@ -69,7 +91,7 @@ def match_native_spec(component: str, path: str, selector: tuple[str, ...], spec
     for spec in specs:
         if spec.component != component or not matches_path(spec.location, path, directory=spec.kind == "directory"):
             continue
-        if spec.kind in {"file", "directory"} and not selector:
+        if not selector and (spec.kind in {"file", "directory"} or whole_agent_file(spec)):
             return spec
         if selector and any(matches_selector(pattern, selector) for pattern in spec.selectors):
             return spec
@@ -108,7 +130,15 @@ def parse_document(content: str, kind: str):
             if not isinstance(fields, dict):
                 raise ValueError("Markdown frontmatter must be a mapping")
             return {"frontmatter": json.loads(canonical(fields)), "body": content[match.end():]}
-        return json.loads(content) if kind == "json" else json.loads(canonical(yaml.safe_load(content)))
+        if kind == "json":
+            strings = r'"(?:[^"\\]|\\.)*"'
+            # Preserve string contents when stripping JSONC comments and trailing commas.
+            clean = re.sub(strings + r"|//[^\r\n]*|/\*[\s\S]*?\*/",
+                           lambda token: token[0] if token[0].startswith('"') else " ", content)
+            clean = re.sub(strings + r"|,(?=\s*[}\]])",
+                           lambda token: token[0] if token[0].startswith('"') else "", clean)
+            return json.loads(clean)
+        return json.loads(canonical(yaml.safe_load(content)))
     except (ValueError, yaml.YAMLError) as exc:
         raise ValueError(f"Invalid native {kind} configuration") from exc
 
@@ -156,3 +186,18 @@ def checked_files(files: dict) -> dict[str, str]:
         if not isinstance(value, str) or "\0" in value or len(value.encode()) > 65_536:
             raise ValueError(f"Invalid native file: {path}")
     return files
+
+
+def split_skill_document(path: str, baseline: str) -> tuple[str, str]:
+    """Return the unmodified Markdown frontmatter and skill body."""
+    lines = baseline.splitlines(keepends=True)
+    try:
+        end = next(i for i, line in enumerate(lines[1:], 1) if line.strip() == "---")
+        metadata = yaml.safe_load("".join(lines[1:end]))
+        valid = lines[0].strip() == "---" and isinstance(metadata, dict)
+    except (StopIteration, yaml.YAMLError):
+        valid = False
+    if not valid or not all(isinstance(metadata.get(key), str) and metadata[key].strip()
+                            for key in ("name", "description")):
+        raise ValueError(f"Skill body optimization requires valid native frontmatter: {path}")
+    return "".join(lines[:end + 1]), "".join(lines[end + 1:])

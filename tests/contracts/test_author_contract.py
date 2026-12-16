@@ -8,32 +8,30 @@ from importlib import import_module
 from importlib.resources import files
 from pathlib import Path
 
-from rsi_platform.infrastructure.optimizer.sandbox import verify_source
-from rsi_platform.application.bootstrap.commands import catalog
-from rsi_platform.integrations.optimizers.host import AuthorSearch
+from rsi_platform.application.commands.catalog import catalog
+from rsi_platform.integrations.optimizers.host import SearchHost
 from rsi_platform.integrations.benchmarks.contracts import Case, Grade
 from rsi_platform.integrations.harnesses.bundle import BUNDLE_PROTOCOL, NativeBundle
 from rsi_platform.integrations.harnesses.capabilities import GROUPS, group_catalog
-from rsi_platform.integrations.harnesses.registry import (
+from rsi_platform.integrations.harnesses.runtime_releases import (
     ACTIVE_RELEASES,
     catalog_records,
     resolve,
 )
 from rsi_platform.integrations.harnesses.inventory import compile_edit_plan, discover_resources, resource_id
 from rsi_platform.integrations.harnesses.runtimes import catalog_revision, specs_for
-from rsi_platform.integrations.optimizers.compatibility import automatic_edit_plan, catalog_targets, group_coverage, require_runtime_pair
-from rsi_platform.integrations.optimizers.registry import (
-    ACE,
-    GEPA,
+from rsi_platform.integrations.optimizers.compatibility import automatic_edit_plan, catalog_targets, require_runtime_pair
+from rsi_platform.integrations.optimizers.manifests import (
     OPTIMIZERS,
-    SKILLADAM,
-    SKILLOPT,
     RuntimeRule,
     optimizer_versions,
-    resolve_author,
+    resolve_optimizer,
 )
 from rsi_platform.integrations.optimizers.text_projection import TextProjection
 from rsi_platform.protocols.model import Binding, BusinessResult, digest
+
+GEPA = OPTIMIZERS["gepa"]
+RRSI = OPTIMIZERS["rrsi"]
 
 
 class AuthorContractTest(unittest.TestCase):
@@ -42,31 +40,20 @@ class AuthorContractTest(unittest.TestCase):
             for optimizer in optimizer_versions(name):
                 with self.subTest(optimizer=optimizer.id, commit=optimizer.commit):
                     package = optimizer.package
-                    self.assertTrue(issubclass(import_module(f"{package}.host").STRATEGY, AuthorSearch))
+                    self.assertTrue(issubclass(import_module(f"{package}.host").STRATEGY, SearchHost))
                     self.assertTrue(files(package).joinpath("guest.py").is_file())
 
     def test_exact_optimizer_version_declares_its_benchmark_inputs(self):
         train = Case("train-1", "train", {"question": "training"}, "train-key")
         val = Case("val-1", "val", {"question": "validation"}, "val-key")
-        for optimizer in (GEPA, SKILLOPT, SKILLADAM, ACE):
-            registered = resolve_author(optimizer.name, optimizer.commit)
-            adapter = registered.benchmark_adapter
+        for optimizer in (GEPA, RRSI):
             with self.subTest(optimizer=optimizer.id):
+                registered = resolve_optimizer(optimizer.name, optimizer.commit)
+                adapter = registered.benchmark_adapter
                 self.assertEqual(registered.identity["benchmark_adapter"], adapter.identity)
-                payload = adapter.startup((train, val), "text_exact")
-                self.assertEqual((payload["train"], payload["val"]), ([train.id], [val.id]))
-                if optimizer is GEPA:
-                    self.assertEqual(set(payload), {"train", "val"})
-                else:
-                    self.assertEqual(payload["case_inputs"][val.id], val.public)
-                if optimizer is ACE:
-                    self.assertEqual(payload["train_references"], {train.id: train.expected})
-                else:
-                    self.assertNotIn("train_references", payload)
+                self.assertEqual(adapter.startup((train, val), "text_exact"), {"train": [train.id], "val": [val.id]})
                 with self.assertRaisesRegex(ValueError, "requires nonempty train and val"):
                     adapter.startup((train,), "text_exact")
-        with self.assertRaisesRegex(ValueError, "does not support json_fields"):
-            ACE.benchmark_adapter.startup((train, val), "json_fields")
 
     def test_gepa_validation_feedback_contains_only_id_and_score_as_values(self):
         case = Case("val-1", "val", {"question": "private-to-evaluation"}, "reference")
@@ -78,7 +65,7 @@ class AuthorContractTest(unittest.TestCase):
     def test_opencode_patch_releases_share_selectors_with_distinct_runtime_locks(self):
         versions = ("1.18.31", "1.18.32", "1.18.33")
         self.assertEqual({row["version"] for row in catalog_records()
-                          if row["family"] == "opencode" and row["maintenance"] == "active"}, set(versions))
+                          if row["maintenance"] == "active"}, {"1.18.31", "1.18.32", "2.5.1"})
         self.assertEqual(len({resolve("opencode", version).source_commit for version in versions}), len(versions))
         self.assertEqual(len({specs_for("opencode", version) for version in versions}), 1)
         with self.assertRaisesRegex(ValueError, "RUNTIME_VERSION_UNSUPPORTED"):
@@ -125,20 +112,6 @@ class AuthorContractTest(unittest.TestCase):
         self.assertEqual(updated.native["files"], {**files, "skills/invoice/SKILL.md":
                                                    files["skills/invoice/SKILL.md"].removesuffix("Body") + "Updated"})
 
-    def test_single_target_optimizer_requires_a_choice_only_among_multiple_supported_resources(self):
-        files = {f"skills/{name}/SKILL.md": f"---\nname: {name}\ndescription: Skill\n---\nBody"
-                 for name in ("invoice", "report")}
-        path, body = next(iter(files.items()))
-        target = resource_id("skills", path)
-        for optimizer in (SKILLOPT, SKILLADAM):
-            with self.subTest(optimizer=optimizer.id):
-                self.assertEqual(self.automatic_projection({path: body}, optimizer).seed, {target: "Body"})
-                with self.assertRaisesRegex(ValueError, 'Set target = "<resource-id>"'):
-                    self.automatic_projection(files, optimizer)
-                self.assertEqual(self.automatic_projection(files, optimizer, target=target).seed, {target: "Body"})
-                with self.assertRaisesRegex(ValueError, "AUTHOR_TARGET_UNSUPPORTED"):
-                    self.automatic_projection(files, optimizer, target="outside")
-
     def test_automatic_creation_uses_only_a_verified_concrete_path(self):
         files = {"project/.claude/rsi-system-prompt.md": "Prompt"}
         projection = self.automatic_projection(files, GEPA, "claude-code", "2.1.334")
@@ -147,30 +120,6 @@ class AuthorContractTest(unittest.TestCase):
         self.assertEqual(projection.materialize(projection.seed).native["files"], files)
         created = projection.materialize({**projection.seed, rule: "Rules"}).native["files"]
         self.assertEqual(created, {**files, "project/CLAUDE.md": "Rules"})
-
-    def test_original_skill_optimizers_share_native_body_and_reject_other_targets(self):
-        skill = "project/.claude/skills/example/SKILL.md"
-        rule = "project/CLAUDE.md"
-        header = "---\nname: example\ndescription: Compute a payable invoice.\n---\n"
-        files = {skill: header + "Gross.", rule: "## FORMULAS & CALCULATIONS\nStart with the invoice."}
-        skill_id, rule_id = resource_id("skills", skill), resource_id("instructions_rules", rule)
-        skill_bundle = self.bundle(files, [{"id": skill_id}])
-        rules_bundle = self.bundle(files, [{"id": rule_id}])
-        for optimizer in (SKILLOPT, SKILLADAM):
-            with self.subTest(optimizer=optimizer.id):
-                projection = TextProjection(skill_bundle, optimizer)
-                candidate = projection.materialize({skill_id: "Net."})
-                self.assertEqual(candidate.native["files"], {**files, skill: header + "Net."})
-                with self.assertRaisesRegex(ValueError, "AUTHOR_TARGET_UNSUPPORTED"):
-                    TextProjection(rules_bundle, optimizer)
-        self.assertEqual(TextProjection(rules_bundle, ACE).seed, {rule_id: files[rule]})
-        with self.assertRaisesRegex(ValueError, "AUTHOR_TARGET_UNSUPPORTED"):
-            TextProjection(skill_bundle, ACE)
-        for family, version in sorted(ACTIVE_RELEASES):
-            specs = specs_for(family, version)
-            groups = {"skills_references"} if (family, version) != ("opencode", "1.18.33") else set()
-            self.assertEqual(set(group_coverage(catalog_targets(specs, SKILLOPT, family=family, version=version))), groups)
-            self.assertNotIn("skills_references", group_coverage(catalog_targets(specs, ACE, family=family, version=version)))
 
     def test_catalog_distinguishes_verified_resources_and_version_selectors(self):
         def targets(family, version):
@@ -181,14 +130,13 @@ class AuthorContractTest(unittest.TestCase):
             ("instructions_rules", "project/AGENTS.md", [], "replace_text"),
             ("system_prompt", "project/opencode.json", ["agent", "<id>", "prompt"], "replace_text"),
             ("skills", "skills/<id>/SKILL.md", [], "replace_skill_body"),
+            ("skills", "project/.opencode/skills", [], "replace_skill_body"),
         ])
         self.assertEqual(active, targets("opencode", "1.18.32"))
         self.assertEqual([row["component"] for row in targets("opencode", "1.18.33")], ["instructions_rules"])
         self.assertEqual(targets("opencode", "2.4.6"), [])
         self.assertEqual({row["status"] for row in active}, {"verified"})
         require_runtime_pair(GEPA, "opencode", "1.18.31")
-        with self.assertRaisesRegex(ValueError, "AUTHOR_RUNTIME_PAIR_UNSUPPORTED"):
-            require_runtime_pair(ACE, "opencode", "1.18.31")
         with self.assertRaisesRegex(ValueError, "AUTHOR_RUNTIME_PAIR_UNSUPPORTED"):
             require_runtime_pair(replace(GEPA, commit="1" * 40, runtime_rules=()), "opencode", "1.18.31")
 
@@ -219,16 +167,14 @@ class AuthorContractTest(unittest.TestCase):
         self.assertEqual(projection.matches[target]["status"], "verified")
 
     def test_optimizer_revision_and_edit_operation_are_explicit(self):
-        self.assertIs(resolve_author("gepa", GEPA.commit), GEPA)
+        self.assertIs(resolve_optimizer("gepa", GEPA.commit), GEPA)
         with self.assertRaisesRegex(ValueError, "AUTHOR_OPTIMIZER_NOT_INTEGRATED"):
-            resolve_author("gepa", "0" * 40)
+            resolve_optimizer("gepa", "0" * 40)
         path = "project/CLAUDE.md"
         bundle = self.bundle({"project/.claude/rsi-system-prompt.md": "Keep stable"},
                              [{"component": "instructions_rules", "path": path, "create": True}])
         self.assertEqual(TextProjection(bundle, GEPA).matches[resource_id("instructions_rules", path)]["operation"],
                          "create_text_file")
-        with self.assertRaisesRegex(ValueError, "AUTHOR_TARGET_UNSUPPORTED"):
-            TextProjection(bundle, ACE)
 
     def test_opencode_31_rejects_unlisted_edit_operations_and_locations(self):
         rule = "project/AGENTS.md"
@@ -240,9 +186,9 @@ class AuthorContractTest(unittest.TestCase):
              {"id": resource_id("tool_description", metadata, ("search", "description"))}),
             ({markdown_agent: "Audit invoices."}, {"id": resource_id("system_prompt", markdown_agent, ("body",))}),
         )
-        for files, target in cases:
+        for baseline_files, target in cases:
             with self.subTest(target=target), self.assertRaisesRegex(ValueError, "AUTHOR_TARGET_UNSUPPORTED"):
-                TextProjection(self.bundle(files, [target], "opencode", "1.18.31"), GEPA)
+                TextProjection(self.bundle(baseline_files, [target], "opencode", "1.18.31"), GEPA)
 
     def test_guards_config_only_and_unregistered_algorithms(self):
         path = "project/.claude/settings.json"
@@ -251,23 +197,23 @@ class AuthorContractTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "AUTHOR_TARGET_UNSUPPORTED"):
             TextProjection(bundle, GEPA)
         with self.assertRaisesRegex(ValueError, "AUTHOR_OPTIMIZER_NOT_INTEGRATED"):
-            resolve_author("opro")
+            resolve_optimizer("opro")
         with tempfile.TemporaryDirectory() as directory:
             wrong = Path(directory) / "author.tar.gz"
             wrong.write_bytes(b"not the pinned archive")
             with self.assertRaisesRegex(ValueError, "SHA-256"):
-                verify_source(wrong, GEPA)
+                GEPA.verify_source(wrong)
 
     def bundle(self, files, targets, family="claude-code", version="2.1.334"):
         revision = digest([asdict(spec) for spec in specs_for(family, version)])
         binding = Binding("invoice", "1", "claude", family, version, BUNDLE_PROTOCOL, revision, "harness")
-        grants = compile_edit_plan(binding, files, {"targets": targets}, GEPA)
-        return NativeBundle(binding, "1" * 64, files, grants, [grant["id"] for grant in grants], None, {})
+        grants = compile_edit_plan(binding, files, {"targets": targets}, native_paths=False)
+        return NativeBundle(binding, "1" * 64, files, grants, [grant["id"] for grant in grants])
 
     def automatic_projection(self, files, optimizer, family="opencode", version="1.18.32", *, target=None):
         binding = Binding("invoice", "1", "runtime", family, version, BUNDLE_PROTOCOL,
                           catalog_revision(family, version), "harness")
         resources = discover_resources(family, version, files)
         grants = automatic_edit_plan(binding, files, resources, optimizer, target=target)
-        bundle = NativeBundle(binding, "1" * 64, files, grants, [grant["id"] for grant in grants], None, {})
+        bundle = NativeBundle(binding, "1" * 64, files, grants, [grant["id"] for grant in grants])
         return TextProjection(bundle, optimizer)

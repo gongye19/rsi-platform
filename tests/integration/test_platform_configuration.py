@@ -6,8 +6,9 @@ from contextlib import chdir
 from pathlib import Path
 from unittest.mock import patch
 
-from rsi_platform.application.bootstrap.platform import load_platform_config
-from rsi_platform.application.bootstrap.registrations import read_experiment
+from rsi_platform.application.setup.platform import load_platform_config
+from rsi_platform.application.setup.registrations import read_experiment
+from rsi_platform.infrastructure.optimizer.reflection import ReflectionModel
 
 
 class PlatformConfigurationTest(unittest.TestCase):
@@ -22,27 +23,21 @@ class PlatformConfigurationTest(unittest.TestCase):
         path.write_text('schema = "rsi.platform-config.v1"\n' + content, encoding="utf-8")
         return path
 
-    def test_entry_precedence_and_explicit_legacy_selection(self):
+    def test_entry_precedence(self):
         default = self.config("configs/platform.toml")
         recorded = self.config("recorded.toml")
         environment = self.config("environment.toml")
         explicit = self.config("explicit.toml")
         self.assertEqual(load_platform_config().path, default)
         self.assertEqual(load_platform_config(recorded=recorded).path, recorded)
-        os.environ["RSI_CONFIG_ROOT"] = str(self.root / "legacy")
-        self.assertIsNone(load_platform_config())
         os.environ["RSI_CONFIG"] = str(environment)
         self.assertEqual(load_platform_config(recorded=recorded).path, environment)
         self.assertEqual(load_platform_config(explicit, recorded=recorded).path, explicit)
         with self.assertRaises(FileNotFoundError):
             load_platform_config(self.root / "missing.toml")
 
-    def test_missing_registry_does_not_fall_back_to_legacy_file(self):
+    def test_missing_registration_names_the_absent_entry(self):
         platform = self.config("platform.toml", '[defaults]\nworker = "reflection@v1"\n')
-        legacy = self.root / "businesses/invoice/v1.toml"
-        legacy.parent.mkdir(parents=True)
-        legacy.write_text('schema="rsi.business-registration.v1"\nid="invoice"\nversion="v1"\n')
-        os.environ["RSI_CONFIG_ROOT"] = str(self.root)
         experiment = self.root / "experiment.toml"
         experiment.write_text('''schema = "rsi.experiment.v1"
 business = "invoice@v1"
@@ -51,6 +46,25 @@ optimizer = "gepa@v1"
 ''')
         with self.assertRaisesRegex(ValueError, "missing registration businesses.invoice@v1"):
             read_experiment(experiment, platform_config=platform)
+
+    def test_experiment_requires_the_versioned_schema_and_a_platform_configuration(self):
+        path = self.root / "experiment.toml"
+        path.write_text('[business]\nagent_id = "invoice"\n')
+        with self.assertRaisesRegex(ValueError, 'requires schema = "rsi.experiment.v1"'):
+            read_experiment(path)
+        path.write_text('schema = "rsi.experiment.v1"\nbusiness = "invoice@v1"\noptimizer = "gepa@v1"\nextra = 1\n')
+        with self.assertRaisesRegex(ValueError, "unknown experiment fields: extra"):
+            read_experiment(path)
+        path.write_text('schema = "rsi.experiment.v1"\nbusiness = "invoice@v1"\noptimizer = "gepa@v1"\n')
+        with self.assertRaisesRegex(ValueError, "No platform configuration"):
+            read_experiment(path)
+
+    def test_reflection_identity_records_the_declared_model_version(self):
+        worker = {"mode": "chat-completions", "url": "http://127.0.0.1:8000", "model": "test-model",
+                  "model_version": "deployment-01"}
+        model = ReflectionModel(worker, self.root, max_calls=1)
+        self.assertEqual(model.identity["model"], "test-model")
+        self.assertEqual(model.identity["model_version"], "deployment-01")
 
     def test_namespace_mismatch_stops_before_contacting_business(self):
         platform = self.config("platform.toml", '''
@@ -79,7 +93,7 @@ business = "invoice@v1"
 benchmark = "invoice@v1"
 optimizer = "gepa@v1"
 ''')
-        with patch("rsi_platform.application.bootstrap.registrations.business_endpoint") as connect:
+        with patch("rsi_platform.application.setup.baseline.business_endpoint") as connect:
             with self.assertRaisesRegex(ValueError, "does not allow Harness namespace invoice/primary"):
                 read_experiment(experiment, platform_config=platform)
             connect.assert_not_called()

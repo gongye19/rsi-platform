@@ -9,8 +9,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from rsi_platform.infrastructure.files import write_json
-from rsi_platform.infrastructure.git import HarnessRepository
-from rsi_platform.integrations.harnesses.paths import relative_path
+from rsi_platform.integrations.harnesses.repository import HarnessRepository
+from rsi_platform.integrations.harnesses.selectors import relative_path
 from rsi_platform.integrations.harnesses.git_manifest import (
     OBJECT_ID,
     GitSnapshot,
@@ -66,7 +66,7 @@ class ReleaseCache:
         return version / "files", candidate
 
     def sync(self, remote: str, version: str | None = None) -> dict:
-        repository = HarnessRepository(remote, self.business_id, self.harness_id)
+        repository = HarnessRepository(remote, self.business_id, self.harness_id, self.runtime["artifact_digest"])
         ref = repository.release_branch if version is None else repository.release_ref(version)
         versions = self.state / "versions"
         versions.mkdir(parents=True, exist_ok=True, mode=0o700)

@@ -11,17 +11,17 @@ from rsi_platform.protocols.validation import positive, required_text
 
 
 class ReflectionModel:
-    def __init__(self, worker: dict, config_dir: Path, max_calls: int):
-        mode = required_text(worker, "mode")
+    def __init__(self, settings: dict, config_dir: Path, max_calls: int):
+        mode = required_text(settings, "mode")
         self.calls = 0
         self.max_calls = max_calls
         self.fixture = None
         self.script = None
         if mode == "fixture":
-            self.fixture = (config_dir / required_text(worker, "proposal_file")).read_text(encoding="utf-8")
+            self.fixture = (config_dir / required_text(settings, "proposal_file")).read_text(encoding="utf-8")
             self.identity = {"mode": mode, "response_digest": digest(self.fixture)}
         elif mode == "chat-fixture":
-            self.script = json.loads((config_dir / required_text(worker, "proposal_file")).read_text())
+            self.script = json.loads((config_dir / required_text(settings, "proposal_file")).read_text())
             if not isinstance(self.script, list) or not self.script or any(
                 not isinstance(row, dict) or not isinstance(row.get("contains"), str)
                 or not row["contains"] or not isinstance(row.get("message"), dict) for row in self.script
@@ -29,11 +29,13 @@ class ReflectionModel:
                 raise ValueError("Chat fixture requires a list of contains/message objects")
             self.identity = {"mode": mode, "response_digest": digest(self.script)}
         elif mode == "chat-completions":
-            self.model = required_text(worker, "model")
-            self.timeout = positive(worker.get("timeout_seconds", 60), "worker.timeout_seconds")
-            self.http = connection(worker, socket_timeout=self.timeout)
+            self.model = required_text(settings, "model")
+            self.timeout = positive(settings.get("timeout_seconds", 60), "worker.timeout_seconds")
+            self.http = connection(settings, socket_timeout=self.timeout)
             self.identity = {"mode": mode, "model": self.model, "endpoint_digest": digest(self.http.base_url)}
-            self.options = worker.get("model_options", {})
+            if "model_version" in settings:
+                self.identity["model_version"] = required_text(settings, "model_version")
+            self.options = settings.get("model_options", {})
             if not isinstance(self.options, dict) or self.options.keys() - {
                 "max_tokens", "temperature", "thinking", "reasoning_effort",
             }:

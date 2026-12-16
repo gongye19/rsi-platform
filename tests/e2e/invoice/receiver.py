@@ -8,26 +8,21 @@ import threading
 from dataclasses import asdict
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler
-from pathlib import Path
 
 from rsi_platform.infrastructure.files import write_json
 
-# The fixture reuses the old single-resource loaders to observe native runtime execution.
-from rsi_platform.integrations.harnesses.legacy.runtime import LocalSkillBody, NativePrompt
 from rsi_platform.receiver import (
-    COVERAGE,
-    TRACE_FORMAT,
+    CANONICAL_TRACE_FORMAT,
     UPLOAD_FORMAT,
     canonical,
     restore_execution_upload,
+    split_skill_document,
     validate_run_request,
 )
 
-from .claude_code import PROMPT, RULES, SKILL, run_claude
-from .dsh import read_object, send
+from .http_fixture import read_object, send
 from .runtimes import run_native
-from .scenario import BASE_SKILL, OPENCODE_AGENT_FILE, PERSONA_SELECTOR, SKILL_PATH
-from .slots import make_binding
+from .scenario import OPENCODE_AGENT_FILE, SKILL_PATH, agent_prompt_selector
 
 UPLOAD_BODY_LIMIT = 2_000_000
 
@@ -37,90 +32,86 @@ def now():
 
 
 class NativeInvoiceService:
-    def __init__(self, root, token, facts, command, modules, upload_namespace):
+    def __init__(self, root, token, facts, command, modules, upload_namespace, *, baseline_commit, business_versions):
         self.root, self.token, self.facts = root, token, facts
         self.command, self.modules, self.upload_namespace = command, modules, upload_namespace
+        self.baseline_commit, self.business_versions = baseline_commit, business_versions
         self.root.mkdir()
         self.lock, self.slots = threading.Lock(), threading.BoundedSemaphore(2)
 
     def capabilities(self):
-        return {"runtime": self.facts, "evidence_stage": "native", "git_harness": self.upload_namespace,
-                "harness_bundle_format": UPLOAD_FORMAT, "trace_format": TRACE_FORMAT}
+        facts = {"runtime": self.facts, "evidence_stage": "native", "git_harness": self.upload_namespace,
+                 "harness_bundle_format": UPLOAD_FORMAT, "trace_format": CANONICAL_TRACE_FORMAT,
+                 "active_harness": {"git_commit": self.baseline_commit}}
+        if self.business_versions is not None:
+            facts["business_versions"] = self.business_versions
+        return facts
 
-    def run_runtime(self, workspace, native, adapter, task):
-        artifact = self.facts["artifact_digest"]
-        family, version = self.facts["family"], self.facts["runtime_version"]
-        rule = "cordis.patch.yml" if family == "dsh" else "project/AGENTS.md"
+    def run_runtime(self, workspace, native, task):
+        version = self.facts["runtime_version"]
+        rule = native / "project/AGENTS.md"
+        agent = native / OPENCODE_AGENT_FILE
         skill = native / SKILL_PATH
-        if skill.is_file():
+        named_agent = agent.is_file()
+        if named_agent:
+            source = agent
+            group, agent_name, field = agent_prompt_selector(version)
+            config = json.loads(source.read_bytes())
+            if set(config) - {"$schema"} != {group} or set(config[group]) != {agent_name}:
+                raise ValueError("OpenCode config must describe only the bound Agent")
+            text = config[group][agent_name][field]
+            options = {"agent_name": agent_name}
+        elif skill.is_file():
             source = skill
-            loader = LocalSkillBody(make_binding(family, version, "skill"), artifact, BASE_SKILL)
-            text = source.read_text(encoding="utf-8").split("\n---\n", 1)[1]
-            options = {"skill_name": source.parent.name, "instruction_files": (native / rule,)}
+            _, text = split_skill_document(SKILL_PATH, source.read_text(encoding="utf-8"))
+            options = {"skill_name": source.parent.name, "instruction_files": (rule,)}
         else:
-            source = native / rule
-            component = "persona" if family == "dsh" else "rules"
-            loader = NativePrompt(make_binding(family, version, component), artifact, adapter.files[rule])
-            text = loader.project(source.read_text(encoding="utf-8"))
-            options = {}
-        session, output, events, calls, visible, extra = run_native(self.command, workspace, loader,
-                                                                    source, text, task, modules=self.modules, **options)
-        return session, output, {"loader": family, "events": events, "model_calls": calls,
-                                 "model_request_digest": visible["digest"], **extra}
+            source = rule
+            text = source.read_text(encoding="utf-8")
+            options = {"instruction_files": (rule,)}
+        session, output, calls, visible, activation = run_native(self.command, workspace, version, source, text, task,
+                                                                 modules=self.modules, **options)
+        usage = {}
+        if not named_agent:
+            counts = [call["fixture_usage"] for call in calls]
+            usage = {key: sum(call[key] for call in counts) for key in ("input_tokens", "output_tokens")}
+            usage["total_tokens"] = sum(usage.values())
+        payload = {"model_requests": calls, "visible_request_digest": visible["digest"], **activation}
+        return session, output, payload, usage
 
     def execute(self, workspace, body):
         key = body["request_id"]
         started = now()
         try:
-            candidate, adapter, delivery = restore_execution_upload(
+            candidate, native_bundle, delivery = restore_execution_upload(
                 body["harness_bundle"], self.facts, "native", **self.upload_namespace)
             family = self.facts["family"]
-            allowed = {
-                "claude-code": {RULES, PROMPT, SKILL},
-                "opencode": {"project/AGENTS.md", OPENCODE_AGENT_FILE, SKILL_PATH},
-                "dsh": {"cordis.patch.yml", SKILL_PATH},
-            }[family]
-            if candidate.native["files"].keys() - allowed or any(grant.path not in allowed for grant in adapter.grants):
+            allowed = {"project/AGENTS.md", OPENCODE_AGENT_FILE, SKILL_PATH}
+            if candidate.native["files"].keys() - allowed or any(grant.path not in allowed for grant in native_bundle.grants):
                 raise ValueError("The native invoice fixture has no loader evidence for this target")
             if OPENCODE_AGENT_FILE in candidate.native["files"] and len(candidate.native["files"]) != 1:
                 raise ValueError("The named OpenCode Agent fixture expects its standalone project config")
-            for grant in adapter.grants:
-                if grant.path == "cordis.patch.yml" and grant.selector != tuple(PERSONA_SELECTOR):
-                    raise ValueError("The DSH invoice fixture observes Persona prefix only")
-                if grant.path == OPENCODE_AGENT_FILE and grant.selector != ("agent", "invoice-auditor", "prompt"):
-                    raise ValueError("The OpenCode Agent fixture observes invoice-auditor prompt only")
+            selector = agent_prompt_selector(self.facts["runtime_version"])
+            if any(grant.path == OPENCODE_AGENT_FILE and grant.selector != selector for grant in native_bundle.grants):
+                raise ValueError("The OpenCode Agent fixture observes invoice-auditor prompt only")
             native = workspace / "native"
-            adapter.materialize(candidate, native)
+            native_bundle.materialize(candidate, native)
             runtime_started = now()
             task = body["task"]
-            if family == "claude-code":
-                session, output, calls, visible, usage = run_claude(
-                    Path(self.command[0]), workspace, native, candidate.native["files"], task)
-                payload = {"model_requests": calls, "visible_assets": visible}
-            elif OPENCODE_AGENT_FILE in candidate.native["files"]:
-                loader = NativePrompt(make_binding("opencode", self.facts["runtime_version"], "agent-prompt"),
-                                      self.facts["artifact_digest"], adapter.files[OPENCODE_AGENT_FILE])
-                source = native / OPENCODE_AGENT_FILE
-                session, output, _, calls, visible, activation = run_native(
-                    self.command, workspace, loader, source, loader.project(source.read_text(encoding="utf-8")),
-                    task, modules=self.modules)
-                payload = {"model_requests": calls, "visible_request_digest": visible["digest"], **activation}
-                usage = {}
-            else:
-                session, output, trace = self.run_runtime(workspace, native, adapter, task)
-                payload = {"model_requests": trace["model_calls"], "visible_request_digest": trace["model_request_digest"]}
-                usage = {}
+            session, output, payload, usage = self.run_runtime(workspace, native, task)
             runtime_ended = now()
             evidence = {
-                "kind": adapter.component.evidence, "request_id": key, "session_id": session, "stage": "native",
-                "observations": adapter.observations(adapter.observe(native)),
-                "tree_digest": adapter.observe_tree(native, candidate),
+                "kind": native_bundle.component.evidence, "request_id": key, "session_id": session, "stage": "native",
+                "observations": native_bundle.observations(native_bundle.observe(native)),
+                "tree_digest": native_bundle.observe_tree(native, candidate),
             }
             receipt = {
                 "request_id": key, "candidate_id": candidate.id, "native_digest": candidate.native_digest,
-                "binding": asdict(candidate.binding), "runtime_lock": adapter.lock, "session_id": session,
+                "binding": asdict(candidate.binding), "runtime_lock": native_bundle.runtime_lock, "session_id": session,
                 "activation_evidence": evidence, **delivery.reference(candidate.id),
             }
+            if self.business_versions is not None:
+                receipt["business_versions"] = self.business_versions
             root = {"span_id": "business", "parent_span_id": None, "kind": "business", "name": "invoice_payable",
                     "started_at": started, "ended_at": now(), "status": "completed"}
             runtime = {"span_id": "runtime", "parent_span_id": "business", "kind": "runtime",
@@ -129,29 +120,31 @@ class NativeInvoiceService:
                                                              "session_id": session, "git_commit": delivery.commit}}
             spans = [root, runtime]
             events = [
-                {"seq": 1, "span_id": "business", "at": started, "type": "business.input", "data": {"task": task}},
-                {"seq": 2, "span_id": "runtime", "at": runtime_ended, "type": "runtime.activation", "data": evidence},
-                {"seq": 3, "span_id": "runtime", "at": runtime_ended, "type": "model.requests", "data": payload},
-                {"seq": 4, "span_id": "business", "at": runtime_ended, "type": "business.output", "data": {"text": output}},
+                {"seq": 1, "span_id": "business", "at": started, "type": "step.input",
+                 "data": {"content": {"kind": "inline", "value": task}}},
+                {"seq": 2, "span_id": "runtime", "at": runtime_started, "type": "runtime.started",
+                 "data": {"runtime_id": self.facts["runtime_id"], "family": family,
+                          "runtime_version": self.facts["runtime_version"], "session_id": session}},
+                {"seq": 3, "span_id": "runtime", "at": runtime_ended, "type": "runtime.activation", "data": evidence},
+                {"seq": 4, "span_id": "runtime", "at": runtime_ended, "type": "model.summary", "data": payload},
+                {"seq": 5, "span_id": "business", "at": runtime_ended, "type": "step.output",
+                 "data": {"content": {"kind": "inline", "value": output}}},
             ]
-            coverage = dict.fromkeys(COVERAGE, {"status": "not_applicable"})
-            for name in ("business", "runtime", "model"):
-                coverage[name] = {"status": "captured"}
-            if usage:
-                coverage["usage"] = {"status": "captured"}
-            else:
-                coverage["usage"] = {"status": "unavailable", "reason": "Usage is not collected by this demo runtime"}
-            if any(path.endswith("/SKILL.md") for path in candidate.native["files"]):
-                coverage["tools"] = {"status": "partial", "reason": "Native Skill evidence is captured in the fixture model trace"}
-            trace = {"format": TRACE_FORMAT, "trace_id": key, "request_id": key, "spans": spans, "events": events,
-                     "coverage": coverage, "activation": evidence, "attachments": []}
+            coverage = {"run": {"status": "captured"},
+                        "model": {"status": "partial", "reason": "Deterministic model summary"},
+                        "execution": {"status": "partial", "reason": "Only invocation and activation are recorded"},
+                        "artifacts": {"status": "not_applicable"}}
+            trace = {"format": CANONICAL_TRACE_FORMAT, "trace_id": key, "request_id": key,
+                     "spans": spans, "events": events, "coverage": coverage, "activation": evidence, "attachments": []}
             result = {"request_id": key, "state": "completed", "receipt": receipt,
-                      "trace": trace, "output": output, "usage": usage}
+                      "trace": trace, "output": {"media_type": "text/plain", "content": {"kind": "inline", "value": output}},
+                      "usage": usage}
         except Exception as exc:
-            trace = {"format": TRACE_FORMAT, "request_id": key, "trace_id": key,
+            trace = {"format": CANONICAL_TRACE_FORMAT, "request_id": key, "trace_id": key,
                      "spans": [{"span_id": "business", "parent_span_id": None, "name": "invoice_payable", "kind": "business",
                                 "started_at": started, "ended_at": now(), "status": "failed"}], "events": [],
-                     "attachments": [], "coverage": dict.fromkeys(COVERAGE, {"status": "not_applicable"})}
+                     "attachments": [], "activation": None,
+                     "coverage": dict.fromkeys(("run", "model", "execution", "artifacts"), {"status": "not_applicable"})}
             result = {"request_id": key, "state": "failed", "trace": trace,
                       "error": {"code": "invoice_runtime_failed", "message": str(exc)}}
         finally:
@@ -213,6 +206,7 @@ class QuietHandler(BaseHTTPRequestHandler):
                     service.slots.release()
                     raise
         send(self, 202, {"request_id": key, "state": "queued"})
+
 
 def validate_task(task: dict) -> None:
     if not isinstance(task, dict) or set(task) != {"question", "quantity", "unit_price_cents", "adjustment_cents"}:

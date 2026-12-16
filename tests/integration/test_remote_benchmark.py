@@ -11,25 +11,24 @@ from threading import Thread
 from urllib.parse import parse_qs, urlsplit
 from unittest.mock import patch
 
-from rsi_platform.integrations.benchmarks.graders.http import (
+from rsi_platform.integrations.benchmarks.graders.remote import (
     FORMAT,
-    LEGACY_FORMAT,
     RemoteBenchmark,
     RemoteGradeError,
     wire_digest,
 )
-from rsi_platform.integrations.benchmarks.registry import BenchmarkRegistry
+from rsi_platform.integrations.benchmarks.store import BenchmarkRegistry
 from rsi_platform.integrations.benchmarks.registration import connect_registered_grader, load_run_benchmark
 from rsi_platform.integrations.benchmarks.snapshot import RegisteredBenchmark, _split_metadata, http_evaluator
 from rsi_platform.protocols.model import BusinessResult, digest
 
 
 @contextmanager
-def provider(*, fail_grade=False, tamper=False, legacy=False, score=0):
-    splits = ("train", "dev", "sealed") if legacy else ("train", "val")
+def provider(*, fail_grade=False, tamper=False, score=0):
+    splits = ("train", "val")
     cases = {split: [{"case_id": split + "-1", "public_input": {"question": f"{split} question"}}]
              for split in splits}
-    manifest = {"format": LEGACY_FORMAT if legacy else FORMAT, "benchmark_id": "smoke",
+    manifest = {"format": FORMAT, "benchmark_id": "smoke",
                 "version": "v1", "dataset_digest": wire_digest(cases),
                 "evaluator_digest": wire_digest("grade-v1"), "output_media_type": "text/plain",
                 "score_kind": "binary" if score in (0, 1) else "continuous",
@@ -83,7 +82,6 @@ def provider(*, fail_grade=False, tamper=False, legacy=False, score=0):
         thread.start()
         try:
             benchmark = RemoteBenchmark(f"http://127.0.0.1:{server.server_port}", "smoke", "v1", "search",
-                                        "sealed" if legacy else None,
                                         interval=0.001)
             yield benchmark, seen, submitted
         finally:
@@ -107,14 +105,14 @@ class RemoteBenchmarkTest(unittest.TestCase):
             registry = BenchmarkRegistry(path / "registry.sqlite3")
             registry.register(raw_snapshot)
             options = {"benchmark_id": "smoke", "version": "v1",
-                       "grader": {"url": remote.search.base_url, "token_env": "RSI_TEST_GRADER", "poll_seconds": 0.001}}
+                       "grader": {"url": remote.http.base_url, "token_env": "RSI_TEST_GRADER", "poll_seconds": 0.001}}
             with patch.dict(os.environ, {"RSI_BENCHMARK_REGISTRY": str(registry.path), "RSI_TEST_GRADER": "search"}):
-                snapshot = load_run_benchmark(options, path)
+                snapshot = load_run_benchmark(options)
                 benchmark = connect_registered_grader(snapshot, options, {})
                 changed = {**manifest, "evaluator": http_evaluator({**upstream, "evaluator_digest": wire_digest("changed")}, [])}
                 with self.assertRaisesRegex(ValueError, "does not match its live grader contract"):
                     connect_registered_grader(RegisteredBenchmark.from_source(changed, cases), options, {})
-            self.assertEqual(benchmark.lock, raw_snapshot.lock)
+            self.assertEqual(benchmark.identity, raw_snapshot.identity)
             case = benchmark.validation_cases()[0][0]
             grade = benchmark.grade(case, BusinessResult("report", {}, {}, {"trace": {}}), "a" * 64,
                                     request_id="b" * 64, candidate_id="candidate", record=lambda *_: None)
@@ -137,14 +135,6 @@ class RemoteBenchmarkTest(unittest.TestCase):
             self.assertEqual(seen, [("train", "Bearer search"), ("val", "Bearer search")])
             self.assertEqual([case.split for case in validation], ["val"])
             self.assertEqual(digest, snapshot.validation_digest)
-
-    def test_legacy_version_keeps_sealed_scope(self):
-        with provider(legacy=True) as (benchmark, seen, _):
-            snapshot = benchmark.search_snapshot()
-            self.assertEqual(seen, [("train", "Bearer search"), ("dev", "Bearer search")])
-            self.assertEqual(snapshot.split_counts, {"train": 1, "dev": 1, "sealed": 1})
-            self.assertEqual(benchmark.validation_cases()[1], snapshot.validation_digest)
-            self.assertEqual(seen[-1], ("sealed", "Bearer sealed"))
 
     def test_failed_judge_is_diagnostic_without_score(self):
         with provider(fail_grade=True) as (benchmark, _, _):

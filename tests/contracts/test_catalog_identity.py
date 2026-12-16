@@ -2,8 +2,6 @@
 import unittest
 
 from rsi_platform.integrations.harnesses.runtimes import catalog_revision
-from rsi_platform.integrations.harnesses.registry import catalog_records
-from rsi_platform.protocols.model import digest
 
 _OPENCODE_V1 = "6b40213ec49b7a21b7e9c8b0adb7a72bae10a2448bf6b6504048a779d3c78d0d"
 
@@ -26,9 +24,3 @@ class CatalogIdentityTest(unittest.TestCase):
         for (family, version), revision in _PUBLISHED.items():
             with self.subTest(family=family, version=version):
                 self.assertEqual(catalog_revision(family, version), revision)
-
-    def test_legacy_bindings_keep_their_original_identity(self):
-        legacy = {f"{item['family']}/{item['version']}": {"catalog_revision": item["catalog_revision"],
-                                                      "components": item["components"]}
-                  for item in catalog_records()}
-        self.assertEqual(digest(legacy), "88ea849d0fcd6a9dc66e83632166ddf4fe7c6dbd72dcb167495abf0dd9fc6c3e")

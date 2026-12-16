@@ -6,18 +6,12 @@ from typing import Protocol
 
 from rsi_platform.protocols.model import BusinessResult
 
-BENCHMARK_FORMAT = "rsi.benchmark.v1"
 VALIDATION_BENCHMARK_FORMAT = "rsi.benchmark.v2"
+VALIDATION_SPLIT = "val"
+VALIDATION_DIGEST_KEY = "validation_digest"
+VALIDATION_REPORT = "validation-report.json"
 GRADERS = {"text_exact", "json_exact", "json_fields", "artifact_checks"}
 PRIVATE_FIELDS = {"answer", "expected", "reference", "ground_truth"}
-
-
-def validation_digest_key(split: str) -> str:
-    return "validation_digest" if split == "val" else "sealed_digest"
-
-
-def validation_report_name(split: str) -> str:
-    return "validation-report.json" if split == "val" else "sealed-report.json"
 
 
 @dataclass(frozen=True)
@@ -35,13 +29,10 @@ class SearchSnapshot:
     search_digest: str
     validation_digest: str
     validation_count: int
-    validation_split: str
 
     @property
     def split_counts(self) -> dict[str, int]:
-        counts = {split: sum(case.split == split for case in self.cases)
-                  for split in ("train", "val" if self.validation_split == "val" else "dev")}
-        return counts | {self.validation_split: self.validation_count}
+        return {"train": sum(case.split == "train" for case in self.cases), VALIDATION_SPLIT: self.validation_count}
 
 
 @dataclass(frozen=True)
@@ -61,11 +52,16 @@ def private_keys(value) -> bool:
     return False
 
 
+class RemoteGrader(Protocol):
+    def grade(self, case: Case, result: BusinessResult, trace_digest: str, *,
+              request_id: str, candidate_id: str, record) -> Grade: ...
+
+
 class Benchmark(Protocol):
     version: str
     method: str
-    package_digest: str | None
-    validation_split: str
+    package_digest: str
+    identity: dict
 
     def search_snapshot(self) -> SearchSnapshot: ...
     def validation_cases(self) -> tuple[tuple[Case, ...], str]: ...

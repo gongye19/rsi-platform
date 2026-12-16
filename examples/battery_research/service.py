@@ -138,6 +138,33 @@ class ResearchBusiness:
     def task_prompt(self, question, native):
         return self.prompt(question)
 
+    def check_harness_files(self, files):
+        if set(files) != self.harness_files:
+            raise ValueError("The candidate's native file set differs from the research harness")
+
+    def install_tools(self, config_dir):
+        tools = config_dir / "tools"
+        tools.mkdir()
+        (tools / "battery_lookup.ts").write_bytes(self.tool_file.read_bytes())
+
+    def runtime_command(self, args, workspace, config_dir, env, gateway_port):
+        sandbox = Path("/usr/bin/sandbox-exec")
+        if not sandbox.is_file():
+            return args
+        profile = (f'(version 1) (allow default) (deny network-outbound) '
+                   f'(allow network-outbound (remote tcp "localhost:{gateway_port}"))')
+        return [str(sandbox), "-p", profile, *args]
+
+    def lookup_evidence(self, native_events, workspace):
+        used = [json.loads(row["part"]["state"]["output"]) for row in native_events if row["type"] == "tool_use"
+                and row["part"]["tool"] == "battery_lookup" and row["part"]["state"]["status"] == "completed"]
+        if not used or any(row.get("database_revision") != self.database_revision for row in used):
+            raise ValueError("OpenCode did not return a result from this run's literature database")
+        return used
+
+    def failure_code(self, exc):
+        return "research_run_failed"
+
     def verify_harness_activation(self, native, session, calls):
         rules = (native / RULE).read_text().strip()
         if not saw_model_text(calls, session, {"system", "developer"}, rules):
@@ -147,9 +174,7 @@ class ResearchBusiness:
         config_dir = workspace / "config"
         config_dir.mkdir()
         harness_config, agent_flags = self.configure_harness(native, config_dir)
-        tools = config_dir / "tools"
-        tools.mkdir()
-        (tools / "battery_lookup.ts").write_bytes(self.tool_file.read_bytes())
+        self.install_tools(config_dir)
         (config_dir / "session.mjs").write_text(
             'export default async () => ({"chat.headers": async (input, output) => {'
             'output.headers["x-business-session-id"] = input.sessionID; }});\n', encoding="utf-8")
@@ -182,11 +207,7 @@ class ResearchBusiness:
             })
             args = [str(self.binary), "run", "--format", "json", "--dir", str(workspace), *agent_flags, "--",
                     self.task_prompt(question, native)]
-            sandbox = Path("/usr/bin/sandbox-exec")
-            if sandbox.is_file():
-                profile = (f'(version 1) (allow default) (deny network-outbound) '
-                           f'(allow network-outbound (remote tcp "localhost:{gateway.server_port}"))')
-                args = [str(sandbox), "-p", profile, *args]
+            args = self.runtime_command(args, workspace, config_dir, env, gateway.server_port)
             with (workspace / "opencode.stdout.jsonl").open("wb") as stdout, (workspace / "opencode.stderr.log").open("wb") as stderr:
                 proc = subprocess.run(args, env=env, cwd=workspace, stdout=stdout, stderr=stderr, timeout=self.agent_timeout)
         rows = [json.loads(line) for line in (workspace / "opencode.stdout.jsonl").read_bytes().splitlines() if line]
@@ -205,12 +226,11 @@ class ResearchBusiness:
         spans, events = [], []
         runtime_id = None
         try:
-            candidate, adapter, delivery = restore_execution_upload(body["harness_bundle"], self.facts, "native",
+            candidate, native_bundle, delivery = restore_execution_upload(body["harness_bundle"], self.facts, "native",
                                                                    **self.namespace)
-            if set(candidate.native["files"]) != self.harness_files:
-                raise ValueError("The candidate's native file set differs from the research harness")
+            self.check_harness_files(candidate.native["files"])
             native = workspace / "harness"
-            adapter.materialize(candidate, native)
+            native_bundle.materialize(candidate, native)
             question, topic = self.prepare(body["task"], workspace)
             runtime_started = now()
             spans.append(span("prepare", "run", "route_research_question", "business", start, runtime_started))
@@ -224,17 +244,14 @@ class ResearchBusiness:
             runtime["attributes"] = {"runtime_id": candidate.binding.runtime_id, "session_id": session,
                                      "git_commit": delivery.commit}
             spans.append(runtime)
-            used = [json.loads(row["part"]["state"]["output"]) for row in native_events if row["type"] == "tool_use"
-                    and row["part"]["tool"] == "battery_lookup" and row["part"]["state"]["status"] == "completed"]
-            if not used or any(row.get("database_revision") != self.database_revision for row in used):
-                raise ValueError("OpenCode did not return a result from this run's literature database")
+            used = self.lookup_evidence(native_events, workspace)
             calls = [json.loads(line) for line in (workspace / "provider.jsonl").read_bytes().splitlines()]
             self.verify_harness_activation(native, session, calls)
-            observations = adapter.observations(adapter.observe(native))
-            evidence = {"kind": adapter.component.evidence, "request_id": request_id, "session_id": session,
-                        "stage": "native", "tree_digest": adapter.observe_tree(native, candidate), "observations": observations}
+            observations = native_bundle.observations(native_bundle.observe(native))
+            evidence = {"kind": native_bundle.component.evidence, "request_id": request_id, "session_id": session,
+                        "stage": "native", "tree_digest": native_bundle.observe_tree(native, candidate), "observations": observations}
             receipt = {"request_id": request_id, "session_id": session, "native_digest": candidate.native_digest,
-                       "binding": asdict(candidate.binding), "runtime_lock": adapter.lock, "activation_evidence": evidence,
+                       "binding": asdict(candidate.binding), "runtime_lock": native_bundle.runtime_lock, "activation_evidence": evidence,
                        **delivery.reference(candidate.id)}
             checked = self.verify(reply, used)
             answer = {**reply, "verified": checked}
@@ -247,7 +264,7 @@ class ResearchBusiness:
         except Exception as exc:
             if runtime_id and not any(item["span_id"] == runtime_id for item in spans):
                 spans.append(span(runtime_id, "run", "execute_research_agent", "runtime", runtime_started, now(), "failed"))
-            error = {"code": "research_run_failed", "message": str(exc), "span_id": spans[-1]["span_id"] if spans else "run"}
+            error = {"code": self.failure_code(exc), "message": str(exc), "span_id": spans[-1]["span_id"] if spans else "run"}
         end = now()
         artifacts = [artifact(workspace / filename, request_id, aid, kind)
                      for aid, (filename, kind) in ARTIFACTS.items() if (workspace / filename).is_file()]

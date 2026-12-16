@@ -11,8 +11,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from rsi_platform.integrations.benchmarks.registry import BenchmarkRegistry
-from rsi_platform.integrations.benchmarks.sources.snapshots import directory_snapshot, http_snapshot
+from rsi_platform.integrations.benchmarks.store import BenchmarkRegistry
+from rsi_platform.integrations.benchmarks.importing import directory_snapshot, http_snapshot
 from rsi_platform.integrations.benchmarks.registration import load_run_benchmark
 from rsi_platform.integrations.benchmarks.snapshot import RegisteredBenchmark, evaluator
 from rsi_platform.protocols.model import BusinessResult, canonical, digest
@@ -67,16 +67,16 @@ class RegistryTest(unittest.TestCase):
         with serving(ThreadingHTTPServer(("127.0.0.1", 0), Export)) as server:
             with patch.dict(os.environ, {"BENCHMARK_TEST_TOKEN": "import-token"}):
                 remote = http_snapshot(f"http://127.0.0.1:{server.server_port}", "battery", "v1", "BENCHMARK_TEST_TOKEN")
-        self.assertEqual(remote.lock, local.lock)
+        self.assertEqual(remote.identity, local.identity)
         self.assertEqual(self.registry.register(remote)["state"], "registered")
         self.assertEqual(self.registry.register(local)["state"], "existing")
         self.assertEqual(self.registry.list("battery"), [{"benchmark_id": "battery", "version": "v1",
                                                           "package_digest": local.package_digest}])
         with patch.dict(os.environ, {"RSI_BENCHMARK_REGISTRY": str(self.registry.path)}):
-            suite = load_run_benchmark({"benchmark_id": "battery", "version": "v1"}, self.root)
+            suite = load_run_benchmark({"benchmark_id": "battery", "version": "v1"})
             with self.assertRaisesRegex(ValueError, "configured package_digest"):
-                load_run_benchmark({"benchmark_id": "battery", "version": "v1", "package_digest": "f" * 64}, self.root)
-        self.assertEqual(suite.lock, local.lock)
+                load_run_benchmark({"benchmark_id": "battery", "version": "v1", "package_digest": "f" * 64})
+        self.assertEqual(suite.identity, local.identity)
         self.assertEqual(suite.search_snapshot().split_counts, {"train": 1, "val": 1})
 
     def test_http_private_references_require_https_off_loopback(self):
@@ -142,7 +142,7 @@ class RegistryTest(unittest.TestCase):
             self.registry.register(directory_snapshot(self.source))
         self.manifest["version"] = "v2"
         self.write_source()
-        self.assertNotEqual(self.registry.register(directory_snapshot(self.source))["dataset_digest"], first.lock["dataset_digest"])
+        self.assertNotEqual(self.registry.register(directory_snapshot(self.source))["dataset_digest"], first.identity["dataset_digest"])
         self.assertEqual(self.registry.load("battery", "v1").cases["train"][0]["expected"]["answer"], "锂金属")
 
     def test_concurrent_import_is_idempotent(self):

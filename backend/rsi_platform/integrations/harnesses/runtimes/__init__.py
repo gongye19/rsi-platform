@@ -8,7 +8,7 @@ import tomllib
 from types import MappingProxyType
 
 from rsi_platform.integrations.harnesses.capabilities import COMPONENT_GROUP
-from rsi_platform.integrations.harnesses.registry import runtime_mapping
+from rsi_platform.integrations.harnesses.runtime_releases import runtime_mapping
 from rsi_platform.integrations.harnesses.runtimes.spec import NativeSpec, NativeTextEdit
 from rsi_platform.protocols.model import digest
 

@@ -28,6 +28,6 @@ def require(condition: bool, message: str) -> None:
         raise ActivationRejected(message)
 
 
-def check_fields(actual: dict, expected: dict) -> None:
+def check_fields(actual: dict, expected: dict, *, what: str = "Runtime receipt") -> None:
     for key, value in expected.items():
-        require(actual.get(key) == value, f"Runtime receipt mismatch: {key}")
+        require(actual.get(key) == value, f"{what} mismatch: {key}")

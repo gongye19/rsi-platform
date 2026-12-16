@@ -1,0 +1,118 @@
+"""Resolve a versioned experiment directly into its executable dependencies."""
+from __future__ import annotations
+
+from importlib import import_module
+from pathlib import Path
+
+from rsi_platform.application.setup.baseline import git_inventory, registered_harness
+from rsi_platform.application.setup.registrations import ExperimentInput
+from rsi_platform.application.experiments.context import Settings, EvidenceSettings
+from rsi_platform.application.experiments.lock import capture_policy
+from rsi_platform.integrations.benchmarks.registration import connect_registered_grader, load_run_benchmark
+from rsi_platform.integrations.harnesses.bundle import NativeBundle
+from rsi_platform.integrations.harnesses.git_manifest import UPLOAD_FORMAT
+from rsi_platform.integrations.harnesses.inventory import compile_edit_plan
+from rsi_platform.integrations.harnesses.runtime_releases import ACTIVE_RELEASES, BUNDLE_OPERATION
+from rsi_platform.integrations.optimizers.compatibility import automatic_edit_plan, require_runtime_pair
+from rsi_platform.infrastructure.optimizer.reflection import ReflectionModel
+from rsi_platform.infrastructure.optimizer.sandbox import run_guest
+from rsi_platform.integrations.optimizers.host import SearchHost, EvidenceAnalysis, EvidenceConfig, SearchConfig
+from rsi_platform.integrations.optimizers.text_projection import optimizer_projection
+from rsi_platform.protocols.trace import CANONICAL_TRACE_FORMAT, TRACE_FORMAT
+from rsi_platform.protocols.validation import check_fields, positive
+
+
+def load_settings(experiment: ExperimentInput, *, replaying: bool = False,
+                  frozen_git: dict | None = None, frozen_optimizer_commit: str | None = None,
+                  frozen_selection: list[dict] | None = None,
+                  local_root: Path | None = None) -> Settings | EvidenceSettings:
+    """Connect an experiment to its business, baseline, Benchmark and optimizer.
+
+    `replaying` reloads an accepted candidate, so it skips the admission checks that only gate new searches.
+    """
+    optimizer = experiment.optimizer
+    if frozen_optimizer_commit is not None and frozen_optimizer_commit != optimizer.commit:
+        raise ValueError("Optimizer commit differs from the original experiment")
+    benchmark = None
+    if experiment.benchmark is not None:
+        benchmark = load_run_benchmark(experiment.benchmark, registry_path=experiment.platform.benchmark_registry)
+    harness = registered_harness(experiment, frozen=frozen_git, local_root=local_root)
+    binding, source = harness.binding, harness.source
+    if not replaying:
+        if (binding.family, binding.runtime_version) not in ACTIVE_RELEASES:
+            raise ValueError("Runtime version is registered for historical replay")
+        require_runtime_pair(optimizer, binding.family, binding.runtime_version)
+    resources = git_inventory(source, binding)
+    files = source.baseline.files
+    if frozen_selection is not None:
+        plan = frozen_selection
+    elif experiment.targets:
+        plan = compile_edit_plan(binding, files, {"targets": [item.selection() for item in experiment.targets]},
+                                 native_paths=optimizer.operation == BUNDLE_OPERATION, resources=resources)
+    else:
+        plan = automatic_edit_plan(binding, files, resources, optimizer, target=experiment.target)
+    native_bundle = NativeBundle(binding, harness.artifact, files, plan, [item["id"] for item in plan],
+                           evidence_stage=harness.evidence_stage)
+    if not replaying:
+        projection = optimizer_projection(native_bundle, optimizer)
+        for item, target in zip(plan, experiment.targets):
+            compatible = projection.matches.get(item["id"])
+            if compatible is not None and compatible["operation"] != target.operation:
+                raise ValueError(f"The selected target {item['id']} requires {compatible['operation']}")
+    budget = experiment.budget
+    capture = capture_policy({"capture": experiment.capture})
+    max_proposals = positive(budget.get("max_proposals", 20), "max_proposals", integer=True)
+    config_dir = experiment.path.parent
+    if benchmark is None:
+        if budget.keys() - {"max_proposals"}:
+            raise ValueError("Archived evidence experiments use a proposal budget without trial or validation settings")
+        return EvidenceSettings(native_bundle=native_bundle, optimizer=optimizer, parameters=experiment.parameters, reflection_model=experiment.reflection_model,
+                                config_dir=config_dir, max_proposals=max_proposals, git=source,
+                                inputs=experiment.inputs, capture=capture)
+    capabilities = harness.capabilities
+    check_fields(capabilities, {"harness_bundle_format": UPLOAD_FORMAT}, what="Business capabilities")
+    trace_format = capabilities.get("trace_format")
+    if trace_format not in (TRACE_FORMAT, CANONICAL_TRACE_FORMAT) or CANONICAL_TRACE_FORMAT not in optimizer.trace_formats:
+        raise ValueError(f"Author experiments require {CANONICAL_TRACE_FORMAT} or a supported source mapped to it")
+    benchmark = connect_registered_grader(benchmark, experiment.benchmark, capabilities)
+    repeats, minimum, trial_delta = validation_policy(budget, benchmark, optimizer)
+    business = experiment.business
+    service = harness.endpoint.runner(native_bundle, positive(business.get("timeout_seconds", 60), "timeout_seconds"),
+                                      positive(business.get("poll_seconds", 0.25), "poll_seconds"))
+    return Settings(
+        native_bundle=native_bundle, service=service, optimizer=optimizer, parameters=experiment.parameters, benchmark=benchmark,
+        reflection_model=experiment.reflection_model, config_dir=config_dir,
+        max_trials=positive(budget.get("max_trials", 100), "max_trials", integer=True),
+        max_proposals=max_proposals, git=source, trace_events=optimizer.trace_events,
+        max_parallel_trials=positive(budget.get("max_parallel_trials", 1), "max_parallel_trials", integer=True),
+        validation_repeats=repeats, validation_min_correct_delta=minimum, validation_trial_score_delta=trial_delta,
+        source_trace_format=trace_format, capture=capture, inputs=experiment.inputs, business_capabilities=capabilities,
+    )
+
+
+def validation_policy(budget, benchmark, optimizer):
+    validation_repeats = positive(budget.get("validation_repeats", 1), "validation_repeats", integer=True)
+    if validation_repeats > 1 and optimizer.benchmark_adapter.validation_feedback != "scores":
+        raise ValueError("validation_repeats above 1 requires an optimizer that receives score-only val feedback")
+    minimum = budget.get("validation_min_correct_delta")
+    if minimum is not None:
+        minimum = positive(minimum, "validation_min_correct_delta", integer=True)
+        if validation_repeats < 2 or minimum > validation_repeats:
+            raise ValueError("validation_min_correct_delta requires repeated validation and cannot exceed validation_repeats")
+    trial_delta = budget.get("validation_trial_score_delta")
+    if trial_delta is not None:
+        trial_delta = positive(trial_delta, "validation_trial_score_delta")
+        if (trial_delta > 1 or validation_repeats < 2 or minimum is not None or benchmark.method != "http"
+                or benchmark.manifest["evaluator"]["upstream"]["score_kind"] != "continuous"):
+            raise ValueError("validation_trial_score_delta requires a registered continuous HTTP evaluator, "
+                             "repeated validation and a threshold at most 1")
+    return validation_repeats, minimum, trial_delta
+
+
+def configured_host(config: SearchConfig | EvidenceConfig) -> SearchHost | EvidenceAnalysis:
+    strategy = import_module(f"{config.optimizer.package}.host").STRATEGY
+    expected = SearchHost if config.optimizer.benchmark_adapter is not None else EvidenceAnalysis
+    if not issubclass(strategy, expected):
+        raise ValueError(f"{config.optimizer.id} host does not implement its declared experiment workflow")
+    reflection = ReflectionModel(config.reflection_model, config.config_dir, config.max_proposals)
+    return strategy(config, reflection, run_guest)

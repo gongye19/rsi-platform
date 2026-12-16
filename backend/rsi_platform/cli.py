@@ -8,9 +8,9 @@ import uuid
 from pathlib import Path
 
 from rsi_platform.application.releases.export import export_git
-from rsi_platform.infrastructure.git import seed_harness
-from rsi_platform.application.bootstrap.baseline import discover
-from rsi_platform.application.bootstrap.platform import load_platform_config, reference
+from rsi_platform.integrations.harnesses.repository import seed_harness
+from rsi_platform.application.setup.baseline import discover
+from rsi_platform.application.setup.platform import load_platform_config, reference
 from rsi_platform.integrations.benchmarks.registration import (
     BENCHMARK_FIELDS,
     import_benchmark_directory,
@@ -20,15 +20,9 @@ from rsi_platform.integrations.benchmarks.registration import (
     list_benchmarks,
     show_benchmark,
 )
-from rsi_platform.application.bootstrap.commands import (
-    catalog,
-    fetch_optimizer,
-    preflight,
-    publish_bundle,
-    publish_run,
-    run_experiment,
-    validate_run_id,
-)
+from rsi_platform.application.commands.catalog import catalog, fetch_optimizer
+from rsi_platform.application.commands.experiment import preflight, replay_bundle, run_experiment, validate_run_id
+from rsi_platform.application.commands.publish import publish_run
 from rsi_platform.protocols.model import ExperimentError
 
 
@@ -79,13 +73,12 @@ def main(argv=None) -> int:
     export = commands.add_parser("export-git", help="Write native inputs into a caller-owned harness checkout")
     export.add_argument("bundle", type=Path)
     export.add_argument("destination", type=Path)
-    seed = commands.add_parser("git-seed", help="Write an explicitly indexed initial harness into a Git checkout")
+    seed = commands.add_parser("git-seed", help="Write a native Harness baseline and manifest at the checkout root")
     seed.add_argument("spec", type=Path)
     seed.add_argument("native", type=Path)
     seed.add_argument("checkout", type=Path)
     publish = commands.add_parser("publish", help="Append an accepted version to the release branch and create its immutable tag")
-    publish.add_argument("config", type=Path)
-    publish.add_argument("bundle", type=Path, nargs="?")
+    publish.add_argument("run", type=Path, help="Run directory that holds harness-bundle.json and its experiment lock")
     publish.add_argument("--version", required=True)
     args = parser.parse_args(argv)
     if args.command in {"run", "replay"}:
@@ -96,7 +89,13 @@ def main(argv=None) -> int:
             parser.error(str(exc))
     try:
         result = dispatch(args)
-    except (ExperimentError, OSError, TypeError, ValueError, KeyError, KeyboardInterrupt) as exc:
+    except KeyError as exc:
+        print(f"rsi: missing required field {exc}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("rsi: interrupted", file=sys.stderr)
+        return 1
+    except (ExperimentError, OSError, TypeError, ValueError) as exc:
         print(f"rsi: {exc}", file=sys.stderr)
         return 1
     print(json.dumps(result, indent=2 if args.command in {"catalog", "discover"} else None, ensure_ascii=False))
@@ -118,8 +117,7 @@ def dispatch(args):
         case "git-seed":
             return seed_harness(json.loads(args.spec.read_bytes()), args.native, args.checkout)
         case "publish":
-            return publish_run(args.config, args.version) if args.bundle is None else publish_bundle(
-                args.config, args.bundle, args.version, platform_config=args.platform_config)
+            return publish_run(args.run, args.version)
         case "export-git":
             return export_git(json.loads(args.bundle.read_text(encoding="utf-8")), args.destination)
         case "run":
@@ -128,8 +126,8 @@ def dispatch(args):
             return run_experiment(args.config, args.output, args.run_id, lock_path=args.lock,
                                   platform_config=args.platform_config)
         case "replay":
-            return run_experiment(args.config, args.output, args.run_id, bundle=args.bundle, case_id=args.case_id,
-                                  git_commit=args.git_commit, git_ref=args.git_ref, platform_config=args.platform_config)
+            return replay_bundle(args.config, args.output, args.run_id, args.bundle, case_id=args.case_id,
+                                 git_commit=args.git_commit, git_ref=args.git_ref, platform_config=args.platform_config)
 
 
 def benchmark_action(args):

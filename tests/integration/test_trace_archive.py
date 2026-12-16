@@ -6,13 +6,14 @@ import unittest
 from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
 
 from rsi_platform.infrastructure.ledger import Ledger
-from rsi_platform.infrastructure.trace import LocalTraceArchive
+from rsi_platform.infrastructure.trace_archive import LocalTraceArchive
 from rsi_platform.integrations.benchmarks.contracts import Case
 from rsi_platform.application.experiments.trials import trial
 from rsi_platform.protocols.model import Binding, BusinessResult, BusinessRunFailed, Candidate, digest
+
+from support import trial_settings
 
 
 class TraceArchiveTest(unittest.IsolatedAsyncioTestCase):
@@ -23,15 +24,16 @@ class TraceArchiveTest(unittest.IsolatedAsyncioTestCase):
         artifact = b"invoice attachment"
         attachment = hashlib.sha256(artifact).hexdigest()
 
-        def run(_candidate, _public, request_id, phase):
-            trace = {"request_id": request_id, "trace": {"events": [{"type": "business.output"}]},
-                     "state": "completed" if phase == "val" else "failed"}
-            if phase != "val":
+        outcomes = iter(("completed", "failed"))
+
+        def run(_candidate, _public, request_id):
+            trace = {"request_id": request_id, "trace": {"events": [{"type": "business.output"}]}, "state": next(outcomes)}
+            if trace["state"] == "failed":
                 trace["error"] = {"code": "example_failure"}
                 raise BusinessRunFailed(trace, {attachment: artifact})
             return BusinessResult("USD 1.00", {}, {}, trace, {attachment: artifact})
 
-        settings = SimpleNamespace(git=None, service=SimpleNamespace(run=run))
+        settings = trial_settings(run)
         with TemporaryDirectory() as directory:
             root = Path(directory) / "run"
             with Ledger(root, "archive", 2, LocalTraceArchive(root)) as ledger:

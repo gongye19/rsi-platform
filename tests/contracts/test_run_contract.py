@@ -1,12 +1,9 @@
 import hashlib
-import json
 import unittest
 from copy import deepcopy
-from pathlib import Path
-from tempfile import TemporaryDirectory
 
-from rsi_platform.integrations.benchmarks.sources.local import BenchmarkSpec
-from rsi_platform.integrations.benchmarks.contracts import BENCHMARK_FORMAT
+from rsi_platform.integrations.benchmarks.contracts import VALIDATION_BENCHMARK_FORMAT
+from rsi_platform.integrations.benchmarks.snapshot import RegisteredBenchmark
 from rsi_platform.integrations.benchmarks.graders.local import score_case
 from rsi_platform.protocols.trace import (
     TRACE_FORMAT,
@@ -66,23 +63,17 @@ class RunContractTest(unittest.TestCase):
 
 
 class BenchmarkPackageTest(unittest.TestCase):
-    def test_packaged_benchmark_runs_same_scorer_for_search_and_sealed(self):
-        with TemporaryDirectory() as directory:
-            parent = Path(directory)
-            manifest = parent / "benchmark.json"
-            manifest.write_text(json.dumps({"format": BENCHMARK_FORMAT, "benchmark_id": "invoice", "version": "v1",
-                                            "splits": {"search": "search.jsonl", "sealed": "sealed.jsonl"},
-                                            "grading": {"method": "json_fields"}}))
-            rows = [{"id": split, "split": split, "public": {"question": split}, "expected": {"net": 1465, "currency": "USD"},
-                     "tags": ["invoice"]} for split in ("train", "dev", "sealed")]
-            (parent / "search.jsonl").write_text("\n".join(map(json.dumps, rows[:2])))
-            (parent / "sealed.jsonl").write_text(json.dumps(rows[2]))
-            suite = BenchmarkSpec.load(manifest)
-            train, _, sealed, _ = suite.cases()
-            self.assertEqual(train[0].tags, ("invoice",))
-            self.assertEqual(score_case(train[0], '{"net":1465}', suite.method), (0.5, "1/2 JSON fields matched"))
-            self.assertEqual(score_case(sealed[0], '{"net":1465,"currency":"USD"}', suite.method)[0], 1.0)
-            rows[2]["public"]["nested"] = {"ground_truth": 1}
-            (parent / "sealed.jsonl").write_text(json.dumps(rows[2]))
-            with self.assertRaises(ValueError):
-                suite.cases()
+    def test_packaged_benchmark_runs_same_scorer_for_train_and_val(self):
+        manifest = {"format": VALIDATION_BENCHMARK_FORMAT, "benchmark_id": "invoice", "version": "v1",
+                    "splits": {"train": "train.jsonl", "val": "val.jsonl"}, "grading": {"method": "json_fields"}}
+        rows = {split: [{"id": split, "split": split, "public": {"question": split},
+                         "expected": {"net": 1465, "currency": "USD"}, "tags": ["invoice"]}]
+                for split in ("train", "val")}
+        suite = RegisteredBenchmark.from_source(manifest, rows)
+        train, val = suite.search_snapshot().cases
+        self.assertEqual(train.tags, ("invoice",))
+        self.assertEqual(score_case(train, '{"net":1465}', suite.method), (0.5, "1/2 JSON fields matched"))
+        self.assertEqual(score_case(val, '{"net":1465,"currency":"USD"}', suite.method)[0], 1.0)
+        rows["val"][0]["public"]["nested"] = {"ground_truth": 1}
+        with self.assertRaises(ValueError):
+            RegisteredBenchmark.from_source(manifest, rows)

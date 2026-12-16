@@ -73,6 +73,22 @@ class JsonHttp:
         return payload
 
 
+TRANSIENT_STATUSES = frozenset({None, 429, 502, 503, 504})
+
+
+def request_with_retry(http: JsonHttp, path: str, *, deadline: float, pause, body: dict | None = None,
+                       idempotency_key: str | None = None, retry=TRANSIENT_STATUSES, attempts: int = 3) -> dict:
+    """Retry transient failures. `pause(attempt, failure)` waits or raises once the deadline is spent."""
+    for attempt in range(attempts):
+        try:
+            return http.request(path, body=body, deadline=deadline, idempotency_key=idempotency_key)
+        except HttpFailure as exc:
+            if exc.status not in retry or attempt == attempts - 1:
+                raise
+            pause(attempt, exc)
+    raise AssertionError("unreachable")
+
+
 def _reject_constant(constant: str):
     raise ValueError(f"Invalid JSON constant: {constant}")
 

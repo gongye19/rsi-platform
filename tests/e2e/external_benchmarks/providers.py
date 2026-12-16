@@ -17,7 +17,7 @@ from harnesslens.benchmarks.dataclaw.adapter import DataClawAdapter, verify_asse
 from harnesslens.benchmarks.fdabench import tools as fda_tools
 from harnesslens.benchmarks.fdabench.adapter import FDABenchAdapter
 from harnesslens.core.config import repo_root
-from rsi_platform.integrations.benchmarks.graders.http import FORMAT, blob_digest, retry_delay, wire_digest
+from rsi_platform.integrations.benchmarks.graders.remote import FORMAT, blob_digest, retry_delay, wire_digest
 from rsi_platform.infrastructure.files import write_json
 from service_http import DATASET_VERSION, RequestError
 

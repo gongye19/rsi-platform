@@ -1,33 +1,22 @@
-"""Native invoice demo runtimes. The local provider can only see model requests."""
+"""Run OpenCode against the deterministic invoice provider."""
 from __future__ import annotations
 
 import json
 import os
 import re
 import sqlite3
+import subprocess
 import threading
 from contextlib import contextmanager
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-from rsi_platform.integrations.harnesses.registry import (
-    AGENT_PROMPT_PROTOCOL,
-    RULES_PROTOCOL,
-    SKILL_PROTOCOL,
-    opencode_uses_v1_config,
-)
-from rsi_platform.protocols.model import canonical, digest
+from rsi_platform.receiver import canonical, digest, opencode_uses_v1_config
 
-from invoice.dsh import (
-    InvoiceModel,
-    effective_row,
-    launch,
-    read_object,
-    send,
-    text_parts,
-)
+from .http_fixture import InvoiceModel, read_object, send, text_parts
+from .scenario import SKILL_NAME
 
-SKILL_NAME = "invoice-check"
+OPENCODE_MODEL = "invoice-fixture/invoice"
 CALL_ID = "call_invoice_skill_fixture"
 
 
@@ -62,11 +51,7 @@ class NativeInvoiceModel(InvoiceModel):
         call = {"digest": digest(body), "path": self.path, "invoice_request": invoice is not None, "system_text": system,
                 "tools": list(schemas), "skill_arguments": list(arguments),
                 "tool_result": result,
-                "tool_call_id": CALL_ID if visible else None}
-        if hook := self.headers.get("x-rsi-invoice-hook"):
-            call["invoice_hook"] = hook
-        if self.server.capture_skill_metadata and skill:
-            call["skill_metadata"] = {"description": skill.get("description"), "parameters": arguments}
+                "tool_call_id": CALL_ID if visible else None, "fixture_usage": {"input_tokens": 12, "output_tokens": 4}}
         self.server.calls.append(call)
         if invoice is not None and not visible and skill and self.server.expected_argument is not None:
             key = self.server.expected_argument
@@ -110,12 +95,11 @@ class NativeInvoiceModel(InvoiceModel):
 
 
 @contextmanager
-def provider(expected_argument: str | None, skill_name: str = SKILL_NAME, *, capture_skill_metadata: bool = False):
+def provider(expected_argument: str | None, skill_name: str = SKILL_NAME):
     with ThreadingHTTPServer(("127.0.0.1", 0), NativeInvoiceModel) as server:
         server.calls = []
         server.expected_argument = expected_argument
         server.skill_name = skill_name
-        server.capture_skill_metadata = capture_skill_metadata
         thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
         thread.start()
         try:
@@ -125,50 +109,43 @@ def provider(expected_argument: str | None, skill_name: str = SKILL_NAME, *, cap
             thread.join()
 
 
-def run_native(command: list[str], workspace: Path, adapter, source: Path, text: str, task: dict, *,
-               modules: Path | None, skill_name: str = SKILL_NAME, instruction_files: tuple[Path, ...] = (),
-               plugin_files: tuple[Path, ...] = (), tool_metadata: Path | None = None):
+def run_native(command: list[str], workspace: Path, version: str, source: Path, text: str, task: dict, *,
+               modules: Path | None, agent_name: str | None = None, skill_name: str | None = None,
+               instruction_files: tuple[Path, ...] = ()):
     home = workspace / "home"
     home.mkdir()
     env = {"PATH": os.environ["PATH"], "HOME": str(home), "NO_PROXY": "127.0.0.1,localhost"}
-    if tool_metadata is not None:
-        env["RSI_TOOL_METADATA"] = str(tool_metadata)
-        if opencode_uses_v1_config(adapter.binding.runtime_version):
-            env["RSI_OPENCODE_LEGACY"] = "1"
     numbers = " ".join(str(task[key]) for key in ("quantity", "unit_price_cents", "adjustment_cents"))
-    skill = adapter.binding.protocol == SKILL_PROTOCOL
-    skill_instruction = f"Load the {skill_name} skill first. " if skill else ""
+    legacy = opencode_uses_v1_config(version)
+    skill_argument = None
+    skill_instruction = ""
+    if skill_name is not None:
+        skill_argument = "name" if legacy else "id"
+        skill_instruction = f"Load the {skill_name} skill first. "
     task_text = f"{task['question']}\n{skill_instruction}Return USD n.nn.\nRSI_INVOICE_INPUT {numbers}"
     activation = {}
-    with provider(adapter.component.tool_argument, skill_name, capture_skill_metadata=tool_metadata is not None) as upstream:
+    with provider(skill_argument, skill_name or SKILL_NAME) as upstream:
         base_url = f"http://127.0.0.1:{upstream.server_port}/v1"
         sandbox = Path("/usr/bin/sandbox-exec")
         if sandbox.is_file():
             # The OpenCode 2 standalone CLI also connects to its own local server.
-            standalone = (adapter.binding.family == "opencode"
-                          and not opencode_uses_v1_config(adapter.binding.runtime_version))
-            port = "*" if standalone else str(upstream.server_port)
+            port = str(upstream.server_port) if legacy else "*"
             sbpl = ('(version 1) (allow default) (deny network-outbound) '
                     f'(allow network-outbound (remote tcp "localhost:{port}"))')
             command = [str(sandbox), "-p", sbpl, *command]
         try:
-            if adapter.binding.family == "dsh":
-                session, answer, events, effective = run_dsh(command, env, workspace, source, task_text, base_url,
-                                                              skill=skill, extra_patches=instruction_files)
-                if effective is not None:
-                    activation["effective_row"] = effective
-            else:
-                session, answer, events = run_opencode(command, env, workspace, source, task_text, base_url,
-                                                       adapter, modules, instruction_files, plugin_files)
-                if adapter.binding.protocol == AGENT_PROMPT_PROTOCOL:
-                    agent = observed_agent(workspace, session, adapter.binding.runtime_version)
-                    if agent != adapter.agent:
-                        raise RuntimeError("OpenCode reported a different Agent for the invoice session")
-                    activation["observed_agent"] = agent
+            session, answer = run_opencode(command, env, workspace, source, task_text, base_url, legacy=legacy,
+                                           modules=modules, instruction_files=instruction_files,
+                                           agent_name=agent_name, skill=skill_name is not None)
+            if agent_name is not None:
+                agent = observed_agent(workspace, session, legacy=legacy)
+                if agent != agent_name:
+                    raise RuntimeError("OpenCode reported a different Agent for the invoice session")
+                activation["observed_agent"] = agent
         finally:
             calls = upstream.calls.copy()
             (workspace / "model-calls.json").write_bytes(canonical(calls))
-    if skill:
+    if skill_name is not None:
         matches = [call for call in calls if call["tool_call_id"] == CALL_ID and text.strip() in call["tool_result"]
                    and str(source.parent) in call["tool_result"]]
     else:
@@ -177,16 +154,13 @@ def run_native(command: list[str], workspace: Path, adapter, source: Path, text:
         raise RuntimeError("The native candidate did not reach the invoice model request")
     for instruction in instruction_files:
         expected = instruction.read_text(encoding="utf-8")
-        if adapter.binding.family == "dsh":
-            expected = json.loads(expected)[0]["config"]["personaPrefix"]
         if not any(expected.strip() in call["system_text"] for call in calls):
             raise RuntimeError(f"Runtime did not include {instruction.name} in the model request")
-    return session, answer.strip(), events, calls, matches[0], activation
+    return session, answer.strip(), calls, matches[0], activation
 
 
-def observed_agent(workspace: Path, session: str, version: str) -> str:
+def observed_agent(workspace: Path, session: str, *, legacy: bool) -> str:
     database = workspace / "data/opencode/opencode.db"
-    legacy = opencode_uses_v1_config(version)
     query = ("SELECT data FROM message WHERE session_id = ?" if legacy else
              "SELECT data FROM session_message WHERE session_id = ? AND type = 'assistant'")
     with sqlite3.connect(database.as_uri() + "?mode=ro", uri=True) as connection:
@@ -197,36 +171,9 @@ def observed_agent(workspace: Path, session: str, version: str) -> str:
     return agents.pop()
 
 
-def run_dsh(command, env, workspace, source, prompt, base_url, *, skill, extra_patches):
-    env.update({"DSH_HOME": str(workspace / "home/.dsh"), "DEEPSEEK_API_KEY": "local-invoice-fixture",
-                "DEEPSEEK_BASE_URL": base_url, "DSH_TELEMETRY_MODE": "DISABLED", "DSH_PERMISSION_MODE": "read-only",
-                "DSH_NO_UPDATE_NOTIFIER": "1"})
-    patch = workspace / "business.patch.yml"
-    rows = [{"id": "session-log-deepseek", "disabled": True}]
-    if skill:
-        rows.append({"id": "skill-filesystem",
-                     "config": {"includeDefaultRoots": False, "customSkillDirs": [str(source.parents[1])]}})
-    patch.write_bytes(canonical(rows))
-    prefix = [*command, "--profile", "headless", "--patch", str(patch)]
-    for overlay in extra_patches:
-        prefix.extend(("--patch", str(overlay)))
-    effective = None
-    if not skill:
-        prefix.extend(("--patch", str(source)))
-        effective = effective_row(launch([*prefix, "--dump-config"], workspace, "effective", env), "system-prompt")
-        if effective != json.loads(source.read_bytes())[0]:
-            raise RuntimeError("DSH did not apply the complete authored Persona row")
-    output = launch([*prefix, "--json", "--approval-policy", "ask", "-"], workspace, "turn", env, prompt=prompt)
-    events = [json.loads(line) for line in output.splitlines() if line.strip()]
-    final, = (event for event in events if event.get("type") == "final")
-    return final.get("sessionId"), final["text"], events, effective
-
-
-def run_opencode(command, env, workspace, source, prompt, base_url, adapter, modules, instruction_files, plugin_files):
-    legacy = opencode_uses_v1_config(adapter.binding.runtime_version)
-    protocol = adapter.binding.protocol
-    skill = protocol == SKILL_PROTOCOL
-    config = {"model": "invoice-fixture/invoice", "compaction": {"auto": False}}
+def run_opencode(command, env, workspace, source, prompt, base_url, *, legacy, modules,
+                 instruction_files, agent_name, skill):
+    config = {"model": OPENCODE_MODEL, "compaction": {"auto": False}}
     model = {"name": "Invoice fixture", "limit": {"context": 32000, "output": 1024}}
     auth = {"baseURL": base_url, "apiKey": "local-invoice-fixture"}
     if legacy:
@@ -245,19 +192,15 @@ def run_opencode(command, env, workspace, source, prompt, base_url, adapter, mod
     if skill:
         roots = [str(source.parents[1])]
         config["skills"] = {"paths": roots} if legacy else roots
-    if protocol == RULES_PROTOCOL:
-        instruction_files = (*instruction_files, source)
     if instruction_files:
         config["instructions"] = [str(path) for path in instruction_files]
-    if plugin_files:
-        config["plugin" if legacy else "plugins"] = [path.as_uri() if legacy else str(path) for path in plugin_files]
     for key, name in (("XDG_CONFIG_HOME", "config"), ("XDG_DATA_HOME", "data"), ("XDG_CACHE_HOME", "cache"),
                       ("XDG_STATE_HOME", "state"), ("TMPDIR", "tmp")):
         path = workspace / name
         path.mkdir()
         env[key] = str(path)
     config_path = workspace / "opencode.json"
-    if protocol == AGENT_PROMPT_PROTOCOL:
+    if agent_name is not None:
         # Keep the fixed provider config in global config, and let the CLI read
         # the candidate's native agent-only file by its actual checkout path.
         global_config = Path(env["XDG_CONFIG_HOME"]) / "opencode"
@@ -268,28 +211,21 @@ def run_opencode(command, env, workspace, source, prompt, base_url, adapter, mod
         config_path.write_bytes(canonical(config))
     if modules is not None:
         (workspace / "node_modules").symlink_to(modules, target_is_directory=True)
-    if legacy and plugin_files and modules is not None:
-        isolated_config = workspace / "legacy-config"
-        global_config = Path(env["XDG_CONFIG_HOME"]) / "opencode"
-        dependencies = {"@opencode-ai/plugin": adapter.binding.runtime_version}
-        for directory in (workspace, isolated_config, global_config):
-            if directory != workspace:
-                directory.mkdir(exist_ok=True)
-                (directory / "node_modules").symlink_to(modules, target_is_directory=True)
-            (directory / "package.json").write_bytes(canonical({"private": True, "type": "module", "dependencies": dependencies}))
-            (directory / "package-lock.json").write_bytes(canonical({"lockfileVersion": 3,
-                                                                      "packages": {"": {"dependencies": dependencies}}}))
-        env.update({"OPENCODE_CONFIG_DIR": str(isolated_config), "OPENCODE_DISABLE_PROJECT_CONFIG": "1"})
     env.update({"OPENCODE_CONFIG": str(config_path), "OPENCODE_DISABLE_DEFAULT_PLUGINS": "1",
                 "OPENCODE_DISABLE_AUTOUPDATE": "1", "OPENCODE_DISABLE_MODELS_FETCH": "1"})
     flags = [] if legacy else ["--standalone"]
-    if protocol == AGENT_PROMPT_PROTOCOL:
-        flags.extend(("--agent", adapter.agent))
-    output = launch([*command, "run", *flags, "--format", "json", "--", prompt], workspace, "turn", env)
-    events = [json.loads(line) for line in output.splitlines() if line.strip()]
+    if agent_name is not None:
+        flags.extend(("--agent", agent_name))
+    result = subprocess.run([*command, "run", *flags, "--format", "json", "--", prompt], cwd=workspace, env=env,
+                            capture_output=True, text=True, timeout=35)
+    (workspace / "turn.stderr").write_text(result.stderr, encoding="utf-8")
+    (workspace / "turn.stdout").write_text(result.stdout, encoding="utf-8")
+    if result.returncode != 0:
+        raise RuntimeError(f"OpenCode exited with {result.returncode}")
+    events = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
     sessions = {event.get("sessionID") or event.get("sessionId") for event in events}
     sessions.discard(None)
     if len(sessions) != 1 or any(event.get("type") == "error" for event in events):
         raise RuntimeError("OpenCode did not complete one native session")
     answer = "".join(event.get("part", {}).get("text", "") for event in events if event.get("type") == "text")
-    return sessions.pop(), answer, events
+    return sessions.pop(), answer

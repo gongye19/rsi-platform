@@ -128,15 +128,15 @@ class BusinessService:
         start = now()
         try:
             self.dataset.verify_execution_assets()
-            candidate, adapter, delivery = restore_execution_upload(upload, self.facts, "native",
+            candidate, native_bundle, delivery = restore_execution_upload(upload, self.facts, "native",
                                                                      business_id=self.binding.agent_id,
                                                                      harness_id=self.dataset.name)
             files = candidate.native["files"]
             paths = set(files_for(self.dataset.name))
-            if files.keys() != paths or adapter.files.keys() != paths or not files[RULE].strip():
+            if files.keys() != paths or native_bundle.files.keys() != paths or not files[RULE].strip():
                 raise ValueError("The candidate must contain the native files for this Benchmark")
             native = root / "native-upload"
-            adapter.materialize(candidate, native)
+            native_bundle.materialize(candidate, native)
             loaded = {path.removeprefix("project/"): (native / path).read_text(encoding="utf-8") for path in sorted(paths)}
             manifest = {"files": [{"path": path, "content": text} for path, text in loaded.items()]}
             skill = SKILL.removeprefix("project/") if SKILL in paths else None
@@ -149,11 +149,11 @@ class BusinessService:
             session = row["primary_session_id"]
             self.check_activation(root, row, loaded, session, skill)
             evidence = {"kind": BUNDLE_COMPONENT.evidence, "request_id": key, "session_id": session, "stage": "native",
-                        "tree_digest": adapter.observe_tree(native, candidate),
-                        "observations": adapter.observations(adapter.observe(native))}
+                        "tree_digest": native_bundle.observe_tree(native, candidate),
+                        "observations": native_bundle.observations(native_bundle.observe(native))}
             receipt = {"request_id": key, "candidate_id": candidate.id, "session_id": session,
                        "native_digest": candidate.native_digest, "binding": asdict(candidate.binding),
-                       "runtime_lock": adapter.lock, "activation_evidence": evidence, **delivery.reference(candidate.id)}
+                       "runtime_lock": native_bundle.runtime_lock, "activation_evidence": evidence, **delivery.reference(candidate.id)}
             root_span = span("business", None, "business", self.dataset.name, start, end, "completed")
             native_span = span("runtime", "business", "runtime", "opencode", runtime_start, end, "completed", session_id=session,
                                runtime_id=candidate.binding.runtime_id, git_commit=delivery.commit)

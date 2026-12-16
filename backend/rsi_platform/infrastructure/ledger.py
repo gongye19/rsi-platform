@@ -7,7 +7,7 @@ from pathlib import Path
 
 from rsi_platform.infrastructure.files import write_json
 from rsi_platform.infrastructure.artifacts import index_artifacts
-from rsi_platform.application.experiments.ports import TraceArchive
+from rsi_platform.infrastructure.trace_archive import TraceArchive
 from rsi_platform.protocols.model import (
     BusinessResult,
     Candidate,
@@ -27,7 +27,6 @@ class Ledger:
         self.db.execute("PRAGMA foreign_keys=ON")
         self.db.executescript("""
             CREATE TABLE candidates(id TEXT PRIMARY KEY, record TEXT NOT NULL);
-            CREATE TABLE snapshots(id TEXT PRIMARY KEY, parent_id TEXT, candidate_id TEXT NOT NULL REFERENCES candidates(id));
             CREATE TABLE candidate_commits(candidate_id TEXT PRIMARY KEY REFERENCES candidates(id),
                 git_commit TEXT NOT NULL, git_ref TEXT NOT NULL, bundle_digest TEXT NOT NULL);
             CREATE TABLE trials (
@@ -65,14 +64,9 @@ class Ledger:
                                    for candidate_id, commit, ref, sha in self.db.execute("SELECT * FROM candidate_commits")]
             self.write_report("artifact-index.json", index)
 
-    def register(self, candidate: Candidate, snapshot_id: str | None = None, parent_id: str | None = None) -> None:
+    def register(self, candidate: Candidate) -> None:
         with self.db:
             self.db.execute("INSERT OR IGNORE INTO candidates VALUES (?,?)", (candidate.id, canonical(candidate.record()).decode()))
-            if snapshot_id is not None:
-                self.db.execute("INSERT OR IGNORE INTO snapshots VALUES (?,?,?)", (snapshot_id, parent_id, candidate.id))
-                bound, = self.db.execute("SELECT candidate_id FROM snapshots WHERE id=?", (snapshot_id,)).fetchone()
-                if bound != candidate.id:
-                    raise InfrastructureError("FlashRSI Snapshot mapped to more than one native candidate")
 
     def reserve(self, candidate: Candidate, phase: str, case_id: str, public: dict) -> str:
         with self.db:
@@ -100,8 +94,8 @@ class Ledger:
             self.db.execute("UPDATE trials SET state='graded', score=? WHERE request_id=?", (score, request_id))
 
     def validation_results(self, candidate: Candidate, case_id: str, public: dict, limit: int) -> list[dict]:
-        # Single-rollout acceptance keeps the latest score. Repeated evaluation
-        # freezes the first complete sample across selection and acceptance.
+        # Search-phase scores only. A single rollout keeps the latest score. Repeated evaluation
+        # freezes the first complete sample so an optimizer sees one stable grade per candidate.
         order = "ASC" if limit > 1 else "DESC"
         rows = self.db.execute(f"""
             SELECT request_id, score, trace_digest FROM trials

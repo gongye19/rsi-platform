@@ -4,7 +4,7 @@ import tomllib
 from importlib.resources import files
 
 from rsi_platform.integrations.harnesses.capabilities import GROUPS
-from rsi_platform.integrations.harnesses.registry import resolve
+from rsi_platform.integrations.harnesses.runtime_releases import resolve
 
 
 def source_inventory(family: str, version: str) -> dict | None:
