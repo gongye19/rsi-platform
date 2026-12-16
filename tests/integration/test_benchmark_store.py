@@ -6,6 +6,7 @@ import sqlite3
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -14,7 +15,9 @@ from unittest.mock import patch
 from rsi_platform.integrations.benchmarks.store import BenchmarkRegistry
 from rsi_platform.integrations.benchmarks.importing import directory_snapshot, http_snapshot
 from rsi_platform.integrations.benchmarks.registration import load_run_benchmark
-from rsi_platform.integrations.benchmarks.snapshot import RegisteredBenchmark, evaluator
+from rsi_platform.integrations.benchmarks.snapshot import RegisteredBenchmark, evaluator, _split_metadata
+from rsi_platform.application.setup.config import validation_policy
+from support import GEPA
 from rsi_platform.protocols.model import BusinessResult, canonical, digest
 from rsi_platform.receiver.model_gateway import serving
 
@@ -46,6 +49,47 @@ class BenchmarkStoreTest(unittest.TestCase):
         for split, rows in self.cases.items():
             data = [json.dumps(row, ensure_ascii=False).encode() for row in rows]
             (self.source / f"{split}.jsonl").write_bytes(b"\r\n" + b"\r\n".join(data) + b"\r\n")
+
+    def test_holdout_is_locked_and_excluded_from_optimizer_cases(self):
+        original = directory_snapshot(self.source)
+        self.manifest = original.manifest.copy()
+        self.cases["holdout"] = [{"id": f"final-{i}", "split": "holdout", "public": {"question": str(i)},
+                                  "expected": {"answer": "hidden"}} for i in range(2)]
+        self.manifest["splits"] = {name: _split_metadata(rows) for name, rows in self.cases.items()}
+        self.manifest["dataset_digest"] = digest({key: self.manifest[key]
+                                                  for key in ("splits", "input_schema", "output_schema", "fixtures")})
+        self.write_source()
+        self.registry.register(directory_snapshot(self.source))
+        version = self.registry.load("battery", "v1")
+        search = version.search_snapshot()
+        self.assertEqual(search.search_digest, original.search_snapshot().search_digest)
+        self.assertNotEqual(version.package_digest, original.package_digest)
+        self.assertEqual([case.id for case in search.cases], ["train", "val"])
+        self.assertEqual(search.split_counts, {"train": 1, "val": 1, "holdout": 2})
+        self.assertEqual((search.acceptance_count, search.acceptance_split), (2, "holdout"))
+        final, signature = version.validation_cases()
+        self.assertEqual([case.id for case in final], ["final-0", "final-1"])
+        self.assertEqual(signature, self.manifest["splits"]["holdout"]["sha256"])
+        self.cases["holdout"][0]["public"] = self.cases["val"][0]["public"]
+        self.manifest["splits"]["holdout"] = _split_metadata(self.cases["holdout"])
+        with self.assertRaisesRegex(ValueError, "overlap"):
+            RegisteredBenchmark.from_source(self.manifest, self.cases)
+
+    def test_repeated_validation_requires_a_benchmark_adapter(self):
+        with self.assertRaisesRegex(ValueError, "does not support Benchmark evaluation"):
+            validation_policy({"validation_repeats": 2}, directory_snapshot(self.source),
+                              replace(GEPA, benchmark_adapter=None))
+
+    def test_partial_credit_is_known_before_business_trials(self):
+        budget = {"validation_repeats": 3, "validation_min_correct_delta": 1}
+        snapshot = directory_snapshot(self.source)
+        with self.assertRaisesRegex(ValueError, "binary"):
+            validation_policy(budget, snapshot, GEPA)
+        policy = validation_policy({"validation_repeats": 3, "validation_trial_score_delta": 0.1}, snapshot, GEPA)
+        self.assertEqual(policy.trial_score_delta, 0.1)
+        self.cases["val"][0]["expected"] = {"one": 1}
+        self.write_source()
+        self.assertEqual(validation_policy(budget, directory_snapshot(self.source), GEPA).min_correct_delta, 1)
 
     def test_http_and_directory_resolve_to_one_snapshot(self):
         local = directory_snapshot(self.source)

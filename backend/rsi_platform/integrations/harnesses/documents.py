@@ -47,14 +47,21 @@ _JSON_STRING = re.compile(r'"(?:[^"\\]|\\.)*"')
 _JSON_SCALAR = re.compile(r"[^\s,\]}/]+")
 
 
+def _token(pattern: re.Pattern[str], text: str, index: int) -> re.Match[str]:
+    match = pattern.match(text, index)
+    if match is None:
+        raise ValueError("Malformed JSONC token")
+    return match
+
+
 def _json_skip(text: str, index: int) -> int:
-    return _JSON_SKIP.match(text, index).end()
+    return _token(_JSON_SKIP, text, index).end()
 
 
 def _json_value_end(text: str, index: int) -> int:
     """Return the index just past the JSONC value that starts at `index`."""
     if text[index] == '"':
-        return _JSON_STRING.match(text, index).end()
+        return _token(_JSON_STRING, text, index).end()
     if text[index] in "{[":
         close = "}" if text[index] == "{" else "]"
         index = _json_skip(text, index + 1)
@@ -65,7 +72,7 @@ def _json_value_end(text: str, index: int) -> int:
             if text[index] == ",":
                 index = _json_skip(text, index + 1)
         return index + 1
-    return _JSON_SCALAR.match(text, index).end()
+    return _token(_JSON_SCALAR, text, index).end()
 
 
 def _json_value_span(text: str, index: int, selector: tuple[str, ...]) -> tuple[int, int]:
@@ -78,7 +85,7 @@ def _json_value_span(text: str, index: int, selector: tuple[str, ...]) -> tuple[
     index = _json_skip(text, index + 1)
     while text[index] not in "}]":
         if opening == "{":
-            name = json.loads(_JSON_STRING.match(text, index)[0])
+            name = json.loads(_token(_JSON_STRING, text, index)[0])
             index = _json_skip(text, _json_value_end(text, index))
             if text[index] != ":":
                 raise ValueError("Malformed JSONC object")
@@ -139,6 +146,14 @@ def locate_value(document, selector: tuple[str, ...]):
         raise ValueError("Native selector does not resolve to an existing value") from exc
 
 
+def uses_array_index(document, selector: tuple[str, ...]) -> bool:
+    for part in selector:
+        if isinstance(document, list):
+            return True
+        document = document[part]
+    return False
+
+
 def _key(document, part: str):
     if isinstance(document, list):
         if not re.fullmatch(r"0|[1-9][0-9]*", part):
@@ -154,7 +169,7 @@ def split_skill_document(path: str, baseline: str) -> tuple[str, str]:
         metadata = yaml.safe_load(parts[1]) if parts is not None else None
     except yaml.YAMLError:
         metadata = None
-    if not isinstance(metadata, dict) or not all(isinstance(metadata.get(key), str) and metadata[key].strip()
+    if parts is None or not isinstance(metadata, dict) or not all(isinstance(metadata.get(key), str) and metadata[key].strip()
                                                  for key in ("name", "description")):
         raise ValueError(f"Skill body optimization requires valid native frontmatter: {path}")
     return parts[0], parts[2]

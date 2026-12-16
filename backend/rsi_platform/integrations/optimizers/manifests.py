@@ -114,6 +114,11 @@ class OptimizerManifest:
     def package(self) -> str:
         return f"{__package__}.plugins.{self.name}"
 
+    def require_benchmark_adapter(self) -> BenchmarkAdapter:
+        if self.benchmark_adapter is None:
+            raise ValueError(f"{self.id} does not support Benchmark evaluation")
+        return self.benchmark_adapter
+
     def component_trace(self):
         if self.benchmark_adapter is not None and self.benchmark_adapter.train_component_trace:
             return import_module(f"{self.package}.trace").component_feedback

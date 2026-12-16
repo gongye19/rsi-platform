@@ -1,6 +1,9 @@
 """Compare repeated grades against the frozen baseline."""
 from collections.abc import Sequence
+from decimal import Decimal
 from statistics import mean
+
+from rsi_platform.application.experiments.context import ValidationPolicy
 
 
 def compare_case(baseline: Sequence[dict], candidate: Sequence[dict], *,
@@ -14,9 +17,12 @@ def compare_case(baseline: Sequence[dict], candidate: Sequence[dict], *,
         if any(type(score) not in (int, float) or not 0 <= score <= 1 for score in before + after):
             raise ValueError("Continuous validation requires scores between 0 and 1")
         # Match ordered scores so the comparison does not depend on trial arrival order.
-        differences = [new - old for old, new in zip(sorted(before), sorted(after), strict=True)]
-        higher = sum(delta >= trial_score_delta for delta in differences)
-        lower = sum(delta <= -trial_score_delta for delta in differences)
+        # Interpret the score and threshold as decimal values before subtracting.
+        threshold = Decimal(str(trial_score_delta))
+        differences = [Decimal(str(new)) - Decimal(str(old))
+                       for old, new in zip(sorted(before), sorted(after), strict=True)]
+        higher = sum(delta >= threshold for delta in differences)
+        lower = sum(delta <= -threshold for delta in differences)
         minimum = repeats // 2 + 1
         net = higher - lower
         score = int(net >= minimum) - int(net <= -minimum)
@@ -53,3 +59,27 @@ def compare_validation(baseline: Sequence[dict], candidate: Sequence[dict], *,
             "score": score, "accepted": score > 0,
             "improved": improved, "regressed": regressed,
             "unchanged": [row["case_id"] for row in cases if row["score"] == 0], "cases": cases}
+
+
+def assess_validation(baseline: Sequence[dict], candidate: Sequence[dict], policy: ValidationPolicy) -> dict:
+    """Keep raw score drops visible even when a configured threshold treats them as ties."""
+    drops = {}
+    for before, after in zip(baseline, candidate, strict=True):
+        if before["case_id"] != after["case_id"]:
+            raise ValueError("Validation must compare the same cases")
+        if after["score"] < before["score"]:
+            drops[before["case_id"]] = before["score"] - after["score"]
+    baseline_mean = mean(row["score"] for row in baseline)
+    candidate_mean = mean(row["score"] for row in candidate)
+    summary = {"baseline_mean": baseline_mean, "candidate_mean": candidate_mean,
+               "regressed_case_ids": list(drops), "max_case_score_drop": max(drops.values(), default=0.0)}
+    if policy.min_correct_delta is not None or policy.trial_score_delta is not None:
+        comparison = compare_validation(baseline, candidate, repeats=policy.repeats,
+                                        minimum_correct_delta=policy.min_correct_delta,
+                                        trial_score_delta=policy.trial_score_delta)
+        accepted = comparison["accepted"]
+        summary.update(acceptance_rule="net_improved_cases", validation_comparison=comparison)
+    else:
+        accepted = candidate_mean > baseline_mean and not drops
+        summary["acceptance_rule"] = "higher_mean_without_regression"
+    return {**summary, "state": "accepted" if accepted else "no_upgrade"}

@@ -20,13 +20,13 @@ from rsi_platform.integrations.benchmarks.contracts import (
     Case,
     Grade,
     private_keys,
+    benchmark_splits,
 )
 from rsi_platform.protocols.model import InfrastructureError
 
 FORMAT = "rsi.benchmark-http.v2"
 _PART = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 _DIGEST = re.compile(r"sha256:[a-f0-9]{64}")
-_SPLITS = ("train", "val")
 _RETRY = TRANSIENT_STATUSES | {408, 500}
 
 
@@ -105,8 +105,7 @@ class RemoteGrader:
             raise ValueError("External Benchmark manifest digest mismatch")
         if manifest["score_kind"] not in {"binary", "continuous"} or not manifest["output_media_type"]:
             raise ValueError("External Benchmark scoring type is unsupported")
-        if set(manifest["splits"]) != set(_SPLITS):
-            raise ValueError("External Benchmark split declaration does not match its protocol format")
+        benchmark_splits(manifest["splits"])
         for entry in manifest["splits"].values():
             if type(entry["count"]) is not int or entry["count"] < 1 or not _DIGEST.fullmatch(entry["sha256"]):
                 raise ValueError("Invalid Benchmark split declaration")
@@ -187,7 +186,7 @@ class RemoteGrader:
 
     def cases(self) -> tuple[Case, ...]:
         """Every public case the service holds for this version, verified against the manifest digests."""
-        return tuple(case for name in _SPLITS for case in self._load_cases(name))
+        return tuple(case for name in benchmark_splits(self.manifest["splits"]) for case in self._load_cases(name))
 
     def _evidence(self, trace: dict, artifacts: dict) -> list[dict]:
         evidence = []

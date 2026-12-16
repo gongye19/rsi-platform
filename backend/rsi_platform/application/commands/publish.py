@@ -8,17 +8,19 @@ from rsi_platform.application.experiments.lock import LOCK_FILE, VALIDATION_REPO
 from rsi_platform.application.releases.bundles import accepted_candidate
 from rsi_platform.application.releases.versions import GitHarness
 from rsi_platform.application.setup.baseline import open_local_baseline
+from rsi_platform.infrastructure.ledger import verify_archive
 from rsi_platform.integrations.harnesses.repository import HarnessRepository
 from rsi_platform.protocols.model import digest
 from rsi_platform.protocols.validation import required_text
 
 
-def _verify_report(run: Path, bundle: dict, candidate_id: str) -> None:
+def _verify_report(run: Path, bundle: dict, candidate_id: str) -> dict:
     report = json.loads((run / VALIDATION_REPORT).read_bytes())
     if (digest(report) != bundle["report_digest"] or report.get("state") != "accepted"
             or report.get("candidate_id") != candidate_id
             or report.get("lock_digest") != bundle.get("lock_digest")):
         raise ValueError("Publishing requires the original accepted validation report")
+    return report
 
 
 def publish_run(run: Path, version: str) -> dict:
@@ -30,7 +32,9 @@ def publish_run(run: Path, version: str) -> dict:
     bundle = json.loads((run / "harness-bundle.json").read_bytes())
     candidate = accepted_candidate(bundle)
     verify_bundle_lock(bundle, lock)
-    _verify_report(run, bundle, candidate.id)
+    report = _verify_report(run, bundle, candidate.id)
+    if lock.get("execution", {}).get("archive_required"):
+        verify_archive(run, lock["lock_digest"], bundle["git_candidate"], report["run_id"])
     git = lock["harness"]["git"]
     commit = required_text(git, "baseline_commit")
     artifact = candidate.native["runtime_lock"]["artifact_digest"]

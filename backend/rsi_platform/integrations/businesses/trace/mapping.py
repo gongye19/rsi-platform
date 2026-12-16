@@ -17,21 +17,7 @@ def _availability(*entries):
     return {"status": status, "reason": "; ".join(dict.fromkeys(entry["reason"] for entry in relevant if "reason" in entry))}
 
 
-def normalize_terminal(raw, attachments, candidate, *, mapping_error=None):
-    trace = raw["trace"]
-    if trace["format"] == CANONICAL_TRACE_FORMAT:
-        if mapping_error is None:
-            return raw
-        # Keep the reason a business-supplied v2 record was rejected next to the record that is archived.
-        source = {**trace.get("extensions", {}).get("rsi.source", {}), "mapping_error": mapping_error}
-        return {**raw, "trace": {**trace, "extensions": {**trace.get("extensions", {}), "rsi.source": source}}}
-    if trace["format"] != TRACE_FORMAT:
-        raise ValueError("Unsupported business trace source")
-    receipt = raw.get("receipt")
-    spans, events, models, tools = [], [], False, False
-    if candidate.binding.family == "opencode" and mapping_error is None:
-        spans, events, models, tools = opencode_events(trace, attachments, receipt, candidate)
-    original = trace["coverage"]
+def _legacy_coverage(original: dict, models: bool, tools: bool) -> tuple[dict, set[str]]:
     coverage = {"run": original["business"], "model": original["model"],
                 "execution": _availability(original["runtime"], original["tools"], original["external_io"]),
                 "artifacts": original["artifacts"]}
@@ -45,6 +31,29 @@ def normalize_terminal(raw, attachments, candidate, *, mapping_error=None):
         omitted.add("tool.completed")
     elif original["tools"]["status"] == "captured":
         coverage["execution"] = {"status": "partial", "reason": "Legacy source recorded tool summaries without native execution intervals"}
+    return coverage, omitted
+
+
+_SOURCE_MAPPERS = {"opencode": opencode_events}
+
+
+def normalize_terminal(raw, attachments, candidate, *, mapping_error=None) -> dict:
+    trace = raw["trace"]
+    if trace["format"] == CANONICAL_TRACE_FORMAT:
+        if mapping_error is None:
+            return raw
+        # Keep the reason a business-supplied v2 record was rejected next to the record that is archived.
+        source = {**trace.get("extensions", {}).get("rsi.source", {}), "mapping_error": mapping_error}
+        return {**raw, "trace": {**trace, "extensions": {**trace.get("extensions", {}), "rsi.source": source}}}
+    if trace["format"] != TRACE_FORMAT:
+        raise ValueError("Unsupported business trace source")
+    receipt = raw.get("receipt")
+    spans, events, models, tools = [], [], False, False
+    mapper = _SOURCE_MAPPERS.get(candidate.binding.family)
+    if mapper is not None and mapping_error is None:
+        spans, events, models, tools = mapper(trace, attachments, receipt, candidate)
+    original = trace["coverage"]
+    coverage, omitted = _legacy_coverage(original, models, tools)
     usage = raw.get("usage", {})
     if models:
         measured = [event["data"]["usage"] or {} for event in events if event["type"] == "call.result"

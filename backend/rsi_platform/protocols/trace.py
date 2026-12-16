@@ -5,7 +5,7 @@ import re
 from datetime import datetime
 
 from rsi_platform.protocols.model import canonical
-from rsi_platform.protocols.validation import HEX, IDENTIFIER
+from rsi_platform.protocols.validation import HEX, IDENTIFIER, required_text
 
 TRACE_FORMAT = "rsi.business-trace.v1"
 CANONICAL_TRACE_FORMAT = "rsi.business-trace.v2"
@@ -58,7 +58,7 @@ def validate_trace(trace: dict, request_id: str, *, receipt: dict | None, error:
     if trace["format"] == CANONICAL_TRACE_FORMAT:
         if coverage.keys() != CANONICAL_COVERAGE:
             raise ValueError("Unexpected normalized coverage categories")
-        validate_calls(trace["events"], artifact_ids)
+        validate_calls(trace["events"], artifact_ids, trace.get("activation"))
     for entry in coverage.values():
         if (not isinstance(entry, dict) or entry.get("status") not in ("captured", "partial", "unavailable", "not_applicable")
                 or entry["status"] in ("partial", "unavailable")
@@ -182,14 +182,29 @@ def validate_content(value, artifact_ids):
     raise ValueError("Invalid normalized content or artifact reference")
 
 
-def validate_calls(events, artifact_ids):
+def _validate_resource_use(data: dict, activation: dict | None) -> None:
+    resource_id = required_text(data, "resource_id")
+    kind = required_text(data, "kind")
+    signature = required_text(data, "digest")
+    if not HEX.fullmatch(signature):
+        raise ValueError("Invalid harness.used digest")
+    if activation is not None:
+        observations = activation.get("observations") if isinstance(activation, dict) else None
+        observed = observations.get(resource_id) if isinstance(observations, dict) else None
+        if not isinstance(observed, dict) or (observed.get("kind"), observed.get("digest")) != (kind, signature):
+            raise ValueError("harness.used differs from activation observations")
+
+
+def validate_calls(events: list, artifact_ids: set[str], activation: dict | None = None) -> None:
     requests, results, resource_calls = {}, set(), set()
     for event in events:
         kind, data = event["type"], event["data"]
         if kind in {"step.input", "step.output"}:
             validate_content(data.get("content"), artifact_ids)
-        if kind == "harness.used" and data.get("call_id") is not None:
-            resource_calls.add(data["call_id"])
+        if kind == "harness.used":
+            _validate_resource_use(data, activation)
+            if "call_id" in data:
+                resource_calls.add(required_text(data, "call_id"))
         if kind not in {"call.request", "call.result"}:
             continue
         call_id = data.get("call_id")

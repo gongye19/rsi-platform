@@ -65,7 +65,7 @@ class ModelGateway(ThreadingHTTPServer):
         self.mutex, self.call_index = threading.Lock(), 0
         super().__init__(("127.0.0.1", 0), GatewayHandler)
 
-    def begin(self, request, session_id):
+    def begin(self, request, session_id) -> dict:
         with self.mutex:
             self.call_index += 1
             call_index = self.call_index
@@ -161,8 +161,10 @@ class GatewayHandler(BaseHTTPRequestHandler):
         return content
 
     def do_POST(self):
+        gateway = self.server
+        assert isinstance(gateway, ModelGateway)
         supplied = self.headers.get("Authorization", "").encode()
-        expected = ("Bearer " + self.server.local_token).encode()
+        expected = ("Bearer " + gateway.local_token).encode()
         if not hmac.compare_digest(supplied, expected):
             self._json_error(401, "INVALID_MODEL_GATEWAY_TOKEN")
             return
@@ -177,29 +179,32 @@ class GatewayHandler(BaseHTTPRequestHandler):
             request = json.loads(body)
             if len(body) != size or not isinstance(request, dict):
                 raise ValueError("invalid model request")
-            if self.server.request_options:
-                request = {**request, **self.server.request_options}
+            if gateway.request_options:
+                request = {**request, **gateway.request_options}
                 body = json.dumps(request, ensure_ascii=False, allow_nan=False).encode()
         except (ValueError, UnicodeDecodeError):
             self._json_error(400, "INVALID_MODEL_REQUEST")
             return
 
-        entry = self.server.begin(request, self.headers.get("x-business-session-id"))
+        entry = gateway.begin(request, self.headers.get("x-business-session-id"))
         headers = {"Content-Type": "application/json", "Accept-Encoding": "identity"}
-        if self.server.key:
-            headers["Authorization"] = "Bearer " + self.server.key
-        outgoing = urllib.request.Request(self.server.upstream, body, headers, method="POST")
+        if gateway.key:
+            headers["Authorization"] = "Bearer " + gateway.key
+        outgoing = urllib.request.Request(gateway.upstream, body, headers, method="POST")
         streaming = False
         content = b""
         started = time.monotonic()
         try:
             try:
                 upstream = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect).open(
-                    outgoing, timeout=self.server.timeout)
+                    outgoing, timeout=gateway.timeout)
             except urllib.error.HTTPError as error:
                 upstream = error
             with upstream:
-                entry["upstream_status"] = upstream.status
+                status = upstream.status
+                if not isinstance(status, int):
+                    raise ValueError("missing upstream HTTP status")
+                entry["upstream_status"] = status
                 streaming = upstream.status == 200 and upstream.headers.get_content_type() == "text/event-stream"
                 if streaming:
                     self._stream(upstream, entry)
@@ -214,7 +219,7 @@ class GatewayHandler(BaseHTTPRequestHandler):
         finally:
             entry["elapsed_s"] = round(time.monotonic() - started, 3)
             entry["ended_at"] = time.time()
-            self.server.record(entry)
+            gateway.record(entry)
 
         if streaming:
             return

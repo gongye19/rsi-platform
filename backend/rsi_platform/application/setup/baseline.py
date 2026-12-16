@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TypeGuard
 
 from rsi_platform.integrations.harnesses.repository import HarnessRepository
 from rsi_platform.integrations.businesses.ports import business_endpoint, BusinessEndpoint
@@ -17,7 +18,7 @@ from rsi_platform.protocols.model import Binding
 from rsi_platform.protocols.validation import check_fields, positive, required_text
 
 
-def _full_commit(value) -> bool:
+def _full_commit(value: object) -> TypeGuard[str]:
     return isinstance(value, str) and OBJECT_ID.fullmatch(value) is not None
 
 

@@ -13,11 +13,11 @@ class GepaSearch(SearchHost):
             raise ValueError("GEPA accepts the parameters seed and reflection_minibatch_size")
         self.parameters = {"seed": seed, "reflection_minibatch_size": batch}
 
-    def plan(self, search_cases, validation_count):
+    def plan(self, search_cases, acceptance_count):
         inputs = self.benchmark_inputs(search_cases)
         val = inputs["val"]
         repeats = self.config.validation_repeats
-        remaining = self.search_trial_budget(validation_count)
+        remaining = self.search_trial_budget(acceptance_count)
         # GEPA counts logical grades and checks its soft limit between rounds.
         # Reserve a full proposal round and conservatively bound earlier grades.
         round_cost = 2 * self.parameters["reflection_minibatch_size"] + len(val) * repeats

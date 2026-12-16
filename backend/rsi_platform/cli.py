@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import sqlite3
 import sys
 import uuid
 from pathlib import Path
@@ -26,6 +25,8 @@ from rsi_platform.application.commands.catalog import catalog, fetch_optimizer
 from rsi_platform.application.commands.experiment import preflight, replay_bundle, run_experiment, validate_run_id
 from rsi_platform.application.commands.publish import publish_run
 from rsi_platform.protocols.model import ExperimentError
+from rsi_platform.infrastructure.ledger import rebuild_index
+from rsi_platform.infrastructure.progress import progress, progress_log
 
 
 def main(argv=None) -> int:
@@ -67,6 +68,7 @@ def main(argv=None) -> int:
     for command in (run, replay_parser):
         command.add_argument("--output", type=Path, help="Defaults to the shared state directory's runs/ or ./runs")
         command.add_argument("--run-id", default=None)
+        command.add_argument("--quiet", action="store_true", help="Hide live progress on stderr, keep run.log")
     replay_parser.add_argument("bundle", type=Path)
     replay_parser.add_argument("--case-id", default=None)
     replay_ref = replay_parser.add_mutually_exclusive_group()
@@ -79,6 +81,10 @@ def main(argv=None) -> int:
     seed.add_argument("spec", type=Path)
     seed.add_argument("native", type=Path)
     seed.add_argument("checkout", type=Path)
+    reindex = commands.add_parser("reindex", help="Rebuild the artifact index of a finished run",
+                                   description="Rebuild a finished run's index. Active or forcibly stopped "
+                                               "runs without a final state cannot be indexed or resumed.")
+    reindex.add_argument("run", type=Path)
     publish = commands.add_parser("publish", help="Append an accepted version to the release branch and create its immutable tag")
     publish.add_argument("run", type=Path, help="Run directory that holds harness-bundle.json and its experiment lock")
     publish.add_argument("--version", required=True)
@@ -90,23 +96,44 @@ def main(argv=None) -> int:
         except ValueError as exc:
             parser.error(str(exc))
     try:
-        result = dispatch(args)
-    except KeyboardInterrupt:
-        print("rsi: interrupted", file=sys.stderr)
-        return 1
+        if args.command in {"run", "replay"}:
+            with progress_log(quiet=args.quiet):
+                progress("rsi %s run=%s preparing configuration and services", args.command, args.run_id)
+                result = dispatch(args)
+        else:
+            result = dispatch(args)
+    except KeyboardInterrupt as exc:
+        _show_run_notes(exc)
+        print("rsi: interrupted (Ctrl+C). Check any submitted remote jobs before restarting.", file=sys.stderr)
+        return 130
     except (ExperimentError, OSError, ValueError) as exc:
+        if os.environ.get("RSI_DEBUG"):
+            raise
+        _show_run_notes(exc)
         print(f"rsi: {exc}", file=sys.stderr)
         return 1
-    except (KeyError, IndexError, TypeError, AttributeError, sqlite3.Error) as exc:
+    except Exception as exc:
         # These come from a malformed document (a config, lock, manifest or service reply) or from a
         # platform defect. The traceback tells the two apart, so it is one environment variable away.
         if os.environ.get("RSI_DEBUG"):
             raise
-        print(f"rsi: malformed input or internal error ({type(exc).__name__}: {exc}). "
-              "Set RSI_DEBUG=1 to see where it was raised", file=sys.stderr)
+        _show_run_notes(exc)
+        detail = f"internal error ({type(exc).__name__})"
+        if isinstance(exc, KeyError) and len(exc.args) == 1:
+            # A dynamic lookup may contain an input value. Only show short field names.
+            key = exc.args[0]
+            if isinstance(key, str) and len(key) <= 64 and key.isascii() and key.isidentifier():
+                detail = f"missing field {key!r} (KeyError)"
+        print(f"rsi: {detail}. Set RSI_DEBUG=1 to see where it was raised", file=sys.stderr)
         return 1
     print(json.dumps(result, indent=2 if args.command in {"catalog", "discover"} else None, ensure_ascii=False))
     return 0
+
+
+def _show_run_notes(error: BaseException) -> None:
+    for note in getattr(error, "__notes__", ()):
+        if note.startswith(("Run details:", "Archive incomplete.", "Could not finalize failed run:")):
+            print(f"rsi: {note}", file=sys.stderr)
 
 
 def dispatch(args):
@@ -123,6 +150,8 @@ def dispatch(args):
             return fetch_optimizer(args.algorithm, args.destination, commit=args.commit, platform_config=args.platform_config)
         case "git-seed":
             return seed_harness(json.loads(args.spec.read_bytes()), args.native, args.checkout)
+        case "reindex":
+            return rebuild_index(args.run)
         case "publish":
             return publish_run(args.run, args.version)
         case "export-git":
@@ -157,7 +186,7 @@ def benchmark_action(args):
         return import_benchmark_registration(args.registration, registry_path=registry_path)
     if args.directory is not None:
         return import_benchmark_directory(args.directory, registry_path=registry_path)
-    if args.benchmark_id is None or args.version is None:
+    if args.url is None or args.benchmark_id is None or args.version is None:
         raise ValueError("--url requires --benchmark-id and --version")
     return import_benchmark_http(args.url, args.benchmark_id, args.version, args.token_env, registry_path=registry_path)
 

@@ -13,7 +13,7 @@ from rsi_platform.integrations.harnesses.repository import bundle_paths_for, che
 from rsi_platform.integrations.harnesses.runtimes import catalog_revision, specs_for
 from rsi_platform.integrations.harnesses.native_files import checked_files, decode_native_file
 from rsi_platform.integrations.harnesses.selectors import matches_path, matches_spec
-from rsi_platform.protocols.model import ActivationRejected, Binding, digest
+from rsi_platform.protocols.model import ActivationRejected, Binding
 
 
 def binding(family="opencode", version="2.5.1"):

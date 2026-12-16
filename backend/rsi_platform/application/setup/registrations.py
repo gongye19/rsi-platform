@@ -23,7 +23,7 @@ from rsi_platform.protocols.validation import HEX, required_text
 
 EXPERIMENT_SCHEMA = "rsi.experiment.v1"
 EXPERIMENT_FIELDS = {"schema", "business", "benchmark", "optimizer", "worker", "slot", "target", "targets", "parameters",
-                     "budget", "validation", "baseline", "expected_runtime", "capture", "evidence"}
+                     "budget", "validation", "baseline", "baseline_digest", "expected_runtime", "capture", "evidence"}
 BUSINESS_FIELDS = {"agent_id", "deployment_revision", "default_slot", "connection", "slots"}
 REFLECTION_FIELDS = {"mode", "url", "model", "model_version", "token_env", "timeout_seconds", "model_options", "proposal_file"}
 
@@ -61,6 +61,7 @@ class ExperimentInput:
     capture: dict
     targets: tuple[EditTarget, ...]
     target: str | None
+    baseline_digest: str | None
     registrations: dict
     platform: PlatformConfig
     inputs: tuple[InputSnapshot, ...]
@@ -102,6 +103,10 @@ def read_experiment(path: Path, *, platform_config: Path | None = None, recorded
     if target is not None and (optimizer.target_limit != 1 or "targets" in data):
         raise ValueError("Use target only for a single-target optimizer, without [[targets]]")
 
+    baseline_digest = data.get("baseline_digest")
+    if baseline_digest is not None and (not isinstance(baseline_digest, str) or not HEX.fullmatch(baseline_digest)
+                                        or not (data.get("targets") or target)):
+        raise ValueError("baseline_digest requires an explicit target and the SHA-256 from rsi discover")
     slot = required_text(data, "slot") if "slot" in data else required_text(deployment, "default_slot")
     slots = deployment.get("slots", {})
     slot_data = slots.get(slot) if isinstance(slots, dict) else None
@@ -139,7 +144,7 @@ def read_experiment(path: Path, *, platform_config: Path | None = None, recorded
         budget=_run_budget(defaults, data, uses_benchmark=benchmark is not None),
         capture=defaults.get("capture", {}) | table(data, "capture", CAPTURE_FIELDS),
         targets=_edit_targets(data.get("targets", []), native=optimizer.operation == BUNDLE_OPERATION),
-        target=target, registrations=registrations, platform=platform, inputs=inputs,
+        target=target, baseline_digest=baseline_digest, registrations=registrations, platform=platform, inputs=inputs,
     )
 
 
@@ -182,7 +187,7 @@ def _benchmark_settings(benchmark_ref: str | None, entry: dict) -> dict | None:
     if benchmark_ref is None:
         return None
     benchmark_id, version = reference(benchmark_ref)
-    settings = {"benchmark_id": benchmark_id, "version": version}
+    settings: dict = {"benchmark_id": benchmark_id, "version": version}
     if "expected_package_digest" in entry:
         settings["package_digest"] = required_text(entry, "expected_package_digest")
     if "grader" in entry:

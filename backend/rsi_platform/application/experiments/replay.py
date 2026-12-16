@@ -21,12 +21,12 @@ def _frozen_conditions(settings: Settings, decision: dict, validation_digest: st
         ("business code, data or model version", business,
          (settings.business_capabilities or {}).get("business_versions") if business is not None else None),
         ("Benchmark adapter", frozen_adapter,
-         settings.optimizer.benchmark_adapter.identity if frozen_adapter is not None else None),
-        ("validation repeat count", decision.get("validation_repeats", 1), settings.validation_repeats),
+         settings.optimizer.require_benchmark_adapter().identity if frozen_adapter is not None else None),
+        ("validation repeat count", decision.get("validation_repeats", 1), settings.validation.repeats),
         ("validation comparison threshold", decision.get("validation_min_correct_delta"),
-         settings.validation_min_correct_delta),
+         settings.validation.min_correct_delta),
         ("validation trial score threshold", decision.get("validation_trial_score_delta"),
-         settings.validation_trial_score_delta),
+         settings.validation.trial_score_delta),
         ("native baseline", decision.get("native_baseline_digest"), digest(settings.native_bundle.files)),
         ("platform selection", decision.get("native_selection"), settings.native_bundle.selection),
         ("runtime", decision.get("runtime_lock"), settings.native_bundle.runtime_lock),
@@ -44,6 +44,8 @@ async def replay(settings: Settings, ledger: TrialLedger, bundle: dict, case_id:
     for name, frozen, actual in _frozen_conditions(settings, bundle["compatibility"], validation_digest):
         if frozen != actual:
             raise ValueError(f"Replay changed the frozen {name}")
+    if any(case.split != bundle["compatibility"].get("validation_split", "val") for case in cases):
+        raise ValueError("Replay changed the frozen Benchmark validation split")
     delivery = await asyncio.to_thread(settings.git.replay_delivery, bundle, candidate, git_ref or git_commit)
     settings.native_bundle.verify(candidate)
     chosen = next((case for case in cases if case.id == case_id), None) if case_id else cases[0]

@@ -278,6 +278,29 @@ class GitHarnessTest(unittest.TestCase):
             cache.sync(str(self.bare), "missing-release")
         self.assertEqual(cache.active(), old)
 
+    def test_cache_rejects_and_repairs_extra_files_and_links(self):
+        _, _, bundle = self.staging("approved", "cache-check")
+        self.source.publish(bundle, "v1")
+        cache = ReleaseCache(self.root / "cache", "orders", "opencode", self.snapshot.manifest["runtime"], lambda _: None)
+        ref = cache.sync(str(self.bare), "v1")
+        files, _ = cache.load(ref)
+        extra = files / "project/.opencode/agents/residual.md"
+        extra.parent.mkdir(parents=True, exist_ok=True)
+        extra.write_text("unapproved")
+        with self.assertRaises(ActivationRejected):
+            cache.load(ref)
+        self.assertEqual(cache.sync(str(self.bare), "v1"), ref)
+        self.assertFalse(extra.exists())
+        rules = files / "project/AGENTS.md"
+        outside = self.root / "outside"
+        rules.rename(outside)
+        rules.symlink_to(outside)
+        with self.assertRaises(ActivationRejected):
+            cache.load(ref)
+        cache.sync(str(self.bare), "v1")
+        self.assertFalse(rules.is_symlink())
+        self.assertEqual(rules.read_bytes(), outside.read_bytes())
+
     def test_startup_release_requires_repository_and_one_version(self):
         repository = "BUSINESS_RSI_REPOSITORY"
         version = "BUSINESS_RSI_HARNESS_VERSION"

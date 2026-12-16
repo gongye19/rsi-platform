@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from rsi_platform.infrastructure.ledger import Ledger
+from rsi_platform.protocols.budget import TrialBudget
 from rsi_platform.infrastructure.trace_archive import LocalTraceArchive
 from rsi_platform.integrations.benchmarks.contracts import Case, Grade
 from rsi_platform.application.experiments.replay import replay
@@ -23,6 +24,12 @@ DECISION = {"search_digest": "search", "validation_digest": "validation", "valid
 
 
 class ValidationTest(unittest.IsolatedAsyncioTestCase):
+    def test_decimal_threshold_is_inclusive_in_both_directions(self):
+        for old, new, expected in ((0.2, 0.3, 1), (0.3, 0.2, -1), (0.2, 0.29999999999, 0),
+                                   (0.29999999999, 0.2, 0)):
+            result = compare_case([{"score": old}] * 3, [{"score": new}] * 3, repeats=3, trial_score_delta=0.1)
+            self.assertEqual(result["score"], expected)
+
     async def test_unmatched_business_version_receipt_is_archived_without_a_grade(self):
         versions = {"code_commit": "a" * 40, "data_version": "snapshot-1", "model": {"id": "test-model"}}
         binding = Binding("invoice", "v1", "test", "opencode", "1", "test", "catalog", "rules")
@@ -65,6 +72,7 @@ class ValidationTest(unittest.IsolatedAsyncioTestCase):
                 benchmark=SimpleNamespace(method="text_exact", grade=lambda case, result, *_args, **_kw:
                                           Grade(float(result.output), "Fixture score")))
             with Ledger(root, "repeat", 6, LocalTraceArchive(root)) as ledger:
+                ledger.allocate(TrialBudget(search=3, retries=0, acceptance=3))
                 row, = await search_feedback(settings, ledger, candidate, [case], capture_traces=True)
                 self.assertEqual(row["score"], 2 / 3)
                 self.assertEqual(row["trace"], ())
@@ -115,6 +123,11 @@ class ValidationTest(unittest.IsolatedAsyncioTestCase):
                 report = json.loads((ledger.root / "validation-report.json").read_bytes())
                 self.assertEqual(phases(ledger), ["val"] * 24 + ["acceptance"] * 24)
             self.assertEqual(report["validation_runs"], "independent")
+            self.assertEqual(report["acceptance_rule"], "net_improved_cases")
+            self.assertTrue(report["validation_visible_to_search"])
+            self.assertEqual(report["regressed_case_ids"], ["small-loss", "large-loss"])
+            self.assertEqual(report["max_case_score_drop"], 1)
+            self.assertEqual(report["reflection_calls"], 1)
             self.assertEqual(result["state"], "accepted")
             self.assertEqual(result["baseline_mean"], result["candidate_mean"])
             self.assertEqual(report["validation_comparison"]["score"], 1)

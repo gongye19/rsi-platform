@@ -12,6 +12,8 @@ from urllib.parse import parse_qs, urlsplit
 from unittest.mock import patch
 
 from rsi_platform.infrastructure.http import JsonHttp
+from rsi_platform.application.setup.config import validation_policy
+from support import GEPA
 from rsi_platform.integrations.benchmarks.graders.remote import (
     FORMAT,
     RemoteGrader,
@@ -25,8 +27,7 @@ from rsi_platform.protocols.model import BusinessResult, digest
 
 
 @contextmanager
-def provider(*, fail_grade=False, tamper=False, score=0):
-    splits = ("train", "val")
+def provider(*, fail_grade=False, tamper=False, score=0, splits=("train", "val")):
     cases = {split: [{"case_id": split + "-1", "public_input": {"question": f"{split} question"}}]
              for split in splits}
     manifest = {"format": FORMAT, "benchmark_id": "smoke",
@@ -91,6 +92,11 @@ def provider(*, fail_grade=False, tamper=False, score=0):
 
 
 class RemoteGraderTest(unittest.TestCase):
+    def test_holdout_is_included_when_verifying_remote_case_inputs(self):
+        with provider(splits=("train", "val", "holdout")) as (remote, seen, _):
+            self.assertEqual([case.split for case in remote.cases()], ["train", "val", "holdout"])
+            self.assertIn(("holdout", "Bearer search"), seen)
+
     def test_registered_snapshot_pins_continuous_grader_and_uses_canonical_cases(self):
         with provider(score=0.625) as (remote, _, submitted), TemporaryDirectory() as directory:
             path = Path(directory)
@@ -103,6 +109,8 @@ class RemoteGraderTest(unittest.TestCase):
             manifest = {"format": "rsi.benchmark.v3", "benchmark_id": "smoke", "version": "v1",
                         "evaluator": http_evaluator(upstream, []), "dataset_digest": digest(source), **source}
             raw_snapshot = RegisteredBenchmark.from_source(manifest, cases)
+            with self.assertRaisesRegex(ValueError, "binary"):
+                validation_policy({"validation_repeats": 2, "validation_min_correct_delta": 1}, raw_snapshot, GEPA)
             registry = BenchmarkRegistry(path / "registry.sqlite3")
             registry.register(raw_snapshot)
             options = {"benchmark_id": "smoke", "version": "v1",

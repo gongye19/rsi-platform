@@ -1,6 +1,8 @@
 """Bind original RRSI to the platform trial and reflection budgets."""
 
 from rsi_platform.integrations.optimizers.host import SearchHost
+from rsi_platform.integrations.optimizers.native_projection import NativeProjection
+from rsi_platform.protocols.budget import TrialBudget
 from rsi_platform.protocols.validation import positive
 
 
@@ -14,8 +16,11 @@ class RrsiSearch(SearchHost):
         for key, default, upper in (("delta", None, 1), ("beta0", 0.1, None), ("beta1", 40, None),
                                     ("w_s", 100, None), ("w_c", 15, None), ("w_n", 0.5, None)):
             value = self.options.pop(key, default)
-            if (value is not None or key != "delta") and (type(value) not in (int, float) or not 0 <= value < float("inf")
-                                                         or (upper is not None and value > upper)):
+            if value is None and key == "delta":
+                self.parameters[key] = None
+                continue
+            if (not isinstance(value, (int, float)) or isinstance(value, bool) or not 0 <= value < float("inf")
+                    or (upper is not None and value > upper)):
                 raise ValueError(f"Invalid RRSI parameter {key}")
             self.parameters[key] = value
         repairs = self.options.pop("repair_rounds", 1)
@@ -27,14 +32,21 @@ class RrsiSearch(SearchHost):
         self.parameters["repair_rounds"] = repairs
         self.exports.update((item["id"], item) for item in self.optimizer.exports if item["required"])
 
-    def plan(self, search_cases, validation_count):
+    def trial_budget(self, plan: dict, acceptance_count: int) -> TrialBudget:
+        available = self.search_trial_budget(acceptance_count)
+        planned = plan["max_train_calls"]
+        return TrialBudget(search=planned, retries=available - planned, acceptance=self.config.max_trials - available)
+
+    def plan(self, search_cases, acceptance_count):
+        if not isinstance(self.projection, NativeProjection):
+            raise ValueError("RRSI requires a native worktree")
         train = self.benchmark_inputs(search_cases)["train"]
         measurement = len(train) * self.parameters["k"]
         smoke = min(len(train), self.parameters["smoke_tasks"])
         # The pinned driver repairs the draft before a single smoke. Auto-calibration
         # bootstraps the completed baseline measurements without rerunning them.
         worst = measurement + self.parameters["T"] * self.parameters["m"] * (measurement + smoke)
-        if worst > self.search_trial_budget(validation_count):
+        if worst > self.search_trial_budget(acceptance_count):
             raise ValueError(f"RRSI needs a search budget of {worst} trials plus final validation")
         return {"seed_candidate": self.projection.seed, "targets": self.projection.targets,
                 "train": train, "max_model_calls": self.config.max_proposals, "max_train_calls": worst,

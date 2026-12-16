@@ -1,0 +1,193 @@
+"""Exercise the CLI progress stream and publication checks with real local run files."""
+import hashlib
+import io
+import json
+import os
+import sqlite3
+import unittest
+from contextlib import closing, redirect_stderr, redirect_stdout
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from rsi_platform import cli
+from rsi_platform.application.commands.experiment import _run_ledger
+from rsi_platform.application.experiments.lock import verify_replay_targets
+from rsi_platform.infrastructure.ledger import rebuild_index, verify_archive
+from rsi_platform.protocols.model import Binding, Candidate, InfrastructureError, digest
+from support import fake_git
+
+
+class RunRecoveryTest(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory())).resolve()
+        self.candidate = Candidate(Binding("demo", "v1", "test", "opencode", "1", "test", "catalog", "rules"), "base", {})
+        self.delivery = fake_git().stage().reference(self.candidate.id)
+        self.lock = "a" * 64
+
+    def test_index_cannot_mask_changed_or_missing_referenced_content(self):
+        attachment = b"test attachment"
+        sha = hashlib.sha256(attachment).hexdigest()
+        with _run_ledger(self.root, SimpleNamespace(), "accepted", 1) as ledger:
+            ledger.lock_digest = self.lock
+            ledger.register(self.candidate)
+            ledger.candidate_commit(self.candidate.id, self.delivery)
+            key = ledger.reserve(self.candidate, "acceptance", "case", {})
+            trace = ledger.archive(key, {"request_id": key, "trace": {"attachments": [
+                {"artifact_id": "text", "media_type": "text/plain", "sha256": sha}]}}, {sha: attachment})
+            grade = f"grades/{key}/feedback.json"
+            ledger.write_report(grade, {"score": 1})
+            ledger.grade(key, 1)
+            ledger.write_report("validation-report.json", {
+                "state": "accepted", "run_id": "accepted", "lock_digest": self.lock, "candidate_id": self.candidate.id,
+                "baseline": [], "baseline_id": "baseline", "candidate": [
+                    {"case_id": "case", "repetitions": [{"request_id": key, "trace_digest": trace, "score": 1}]}],
+            })
+            ledger.state("accepted", candidate_id=self.candidate.id)
+        run = ledger.root
+
+        def verify():
+            verify_archive(run, self.lock, self.delivery, "accepted")
+
+        verify()
+        index = run / "artifact-index.json"
+        for data in (b"", b"{}", b'{"schema":"wrong"}'):
+            index.write_bytes(data)
+            with self.assertRaisesRegex(ValueError, "reindex"):
+                verify()
+            rebuild_index(run)
+            verify()
+        for relative in (f"traces/{trace}.json", f"artifacts/{sha}", grade):
+            path = run / relative
+            original = path.read_bytes()
+            for broken in (b'{"trace":{"attachments":[]}}', None):
+                with self.subTest(path=relative, missing=broken is None):
+                    if broken is None:
+                        path.unlink()
+                    else:
+                        path.write_bytes(broken)
+                    with self.assertRaises((ValueError, FileNotFoundError)):
+                        verify()
+                    with self.assertRaises((ValueError, FileNotFoundError)):
+                        rebuild_index(run)
+                    state = json.loads((run / "state.json").read_bytes())
+                    self.assertEqual((state["state"], state["archive_state"]), ("accepted", "failed"))
+                    path.write_bytes(original)
+                    rebuild_index(run)
+                    verify()
+        with self.assertRaises(ValueError):
+            verify_archive(run, self.lock, {**self.delivery, "git_commit": "0" * 40}, "accepted")
+
+        with closing(sqlite3.connect(run / "ledger.sqlite3")) as db, db:
+            db.execute("DELETE FROM trials WHERE request_id=?", (key,))
+        with self.assertRaisesRegex(ValueError, "graded trials"):
+            rebuild_index(run)
+
+    def test_legacy_reindex_checks_reported_val_trials_without_rewriting_state(self):
+        state = {"state": "accepted", "run_id": "legacy", "lock_digest": self.lock, "candidate_id": "new"}
+        state_path = self.root / "state.json"
+        original = json.dumps(state).encode()
+        state_path.write_bytes(original)
+        report_path = self.root / "validation-report.json"
+        index = self.root / "artifact-index.json"
+        report = {**state, "baseline_id": "base", "baseline": [], "candidate": []}
+        with closing(sqlite3.connect(self.root / "ledger.sqlite3")) as db, db:
+            db.executescript("""
+                CREATE TABLE candidate_commits(candidate_id, git_commit, git_ref, bundle_digest);
+                CREATE TABLE trials(request_id, ordinal, candidate_id, phase, case_id, state, trace_digest, score);
+            """)
+            for ordinal, candidate in enumerate(("base", "new", "other")):
+                request = f"request-{ordinal}"
+                db.execute("INSERT INTO trials VALUES (?, ?, ?, 'val', 'case', 'graded', NULL, ?)",
+                           (request, ordinal, candidate, ordinal % 2))
+                row = {"case_id": "case", "request_id": request, "score": ordinal % 2, "trace_digest": None}
+                if candidate == "base":
+                    report["baseline"].append(row)
+                elif candidate == "new":
+                    report["candidate"].append({"case_id": "case", "repetitions": [row]})
+        report_path.write_text(json.dumps(report))
+        self.assertEqual(rebuild_index(self.root)["archive_state"], "complete")
+        self.assertEqual(state_path.read_bytes(), original)
+        saved = index.read_bytes()
+        for change in ({"validation_runs": "independent"}, {"candidate_id": "wrong"},
+                       {"candidate": [{"case_id": "case", "request_id": "request-1", "trace_digest": None, "score": 0}]}):
+            with self.subTest(change=change):
+                report_path.write_text(json.dumps({**report, **change}))
+                with self.assertRaisesRegex(ValueError, "Validation report"):
+                    rebuild_index(self.root)
+                self.assertEqual(state_path.read_bytes(), original)
+                self.assertEqual(index.read_bytes(), saved)
+
+    def test_unfinished_run_preserves_state_and_index(self):
+        state = self.root / "state.json"
+        original = json.dumps({"state": "searching", "lock_digest": self.lock}).encode()
+        state.write_bytes(original)
+        with self.assertRaisesRegex(ValueError, "new --run-id"):
+            rebuild_index(self.root)
+        self.assertEqual(state.read_bytes(), original)
+        self.assertFalse((self.root / "artifact-index.json").exists())
+
+    def test_cli_reports_missing_fields_without_dumping_arbitrary_lookup_values(self):
+        for key in ("candidate_id", "private value\\nnew line", "a" * 100, ("user", "data")):
+            stderr = io.StringIO()
+            with self.subTest(key=key), patch.dict(os.environ, RSI_DEBUG=""), redirect_stderr(stderr), \
+                    patch.object(cli, "dispatch", side_effect=KeyError(key)):
+                self.assertEqual(cli.main(["catalog"]), 1)
+                message = stderr.getvalue()
+                self.assertIn("RSI_DEBUG=1", message)
+                if key == "candidate_id":
+                    self.assertIn("missing field 'candidate_id'", message)
+                else:
+                    self.assertIn("internal error (KeyError)", message)
+                    self.assertNotIn(repr(key), message)
+
+    def test_replay_rejects_changed_endpoint_or_grader(self):
+        target = {"agent_id": "demo", "revision": "v1", "adapter": "http@v1", "url": "https://example.org"}
+        grader = {"ref": "test@v1", "digest": "grader"}
+        experiment = SimpleNamespace(business=target, slot="rules", git={"harness_id": "test"},
+                                     registrations={"business": {"ref": "demo@v1"}, "benchmark": grader})
+        lock = {"business": {"ref": "demo@v1", "endpoint_digest": digest(target["url"]), "connector": "http@v1",
+                             "binding": {"agent_id": "demo", "business_revision": "v1", "slot": "rules"}},
+                "harness": {"git": {"harness_id": "test"}}, "benchmark": grader.copy()}
+        verify_replay_targets(experiment, lock)
+        with patch.dict(target, url="https://other.example.org"), self.assertRaisesRegex(ValueError, "business"):
+            verify_replay_targets(experiment, lock)
+        with patch.dict(grader, digest="other"), self.assertRaisesRegex(ValueError, "grading"):
+            verify_replay_targets(experiment, lock)
+
+    def test_cli_live_progress_quiet_failure_and_interruption(self):
+        for label, error, expected in (("ok", None, 0), ("quiet", None, 0), ("failed", InfrastructureError("offline"), 1),
+                                       ("interrupt", KeyboardInterrupt(), 130)):
+            stdout, stderr = io.StringIO(), io.StringIO()
+
+            def run(_config, output, run_id, **_kwargs):
+                with _run_ledger(output, SimpleNamespace(), run_id, 1) as ledger:
+                    ledger.lock_digest = self.lock
+                    ledger.state("searching")
+                    ledger.register(self.candidate)
+                    ledger.reserve(self.candidate, "train", "case", {"secret": "do-not-log"})
+                    if label != "quiet":
+                        self.assertIn("trial 1/1", stderr.getvalue())
+                    if error:
+                        raise error
+                    ledger.state("no_upgrade")
+                return {"state": "no_upgrade"}
+
+            args = ["run", "test.toml", "--output", str(self.root), "--run-id", label]
+            if label == "quiet":
+                args.append("--quiet")
+            with self.subTest(label=label), patch.object(cli, "run_experiment", run), redirect_stdout(stdout), redirect_stderr(stderr):
+                self.assertEqual(cli.main(args), expected)
+            log = (self.root / label / "run.log").read_text()
+            self.assertIn("trial 1/1", log)
+            self.assertNotIn("do-not-log", log + stderr.getvalue())
+            if error:
+                state = json.loads((self.root / label / "state.json").read_bytes())
+                self.assertEqual(state["failed_phase"], "searching")
+                self.assertEqual(state["error"], "interrupted" if expected == 130 else "infrastructure_error")
+                self.assertIn("interrupted" if expected == 130 else "offline", stderr.getvalue())
+                self.assertEqual(stdout.getvalue(), "")
+            else:
+                self.assertEqual(json.loads(stdout.getvalue()), {"state": "no_upgrade"})
+                self.assertEqual(not stderr.getvalue(), label == "quiet")

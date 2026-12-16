@@ -35,6 +35,23 @@ class TraceMappingTest(unittest.TestCase):
         self.assertIn("harness.used", {event["type"] for event in projected[resource]})
         self.assertTrue(any(event["data"].get("target") == "invoice_lookup" for event in projected[resource]))
 
+    def test_resource_use_requires_the_observed_id_kind_and_digest(self):
+        for field, value in (("resource_id", None), ("resource_id", "other"), ("kind", "other"),
+                             ("digest", "a" * 64), ("digest", "bad"), ("call_id", [])):
+            record = normalized_example()
+            trace = record["trace"]
+            data = next(event["data"] for event in trace["events"] if event["type"] == "harness.used")
+            if value is None:
+                del data[field]
+            else:
+                data[field] = value
+            with self.subTest(field=field, value=value), self.assertRaises(ValueError):
+                validate_trace(trace, record["request_id"], receipt=record["receipt"])
+            if field == "digest" and value == "bad":
+                trace.pop("activation")
+                with self.assertRaisesRegex(ValueError, "digest"):
+                    validate_trace(trace, record["request_id"], receipt=None)
+
     def test_unpaired_call_and_missing_attachment_are_rejected(self):
         record = normalized_example()
         trace = record["trace"]

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterator
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -71,10 +72,7 @@ class NativeBundle:
         self._check_overlap()
         resources = []
         self.value_types = {}
-        for grant in self.grants:
-            if grant.selector and grant.path not in self.files:
-                raise ValueError(f"Selected resource {grant.id} names a file the baseline does not contain: {grant.path}")
-            value = self.value(self.files, grant)
+        for grant, value in self.values(self.files):
             if grant.selector and (grant.create or grant.delete):
                 raise ValueError("Field grants may replace values; file grants govern create/delete")
             if grant.writable and grant.choices is None and grant.component in {"permissions", "tool_availability", "mcp_servers"}:
@@ -91,19 +89,31 @@ class NativeBundle:
         return json.loads(canonical([asdict(target) for target in self.grants]))
 
     def _check_overlap(self) -> None:
-        for index, grant in enumerate(self.grants):
-            for other in self.grants[index + 1:]:
-                if (grant.path == other.path
-                        and (self.mappings[grant.id].kind != self.mappings[other.id].kind
-                             or grant.selector == other.selector[:len(grant.selector)]
-                             or other.selector == grant.selector[:len(other.selector)])):
-                    raise ValueError("NATIVE_SELECTOR_CONFLICT: overlapping native grants")
+        # Lexical sorting places a selector immediately before its descendants.
+        ordered = sorted(self.grants, key=lambda item: (item.path, item.selector))
+        for first, second in zip(ordered, ordered[1:]):
+            if first.path != second.path:
+                continue
+            if (self.mappings[first.id].kind != self.mappings[second.id].kind
+                    or first.selector == second.selector[:len(first.selector)]):
+                raise ValueError("NATIVE_SELECTOR_CONFLICT: overlapping native grants")
 
-    def value(self, files: dict[str, str], grant: Grant):
-        if not grant.selector:
-            return files.get(grant.path)
-        spec = self.mappings[grant.id]
-        return locate_value(parse_document(files[grant.path], spec.kind), grant.selector)[2]
+    def values(self, files: dict[str, str]) -> Iterator[tuple[Grant, object]]:
+        """Resolve one snapshot at a time, without sharing mutable documents across candidates."""
+        documents = {}
+        for grant in self.grants:
+            if not grant.selector:
+                yield grant, files.get(grant.path)
+                continue
+            if grant.path not in files:
+                raise ValueError(f"Selected resource {grant.id} names a file the baseline does not contain: {grant.path}")
+            if grant.path not in documents:
+                documents[grant.path] = parse_document(files[grant.path], self.mappings[grant.id].kind)
+            yield grant, locate_value(documents[grant.path], grant.selector)[2]
+
+    def _resource_digests(self, files: dict[str, str]) -> dict[str, str]:
+        return {grant.id: digest({"path": grant.path, "selector": grant.selector, "value": value})
+                for grant, value in self.values(files)}
 
     def baseline_candidate(self) -> Candidate:
         return self.candidate_files(self.projection.baseline)
@@ -128,6 +138,8 @@ class NativeBundle:
             if grant.path not in documents:
                 documents[grant.path] = (spec.kind, parse_document(files[grant.path], spec.kind))
             parent, key, previous = locate_value(documents[grant.path][1], grant.selector)
+            if value is None:
+                raise ValueError("Native selector edits require a value")
             typed = value if type(previous) is str else json.loads(value)
             if type(typed) is not self.value_types[grant.id]:
                 raise ValueError("Native value type differs from frozen selector")
@@ -138,8 +150,7 @@ class NativeBundle:
         for path, (kind, document) in documents.items():
             files[path] = serialize_document(document, files[path], kind, edits[path])
         checked_files(files)
-        receipts = {grant.id: digest({"path": grant.path, "selector": grant.selector, "value": self.value(files, grant)})
-                    for grant in self.grants}
+        receipts = self._resource_digests(files)
         native = {"runtime_lock": self.runtime_lock, "files": files, "resource_digests": receipts,
                   "removed": {p: digest(self.files[p]) for p in self.files.keys() - files.keys()},
                   "selection": self.selection}
@@ -153,8 +164,7 @@ class NativeBundle:
         try:
             files = checked_files(candidate.native["files"])
             values = {}
-            for grant in self.grants:
-                value = self.value(files, grant)
+            for grant, value in self.values(files):
                 if value is not None or grant.selector:
                     values[grant.projection] = value if isinstance(value, str) else canonical(value).decode()
             expected = self.candidate_files(values)
@@ -175,16 +185,15 @@ class NativeBundle:
 
     def observe(self, root: Path) -> dict[str, str]:
         """Read the declared assets back from an isolated staging root."""
-        result = {}
-        for grant in self.grants:
-            path = self._observed_path(root, grant.path)
-            files = {grant.path: path.read_bytes().decode()} if path.is_file() else {}
-            try:
-                value = self.value(files, grant)
-            except (KeyError, ValueError) as exc:
-                raise ActivationRejected(f"Loaded harness lacks the selected resource {grant.id}") from exc
-            result[grant.id] = digest({"path": grant.path, "selector": grant.selector, "value": value})
-        return result
+        files = {}
+        for name in {grant.path for grant in self.grants}:
+            path = self._observed_path(root, name)
+            if path.is_file():
+                files[name] = path.read_bytes().decode()
+        try:
+            return self._resource_digests(files)
+        except (KeyError, ValueError) as exc:
+            raise ActivationRejected("Loaded harness lacks the selected resource") from exc
 
     def observe_tree(self, root: Path, candidate: Candidate) -> str:
         """Hash the complete managed harness after loading, including frozen native files."""

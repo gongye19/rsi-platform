@@ -130,6 +130,8 @@ class HttpBundleRunner:
     def _trace_attachments(self, result: dict, request_id: str, receipt: dict | None, deadline: float,
                            *, error: dict | None = None) -> dict[str, bytes]:
         trace = result.get("trace")
+        if not isinstance(trace, dict):
+            raise InfrastructureError("Invalid business trace: expected an object")
         try:
             validate_trace(trace, request_id, receipt=receipt, error=error)
         except (KeyError, TypeError, ValueError) as exc:

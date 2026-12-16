@@ -5,6 +5,8 @@ import hashlib
 import json
 import os
 import secrets
+import sqlite3
+from contextlib import closing
 import subprocess
 import threading
 from http.server import ThreadingHTTPServer
@@ -24,6 +26,8 @@ from invoice.scenario import (
 )
 from rsi_platform.infrastructure.files import write_json
 from rsi_platform.integrations.benchmarks.contracts import PACKAGE_FORMAT
+from rsi_platform.integrations.benchmarks.importing import directory_snapshot
+from rsi_platform.integrations.benchmarks.snapshot import _split_metadata
 from rsi_platform.integrations.harnesses.runtime_releases import ACTIVE_RELEASES
 from rsi_platform.integrations.harnesses.inventory import resource_id
 from rsi_platform.receiver import (
@@ -146,6 +150,28 @@ optimizer = "{optimizer}"
     return platform, config
 
 
+def add_holdout(root: Path) -> None:
+    snapshot = directory_snapshot(root)
+    rows = [{"id": "final-01", "split": "holdout", "expected": "USD 9.50",
+             "public": {"question": "What is the amount payable for this invoice in USD?",
+                        "quantity": 5, "unit_price_cents": 200, "adjustment_cents": 50}}]
+    manifest = snapshot.manifest
+    manifest["splits"]["holdout"] = _split_metadata(rows)
+    manifest["dataset_digest"] = digest({key: manifest[key] for key in ("splits", "input_schema", "output_schema", "fixtures")})
+    (root / "holdout.jsonl").write_text(json.dumps(rows[0]) + "\n", encoding="utf-8")
+    write_json(root / "benchmark.json", manifest)
+
+
+def verify_holdout(run: Path) -> None:
+    report = json.loads((run / "validation-report.json").read_bytes())
+    if report["validation_split"] != "holdout" or report["validation_visible_to_search"]:
+        raise ValueError("Holdout was visible during search")
+    with closing(sqlite3.connect(run / "ledger.sqlite3")) as db:
+        wrong = db.execute("SELECT count(*) FROM trials WHERE (phase='acceptance') != (case_id='final-01')").fetchone()
+    if wrong != (0,) or [case["case_id"] for case in report["candidate"]] != ["final-01"]:
+        raise ValueError("Holdout trials must be isolated from search")
+
+
 def run(args):
     family, root = args.family, args.output.resolve()
     binary = args.runtime.resolve()
@@ -191,6 +217,8 @@ def run(args):
         "format": PACKAGE_FORMAT, "benchmark_id": "author-invoice", "version": "author-invoice.v2",
         "splits": {"train": "train.jsonl", "val": "val.jsonl"}, "grading": {"method": "text_exact"},
     })
+    if args.holdout:
+        add_holdout(root)
     namespace = {"business_id": business, "harness_id": "invoice"}
     with ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler) as server:
         server.business = NativeInvoiceService(root / "business", token, runtime_identity(binding, artifact),
@@ -231,6 +259,13 @@ def run(args):
                 for name in ("frontier.json", "edit-history.jsonl"):
                     if not (native / name).is_file():
                         raise ValueError(f"RRSI experiment is missing {name}")
+            if args.holdout:
+                verify_holdout(bundle.parent)
+                (bundle.parent / "artifact-index.json").rename(root / "initial-index.json")
+                blocked = cli(env, "publish", bundle.parent, "--version", "v1", expect=1)
+                if "rsi reindex" not in blocked["error"]:
+                    raise ValueError("Missing archive did not block publication")
+                cli(env, "reindex", bundle.parent)
             release = cli(env, "publish", Path(bundle).parent, "--version", "v1")
             reloaded = cli(env, "replay", config, bundle, "--git-ref", repository.release_branch,
                            "--output", root, "--run-id", "release-reload")
@@ -276,6 +311,7 @@ def main():
     parser.add_argument("--runtime", type=Path, required=True)
     parser.add_argument("--modules", type=Path)
     parser.add_argument("--target", choices=("rules", "skill", "system-prompt"), default="rules")
+    parser.add_argument("--holdout", action="store_true", help="Exercise a third, acceptance-only split and offline reindexing")
     parser.add_argument("--verify-rollback", action="store_true")
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--algorithm", choices=("gepa", "rrsi"), default="gepa")

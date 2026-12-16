@@ -3,6 +3,8 @@ import base64
 import hashlib
 import json
 import tempfile
+import sys
+from unittest.mock import patch
 import unittest
 from dataclasses import replace
 from pathlib import Path
@@ -17,6 +19,8 @@ from rsi_platform.integrations.benchmarks.contracts import Case
 from rsi_platform.integrations.optimizers.host import SearchConfig
 from rsi_platform.integrations.optimizers.plugins.rrsi.host import RrsiSearch
 from rsi_platform.protocols.model import Binding
+from rsi_platform.protocols.budget import TrialBudget
+from rsi_platform.integrations.optimizers import guest_wire
 
 RRSI = OPTIMIZERS["rrsi"]
 
@@ -42,8 +46,41 @@ class RrsiContractTest(unittest.TestCase):
     def explicit_plan(self, *targets):
         return compile_edit_plan(self.binding, self.files, {"targets": list(targets)}, native_paths=True)
 
+    def test_read_only_worktree_and_edits_preserve_original_line_endings(self):
+        with patch.dict(sys.modules, {"guest_wire": guest_wire}), patch.object(sys, "path", sys.path.copy()):
+            from rsi_platform.integrations.optimizers.plugins.rrsi.guest import bounded_workspace, platform_domain
+
+        class Domain:
+            def harness_dir(self, root):
+                return root
+
+        class Workspace:
+            def _safe(self, name):
+                return self.dir / name
+
+        for text in ("first\nsecond\n", "first\r\nsecond\r\n", "first\r\nsecond\n"):
+            with self.subTest(text=text), tempfile.TemporaryDirectory() as directory:
+                self.files[RULE] = text
+                plan = self.explicit_plan({"id": resource_id("instructions_rules", RULE), "writable": False},
+                                          {"id": resource_id("plugin_tool_system", HOOK)})
+                projection = self.projection(plan)
+                config = dict(train=["t"], targets=projection.targets, seed_candidate=projection.seed)
+                domain = platform_domain(Domain, None, config, 1)
+                root = Path(directory)
+                for name, value in projection.seed.items():
+                    path = root / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(value.encode())
+                self.assertEqual(projection.materialize(domain.candidate(root)).id, projection.bundle.baseline_candidate().id)
+                workspace = bounded_workspace(Workspace, projection.targets)()
+                workspace.dir = root
+                self.assertTrue(workspace.edit(RULE, "first", "changed").startswith("ERROR"))
+                (root / HOOK).write_bytes(text.encode())
+                self.assertTrue(workspace.edit(HOOK, "first", "changed").startswith("OK"))
+                self.assertEqual(workspace.read(HOOK), text.replace("first", "changed"))
+
     def test_active_algorithms_and_automatic_edit_scope(self):
-        self.assertEqual(set(OPTIMIZERS), {"gepa", "rrsi"})
+        self.assertTrue({"gepa", "rrsi"} <= OPTIMIZERS.keys())
         with self.assertRaisesRegex(ValueError, "AUTHOR_RUNTIME_PAIR_UNSUPPORTED"):
             require_runtime_pair(RRSI, "opencode", "0.0.0")
         self.files[TOOL] = "Existing tool"
@@ -147,8 +184,16 @@ class RrsiBrokerTest(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(capture_traces)
                 return [{"case_id": train.id, "score": 1, "total_tokens": 32}]
 
-            settings = SearchConfig(optimizer, bundle, {"source_archive": str(archive), "sandbox_image": "sha256:" + "a" * 64},
-                                    {}, 10, 5, "text_exact", ())
-            result = await RrsiSearch(settings, Reflection(), launch).evolve(root / "output", [train, val], 1,
-                                                                              evaluate, lambda _: None)
+            settings = SearchConfig(optimizer=optimizer, native_bundle=bundle,
+                                    parameters={"source_archive": str(archive), "sandbox_image": "sha256:" + "a" * 64},
+                                    reflection_model={}, max_trials=10, max_proposals=5,
+                                    benchmark_method="text_exact", trace_events=())
+            for limit in (7, 8):
+                host = RrsiSearch(replace(settings, max_trials=limit), Reflection(), launch)
+                self.assertEqual(host.trial_budget(host.plan([train, val], 1), 1),
+                                 TrialBudget(search=5, retries=limit - 7, acceptance=2))
+            host = RrsiSearch(settings, Reflection(), launch)
+            plan = host.plan([train, val], 1)
+            result = await host.evolve(root / "output", [train, val], evaluate, lambda _: None,
+                                       start=host.startup(plan), search_limit=host.trial_budget(plan, 1).search)
             self.assertEqual(result, bundle.baseline_candidate())

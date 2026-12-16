@@ -15,6 +15,28 @@ from rsi_platform.protocols.model import InfrastructureError, canonical
 _MAX_LINE = 4 * 1024 * 1024
 
 
+def _checked(data: bytes, *, startup: bool = False) -> bytes:
+    if len(data) >= _MAX_LINE:
+        label = "startup" if startup else "reply"
+        hint = "reduce targets or Benchmark inputs" if startup else "reduce batch size or trace volume"
+        raise InfrastructureError(f"Optimizer {label} message is {len(data)} bytes, limit {_MAX_LINE - 1}. {hint}")
+    return data
+
+
+def check_startup(start: dict) -> bytes:
+    return _checked(canonical(start), startup=True)
+
+
+def reply_lines(operation: str, reply):
+    """Keep every evaluation row, even if the combined feedback exceeds one line."""
+    data = canonical({"value": reply})
+    if len(data) >= _MAX_LINE and operation == "evaluate" and isinstance(reply, list) and len(reply) > 1:
+        for index, row in enumerate(reply):
+            yield _checked(canonical({"value": [row], "more": index + 1 < len(reply)}))
+    else:
+        yield _checked(data)
+
+
 class GuestFault(Exception):
     """The guest process broke the wire protocol or stopped. Host callback errors are never wrapped in this."""
 
@@ -41,6 +63,7 @@ def fetch_source(optimizer, destination: Path) -> None:
 
 
 async def run_guest(optimizer, source: Path, start: dict, handle, *, timeout: float, log: Path) -> dict:
+    startup = check_startup(start)
     name = f"rsi-{uuid4().hex}"
     resources = files("rsi_platform.integrations.optimizers")
     cache = Path.home() / ".cache" / "rsi-platform" / "sandbox"
@@ -70,18 +93,18 @@ async def run_guest(optimizer, source: Path, start: dict, handle, *, timeout: fl
                 stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=stderr, limit=_MAX_LINE,
             )
 
-            async def send(message):
-                data = canonical(message)
-                if len(data) >= _MAX_LINE:
-                    raise InfrastructureError("Optimizer sandbox message exceeds the broker limit")
-                process.stdin.write(data + b"\n")
-                await process.stdin.drain()
+            stdin, stdout = process.stdin, process.stdout
+            assert stdin is not None and stdout is not None
+
+            async def send(data: bytes) -> None:
+                stdin.write(data + b"\n")
+                await stdin.drain()
 
             try:
                 loop = asyncio.get_running_loop()
                 async with asyncio.timeout(timeout) as clock:
-                    await send(start)
-                    while line := await process.stdout.readline():
+                    await send(startup)
+                    while line := await stdout.readline():
                         try:
                             message = json.loads(line)
                         except ValueError as exc:
@@ -91,17 +114,20 @@ async def run_guest(optimizer, source: Path, start: dict, handle, *, timeout: fl
                         if message.get("operation") == "selected":
                             if "candidate" not in message:
                                 raise GuestFault("Optimizer sandbox selected no candidate")
-                            if await process.stdout.read(1) or await process.wait():
+                            if await stdout.read(1) or await process.wait():
                                 raise GuestFault("Optimizer sandbox failed after returning its selection")
                             return message["candidate"]
                         # HTTP, Git and the model gateway have their own timeouts.
-                        remaining = clock.when() - loop.time()
+                        expires = clock.when()
+                        assert expires is not None
+                        remaining = expires - loop.time()
                         clock.reschedule(None)
                         # A failure here belongs to the host callback (a trial, a grader, a rejected
                         # request) and keeps its own type and message instead of being blamed on the guest.
                         reply = await handle(message)
                         clock.reschedule(loop.time() + remaining)
-                        await send({"value": reply})
+                        for data in reply_lines(message["operation"], reply):
+                            await send(data)
                 raise GuestFault("Optimizer sandbox stopped without selecting a candidate")
             except (GuestFault, TimeoutError, BrokenPipeError, ConnectionResetError) as exc:
                 reason = "timed out" if isinstance(exc, TimeoutError) else str(exc) or type(exc).__name__

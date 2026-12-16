@@ -2,10 +2,8 @@
 from __future__ import annotations
 
 from functools import partial
-from statistics import mean
 
 from rsi_platform.application.experiments.lock import VALIDATION_DIGEST_KEY, VALIDATION_REPORT
-from rsi_platform.integrations.benchmarks.contracts import VALIDATION_SPLIT
 from rsi_platform.application.experiments.context import Settings, EvidenceSettings
 from rsi_platform.application.experiments.trials import (
     ACCEPTANCE_PHASE,
@@ -14,27 +12,34 @@ from rsi_platform.application.experiments.trials import (
     stage,
 )
 from rsi_platform.application.experiments.ports import TrialLedger
-from rsi_platform.application.experiments.comparison import compare_validation
+from rsi_platform.application.experiments.comparison import assess_validation
 from rsi_platform.integrations.optimizers.host import SearchHost, EvidenceAnalysis
 from rsi_platform.application.releases.bundles import HARNESS_BUNDLE_FORMAT
-from rsi_platform.protocols.model import digest
+from rsi_platform.protocols.budget import TrialBudget
+from rsi_platform.protocols.model import Candidate, digest
 
 
-async def search(settings: Settings, ledger: TrialLedger, host: SearchHost, *, decision: dict,
+async def search(settings: Settings, ledger: TrialLedger, host: SearchHost, *, decision: dict, start: dict,
                  lock_digest: str) -> dict:
     snapshot = settings.benchmark.search_snapshot()
+    budget = TrialBudget(**decision["trial_budget"])
+    ledger.allocate(budget)
     baseline = settings.baseline_candidate()
     ledger.register(baseline)
     ledger.state("searching", algorithm=settings.optimizer.name, search_digest=snapshot.search_digest,
                  benchmark_version=settings.benchmark_version)
-    candidate = await host.evolve(ledger.root / "optimizer", snapshot.cases, snapshot.validation_count,
-                                       partial(search_feedback, settings, ledger, baseline=baseline),
-                                       partial(ledger.write_report, "optimizer/author-selection.json"))
+    selection = {}
+    candidate = await host.evolve(ledger.root / "optimizer", snapshot.cases,
+                                  partial(search_feedback, settings, ledger, baseline=baseline), selection.update,
+                                  start=start, search_limit=budget.search)
+    ledger.write_report("optimizer/author-selection.json", selection)
     return await validate_selection(settings, ledger, candidate, baseline, decision, host.reflection.calls,
-                                    lock_digest=lock_digest)
+                                    lock_digest=lock_digest, evaluated_candidates=selection["evaluated_candidates"])
 
 
-async def validate_selection(settings, ledger, candidate, baseline, decision, proposals, *, lock_digest: str):
+async def validate_selection(settings: Settings, ledger: TrialLedger, candidate: Candidate, baseline: Candidate,
+                             decision: dict, reflection_calls: int, *, lock_digest: str,
+                             evaluated_candidates: int | None = None) -> dict:
     """Accept the frozen candidate on validation runs that the search never saw.
 
     An optimizer may rank candidates on `val` scores. Reusing those scores here would accept the
@@ -43,39 +48,35 @@ async def validate_selection(settings, ledger, candidate, baseline, decision, pr
     validation_digest = decision[VALIDATION_DIGEST_KEY]
     ledger.state("frozen", candidate_id=candidate.id, baseline_id=baseline.id)
     if candidate.id == baseline.id:
-        ledger.state("no_upgrade", candidate_id=candidate.id, reason="algorithm selected the baseline", proposals=proposals)
+        ledger.state("no_upgrade", candidate_id=candidate.id, reason="algorithm selected the baseline",
+                     reflection_calls=reflection_calls, evaluated_candidates=evaluated_candidates)
         return {"state": "no_upgrade", "run_id": ledger.run_id, "candidate_id": candidate.id}
     ledger.state("validating", candidate_id=candidate.id, **{VALIDATION_DIGEST_KEY: validation_digest})
     validation, actual_digest = settings.benchmark.validation_cases()
-    if actual_digest != validation_digest:
+    validation_split = decision["validation_split"]
+    if actual_digest != validation_digest or any(case.split != validation_split for case in validation):
         raise ValueError("The Benchmark validation split changed after the candidate was frozen")
-    old = await independent_eval(settings, ledger, baseline, validation, ACCEPTANCE_PHASE)
-    new = await independent_eval(settings, ledger, candidate, validation, ACCEPTANCE_PHASE)
-    old_mean, new_mean = mean(row["score"] for row in old), mean(row["score"] for row in new)
-    comparison = {}
-    minimum = decision.get("validation_min_correct_delta")
-    trial_delta = decision.get("validation_trial_score_delta")
-    if minimum is not None or trial_delta is not None:
-        comparison = compare_validation(old, new, repeats=settings.validation_repeats, minimum_correct_delta=minimum,
-                                        trial_score_delta=trial_delta)
-        accepted = comparison["accepted"]
-    else:
-        accepted = new_mean > old_mean and all(after["score"] >= before["score"]
-                                               for before, after in zip(old, new, strict=True))
-    state = "accepted" if accepted else "no_upgrade"
-    report = {"state": state, "run_id": ledger.run_id, "algorithm": settings.optimizer.name, "proposals": proposals,
-              "baseline_id": baseline.id, "candidate_id": candidate.id, "benchmark_version": settings.benchmark_version,
-              "search_digest": decision["search_digest"], VALIDATION_DIGEST_KEY: validation_digest,
-              "baseline_mean": old_mean, "candidate_mean": new_mean, "baseline": old, "candidate": new,
-              "validation_split": VALIDATION_SPLIT, "validation_repeats": settings.validation_repeats,
-              "validation_runs": "independent", "lock_digest": lock_digest}
-    if comparison:
-        report["validation_comparison"] = comparison
+    baseline_rows = await independent_eval(settings, ledger, baseline, validation, ACCEPTANCE_PHASE)
+    candidate_rows = await independent_eval(settings, ledger, candidate, validation, ACCEPTANCE_PHASE)
+    assessment = assess_validation(baseline_rows, candidate_rows, settings.validation)
+    baseline_mean = assessment["baseline_mean"]
+    candidate_mean = assessment["candidate_mean"]
+    state = assessment["state"]
+    report = {**assessment, "run_id": ledger.run_id, "algorithm": settings.optimizer.name,
+              "reflection_calls": reflection_calls, "baseline_id": baseline.id, "candidate_id": candidate.id,
+              "benchmark_version": settings.benchmark_version, "search_digest": decision["search_digest"],
+              VALIDATION_DIGEST_KEY: validation_digest, "baseline": baseline_rows, "candidate": candidate_rows,
+              "validation_split": validation_split, "validation_repeats": settings.validation.repeats,
+              "validation_runs": "independent",
+              "validation_visible_to_search": validation_split in settings.optimizer.evaluation_splits,
+              "lock_digest": lock_digest}
+    if evaluated_candidates is not None:
+        report["evaluated_candidates"] = evaluated_candidates
     report["benchmark_lock"] = decision["benchmark_lock"]
     report["benchmark_adapter"] = decision["author_optimizer"]["benchmark_adapter"]
     ledger.write_report(VALIDATION_REPORT, report)
     origin = {}
-    if accepted:
+    if state == "accepted":
         changed_slots = [name for name, signature in candidate.native["resource_digests"].items()
                          if signature != baseline.native["resource_digests"][name]]
         delivery = await stage(settings, ledger, candidate, settings.benchmark_version)
@@ -83,21 +84,20 @@ async def validate_selection(settings, ledger, candidate, baseline, decision, pr
         bundle = {"format": HARNESS_BUNDLE_FORMAT, "candidate": candidate.record(), "compatibility": decision,
                   "changed_slots": changed_slots, "report_digest": digest(report),
                   "validation": {"state": state, "benchmark_version": settings.benchmark_version,
-                                 "baseline_mean": old_mean, "candidate_mean": new_mean},
+                                 "baseline_mean": baseline_mean, "candidate_mean": candidate_mean},
                   "lock_digest": lock_digest, **origin}
         ledger.write_report("harness-bundle.json", {**bundle, "bundle_digest": digest(bundle)})
-    ledger.state(state, candidate_id=candidate.id, baseline_mean=old_mean, candidate_mean=new_mean)
+    ledger.state(state, candidate_id=candidate.id, baseline_mean=baseline_mean, candidate_mean=candidate_mean)
     return {"state": state, "run_id": ledger.run_id, "candidate_id": candidate.id,
-            "baseline_mean": old_mean, "candidate_mean": new_mean, **origin}
-
+            "baseline_mean": baseline_mean, "candidate_mean": candidate_mean, **origin}
 
 
 async def propose_from_evidence(settings: EvidenceSettings, ledger: TrialLedger, host: EvidenceAnalysis, *,
-                                decision: dict, lock_digest: str) -> dict:
+                                decision: dict, lock_digest: str, start: dict) -> dict:
     baseline = settings.native_bundle.baseline_candidate()
     ledger.register(baseline)
     ledger.state("analyzing", algorithm=settings.optimizer.name, evidence=decision["evidence"])
-    candidate = await host.propose(ledger.root / "optimizer")
+    candidate = await host.propose(ledger.root / "optimizer", start)
     ledger.register(candidate)
     result = {"state": "proposed" if candidate.id != baseline.id else "no_change",
               "run_id": ledger.run_id, "candidate_id": candidate.id}

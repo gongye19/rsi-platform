@@ -6,7 +6,7 @@ from pathlib import PurePosixPath
 from urllib.parse import quote
 
 from rsi_platform.integrations.harnesses.capabilities import COMPONENT_GROUP, group_catalog
-from rsi_platform.integrations.harnesses.documents import locate_value, parse_document
+from rsi_platform.integrations.harnesses.documents import locate_value, parse_document, uses_array_index
 from rsi_platform.integrations.harnesses.native_files import checked_files, relative_path
 from rsi_platform.integrations.harnesses.selectors import (
     declared_text_role,
@@ -75,6 +75,16 @@ def _fields(value, pattern, prefix=()):
             yield from _fields(item, pattern[1:], (*prefix, key))
 
 
+def _document(parsed: dict, files: dict, path: str, kind: str):
+    key = path, kind
+    if key not in parsed:
+        try:
+            parsed[key] = parse_document(files[path], kind)
+        except ValueError as exc:
+            raise ValueError(f"{path}: {exc}") from exc
+    return parsed[key]
+
+
 def discover_resources(family: str, version: str, files: dict) -> dict[str, NativeResource]:
     resources, parsed = {}, {}
     files = checked_files(files)
@@ -86,13 +96,8 @@ def discover_resources(family: str, version: str, files: dict) -> dict[str, Nati
             if not spec.selectors:
                 fields = [((), text)]
             else:
-                key = path, spec.kind
-                if key not in parsed:
-                    try:
-                        parsed[key] = parse_document(text, spec.kind)
-                    except ValueError as exc:
-                        raise ValueError(f"{path}: {exc}") from exc
-                fields = [match for pattern in spec.selectors for match in _fields(parsed[key], pattern)]
+                document = _document(parsed, files, path, spec.kind)
+                fields = [match for pattern in spec.selectors for match in _fields(document, pattern)]
             for selector, value in fields:
                 native = NativeResource.resolve(spec, path, selector, value, edits.get(spec))
                 resources.setdefault(native.id, native)
@@ -105,7 +110,7 @@ def indexed_resources(family: str, version: str, files: dict, index: list) -> di
         raise ValueError("Git harness needs a resources array")
     specs = specs_for(family, version)
     edits = text_edits_for(family, version)
-    resources = {}
+    resources, parsed = {}, {}
     for entry in index:
         if not isinstance(entry, dict) or set(entry) != {"component", "path", "selector"}:
             raise ValueError("Git resources require component, path, and selector")
@@ -114,7 +119,8 @@ def indexed_resources(family: str, version: str, files: dict, index: list) -> di
         if grant.path not in files:
             raise ValueError(f"Indexed harness resource is missing: {grant.path}")
         spec = match_grant(grant, specs)
-        value = files[path] if not grant.selector else locate_value(parse_document(files[path], spec.kind), grant.selector)[2]
+        value = files[path] if not grant.selector else locate_value(
+            _document(parsed, files, path, spec.kind), grant.selector)[2]
         resource = NativeResource.resolve(spec, path, tuple(selector), value, edits.get(spec))
         if resource.id in resources:
             raise ValueError(f"Duplicate Git harness resource: {resource.id}")
@@ -139,6 +145,7 @@ def compile_edit_plan(binding: Binding, files: dict, selection: dict, *, native_
         raise ValueError("NATIVE_BASELINE_DRIFT: refresh rsi discover before choosing targets again")
     specs = specs_for(binding.family, binding.runtime_version)
     edits = text_edits_for(binding.family, binding.runtime_version)
+    parsed = {}
     plan = []
     for entry in entries:
         if not isinstance(entry, dict) or entry.keys() - {"id", "projection", "writable", "create", "delete", "choices",
@@ -162,7 +169,8 @@ def compile_edit_plan(binding: Binding, files: dict, selection: dict, *, native_
             if not isinstance(selected, str) or selected not in resources or {"path", "component"} & entry.keys():
                 raise ValueError(f"Unknown native resource {selected!r}. Use rsi discover to list selections")
             target = resources[selected]
-            if baseline is None and any(key.isdecimal() for key in target.selector):
+            if baseline is None and target.selector and uses_array_index(
+                    _document(parsed, files, target.path, target.kind), target.selector):
                 raise ValueError("Indexed selections require the baseline_digest from rsi discover")
         native_path = native_paths and not target.selector
         item = {"id": target.id, "component": target.component, "path": target.path, "selector": list(target.selector),

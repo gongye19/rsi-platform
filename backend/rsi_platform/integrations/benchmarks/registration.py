@@ -61,7 +61,7 @@ def connect_registered_grader(registered: RegisteredBenchmark, benchmark: dict, 
         raise ValueError("Registered Benchmark does not match its live grader contract")
     verify_grader_business(remote, capabilities)
     live = {(case.split, case.id): case.public for case in remote.cases()}
-    frozen = {(case.split, case.id): case.public for case in registered.search_snapshot().cases}
+    frozen = {(case.split, case.id): case.public for case in registered.all_cases()}
     if live != frozen:
         raise ValueError("Registered Benchmark case inputs differ from the grading service")
     return replace(registered, _grader=remote)

@@ -13,7 +13,14 @@ from rsi_platform.integrations.optimizers.manifests import OptimizerManifest
 from rsi_platform.protocols.model import Candidate
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
+class ValidationPolicy:
+    repeats: int = 1
+    min_correct_delta: int | None = None
+    trial_score_delta: float | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
 class Settings:
     """A Benchmark search: candidates run on the business and are scored."""
     native_bundle: NativeBundle
@@ -27,9 +34,7 @@ class Settings:
     git: GitHarness
     trace_events: tuple[str, ...] = ()
     max_parallel_trials: int = 1
-    validation_repeats: int = 1
-    validation_min_correct_delta: int | None = None
-    validation_trial_score_delta: float | None = None
+    validation: ValidationPolicy = ValidationPolicy()
     source_trace_format: str | None = None
     capture: dict | None = None
     inputs: tuple[InputSnapshot, ...] = ()
@@ -40,15 +45,18 @@ class Settings:
         return self.benchmark.version
 
     def host_config(self) -> SearchConfig:
-        return SearchConfig(self.optimizer, self.native_bundle, self.parameters, self.reflection_model,
-                            self.max_trials, self.max_proposals, self.benchmark.method, self.trace_events,
-                            self.validation_repeats, self.capture, self.inputs)
+        return SearchConfig(
+            optimizer=self.optimizer, native_bundle=self.native_bundle, parameters=self.parameters,
+            reflection_model=self.reflection_model, max_trials=self.max_trials, max_proposals=self.max_proposals,
+            benchmark_method=self.benchmark.method, trace_events=self.trace_events,
+            validation_repeats=self.validation.repeats, capture=self.capture, inputs=self.inputs,
+        )
 
     def baseline_candidate(self) -> Candidate:
         return self.native_bundle.baseline_candidate()
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class EvidenceSettings:
     """A proposal from archived evidence: no business trials and no Benchmark."""
     native_bundle: NativeBundle
@@ -61,5 +69,8 @@ class EvidenceSettings:
     capture: dict
 
     def host_config(self) -> EvidenceConfig:
-        return EvidenceConfig(self.optimizer, self.native_bundle, self.parameters, self.reflection_model,
-                              self.max_proposals, self.capture, self.inputs)
+        return EvidenceConfig(
+            optimizer=self.optimizer, native_bundle=self.native_bundle, parameters=self.parameters,
+            reflection_model=self.reflection_model, max_proposals=self.max_proposals,
+            capture=self.capture, inputs=self.inputs,
+        )

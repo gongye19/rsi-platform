@@ -11,7 +11,7 @@ IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}")
 
 
 def required_text(section: dict, key: str) -> str:
-    value = section[key]
+    value = section.get(key)
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{key} must be a nonempty string")
     return value

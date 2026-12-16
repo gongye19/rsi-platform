@@ -21,5 +21,9 @@ def write_bytes(path: Path, data: bytes) -> None:
             temporary.unlink(missing_ok=True)
 
 
+def json_bytes(item: dict) -> bytes:
+    return json.dumps(item, ensure_ascii=False, indent=2, allow_nan=False).encode() + b"\n"
+
+
 def write_json(path: Path, item: dict) -> None:
-    write_bytes(path, json.dumps(item, ensure_ascii=False, indent=2, allow_nan=False).encode() + b"\n")
+    write_bytes(path, json_bytes(item))

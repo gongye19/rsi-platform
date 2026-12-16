@@ -17,9 +17,8 @@ class NativeProjection:
         self.slots = {}
         self.targets = {}
         edits = text_edits_for(bundle.binding.family, bundle.binding.runtime_version)
-        for grant in bundle.grants:
+        for grant, value in bundle.values(bundle.files):
             spec = bundle.mappings[grant.id]
-            value = bundle.value(bundle.files, grant)
             resource = NativeResource.resolve(spec, grant.path, grant.selector, value, edits.get(spec))
             if grant.writable:
                 if grant.component == "execution_policy" and grant.choices and any(

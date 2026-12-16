@@ -23,14 +23,14 @@ def _is_commit(value) -> bool:
     return isinstance(value, str) and OBJECT_ID.fullmatch(value) is not None
 
 
-def segment(value: str, name: str) -> str:
+def segment(value: object, name: str) -> str:
     if (not isinstance(value, str) or not IDENTIFIER.fullmatch(value) or ".." in value
             or value.endswith((".lock", "."))):
         raise ValueError(f"Invalid Git harness {name}")
     return value
 
 
-def checked_ref(value: str) -> str:
+def checked_ref(value: object) -> str:
     if isinstance(value, str) and OBJECT_ID.fullmatch(value):
         return value
     if not isinstance(value, str) or not REF.fullmatch(value):
@@ -74,17 +74,17 @@ def expand_baseline(manifest: dict, files: dict, artifact_digest: str | None) ->
 @dataclass(frozen=True)
 class GitDelivery:
     commit: str
-    bundle_digest: str
+    manifest_digest: str
     ref: str | None = None
 
     def __post_init__(self):
         if not OBJECT_ID.fullmatch(self.commit):
             raise ValueError("Git delivery requires a full lowercase commit ID")
-        if not HEX.fullmatch(self.bundle_digest):
+        if not HEX.fullmatch(self.manifest_digest):
             raise ValueError("Git delivery requires a SHA-256 bundle digest")
 
     def reference(self, candidate_id: str) -> dict:
-        body = {"git_commit": self.commit, "bundle_digest": self.bundle_digest, "candidate_id": candidate_id}
+        body = {"git_commit": self.commit, "bundle_digest": self.manifest_digest, "candidate_id": candidate_id}
         if self.ref is not None:
             body["git_ref"] = self.ref
         return body

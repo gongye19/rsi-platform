@@ -54,12 +54,23 @@ def bounded_workspace(workspace_type, targets):
             grant = targets.get(name)
             if not grant or not grant["writable"]:
                 return f"ERROR: {name} is outside the edit plan"
-            if not new and path.is_file() and old == path.read_text():
+            if not path.is_file():
+                return f"ERROR: no such file {rel}"
+            source = path.read_bytes().decode("utf-8")
+            if not new and old == source:
                 if not (grant["create"] or grant["delete"]):
                     return f"ERROR: deleting {name} is outside the edit plan"
                 path.unlink()
                 return f"OK: deleted {name}"
-            return super().edit(rel, old, new)
+            # The upstream text-mode edit translates CRLF in untouched lines.
+            if not old or source.count(old) != 1:
+                return "ERROR: old string must match exactly once, including whitespace"
+            path.write_bytes(source.replace(old, new, 1).encode("utf-8"))
+            return f"OK: edited {rel}"
+
+        def read(self, rel):
+            path = self._safe(rel)
+            return path.read_bytes().decode("utf-8") if path.is_file() else f"ERROR: no such file {rel}"
 
         def write(self, rel, content):
             name = self._safe(rel).relative_to(self.dir).as_posix()
@@ -69,6 +80,23 @@ def bounded_workspace(workspace_type, targets):
             return super().write(rel, content)
 
     return Workspace
+
+
+def validate_snapshot(snapshot: dict, targets: dict, seed: dict) -> None:
+    if snapshot.keys() - targets.keys():
+        raise ValueError("Candidate adds undeclared paths")
+    for name, target in targets.items():
+        value = snapshot.get(name)
+        if value == seed.get(name):
+            continue
+        if not target["writable"] or (value is None and not target["delete"]) or (
+                value is not None and name not in seed and not target["create"]):
+            raise ValueError(f"Candidate is outside the edit plan: {name}")
+        if value is not None and ("\0" in value or len(value.encode()) > 65_536):
+            raise ValueError(f"Invalid asset: {name}")
+        if value is not None and target["selector"] and target["type"] != "str":
+            if type(json.loads(value)).__name__ != target["type"]:
+                raise ValueError(f"Invalid configuration field type: {name}")
 
 
 def platform_domain(domain_type, task_result, config, smoke_tasks):
@@ -105,25 +133,12 @@ def platform_domain(domain_type, task_result, config, smoke_tasks):
 
         def read_snapshot(self, root):
             folder = self.harness_dir(root)
-            return {p.relative_to(folder).as_posix(): p.read_text(encoding="utf-8")
+            return {p.relative_to(folder).as_posix(): p.read_bytes().decode("utf-8")
                     for p in sorted(folder.rglob("*")) if p.is_file()}
 
         def candidate(self, root):
             snapshot = self.read_snapshot(root)
-            if snapshot.keys() - targets.keys():
-                raise ValueError("Candidate adds undeclared paths")
-            for name, target in targets.items():
-                value = snapshot.get(name)
-                if value == seed.get(name):
-                    continue
-                if not target["writable"] or (value is None and not target["delete"]) or (
-                        value is not None and name not in seed and not target["create"]):
-                    raise ValueError(f"Candidate is outside the edit plan: {name}")
-                if value is not None and ("\0" in value or len(value.encode()) > 65_536):
-                    raise ValueError(f"Invalid asset: {name}")
-                if value is not None and target["selector"] and target["type"] != "str":
-                    if type(json.loads(value)).__name__ != target["type"]:
-                        raise ValueError(f"Invalid configuration field type: {name}")
+            validate_snapshot(snapshot, targets, seed)
             return snapshot
 
         @staticmethod
@@ -213,7 +228,7 @@ def main(config, _source):
         for name, value in config["seed_candidate"].items():
             path = folder / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(value, encoding="utf-8")
+            path.write_bytes(value.encode("utf-8"))
         gitops.git(root, "init", "-q", check=True)
         gitops.commit_path(root, folder.relative_to(root), "Seed platform Harness")
         search = Run(domain, RRSIConfig(**params), root, root / "runs")
@@ -227,13 +242,14 @@ def main(config, _source):
             raise
         if params["delta"] is None:
             search.calibrate([baseline.job])
-        try:
-            for index in range(params["T"]):
+        for index in range(params["T"]):
+            try:
                 search.round(index)
-        except SearchBudgetExhausted as stop:
-            reason = str(stop)
-            search.save_frontier({**search.frontier(), "stop_reason": reason})
-            search.history.append({"t": index, "outcome": "STOPPED", "reason": reason, "accepted": False})
+            except SearchBudgetExhausted as stop:
+                reason = str(stop)
+                search.save_frontier({**search.frontier(), "stop_reason": reason})
+                search.history.append({"t": index, "outcome": "STOPPED", "reason": reason, "accepted": False})
+                break
         export_file(config, "frontier", search.frontier_path)
         export_file(config, "edit-history", search.runs / "history.jsonl")
         return domain.candidate(search.checkout("selected", search.branch))

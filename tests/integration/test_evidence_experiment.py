@@ -16,7 +16,9 @@ from rsi_platform.application.commands.catalog import catalog
 from rsi_platform.application.commands.experiment import preflight, run_experiment
 from rsi_platform.application.commands.publish import publish_run
 from rsi_platform.application.setup.registrations import read_experiment
+from rsi_platform.application.setup.baseline import discover
 from rsi_platform.integrations.harnesses.repository import HarnessRepository, seed_harness
+from rsi_platform.protocols.model import InfrastructureError
 from rsi_platform.integrations.optimizers.host import EvidenceAnalysis
 from rsi_platform.integrations.optimizers.manifests import OPTIMIZERS
 
@@ -115,6 +117,25 @@ operation = "create_native_file"
     def write_evidence(self, kind, items):
         path = self.root / f"{kind}.json"
         path.write_text(json.dumps({"schema": "rsi.evidence.v1", "kind": kind, "items": items}), encoding="utf-8")
+
+    def test_explicit_targets_accept_only_the_discovered_baseline_digest(self):
+        signature = discover(self.config, platform_config=self.platform)["baseline_digest"]
+        original = self.config.read_text()
+        for value, error in ((signature, None), ("0" * 64, "BASELINE_DRIFT"), ("bad", "baseline_digest")):
+            self.config.write_text(f'baseline_digest = "{value}"\n' + original)
+            if error:
+                with self.assertRaisesRegex(ValueError, error):
+                    preflight(self.config, platform_config=self.platform)
+            else:
+                self.assertEqual(preflight(self.config, platform_config=self.platform)["state"], "compatible")
+
+    def test_preflight_checks_final_encoded_startup_before_launch(self):
+        with patch.object(EvidenceAnalysis, "plan", return_value={"parameters": {}, "seed_candidate": "中" * 710000}), \
+                patch("rsi_platform.application.setup.config.run_guest") as launch:
+            with self.assertRaisesRegex(InfrastructureError, "startup message.*limit"):
+                preflight(self.config, self.lock, platform_config=self.platform)
+            launch.assert_not_called()
+            self.assertFalse(self.lock.exists())
 
     def test_trace_and_expert_guidance_propose_a_skill_without_benchmark(self):
         async def launch(optimizer, source, start, handle, **kwargs):

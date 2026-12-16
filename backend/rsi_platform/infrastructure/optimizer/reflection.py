@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 
 from rsi_platform.infrastructure.http import connection
+from rsi_platform.infrastructure.progress import progress
 from rsi_platform.protocols.model import InfrastructureError, digest
 from rsi_platform.protocols.validation import positive, required_text
 
@@ -13,6 +14,7 @@ from rsi_platform.protocols.validation import positive, required_text
 class ReflectionModel:
     def __init__(self, settings: dict, max_calls: int):
         mode = required_text(settings, "mode")
+        self.identity: dict
         self.calls = 0
         self.max_calls = max_calls
         self.fixture = None
@@ -62,6 +64,7 @@ class ReflectionModel:
         if self.calls >= self.max_calls:
             raise InfrastructureError("Optimizer model call budget exceeded")
         self.calls += 1
+        progress("optimizer model call %d/%d", self.calls, self.max_calls)
         if self.fixture is not None or self.script is not None:
             message = {"content": self.fixture} if self.script is None else None
             if self.script is not None:

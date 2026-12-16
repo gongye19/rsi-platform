@@ -1,6 +1,9 @@
 """Regression tests for the shared catalog and the write boundaries of optimizer candidates."""
 
+import io
 import json
+import sys
+from unittest.mock import patch
 import tempfile
 import unittest
 from dataclasses import replace
@@ -9,7 +12,9 @@ from importlib.resources import files
 from pathlib import Path
 
 from rsi_platform.application.commands.catalog import catalog
-from rsi_platform.integrations.optimizers.host import SearchHost
+from rsi_platform.infrastructure.optimizer.sandbox import reply_lines
+from rsi_platform.integrations.optimizers import guest_wire
+from rsi_platform.integrations.optimizers.host import EvidenceAnalysis, SearchHost
 from rsi_platform.integrations.benchmarks.contracts import Case, Grade
 from rsi_platform.integrations.harnesses.bundle import BUNDLE_PROTOCOL, NativeBundle
 from rsi_platform.integrations.harnesses.capabilities import GROUPS, group_catalog
@@ -28,7 +33,7 @@ from rsi_platform.integrations.optimizers.manifests import (
     resolve_optimizer,
 )
 from rsi_platform.integrations.optimizers.text_projection import TextProjection
-from rsi_platform.protocols.model import Binding, BusinessResult, digest
+from rsi_platform.protocols.model import Binding, BusinessResult
 
 GEPA = OPTIMIZERS["gepa"]
 RRSI = OPTIMIZERS["rrsi"]
@@ -41,12 +46,22 @@ CREATES_RULES = replace(GEPA, runtime_rules=(*GEPA.runtime_rules, RuntimeRule(
 
 
 class OptimizerContractTest(unittest.TestCase):
+    def test_oversize_feedback_batch_preserves_rows_and_next_reply(self):
+        rows = [{"score": 1, "output": str(i) * 50} for i in range(4)]
+        with patch("rsi_platform.infrastructure.optimizer.sandbox._MAX_LINE", 150):
+            lines = list(reply_lines("evaluate", rows)) + list(reply_lines("reflect", "ok"))
+        self.assertTrue(all(len(line) < 150 for line in lines))
+        with patch.object(sys, "stdin", io.StringIO(b"\n".join(lines).decode())), patch.object(guest_wire, "notify"):
+            self.assertEqual(guest_wire.request("evaluate"), rows)
+            self.assertEqual(guest_wire.request("reflect"), "ok")
+
     def test_registered_optimizers_have_a_host_strategy_and_guest_entrypoint(self):
         for name in OPTIMIZERS:
             for optimizer in optimizer_versions(name):
                 with self.subTest(optimizer=optimizer.id, commit=optimizer.commit):
                     package = optimizer.package
-                    self.assertTrue(issubclass(import_module(f"{package}.host").STRATEGY, SearchHost))
+                    expected = SearchHost if optimizer.benchmark_adapter else EvidenceAnalysis
+                    self.assertTrue(issubclass(import_module(f"{package}.host").STRATEGY, expected))
                     self.assertTrue(files(package).joinpath("guest.py").is_file())
 
     def test_exact_optimizer_version_declares_its_benchmark_inputs(self):
@@ -58,6 +73,8 @@ class OptimizerContractTest(unittest.TestCase):
                 adapter = registered.benchmark_adapter
                 self.assertEqual(registered.identity["benchmark_adapter"], adapter.identity)
                 self.assertEqual(adapter.startup((train, val), "text_exact"), {"train": [train.id], "val": [val.id]})
+                with self.assertRaisesRegex(ValueError, "outside"):
+                    adapter.startup((train, val, Case("hidden", "holdout", {}, None)), "text_exact")
                 with self.assertRaisesRegex(ValueError, "requires nonempty train and val"):
                     adapter.startup((train,), "text_exact")
 

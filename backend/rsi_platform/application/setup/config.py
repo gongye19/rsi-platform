@@ -4,10 +4,11 @@ from __future__ import annotations
 from importlib import import_module
 from pathlib import Path
 
-from rsi_platform.application.setup.baseline import git_inventory, registered_harness
+from rsi_platform.application.setup.baseline import HarnessBaseline, git_inventory, registered_harness
 from rsi_platform.application.setup.platform import CAPTURE_FIELDS
 from rsi_platform.application.setup.registrations import ExperimentInput
-from rsi_platform.application.experiments.context import Settings, EvidenceSettings
+from rsi_platform.application.experiments.context import Settings, EvidenceSettings, ValidationPolicy
+from rsi_platform.integrations.benchmarks.snapshot import RegisteredBenchmark
 from rsi_platform.integrations.benchmarks.registration import connect_registered_grader, load_run_benchmark
 from rsi_platform.integrations.harnesses.bundle import BUNDLE_OPERATION, NativeBundle
 from rsi_platform.integrations.harnesses.git_manifest import UPLOAD_FORMAT
@@ -16,9 +17,41 @@ from rsi_platform.integrations.harnesses.runtime_releases import ACTIVE_RELEASES
 from rsi_platform.integrations.optimizers.compatibility import automatic_edit_plan, require_runtime_pair
 from rsi_platform.infrastructure.optimizer.reflection import ReflectionModel
 from rsi_platform.infrastructure.optimizer.sandbox import run_guest
+from rsi_platform.integrations.optimizers.manifests import OptimizerManifest
 from rsi_platform.integrations.optimizers.host import EvidenceAnalysis, EvidenceConfig, SearchConfig, SearchHost, optimizer_projection
+from rsi_platform.protocols.model import digest
 from rsi_platform.protocols.trace import CANONICAL_TRACE_FORMAT, TRACE_FORMAT
 from rsi_platform.protocols.validation import check_fields, positive
+
+
+def _prepare_bundle(experiment: ExperimentInput, harness: HarnessBaseline, *, replaying: bool,
+                    frozen_selection: list[dict] | None) -> NativeBundle:
+    optimizer = experiment.optimizer
+    binding, source = harness.binding, harness.source
+    if not replaying:
+        if (binding.family, binding.runtime_version) not in ACTIVE_RELEASES:
+            raise ValueError("Runtime version is registered for historical replay")
+        require_runtime_pair(optimizer, binding.family, binding.runtime_version)
+    files = source.baseline.files
+    if frozen_selection is not None:
+        plan = frozen_selection
+    elif experiment.targets:
+        plan = compile_edit_plan(binding, files, {"targets": [item.selection() for item in experiment.targets],
+                                                  "baseline_digest": experiment.baseline_digest},
+                                 native_paths=optimizer.operation == BUNDLE_OPERATION, resources=git_inventory(source, binding))
+    else:
+        if experiment.baseline_digest is not None and experiment.baseline_digest != digest(files):
+            raise ValueError("NATIVE_BASELINE_DRIFT: refresh rsi discover before choosing targets again")
+        plan = automatic_edit_plan(binding, files, git_inventory(source, binding), optimizer, target=experiment.target)
+    native_bundle = NativeBundle(binding, harness.artifact, files, plan, [item["id"] for item in plan],
+                                 evidence_stage=harness.evidence_stage)
+    if not replaying:
+        projection = optimizer_projection(native_bundle, optimizer)
+        for item, target in zip(plan, experiment.targets):
+            compatible = projection.matches.get(item["id"])
+            if compatible is not None and compatible["operation"] != target.operation:
+                raise ValueError(f"The selected target {item['id']} requires {compatible['operation']}")
+    return native_bundle
 
 
 def load_settings(experiment: ExperimentInput, *, replaying: bool = False,
@@ -36,42 +69,24 @@ def load_settings(experiment: ExperimentInput, *, replaying: bool = False,
     if experiment.benchmark is not None:
         benchmark = load_run_benchmark(experiment.benchmark, registry_path=experiment.platform.benchmark_registry)
     harness = registered_harness(experiment, frozen=frozen_git, local_root=local_root)
-    binding, source = harness.binding, harness.source
-    if not replaying:
-        if (binding.family, binding.runtime_version) not in ACTIVE_RELEASES:
-            raise ValueError("Runtime version is registered for historical replay")
-        require_runtime_pair(optimizer, binding.family, binding.runtime_version)
-    resources = git_inventory(source, binding)
-    files = source.baseline.files
-    if frozen_selection is not None:
-        plan = frozen_selection
-    elif experiment.targets:
-        plan = compile_edit_plan(binding, files, {"targets": [item.selection() for item in experiment.targets]},
-                                 native_paths=optimizer.operation == BUNDLE_OPERATION, resources=resources)
-    else:
-        plan = automatic_edit_plan(binding, files, resources, optimizer, target=experiment.target)
-    native_bundle = NativeBundle(binding, harness.artifact, files, plan, [item["id"] for item in plan],
-                           evidence_stage=harness.evidence_stage)
-    if not replaying:
-        projection = optimizer_projection(native_bundle, optimizer)
-        for item, target in zip(plan, experiment.targets):
-            compatible = projection.matches.get(item["id"])
-            if compatible is not None and compatible["operation"] != target.operation:
-                raise ValueError(f"The selected target {item['id']} requires {compatible['operation']}")
+    source = harness.source
+    native_bundle = _prepare_bundle(experiment, harness, replaying=replaying, frozen_selection=frozen_selection)
     budget = experiment.budget
     capture = capture_policy(experiment.capture)
     max_proposals = positive(budget.get("max_proposals", 20), "max_proposals", integer=True)
     if benchmark is None:
-        return EvidenceSettings(native_bundle=native_bundle, optimizer=optimizer, parameters=experiment.parameters, reflection_model=experiment.reflection_model,
-                                max_proposals=max_proposals, git=source,
-                                inputs=experiment.inputs, capture=capture)
+        return EvidenceSettings(native_bundle=native_bundle, optimizer=optimizer, parameters=experiment.parameters,
+                                reflection_model=experiment.reflection_model, max_proposals=max_proposals,
+                                git=source, inputs=experiment.inputs, capture=capture)
     capabilities = harness.capabilities
     check_fields(capabilities, {"harness_bundle_format": UPLOAD_FORMAT}, what="Business capabilities")
     trace_format = capabilities.get("trace_format")
     if trace_format not in (TRACE_FORMAT, CANONICAL_TRACE_FORMAT) or CANONICAL_TRACE_FORMAT not in optimizer.trace_formats:
         raise ValueError(f"Benchmark experiments require {CANONICAL_TRACE_FORMAT} or a supported source mapped to it")
+    if harness.endpoint is None or experiment.benchmark is None:
+        raise ValueError("Benchmark search requires a business endpoint and a registered Benchmark")
     benchmark = connect_registered_grader(benchmark, experiment.benchmark, capabilities)
-    repeats, minimum, trial_delta = validation_policy(budget, benchmark, optimizer)
+    validation = validation_policy(budget, benchmark, optimizer)
     business = experiment.business
     service = harness.endpoint.runner(native_bundle, positive(business.get("timeout_seconds", 60), "business.timeout_seconds"),
                                       positive(business.get("poll_seconds", 0.25), "business.poll_seconds"))
@@ -81,7 +96,7 @@ def load_settings(experiment: ExperimentInput, *, replaying: bool = False,
         max_trials=positive(budget.get("max_trials", 100), "max_trials", integer=True),
         max_proposals=max_proposals, git=source, trace_events=optimizer.trace_events,
         max_parallel_trials=positive(budget.get("max_parallel_trials", 1), "max_parallel_trials", integer=True),
-        validation_repeats=repeats, validation_min_correct_delta=minimum, validation_trial_score_delta=trial_delta,
+        validation=validation,
         source_trace_format=trace_format, capture=capture, inputs=experiment.inputs, business_capabilities=capabilities,
     )
 
@@ -97,29 +112,32 @@ def capture_policy(capture: dict) -> dict:
     return {"optimizer_debug": debug, "optimizer_exports": exports}
 
 
-def validation_policy(budget, benchmark, optimizer):
+def validation_policy(budget: dict, benchmark: RegisteredBenchmark, optimizer: OptimizerManifest) -> ValidationPolicy:
     validation_repeats = positive(budget.get("validation_repeats", 1), "validation_repeats", integer=True)
-    if validation_repeats > 1 and optimizer.benchmark_adapter.validation_feedback != "scores":
+    if validation_repeats > 1 and optimizer.require_benchmark_adapter().validation_feedback != "scores":
         raise ValueError("validation_repeats above 1 requires an optimizer that receives score-only val feedback")
     minimum = budget.get("validation_min_correct_delta")
     if minimum is not None:
+        if benchmark.validation_score_kind != "binary":
+            raise ValueError("validation_min_correct_delta requires binary validation scores")
         minimum = positive(minimum, "validation_min_correct_delta", integer=True)
         if validation_repeats < 2 or minimum > validation_repeats:
             raise ValueError("validation_min_correct_delta requires repeated validation and cannot exceed validation_repeats")
     trial_delta = budget.get("validation_trial_score_delta")
     if trial_delta is not None:
         trial_delta = positive(trial_delta, "validation_trial_score_delta")
-        if (trial_delta > 1 or validation_repeats < 2 or minimum is not None or benchmark.method != "http"
-                or benchmark.manifest["evaluator"]["upstream"]["score_kind"] != "continuous"):
-            raise ValueError("validation_trial_score_delta requires a registered continuous HTTP evaluator, "
+        if (trial_delta > 1 or validation_repeats < 2 or minimum is not None
+                or benchmark.validation_score_kind != "continuous"):
+            raise ValueError("validation_trial_score_delta requires continuous validation scores, "
                              "repeated validation and a threshold at most 1")
-    return validation_repeats, minimum, trial_delta
+    return ValidationPolicy(repeats=validation_repeats, min_correct_delta=minimum, trial_score_delta=trial_delta)
 
 
 def configured_host(config: SearchConfig | EvidenceConfig) -> SearchHost | EvidenceAnalysis:
     strategy = import_module(f"{config.optimizer.package}.host").STRATEGY
-    expected = SearchHost if config.optimizer.benchmark_adapter is not None else EvidenceAnalysis
-    if not issubclass(strategy, expected):
-        raise ValueError(f"{config.optimizer.id} host does not implement its declared experiment workflow")
     reflection = ReflectionModel(config.reflection_model, config.max_proposals)
-    return strategy(config, reflection, run_guest)
+    if isinstance(config, SearchConfig) and config.optimizer.benchmark_adapter and issubclass(strategy, SearchHost):
+        return strategy(config, reflection, run_guest)
+    if isinstance(config, EvidenceConfig) and config.optimizer.benchmark_adapter is None and issubclass(strategy, EvidenceAnalysis):
+        return strategy(config, reflection, run_guest)
+    raise ValueError(f"{config.optimizer.id} host does not implement its declared experiment workflow")

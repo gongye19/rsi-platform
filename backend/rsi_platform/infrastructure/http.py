@@ -4,11 +4,15 @@ from __future__ import annotations
 import http.client
 import json
 import os
+import socket
+import threading
 import time
+from contextlib import suppress
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPHandler, HTTPRedirectHandler, HTTPSHandler, Request, build_opener
 
+from rsi_platform.infrastructure.progress import progress
 from rsi_platform.protocols.model import InfrastructureError, canonical
 from rsi_platform.protocols.validation import required_text
 
@@ -25,6 +29,35 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
+class _DeadlineRequest(Request):
+    """Interrupt a response even if it keeps sending data faster than the idle timeout."""
+
+    timer: threading.Timer | None = None
+    deadline: float
+
+    def response(self, sock: socket.socket, **kwargs) -> http.client.HTTPResponse:
+        def interrupt() -> None:
+            with suppress(OSError):
+                sock.shutdown(socket.SHUT_RDWR)
+
+        self.timer = threading.Timer(max(0.0, self.deadline - time.monotonic()), interrupt)
+        self.timer.daemon = True
+        self.timer.start()
+        return http.client.HTTPResponse(sock, **kwargs)
+
+
+class _DeadlineHandler(HTTPSHandler, HTTPHandler):
+    """Keep urllib's proxy and TLS handling. Arm the timer before reading headers."""
+
+    def do_open(self, http_class, req, **kwargs):
+        def connect(*args, **options):
+            conn = http_class(*args, **options)
+            conn.response_class = req.response
+            return conn
+
+        return super().do_open(connect, req, **kwargs)
+
+
 class JsonHttp:
     def __init__(self, base_url: str, token: str = "", *, socket_timeout: float = 15):
         url = urlparse(base_url)
@@ -33,7 +66,7 @@ class JsonHttp:
         self.base_url = base_url.rstrip("/")
         self.token = token
         self.socket_timeout = socket_timeout
-        self.opener = build_opener(NoRedirect())
+        self.opener = build_opener(NoRedirect(), _DeadlineHandler())
 
     def request(self, path: str, *, body: dict | None = None, deadline: float, idempotency_key: str | None = None) -> dict:
         payload = self.read(path, body=body, deadline=deadline, limit=32_000_000, accept="application/json",
@@ -59,15 +92,26 @@ class JsonHttp:
             headers["Idempotency-Key"] = idempotency_key
         if body is not None:
             headers["Content-Type"] = "application/json"
-        req = Request(self.base_url + path, data=None if body is None else canonical(body), headers=headers, method=method)
+        req = _DeadlineRequest(self.base_url + path, data=None if body is None else canonical(body),
+                               headers=headers, method=method)
+        req.deadline = deadline
         try:
             with self.opener.open(req, timeout=min(remaining, self.socket_timeout)) as response:
                 payload = response.read(limit + 1)
+                if time.monotonic() >= deadline:
+                    raise InfrastructureError(f"Deadline expired for {method} {path}")
+                if len(payload) <= limit and response.length:
+                    raise HttpFailure(None, method, path)
         except HTTPError as exc:
             exc.close()
             raise HttpFailure(exc.code, method, path, exc.headers.get("Retry-After")) from None
         except (URLError, OSError, http.client.HTTPException):
+            if time.monotonic() >= deadline:
+                raise InfrastructureError(f"Deadline expired for {method} {path}") from None
             raise HttpFailure(None, method, path) from None
+        finally:
+            if req.timer is not None:
+                req.timer.cancel()
         if len(payload) > limit:
             raise InfrastructureError(f"Response from {path} exceeds {limit} bytes")
         return payload
@@ -89,8 +133,9 @@ def request_with_retry(http: JsonHttp, path: str, *, deadline: float, pause, bod
         try:
             return http.request(path, body=body, deadline=deadline, idempotency_key=idempotency_key)
         except HttpFailure as exc:
-            if exc.status not in retry or attempt == attempts - 1:
+            if exc.status not in retry or attempt == attempts - 1 or time.monotonic() >= deadline:
                 raise
+            progress("HTTP retry %d/%d status=%s", attempt + 1, attempts - 1, exc.status)
             pause(attempt, exc)
     raise AssertionError("unreachable")
 

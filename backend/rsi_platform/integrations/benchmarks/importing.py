@@ -7,8 +7,8 @@ from pathlib import Path
 from urllib.parse import quote
 
 from rsi_platform.infrastructure.http import connection, require_https_or_loopback
-from rsi_platform.integrations.benchmarks.contracts import PACKAGE_FORMAT
-from rsi_platform.integrations.benchmarks.snapshot import SNAPSHOT_FORMAT, SPLITS, RegisteredBenchmark, validate_identity
+from rsi_platform.integrations.benchmarks.contracts import PACKAGE_FORMAT, benchmark_splits
+from rsi_platform.integrations.benchmarks.snapshot import SNAPSHOT_FORMAT, RegisteredBenchmark, validate_identity
 
 SNAPSHOT_LIMIT = 32_000_000
 
@@ -27,11 +27,11 @@ def directory_snapshot(directory: Path) -> RegisteredBenchmark:
     if not isinstance(manifest, dict) or manifest.get("format") not in (PACKAGE_FORMAT, SNAPSHOT_FORMAT):
         raise ValueError("Unsupported Benchmark directory manifest")
     splits = manifest.get("splits")
-    if not isinstance(splits, dict) or set(splits) != set(SPLITS):
+    if not isinstance(splits, dict):
         raise ValueError("Benchmark directory must declare train and val splits")
 
     paths = {}
-    for split in SPLITS:
+    for split in benchmark_splits(splits):
         entry = splits[split]
         if manifest["format"] == SNAPSHOT_FORMAT and isinstance(entry, dict):
             entry = entry.get("path", f"{split}.jsonl")

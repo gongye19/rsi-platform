@@ -1,4 +1,6 @@
 import tempfile
+from unittest.mock import patch
+from rsi_platform.integrations.harnesses.documents import parse_document
 import unittest
 from dataclasses import replace
 from pathlib import Path
@@ -12,6 +14,7 @@ from rsi_platform.integrations.harnesses.inventory import (
     compile_edit_plan,
     discover_resources,
     inventory_record,
+    indexed_resources,
     resource_id,
 )
 from rsi_platform.integrations.harnesses.projection import Projection, Resource
@@ -28,6 +31,20 @@ class ArchitectureInventoryTest(unittest.TestCase):
     artifact = "3" * 64
     files = {"project/AGENTS.md": "Rules", "skills/invoice/SKILL.md": "Invoice skill",
              "project/opencode.json": '{"agents":{"invoice":{"description":"Agent","system":"System"}}}'}
+
+    def test_numeric_agent_name_is_an_object_key_and_index_parses_the_file_once(self):
+        owner = binding(version="1.18.32")
+        path = "project/opencode.json"
+        files = {path: '{"agent":{"123":{"prompt":"test","description":"name","steps":3}}}'}
+        found = discover_resources(owner.family, owner.runtime_version, files)
+        index = [dict(path=row.path, component=row.component, selector=list(row.selector)) for row in found.values()]
+        self.assertEqual(len(index), 3)
+        with patch("rsi_platform.integrations.harnesses.inventory.parse_document", wraps=parse_document) as parse:
+            self.assertEqual(indexed_resources(owner.family, owner.runtime_version, files, index), found)
+            parse.assert_called_once()
+        key = resource_id("system_prompt", path, ("agent", "123", "prompt"))
+        item, = compile_edit_plan(owner, files, {"targets": [{"id": key}]}, native_paths=False)
+        self.assertEqual(item["id"], key)
 
     def test_one_business_baseline_supports_independent_platform_selections(self):
         owner = binding()

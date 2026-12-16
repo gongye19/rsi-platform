@@ -36,7 +36,10 @@ class BenchmarkAdapter:
                 or not all(isinstance(method, str) and method in GRADING_METHODS for method in methods)
                 or len(set(methods)) != len(methods)):
             raise ValueError("Invalid grading methods in optimizer Benchmark adapter")
-        return cls(**(row | {"required_splits": tuple(row["required_splits"]), "grading_methods": tuple(methods)}))
+        return cls(id=row["id"], version=row["version"], required_splits=tuple(row["required_splits"]),
+                   grading_methods=tuple(methods), startup_inputs=row["startup_inputs"],
+                   train_references=row["train_references"], validation_feedback=row["validation_feedback"],
+                   train_component_trace=row["train_component_trace"])
 
     @property
     def identity(self) -> dict:
@@ -46,9 +49,11 @@ class BenchmarkAdapter:
         return contract | {"digest": digest(contract)}
 
     def startup(self, cases, grading_method):
+        if any(case.split not in self.required_splits for case in cases):
+            raise ValueError("Optimizer input includes a split outside its Benchmark adapter")
         if grading_method not in self.grading_methods:
             raise ValueError(f"{self.id} Benchmark adapter does not support {grading_method} scoring")
-        groups = {"train": [case.id for case in cases if case.split == "train"],
+        groups: dict = {"train": [case.id for case in cases if case.split == "train"],
                   "val": [case.id for case in cases if case.split == "val"]}
         if any(not groups[split] for split in self.required_splits):
             raise ValueError(f"{self.id} Benchmark adapter requires nonempty train and val splits")

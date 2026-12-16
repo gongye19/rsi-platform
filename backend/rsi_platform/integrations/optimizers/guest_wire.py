@@ -19,7 +19,12 @@ def notify(operation, **payload):
 def request(operation, **payload):
     with _mutex:
         notify(operation, **payload)
-        return json.loads(sys.stdin.readline())["value"]
+        response = json.loads(sys.stdin.readline())
+        value = response["value"]
+        while response.get("more"):
+            response = json.loads(sys.stdin.readline())
+            value.extend(response["value"])
+        return value
 
 
 def evaluate(candidate, case_ids, *, capture_traces=True, transient=False):

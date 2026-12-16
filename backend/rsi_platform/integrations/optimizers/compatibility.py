@@ -101,28 +101,30 @@ def catalog_targets(specs, optimizer, *, family, version) -> list[dict]:
     return targets
 
 
-def automatic_edit_plan(binding: Binding, files: dict[str, str], resources: dict[str, NativeResource], optimizer,
-                        *, target: str | None = None) -> list[dict]:
-    """Authorize the verified native resources and let the optimizer choose what to change."""
+def _native_choices(binding: Binding, resources: dict[str, NativeResource], optimizer) -> dict:
+    family, version = binding.family, binding.runtime_version
+    specs = specs_for(family, version)
+    choices = {}
+    whole_agents = {resource.path for resource in resources.values()
+                    if resource.component == "agent_definitions" and not resource.selector}
+    selected_files = set()
+    for resource in resources.values():
+        if (resource.path in whole_agents and resource.selector) or resource.path in selected_files:
+            continue
+        spec = match_native_spec(resource.component, resource.path, resource.selector, specs)
+        match = native_match(optimizer, spec, resource, family, version, REPLACE_NATIVE)
+        if match and match["status"] == "verified":
+            choices[resource.id] = {"id": resource.id,
+                                    "projection": resource.path if not resource.selector else resource.project_as()}
+            if not resource.selector:
+                selected_files.add(resource.path)
+    return choices
+
+
+def _text_choices(binding: Binding, files: dict, resources: dict[str, NativeResource], optimizer) -> dict:
     family, version = binding.family, binding.runtime_version
     specs, edits = specs_for(family, version), text_edits_for(family, version)
     choices = {}
-    if optimizer.operation == BUNDLE_OPERATION:
-        whole_agents = {resource.path for resource in resources.values()
-                        if resource.component == "agent_definitions" and not resource.selector}
-        selected_files = set()
-        for resource in resources.values():
-            if (resource.path in whole_agents and resource.selector) or resource.path in selected_files:
-                continue
-            spec = match_native_spec(resource.component, resource.path, resource.selector, specs)
-            match = native_match(optimizer, spec, resource, family, version, REPLACE_NATIVE)
-            if match and match["status"] == "verified":
-                choices[resource.id] = {"id": resource.id,
-                                        "projection": resource.path if not resource.selector else resource.project_as()}
-                if not resource.selector:
-                    selected_files.add(resource.path)
-        return compile_edit_plan(binding, files, {"targets": list(choices.values()), "baseline_digest": digest(files)},
-                                 native_paths=True, resources=resources)
     for resource in resources.values():
         spec = match_native_spec(resource.component, resource.path, resource.selector, specs)
         match = text_match(optimizer, spec, edits.get(spec), family=family, version=version, path=resource.path,
@@ -145,7 +147,15 @@ def automatic_edit_plan(binding: Binding, files: dict[str, str], resources: dict
             continue
         component = match["component"]
         choices[resource_id(component, path)] = {"path": path, "component": component, "create": True}
+    return choices
 
+
+def automatic_edit_plan(binding: Binding, files: dict[str, str], resources: dict[str, NativeResource], optimizer,
+                        *, target: str | None = None) -> list[dict]:
+    """Authorize the verified native resources and let the optimizer choose what to change."""
+    family, version = binding.family, binding.runtime_version
+    native = optimizer.operation == BUNDLE_OPERATION
+    choices = _native_choices(binding, resources, optimizer) if native else _text_choices(binding, files, resources, optimizer)
     if not choices:
         raise ValueError(f"NO_COMPATIBLE_SLOT: {optimizer.id} has no verified editable target in {family}@{version}")
     if target is not None:
@@ -157,8 +167,9 @@ def automatic_edit_plan(binding: Binding, files: dict[str, str], resources: dict
                 if optimizer.target_limit == 1 and len(choices) > 1 else "")
         raise ValueError(f"{optimizer.id} requires exactly {optimizer.target_limit} writable target(s)."
                          f"{hint} Available: {', '.join(sorted(choices))}")
-    selection = {"targets": [choices[key] for key in sorted(choices)], "baseline_digest": digest(files)}
-    return compile_edit_plan(binding, files, selection, native_paths=False, resources=resources)
+    keys = list(choices) if native else sorted(choices)
+    selection = {"targets": [choices[key] for key in keys], "baseline_digest": digest(files)}
+    return compile_edit_plan(binding, files, selection, native_paths=native, resources=resources)
 
 
 def group_coverage(targets: list[dict]) -> dict[str, list[str]]:

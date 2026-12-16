@@ -11,13 +11,14 @@ from referencing import Registry
 from referencing.exceptions import Unresolvable
 
 from rsi_platform.integrations.benchmarks.cases import parse_cases, validate_split_isolation
-from rsi_platform.integrations.benchmarks.contracts import GRADERS, PACKAGE_FORMAT, Case, Grade, Grader, SearchSnapshot
+from rsi_platform.integrations.benchmarks.contracts import (
+    GRADERS, HOLDOUT, PACKAGE_FORMAT, SEARCH_SPLITS, Case, Grade, Grader, SearchSnapshot, benchmark_splits,
+)
 from rsi_platform.integrations.benchmarks.graders.local import JSON_METHODS, decode_json_output, score_case
 from rsi_platform.protocols.model import canonical, digest
 from rsi_platform.protocols.validation import HEX, IDENTIFIER
 
 SNAPSHOT_FORMAT = "rsi.benchmark.v3"
-SPLITS = ("train", "val")
 LEGACY_FIELDS = {"format", "benchmark_id", "version", "splits", "grading"}
 MANIFEST_FIELDS = {"format", "benchmark_id", "version", "dataset_digest", "splits", "input_schema",
                    "output_schema", "evaluator", "fixtures"}
@@ -97,6 +98,35 @@ def _split_metadata(rows):
     return {"count": len(rows), "sha256": hashlib.sha256(data).hexdigest()}
 
 
+def _parse_splits(splits, cases, manifest, method, legacy, fixture_ids, input_schema) -> tuple[dict, dict]:
+    parsed, metadata = {}, {}
+    for split in splits:
+        rows = cases[split]
+        if not isinstance(rows, list):
+            raise ValueError(f"Benchmark {split} cases must be an array")
+        parsed[split] = parse_cases(enumerate(rows, start=1), split, method=method,
+                                    requires_question=legacy, fixture_ids=None if legacy else fixture_ids)
+        for case in parsed[split]:
+            try:
+                valid = input_schema.is_valid(case.public)
+            except Unresolvable as exc:
+                raise ValueError(f"Unresolvable Benchmark input_schema for {case.id}") from exc
+            if not valid:
+                raise ValueError(f"Benchmark input_schema mismatch for {case.id}")
+        metadata[split] = _split_metadata(rows)
+        if not legacy:
+            source_split = manifest["splits"][split]
+            if not isinstance(source_split, dict) or set(source_split) - {"count", "sha256", "path"}:
+                raise ValueError(f"Invalid Benchmark {split} descriptor")
+            if any(type(source_split.get(key)) is not type(value) or source_split[key] != value
+                   for key, value in metadata[split].items()):
+                raise ValueError(f"Benchmark {split} count or SHA-256 mismatch")
+    validate_split_isolation(parsed["train"], parsed["val"])
+    if HOLDOUT in parsed:
+        validate_split_isolation(parsed["train"] + parsed["val"], parsed[HOLDOUT])
+    return parsed, metadata
+
+
 @dataclass(frozen=True)
 class RegisteredBenchmark:
     manifest: dict
@@ -107,7 +137,7 @@ class RegisteredBenchmark:
 
     @classmethod
     def from_source(cls, manifest, cases) -> RegisteredBenchmark:
-        if not isinstance(manifest, dict) or not isinstance(cases, dict) or set(cases) != set(SPLITS):
+        if not isinstance(manifest, dict) or not isinstance(cases, dict):
             raise ValueError("A Benchmark snapshot requires a manifest and train/val cases")
         source_format = manifest.get("format")
         legacy = source_format == PACKAGE_FORMAT
@@ -115,8 +145,9 @@ class RegisteredBenchmark:
         if source_format not in (PACKAGE_FORMAT, SNAPSHOT_FORMAT) or not required <= manifest.keys() <= required | {"context"}:
             raise ValueError(f"Import requires a {SNAPSHOT_FORMAT} snapshot or a {PACKAGE_FORMAT} package")
         validate_identity(manifest["benchmark_id"], manifest["version"])
-        if not isinstance(manifest["splits"], dict) or set(manifest["splits"]) != set(SPLITS):
-            raise ValueError("Benchmark manifest must contain train and val splits")
+        splits = benchmark_splits(manifest["splits"])
+        if set(cases) != set(splits) or legacy and HOLDOUT in splits:
+            raise ValueError("Benchmark splits must match the manifest. A holdout requires a v3 snapshot")
         if not isinstance(manifest.get("context", {}), dict):
             raise ValueError("Benchmark context must be an object")
 
@@ -135,30 +166,7 @@ class RegisteredBenchmark:
         fixture_ids = _fixtures(normalized["fixtures"])
         input_schema = _schema(normalized["input_schema"], "input_schema")
         output_schema = _schema(normalized["output_schema"], "output_schema")
-        parsed, metadata = {}, {}
-        for split in SPLITS:
-            rows = cases[split]
-            if not isinstance(rows, list):
-                raise ValueError(f"Benchmark {split} cases must be an array")
-            parsed[split] = parse_cases(enumerate(rows, start=1), split, method=method,
-                                        requires_question=legacy, fixture_ids=None if legacy else fixture_ids)
-            for case in parsed[split]:
-                try:
-                    valid = input_schema.is_valid(case.public)
-                except Unresolvable as exc:
-                    raise ValueError(f"Unresolvable Benchmark input_schema for {case.id}") from exc
-                if not valid:
-                    raise ValueError(f"Benchmark input_schema mismatch for {case.id}")
-            metadata[split] = _split_metadata(rows)
-            if not legacy:
-                source_split = manifest["splits"][split]
-                if not isinstance(source_split, dict) or set(source_split) - {"count", "sha256", "path"}:
-                    raise ValueError(f"Invalid Benchmark {split} descriptor")
-                if any(type(source_split.get(key)) is not type(value) or source_split[key] != value
-                       for key, value in metadata[split].items()):
-                    raise ValueError(f"Benchmark {split} count or SHA-256 mismatch")
-        validate_split_isolation(parsed["train"], parsed["val"])
-
+        parsed, metadata = _parse_splits(splits, cases, manifest, method, legacy, fixture_ids, input_schema)
         normalized["splits"] = metadata
         dataset = {key: normalized[key] for key in ("splits", "input_schema", "output_schema", "fixtures")}
         normalized["dataset_digest"] = digest(dataset)
@@ -184,13 +192,36 @@ class RegisteredBenchmark:
                 "dataset_digest": self.manifest["dataset_digest"], "evaluator_digest": self.manifest["evaluator"]["digest"],
                 "package_digest": self.package_digest}
 
+    @property
+    def validation_score_kind(self) -> str:
+        """A multi-part local answer can receive partial credit, even when training is binary."""
+        if self.method == "http":
+            return self.manifest["evaluator"]["upstream"]["score_kind"]
+        if self.method in {"json_fields", "artifact_checks"}:
+            if any(isinstance(case.expected, (list, dict)) and len(case.expected) > 1 for split in ("val", HOLDOUT)
+                   for case in self._parsed.get(split, ())):
+                return "continuous"
+        return "binary"
+
+    @property
+    def acceptance_split(self) -> str:
+        return HOLDOUT if HOLDOUT in self._parsed else "val"
+
+    def all_cases(self) -> tuple[Case, ...]:
+        """For verifying the upstream grader only. Optimizers receive search_snapshot().cases."""
+        return tuple(case for cases in self._parsed.values() for case in cases)
+
     def search_snapshot(self) -> SearchSnapshot:
-        val, validation_digest = self.validation_cases()
-        search_digest = digest({split: self.manifest["splits"][split]["sha256"] for split in SPLITS})
-        return SearchSnapshot(self._parsed["train"] + val, search_digest, validation_digest, len(val))
+        splits = self.manifest["splits"]
+        search_digest = digest({split: splits[split]["sha256"] for split in SEARCH_SPLITS})
+        acceptance = splits[self.acceptance_split]
+        return SearchSnapshot(cases=self._parsed["train"] + self._parsed["val"], search_digest=search_digest,
+                              validation_digest=acceptance["sha256"], acceptance_count=acceptance["count"],
+                              acceptance_split=self.acceptance_split)
 
     def validation_cases(self) -> tuple[tuple[Case, ...], str]:
-        return self._parsed["val"], self.manifest["splits"]["val"]["sha256"]
+        split = self.acceptance_split
+        return self._parsed[split], self.manifest["splits"][split]["sha256"]
 
     def grade(self, case, result, trace_digest, *, request_id, candidate_id, record) -> Grade:
         revision = self.manifest["evaluator"]["version"]

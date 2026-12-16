@@ -151,6 +151,7 @@ components:
           properties:
             train: { type: array, minItems: 1, items: { $ref: '#/components/schemas/ImportCase' } }
             val: { type: array, minItems: 1, items: { $ref: '#/components/schemas/ImportCase' } }
+            holdout: { type: array, minItems: 1, items: { $ref: '#/components/schemas/ImportCase' } }
     ImportCase:
       type: object
       additionalProperties: false
@@ -201,6 +202,7 @@ components:
           properties:
             train: { $ref: '#/components/schemas/ImportSplit' }
             val: { $ref: '#/components/schemas/ImportSplit' }
+            holdout: { $ref: '#/components/schemas/ImportSplit' }
         input_schema: { type: object }
         output_schema: { type: object }
         evaluator:
@@ -258,7 +260,7 @@ components:
     Identifier: { type: string, minLength: 1, maxLength: 512 }
     PathSegment: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$' }
     Digest: { type: string, pattern: '^sha256:[a-f0-9]{64}$' }
-    Split: { type: string, enum: [train, val] }
+    Split: { type: string, enum: [train, val, holdout] }
     SplitManifest:
       type: object
       additionalProperties: false
@@ -305,6 +307,7 @@ components:
           properties:
             train: { $ref: '#/components/schemas/SplitManifest' }
             val: { $ref: '#/components/schemas/SplitManifest' }
+            holdout: { $ref: '#/components/schemas/SplitManifest' }
         input_schema:
           type: object
           description: Draft 2020-12 JSON Schema for the business task. Any references must be local to this schema.

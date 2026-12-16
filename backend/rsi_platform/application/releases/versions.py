@@ -4,7 +4,6 @@ from __future__ import annotations
 import tempfile
 import threading
 from pathlib import Path
-from typing import Protocol
 
 from rsi_platform.application.releases.bundles import accepted_candidate
 from rsi_platform.integrations.harnesses.git_manifest import (
@@ -13,7 +12,9 @@ from rsi_platform.integrations.harnesses.git_manifest import (
     UPLOAD_FORMAT,
     GitDelivery,
     GitSnapshot,
+    checked_ref,
 )
+from rsi_platform.integrations.harnesses.repository import HarnessRepository
 from rsi_platform.protocols.model import (
     ActivationRejected,
     Candidate,
@@ -22,38 +23,11 @@ from rsi_platform.protocols.model import (
 )
 
 
-class HarnessStore(Protocol):
-    """The Git operations a harness experiment needs. `HarnessRepository` is the implementation."""
-    repository: str
-    business_id: str
-    harness_id: str
-
-    @property
-    def release_branch(self) -> str: ...
-    def experiment_ref(self, run_id: str) -> str: ...
-    def release_ref(self, version: str) -> str: ...
-    def baseline_ref(self, commit: str) -> str: ...
-    def seed_local(self, root: Path, source_ref: str, baseline: GitSnapshot) -> HarnessStore: ...
-    def is_ancestor(self, root: Path, commit: str, descendant: str) -> bool: ...
-    def tip(self, root: Path, ref: str) -> str | None: ...
-    def load(self, ref: str, *, expected: str | None = None, baseline: bool = False) -> GitSnapshot: ...
-    def load_reference(self, ref: str, *, expected: str | None = None) -> GitSnapshot: ...
-    def read(self, root: Path, commit: str, *, artifact_digest: str | None = None) -> GitSnapshot: ...
-    def current(self, root: Path, ref: str) -> GitSnapshot | None: ...
-    def fetch_baseline(self, root: Path, ref: str, *, expected: str | None = None) -> str: ...
-    def fetch_execution(self, root: Path, ref: str, *, expected: str | None = None) -> str: ...
-    def candidate_commits(self, root: Path, baseline: str, tip: str, candidate_id: str) -> tuple[str, ...]: ...
-    def create_commit(self, root: Path, parent: GitSnapshot, manifest: dict, files: dict) -> str: ...
-    def push(self, root: Path, commit: str, refs: dict[str, str | None]) -> None: ...
-    def push_release(self, root: Path, commit: str, refs: dict[str, str | None],
-                     baseline_ref: str, baseline_commit: str) -> None: ...
-
-
 class GitHarness:
     """Experiment handle pinned to one manifest and its exact source commit."""
 
-    def __init__(self, repository: HarnessStore, baseline: GitSnapshot, baseline_ref: str,
-                 *, local: HarnessStore | None = None, provenance: dict | None = None):
+    def __init__(self, repository: HarnessRepository, baseline: GitSnapshot, baseline_ref: str,
+                 *, local: HarnessRepository | None = None, provenance: dict | None = None):
         self.repository, self.baseline = repository, baseline
         self.baseline_ref = baseline_ref
         self.local = local
@@ -96,7 +70,7 @@ class GitHarness:
                 raise ActivationRejected("Git harness upload belongs to a different candidate")
             return upload
 
-    def _repository_for_ref(self, ref: str) -> HarnessStore:
+    def _repository_for_ref(self, ref: str) -> HarnessRepository:
         if self.local is not None and ref.startswith("refs/heads/experiments/"):
             return self.local
         return self.repository
@@ -154,12 +128,13 @@ class GitHarness:
         record = bundle.get("git_candidate")
         if bundle["compatibility"].get("git_harness") != self.identity or not isinstance(record, dict):
             raise ValueError("Bundle does not match the frozen Git harness baseline")
-        ref = ref or record["git_ref"]
+        recorded_ref = checked_ref(record.get("git_ref"))
+        ref = ref or recorded_ref
         expected = record["git_commit"] if ref == record["git_ref"] else None
         if OBJECT_ID.fullmatch(ref):
             expected = ref
             if ref == record["git_commit"]:
-                ref = record["git_ref"]
+                ref = recorded_ref
             else:
                 release = self.repository.load(ref)
                 if release.manifest["origin"]["stage"] != "released":
@@ -177,6 +152,37 @@ class GitHarness:
         elif delivery.reference(candidate.id) != record:
             raise ValueError("Experiment ref differs from the frozen candidate commit")
         return delivery
+
+    def _existing_release(self, root: Path, ref: str, version: str, acceptance: dict,
+                          staged: GitSnapshot, candidate: Candidate) -> GitDelivery | None:
+        existing = self.repository.current(root, ref)
+        if existing is None:
+            return None
+        saved = existing.manifest["origin"]
+        if (saved["stage"] != "released" or saved["version"] != version or saved["acceptance"] != acceptance
+                or saved["candidate_commit"] != staged.commit or existing.candidate() != candidate):
+            raise ValueError(f"Immutable Git harness ref already contains a different version: {ref}")
+        self.repository.fetch_execution(root, self.repository.release_branch, expected=existing.commit)
+        return existing.delivery(ref)
+
+    def _release_updates(self, root: Path, ref: str, staged: GitSnapshot,
+                         head: GitSnapshot | None) -> tuple[dict[str, str | None], str]:
+        """Preserve an independent baseline when the release history has diverged."""
+        if head is not None and head.manifest["origin"]["stage"] not in {"baseline", "released"}:
+            raise ValueError("Release branch points outside the published harness history")
+        branch = self.repository.release_branch
+        updates = {branch: head.commit if head else None, ref: None}
+        if self.local is None:
+            return updates, staged.manifest["origin"]["baseline_ref"]
+        if head is None or self.repository.is_ancestor(root, self.baseline.commit, head.commit):
+            return updates, branch
+        baseline_ref = self.local.baseline_ref(self.baseline.commit)
+        existing = self.repository.tip(root, baseline_ref)
+        if existing is None:
+            updates[baseline_ref] = None
+        elif existing != self.baseline.commit:
+            raise ActivationRejected("Remote immutable baseline ref points to a different commit")
+        return updates, baseline_ref
 
     def publish(self, bundle: dict, version: str) -> GitDelivery:
         candidate = accepted_candidate(bundle)
@@ -200,29 +206,11 @@ class GitHarness:
             failure = None
             previous_refs = None
             for _ in range(3):
-                existing = repository.current(root, ref)
+                existing = self._existing_release(root, ref, version, acceptance, staged, candidate)
                 if existing is not None:
-                    saved = existing.manifest["origin"]
-                    if (saved["stage"] != "released" or saved["version"] != version or saved["acceptance"] != acceptance
-                            or saved["candidate_commit"] != staged.commit or existing.candidate() != candidate):
-                        raise ValueError(f"Immutable Git harness ref already contains a different version: {ref}")
-                    repository.fetch_execution(root, branch, expected=existing.commit)
-                    return existing.delivery(ref)
+                    return existing
                 head = repository.current(root, branch)
-                if head is not None and head.manifest["origin"]["stage"] not in {"baseline", "released"}:
-                    raise ValueError("Release branch points outside the published harness history")
-                tip = head.commit if head is not None else None
-                updates = {branch: tip, ref: None}
-                release_baseline_ref = staged.manifest["origin"]["baseline_ref"]
-                if self.local is not None:
-                    release_baseline_ref = branch
-                    if head is not None and not repository.is_ancestor(root, self.baseline.commit, head.commit):
-                        release_baseline_ref = baseline_ref
-                        existing_baseline = repository.tip(root, baseline_ref)
-                        if existing_baseline is None:
-                            updates[baseline_ref] = None
-                        elif existing_baseline != self.baseline.commit:
-                            raise ActivationRejected("Remote immutable baseline ref points to a different commit")
+                updates, release_baseline_ref = self._release_updates(root, ref, staged, head)
                 if failure is not None and updates == previous_refs:
                     raise failure
                 origin = {**staged.manifest["origin"], "stage": "released", "version": version,

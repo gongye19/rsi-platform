@@ -32,10 +32,14 @@ def valid_expected(method: str, expected) -> bool:
 
 
 def exact_score(case: Case, output: str) -> float:
+    if not isinstance(case.expected, str):
+        raise ValueError("text_exact expects a string reference")
     return float(output.strip() == case.expected.strip())
 
 
 def decode_json_output(case: Case, output: str, *, revision: str):
+    if not isinstance(case.expected, (dict, list)):
+        raise ValueError("JSON scoring expects an object or array reference")
     return parse_json_output(output, type(case.expected)) if revision == "2" else json.loads(output)
 
 
@@ -45,6 +49,8 @@ def score_case(case: Case, output: str, method: str, raw: dict | None = None, *,
         score = exact_score(case, output)
         return score, "Output matched the reference" if score else "Output did not match the reference"
     if method == "artifact_checks":
+        if not isinstance(case.expected, list) or not case.expected:
+            raise ValueError("artifact_checks expects a nonempty list of rules")
         attachments = (raw or {}).get("trace", {}).get("attachments", [])
         actual = {item["artifact_id"]: item for item in attachments}
         matched = sum(all(actual.get(rule["artifact_id"], {}).get(key) == wanted for key, wanted in rule.items())
@@ -58,6 +64,8 @@ def score_case(case: Case, output: str, method: str, raw: dict | None = None, *,
     if method == "json_exact":
         score = float(actual_digest == digest(case.expected))
         return score, "JSON output matched the reference" if score else "JSON output did not match the reference"
+    if method != "json_fields" or not isinstance(case.expected, dict) or not case.expected:
+        raise ValueError("json_fields expects a nonempty object reference")
     matched = sum(isinstance(actual, dict) and key in actual and digest(actual[key]) == digest(wanted)
                   for key, wanted in case.expected.items())
     return matched / len(case.expected), f"{matched}/{len(case.expected)} JSON fields matched"

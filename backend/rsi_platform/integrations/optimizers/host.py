@@ -4,14 +4,17 @@ from __future__ import annotations
 import asyncio
 import base64
 import binascii
+from abc import ABC, abstractmethod
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Generic, TypeVar
 
 from rsi_platform.integrations.harnesses.bundle import BUNDLE_OPERATION, NativeBundle
 from rsi_platform.integrations.inputs import InputSnapshot
 from rsi_platform.integrations.optimizers.manifests import CONTENT_ADDRESSED_IMAGE, OptimizerManifest
 from rsi_platform.integrations.optimizers.native_projection import NativeProjection
 from rsi_platform.integrations.optimizers.text_projection import TextProjection
+from rsi_platform.protocols.budget import TrialBudget
 from rsi_platform.protocols.model import InfrastructureError, canonical, digest
 from rsi_platform.protocols.validation import positive, required_text
 
@@ -23,7 +26,7 @@ def optimizer_projection(bundle: NativeBundle, optimizer: OptimizerManifest) -> 
     return TextProjection(bundle, optimizer)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class SearchConfig:
     optimizer: OptimizerManifest
     native_bundle: NativeBundle
@@ -38,7 +41,7 @@ class SearchConfig:
     inputs: tuple[InputSnapshot, ...] = ()
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class EvidenceConfig:
     optimizer: OptimizerManifest
     native_bundle: NativeBundle
@@ -49,8 +52,11 @@ class EvidenceConfig:
     inputs: tuple[InputSnapshot, ...]
 
 
-class OptimizerHost:
-    def __init__(self, config: SearchConfig | EvidenceConfig, reflection, launch):
+Config = TypeVar("Config", SearchConfig, EvidenceConfig)
+
+
+class OptimizerHost(Generic[Config]):
+    def __init__(self, config: Config, reflection, launch):
         self.config = config
         self.optimizer = config.optimizer
         self.projection = optimizer_projection(config.native_bundle, self.optimizer)
@@ -74,57 +80,61 @@ class OptimizerHost:
                 raise ValueError("A content-addressed parameters.sandbox_image is required")
             self.optimizer = replace(self.optimizer, image=image)
 
+    @staticmethod
+    def _archive(output: Path, relative: str, value, *, append: bool = False) -> None:
+        path = output / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("ab" if append else "xb") as stream:
+            stream.write(canonical(value) + b"\n")
+
+    async def _reflect(self, output: Path, operation: str, message: dict):
+        payload = message["prompt"] if operation == "reflect" else message["request"]
+        call = self.reflection.complete if operation == "reflect" else self.reflection.chat
+        try:
+            response = await asyncio.to_thread(call, payload)
+        except Exception as exc:
+            if self.debug:
+                self._archive(output, "reflections.jsonl", {"call": self.reflection.calls, "operation": operation,
+                                               "input": payload, "error": type(exc).__name__}, append=True)
+            raise
+        if self.debug:
+            self._archive(output, "reflections.jsonl", {"call": self.reflection.calls, "operation": operation,
+                                           "input": payload, "response": response}, append=True)
+        return response
+
+    def _retain(self, output: Path, exported: set[str], message: dict) -> bool:
+        name = message["id"]
+        if name not in self.exports or name in exported:
+            raise ValueError("Unknown or duplicate optimizer artifact")
+        try:
+            payload = base64.b64decode(message["content_b64"], validate=True)
+        except (TypeError, binascii.Error) as exc:
+            raise ValueError("Invalid optimizer artifact") from exc
+        if not 0 < len(payload) <= 1_048_576:
+            raise ValueError("Optimizer artifact exceeds its size limit or is empty")
+        path = output / "native" / self.exports[name]["path"]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("xb") as stream:
+            stream.write(payload)
+        exported.add(name)
+        return True
+
+    def startup(self, plan: dict) -> dict:
+        start = {**plan, "artifact_exports": list(self.exports)}
+        if self.config.inputs:
+            start["evidence"] = [{**item.identity, "count": len(item)} for item in self.config.inputs]
+        return start
+
     async def execute(self, output: Path, start: dict, evaluate_request=None) -> dict:
         snapshots = {snapshot.ref: snapshot for snapshot in self.config.inputs}
-        start = {**start, "artifact_exports": list(self.exports)}
-        if snapshots:
-            start["evidence"] = [{**snapshot.identity, "count": len(snapshot)} for snapshot in snapshots.values()]
         exported = set()
 
-        def archive(relative: str, value, *, append: bool = False) -> None:
-            path = output / relative
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with path.open("ab" if append else "xb") as stream:
-                stream.write(canonical(value) + b"\n")
-
-        async def reflect(operation, message):
-            payload = message["prompt"] if operation == "reflect" else message["request"]
-            call = self.reflection.complete if operation == "reflect" else self.reflection.chat
-            try:
-                response = await asyncio.to_thread(call, payload)
-            except Exception as exc:
-                if self.debug:
-                    archive("reflections.jsonl", {"call": self.reflection.calls, "operation": operation,
-                                                   "input": payload, "error": type(exc).__name__}, append=True)
-                raise
-            if self.debug:
-                archive("reflections.jsonl", {"call": self.reflection.calls, "operation": operation,
-                                               "input": payload, "response": response}, append=True)
-            return response
-
-        def retain(message):
-            name = message["id"]
-            if name not in self.exports or name in exported:
-                raise ValueError("Unknown or duplicate optimizer artifact")
-            try:
-                payload = base64.b64decode(message["content_b64"], validate=True)
-            except (TypeError, binascii.Error) as exc:
-                raise ValueError("Invalid optimizer artifact") from exc
-            if not 0 < len(payload) <= 1_048_576:
-                raise ValueError("Optimizer artifact exceeds its size limit or is empty")
-            path = output / "native" / self.exports[name]["path"]
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with path.open("xb") as stream:
-                stream.write(payload)
-            exported.add(name)
-            return True
-
-        async def handle(message):
+        async def handle(message: dict):
             operation = message.get("operation")
             if operation in {"reflect", "chat"}:
-                return await reflect(operation, message)
+                return await self._reflect(output, operation, message)
             if operation == "artifact":
-                return retain(message)
+                return self._retain(output, exported, message)
             if operation == "check_candidate":
                 try:
                     self.projection.materialize(message["candidate"])
@@ -132,7 +142,8 @@ class OptimizerHost:
                     return str(error)
                 return None
             if operation == "evidence_item":
-                snapshot = snapshots.get(message.get("ref"))
+                ref = message.get("ref")
+                snapshot = snapshots.get(ref) if isinstance(ref, str) else None
                 index = message.get("index")
                 if snapshot is None or type(index) is not int or not 0 <= index < len(snapshot):
                     raise ValueError("Optimizer requested an input outside the frozen experiment")
@@ -145,29 +156,35 @@ class OptimizerHost:
         selection = await self.launch(self.optimizer, self.source, start, handle, timeout=self.timeout, log=log)
         missing = self.exports.keys() - exported
         if missing:
-            archive("export-status.json", {"missing": sorted(missing)})
+            self._archive(output, "export-status.json", {"missing": sorted(missing)})
             if any(self.exports[name]["required"] for name in missing):
                 raise InfrastructureError("Optimizer did not produce a required artifact")
         return selection
 
 
-class SearchHost(OptimizerHost):
-    def benchmark_inputs(self, search_cases):
-        return self.optimizer.benchmark_adapter.startup(search_cases, self.config.benchmark_method)
+class SearchHost(OptimizerHost[SearchConfig], ABC):
+    @abstractmethod
+    def plan(self, search_cases, acceptance_count: int) -> dict:
+        """Validate the inputs and build the guest startup message."""
 
-    def search_trial_budget(self, validation_count):
-        return self.config.max_trials - 2 * validation_count * self.config.validation_repeats
+    def trial_budget(self, plan: dict, acceptance_count: int) -> TrialBudget:
+        search = self.search_trial_budget(acceptance_count)
+        return TrialBudget(search=search, retries=0, acceptance=self.config.max_trials - search)
 
-    async def evolve(self, output: Path, search_cases, validation_count, evaluate, record_selection):
+    def benchmark_inputs(self, search_cases) -> dict:
+        return self.optimizer.require_benchmark_adapter().startup(search_cases, self.config.benchmark_method)
+
+    def search_trial_budget(self, acceptance_count: int) -> int:
+        return self.config.max_trials - 2 * acceptance_count * self.config.validation_repeats
+
+    async def evolve(self, output: Path, search_cases, evaluate, record_selection, *, start: dict, search_limit: int):
         cases = {case.id: case for case in search_cases}
-        start = self.plan(search_cases, validation_count)
-        remaining = self.search_trial_budget(validation_count)
         evaluated = set()
         transient = set()
         batches = 0
 
         async def evaluate_request(message):
-            nonlocal remaining, batches
+            nonlocal batches
             keys = message["case_ids"]
             if not isinstance(keys, list) or not keys or not all(isinstance(key, str) and key in cases for key in keys):
                 raise ValueError("Optimizer asked to evaluate cases outside the frozen search set")
@@ -175,10 +192,10 @@ class SearchHost(OptimizerHost):
             if any(case.split not in self.optimizer.evaluation_splits for case in batch):
                 allowed = ", ".join(self.optimizer.evaluation_splits)
                 raise ValueError(f"{self.optimizer.name} may only evaluate {allowed} cases during search")
-            cost = sum(self.config.validation_repeats if case.split == "val" else 1 for case in batch)
-            if cost > remaining:
-                raise ValueError(f"Optimizer evaluation needs {cost} trials but {remaining} remain in the search budget")
-            remaining -= cost
+            # Bound a single guest message. The ledger charges actual requests, including
+            # baseline fills and retries, and never charges cached validation grades.
+            if len(batch) > search_limit:
+                raise ValueError("Optimizer batch exceeds the search budget")
             candidate = self.projection.materialize(message["candidate"])
             rows = await evaluate(candidate, batch, capture_traces=message["capture_traces"])
             if self.debug:
@@ -205,15 +222,15 @@ class SearchHost(OptimizerHost):
         return candidate
 
 
-class EvidenceAnalysis(OptimizerHost):
+class EvidenceAnalysis(OptimizerHost[EvidenceConfig]):
     """Host for an optimizer that proposes a candidate from archived inputs, without Benchmark trials."""
 
     def plan(self) -> dict:
         start = {"seed_candidate": self.projection.seed, "parameters": self.options}
-        if hasattr(self.projection, "targets"):
+        if isinstance(self.projection, NativeProjection):
             start["targets"] = self.projection.targets
         return start
 
-    async def propose(self, output: Path):
-        selection = await self.execute(output, self.plan())
+    async def propose(self, output: Path, start: dict):
+        selection = await self.execute(output, start)
         return self.projection.materialize(selection)

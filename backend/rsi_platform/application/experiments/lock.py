@@ -51,7 +51,7 @@ def make_lock(experiment, settings, decision: dict) -> dict:
     registered = experiment.registrations
     manifest = source.baseline.manifest
     business = experiment.business
-    execution = {"max_proposals": settings.max_proposals, "capture": settings.capture}
+    execution = {"archive_required": True, "max_proposals": settings.max_proposals, "capture": settings.capture}
     lock = {
         "schema": LOCK_SCHEMA,
         "config_entry": "platform.toml",
@@ -83,9 +83,9 @@ def make_lock(experiment, settings, decision: dict) -> dict:
         lock["benchmark"] = {**registered["benchmark"], "snapshot": decision["benchmark_lock"],
                              "package_digest": decision["benchmark_package_digest"], "method": settings.benchmark.method}
         execution.update(max_trials=settings.max_trials, max_parallel_trials=settings.max_parallel_trials,
-                         validation_repeats=settings.validation_repeats,
-                         validation_min_correct_delta=settings.validation_min_correct_delta,
-                         validation_trial_score_delta=settings.validation_trial_score_delta)
+                         validation_repeats=settings.validation.repeats,
+                         validation_min_correct_delta=settings.validation.min_correct_delta,
+                         validation_trial_score_delta=settings.validation.trial_score_delta)
     if "evidence" in decision:
         lock["evidence"] = decision["evidence"]
     execution["effective_config_digest"] = digest({"targets": lock["targets"], "parameters": decision["parameters"],
@@ -107,6 +107,24 @@ def load_lock(path: Path) -> dict:
 def verify_bundle_lock(bundle: dict, lock: dict) -> None:
     if bundle.get("lock_digest") != lock["lock_digest"] or bundle.get("compatibility") != lock["decision"]:
         raise ValueError("The accepted bundle does not match its original experiment lock")
+
+
+def verify_replay_targets(experiment, lock: dict) -> None:
+    """Check destinations before loading settings can send credentials or query capabilities."""
+    if lock.get("workflow") == "evidence":
+        raise ValueError("An evidence proposal has no Benchmark case to replay")
+    business = lock["business"]
+    binding = business["binding"]
+    actual = experiment.business
+    if (business["ref"] != experiment.registrations["business"]["ref"]
+            or business["connector"] != actual["adapter"]
+            or business["endpoint_digest"] != digest(required_text(actual, "url"))
+            or binding["agent_id"] != actual["agent_id"] or binding["business_revision"] != actual["revision"]
+            or binding["slot"] != experiment.slot or lock["harness"]["git"]["harness_id"] != experiment.git["harness_id"]):
+        raise ValueError("Replay changed the frozen business target. Restore the original business registration")
+    benchmark = experiment.registrations.get("benchmark")
+    if benchmark is None or any(benchmark[key] != lock["benchmark"][key] for key in ("ref", "digest")):
+        raise ValueError("Replay changed the frozen Benchmark or grading service registration")
 
 
 def verify_prepared_lock(expected: dict | None, actual: dict) -> None:
