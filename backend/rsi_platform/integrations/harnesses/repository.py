@@ -18,7 +18,6 @@ from rsi_platform.integrations.harnesses.selectors import MAX_FILE_BYTES, check_
 from rsi_platform.integrations.harnesses.git_manifest import (
     COMPACT_FORMAT,
     FORMAT,
-    LEGACY_FORMAT,
     OBJECT_ID,
     GitDelivery,
     GitSnapshot,
@@ -102,9 +101,6 @@ class HarnessRepository:
 
     def experiment_ref(self, run_id: str) -> str:
         return f"{self.experiment_prefix}runs/{segment(run_id, 'run ID')}"
-
-    def legacy_experiment_ref(self, algorithm: str, run_id: str, candidate_id: str) -> str:
-        return f"{self.experiment_prefix}{segment(algorithm, 'algorithm')}/{segment(run_id, 'run ID')}/{candidate_id}"
 
     @property
     def release_branch(self) -> str:
@@ -306,17 +302,7 @@ class HarnessRepository:
         baseline = origin["baseline_commit"]
         artifact = snapshot.manifest["runtime"]["artifact_digest"]
         parent = _git(root, "rev-parse", "--verify", snapshot.commit + "^1").decode().strip()
-        if snapshot.manifest["format"] == LEGACY_FORMAT:
-            expected = baseline if origin["stage"] == "experiment" else origin["candidate_commit"]
-            if parent != expected:
-                raise ActivationRejected("Legacy Git harness commit has unexpected lineage")
-            if origin["stage"] == "released":
-                staged = self.read(root, parent)
-                if (staged.candidate() != candidate or staged.manifest["origin"]["stage"] != "experiment"
-                        or staged.manifest["origin"]["baseline_commit"] != baseline
-                        or origin["acceptance"]["state"] != "accepted"):
-                    raise ActivationRejected("Git release did not preserve its accepted experiment candidate")
-        elif origin["stage"] == "experiment" and parent != baseline:
+        if origin["stage"] == "experiment" and parent != baseline:
             predecessor = self.read(root, parent, artifact_digest=artifact)
             if (predecessor.manifest["format"] != FORMAT or predecessor.manifest["origin"] != origin
                     or predecessor.candidate().base_digest != candidate.base_digest):

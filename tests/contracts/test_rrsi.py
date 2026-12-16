@@ -45,7 +45,7 @@ class RrsiContractTest(unittest.TestCase):
     def test_active_algorithms_and_automatic_edit_scope(self):
         self.assertEqual(set(OPTIMIZERS), {"gepa", "rrsi"})
         with self.assertRaisesRegex(ValueError, "AUTHOR_RUNTIME_PAIR_UNSUPPORTED"):
-            require_runtime_pair(RRSI, "opencode", "1.18.33")
+            require_runtime_pair(RRSI, "opencode", "0.0.0")
         self.files[TOOL] = "Existing tool"
         self.files["project/.opencode/tools/unindexed.ts"] = "Keep outside the search"
         indexed = indexed_resources("opencode", "1.18.32", self.files, [

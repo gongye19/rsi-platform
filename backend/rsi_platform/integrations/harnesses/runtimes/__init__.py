@@ -35,7 +35,7 @@ def _load_mapping(family: str, mapping: str) -> tuple[tuple[NativeSpec, ...], st
         if (not fields <= entry.keys() <= fields | {"selectors", "text"}
                 or not all(isinstance(entry[key], str) and entry[key] for key in fields)
                 or entry["component"] not in COMPONENT_GROUP
-                or entry["kind"] not in {"file", "directory", "json", "markdown", "cordis"}
+                or entry["kind"] not in {"file", "directory", "json", "markdown"}
                 or not isinstance(selectors, list)
                 or any(not isinstance(selector, list) or not selector or
                        any(not isinstance(part, str) or not part for part in selector) for selector in selectors)

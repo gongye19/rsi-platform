@@ -78,20 +78,6 @@ def _fields(value, pattern, prefix=()):
             yield from _fields(item, pattern[1:], (*prefix, key))
 
 
-def _field_root(text: str, kind: str):
-    value = parse_document(text, kind)
-    if kind != "cordis":
-        return value
-    if not isinstance(value, list):
-        raise ValueError("Cordis native baseline must contain a list of rows")
-    rows = {}
-    for row in value:
-        if not isinstance(row, dict) or not isinstance(row.get("id"), str) or row["id"] in rows:
-            raise ValueError("Cordis native baseline rows require unique IDs")
-        rows[row["id"]] = row
-    return rows
-
-
 def discover_resources(family: str, version: str, files: dict) -> dict[str, NativeResource]:
     resources, parsed = {}, {}
     files = checked_files(files)
@@ -105,7 +91,7 @@ def discover_resources(family: str, version: str, files: dict) -> dict[str, Nati
             else:
                 key = path, spec.kind
                 if key not in parsed:
-                    parsed[key] = _field_root(text, spec.kind)
+                    parsed[key] = parse_document(text, spec.kind)
                 fields = [match for pattern in spec.selectors for match in _fields(parsed[key], pattern)]
             for selector, value in fields:
                 native = NativeResource.resolve(spec, path, selector, value, edits.get(spec))
@@ -128,7 +114,7 @@ def indexed_resources(family: str, version: str, files: dict, index: list) -> di
         if grant.path not in files:
             raise ValueError(f"Indexed harness resource is missing: {grant.path}")
         spec = match_grant(grant, specs)
-        value = files[path] if not grant.selector else locate_value(parse_document(files[path], spec.kind), grant.selector, spec.kind)[2]
+        value = files[path] if not grant.selector else locate_value(parse_document(files[path], spec.kind), grant.selector)[2]
         resource = NativeResource.resolve(spec, path, tuple(selector), value, edits.get(spec))
         if resource.id in resources:
             raise ValueError(f"Duplicate Git harness resource: {resource.id}")

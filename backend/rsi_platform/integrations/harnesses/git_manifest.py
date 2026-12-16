@@ -12,7 +12,6 @@ from rsi_platform.integrations.harnesses.selectors import checked_files, relativ
 from rsi_platform.protocols.model import ActivationRejected, Binding, Candidate, digest
 from rsi_platform.protocols.validation import HEX
 
-LEGACY_FORMAT = "rsi.git-harness.v1"
 FORMAT = "rsi.git-harness.v2"
 COMPACT_FORMAT = "rsi.git-harness.v3"
 UPLOAD_FORMAT = "rsi.git-harness-upload.v1"
@@ -113,17 +112,11 @@ def validate_execution_ref(snapshot: GitSnapshot, ref: str) -> None:
     manifest = snapshot.manifest
     namespace = f"{manifest['business_id']}/{manifest['harness_id']}"
     origin = manifest["origin"]
-    legacy = manifest["format"] == LEGACY_FORMAT
-    stage = origin["stage"]
     permitted = set()
-    if stage == "experiment":
-        suffix = (f"{origin['algorithm']}/{origin['run_id']}/{manifest['candidate']['candidate_id']}"
-                  if legacy else f"runs/{origin['run_id']}")
-        permitted.add(f"refs/heads/experiments/{namespace}/{suffix}")
-    elif stage == "released":
-        permitted.add(f"refs/tags/harness/{namespace}/{origin['version']}")
-        if not legacy:
-            permitted.add(f"refs/heads/releases/{namespace}")
+    if origin["stage"] == "experiment":
+        permitted.add(f"refs/heads/experiments/{namespace}/runs/{origin['run_id']}")
+    elif origin["stage"] == "released":
+        permitted = {f"refs/tags/harness/{namespace}/{origin['version']}", f"refs/heads/releases/{namespace}"}
     if source_ref(ref) not in permitted:
         raise ActivationRejected("Git ref is outside the candidate's experiment or release namespace")
 
@@ -171,7 +164,7 @@ def restore_execution_upload(upload: dict, runtime: dict, stage: str, *, busines
 def validate_manifest(manifest: dict, files: dict, business_id: str, harness_id: str) -> None:
     keys = {"format", "business_id", "harness_id", "runtime", "files", "resources", "origin"}
     if (not isinstance(manifest, dict) or set(manifest) not in (keys, keys | {"candidate"})
-            or manifest["format"] not in {LEGACY_FORMAT, FORMAT} or manifest["business_id"] != business_id or manifest["harness_id"] != harness_id
+            or manifest["format"] != FORMAT or manifest["business_id"] != business_id or manifest["harness_id"] != harness_id
             or not isinstance(manifest["files"], list) or sorted(manifest["files"]) != sorted(checked_files(files))):
         raise ValueError("Git harness manifest does not match the registered business and native files")
     runtime = manifest["runtime"]
@@ -186,7 +179,7 @@ def validate_manifest(manifest: dict, files: dict, business_id: str, harness_id:
         raise ValueError("Git harness candidate record does not match its origin")
     if origin["stage"] != "baseline" and not OBJECT_ID.fullmatch(origin.get("baseline_commit", "")):
         raise ValueError("Git harness candidate requires a baseline commit")
-    if origin["stage"] != "baseline" and manifest["format"] == FORMAT:
+    if origin["stage"] != "baseline":
         source_ref(origin.get("baseline_ref"))
         segment(origin.get("run_id"), "run ID")
         segment(origin.get("algorithm"), "algorithm")

@@ -34,6 +34,12 @@ GEPA = OPTIMIZERS["gepa"]
 RRSI = OPTIMIZERS["rrsi"]
 
 
+# No registered optimizer may create a rules file on the supported runtimes, so the creation path is
+# exercised with an optimizer that carries one extra verified rule.
+CREATES_RULES = replace(GEPA, runtime_rules=(*GEPA.runtime_rules, RuntimeRule(
+    "opencode", ("1.18.32",), "instructions_rules", "project/AGENTS.md", "create_text_file", "verified", "test fixture")))
+
+
 class AuthorContractTest(unittest.TestCase):
     def test_registered_authors_have_a_host_strategy_and_guest_entrypoint(self):
         for name in OPTIMIZERS:
@@ -63,7 +69,7 @@ class AuthorContractTest(unittest.TestCase):
         self.assertEqual(row, {"case_id": "val-1", "score": 0.5, "input": {}, "output": "", "reason": "", "trace": ()})
 
     def test_opencode_patch_releases_share_selectors_with_distinct_runtime_locks(self):
-        versions = ("1.18.31", "1.18.32", "1.18.33")
+        versions = ("1.18.31", "1.18.32")
         self.assertEqual({row["version"] for row in catalog_records()
                           if row["maintenance"] == "active"}, {"1.18.31", "1.18.32", "2.5.1"})
         self.assertEqual(len({resolve("opencode", version).source_commit for version in versions}), len(versions))
@@ -80,14 +86,14 @@ class AuthorContractTest(unittest.TestCase):
                 self.assertTrue(all(group["components"] for group in groups.values()))
 
     def test_named_text_can_create_missing_rules_without_mutating_skill_header(self):
-        skill = "project/.claude/skills/example/SKILL.md"
-        rule = "project/CLAUDE.md"
+        skill = "skills/example/SKILL.md"
+        rule = "project/AGENTS.md"
         header = "---\nname: example\ndescription: Compute a payable invoice.\n---\n"
         bundle = self.bundle({skill: header + "Gross."}, [
             {"id": resource_id("skills", skill)},
             {"component": "instructions_rules", "path": rule, "create": True},
         ])
-        projection = TextProjection(bundle, GEPA)
+        projection = TextProjection(bundle, CREATES_RULES)
         self.assertEqual(projection.materialize(projection.seed), bundle.baseline_candidate())
         new = projection.materialize({resource_id("skills", skill): "Net.", resource_id("instructions_rules", rule): "Rules."})
         self.assertEqual(new.native["files"], {skill: header + "Net.", rule: "Rules."})
@@ -106,20 +112,19 @@ class AuthorContractTest(unittest.TestCase):
         )
         projection = self.automatic_projection(files, GEPA)
         self.assertEqual(set(projection.seed), set(resource_ids))
-        self.assertEqual(self.automatic_projection(files, GEPA, version="1.18.33").seed,
-                         {resource_ids[0]: "Rules"})
         updated = projection.materialize({**projection.seed, resource_ids[2]: "Updated"})
         self.assertEqual(updated.native["files"], {**files, "skills/invoice/SKILL.md":
                                                    files["skills/invoice/SKILL.md"].removesuffix("Body") + "Updated"})
 
     def test_automatic_creation_uses_only_a_verified_concrete_path(self):
-        files = {"project/.claude/rsi-system-prompt.md": "Prompt"}
-        projection = self.automatic_projection(files, GEPA, "claude-code", "2.1.334")
-        rule = resource_id("instructions_rules", "project/CLAUDE.md")
+        files = {"project/opencode.json": '{"agent":{"audit":{"prompt":"Audit"}}}'}
+        rule = resource_id("instructions_rules", "project/AGENTS.md")
+        self.assertNotIn(rule, self.automatic_projection(files, GEPA).seed)
+        projection = self.automatic_projection(files, CREATES_RULES)
         self.assertEqual(projection.seed[rule], "")
         self.assertEqual(projection.materialize(projection.seed).native["files"], files)
         created = projection.materialize({**projection.seed, rule: "Rules"}).native["files"]
-        self.assertEqual(created, {**files, "project/CLAUDE.md": "Rules"})
+        self.assertEqual(created, {**files, "project/AGENTS.md": "Rules"})
 
     def test_catalog_distinguishes_verified_resources_and_version_selectors(self):
         def targets(family, version):
@@ -133,8 +138,6 @@ class AuthorContractTest(unittest.TestCase):
             ("skills", "project/.opencode/skills", [], "replace_skill_body"),
         ])
         self.assertEqual(active, targets("opencode", "1.18.32"))
-        self.assertEqual([row["component"] for row in targets("opencode", "1.18.33")], ["instructions_rules"])
-        self.assertEqual(targets("opencode", "2.4.6"), [])
         self.assertEqual({row["status"] for row in active}, {"verified"})
         require_runtime_pair(GEPA, "opencode", "1.18.31")
         with self.assertRaisesRegex(ValueError, "AUTHOR_RUNTIME_PAIR_UNSUPPORTED"):
@@ -163,17 +166,17 @@ class AuthorContractTest(unittest.TestCase):
                          {"replace_text": "blocked"})
         with self.assertRaisesRegex(ValueError, "blocked.*fixture limitation"):
             TextProjection(self.bundle({path: "Baseline"}, [{"id": target}], "opencode", "1.18.32"), optimizer)
-        projection = TextProjection(self.bundle({path: "Baseline"}, [{"id": target}], "opencode", "1.18.33"), optimizer)
+        projection = TextProjection(self.bundle({path: "Baseline"}, [{"id": target}], "opencode", "1.18.31"), optimizer)
         self.assertEqual(projection.matches[target]["status"], "verified")
 
     def test_optimizer_revision_and_edit_operation_are_explicit(self):
         self.assertIs(resolve_optimizer("gepa", GEPA.commit), GEPA)
         with self.assertRaisesRegex(ValueError, "AUTHOR_OPTIMIZER_NOT_INTEGRATED"):
             resolve_optimizer("gepa", "0" * 40)
-        path = "project/CLAUDE.md"
-        bundle = self.bundle({"project/.claude/rsi-system-prompt.md": "Keep stable"},
+        path = "project/AGENTS.md"
+        bundle = self.bundle({"project/opencode.json": "{}"},
                              [{"component": "instructions_rules", "path": path, "create": True}])
-        self.assertEqual(TextProjection(bundle, GEPA).matches[resource_id("instructions_rules", path)]["operation"],
+        self.assertEqual(TextProjection(bundle, CREATES_RULES).matches[resource_id("instructions_rules", path)]["operation"],
                          "create_text_file")
 
     def test_opencode_31_rejects_unlisted_edit_operations_and_locations(self):
@@ -191,9 +194,9 @@ class AuthorContractTest(unittest.TestCase):
                 TextProjection(self.bundle(baseline_files, [target], "opencode", "1.18.31"), GEPA)
 
     def test_guards_config_only_and_unregistered_algorithms(self):
-        path = "project/.claude/settings.json"
-        bundle = self.bundle({path: json.dumps({"autoMemoryEnabled": True})},
-                             [{"id": resource_id("memory", path, ("autoMemoryEnabled",))}])
+        path = "project/opencode.json"
+        bundle = self.bundle({path: json.dumps({"subagent_depth": 2})},
+                             [{"id": resource_id("execution_policy", path, ("subagent_depth",))}])
         with self.assertRaisesRegex(ValueError, "AUTHOR_TARGET_UNSUPPORTED"):
             TextProjection(bundle, GEPA)
         with self.assertRaisesRegex(ValueError, "AUTHOR_OPTIMIZER_NOT_INTEGRATED"):
@@ -204,9 +207,9 @@ class AuthorContractTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "SHA-256"):
                 GEPA.verify_source(wrong)
 
-    def bundle(self, files, targets, family="claude-code", version="2.1.334"):
+    def bundle(self, files, targets, family="opencode", version="1.18.32"):
         revision = catalog_revision(family, version)
-        binding = Binding("invoice", "1", "claude", family, version, BUNDLE_PROTOCOL, revision, "harness")
+        binding = Binding("invoice", "1", "runtime", family, version, BUNDLE_PROTOCOL, revision, "harness")
         grants = compile_edit_plan(binding, files, {"targets": targets}, native_paths=False)
         return NativeBundle(binding, "1" * 64, files, grants, [grant["id"] for grant in grants])
 

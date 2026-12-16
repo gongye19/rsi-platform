@@ -69,8 +69,10 @@ rsi benchmark show invoice-payable v2
 | `search` / `sealed` 题包、`dev` 分集和 `rsi.benchmark-http.v1` | 以 `train` / `val` 重新导入题包，评分服务使用 `rsi.benchmark-http.v2`。 |
 | `rsi.harness-bundle.v1` 验收包、`sealed-report.json` 和 `rsi publish <配置> <bundle>` | 验收包为 `rsi.harness-bundle.v2`，发布命令为 `rsi publish <运行目录> --version <版本>`。 |
 | SkillOpt、SkillAdam 和 ACE 作者算法 | 无替代。 |
+| `rsi.git-harness.v1` 清单及其按候选命名的实验分支 | 基线使用 `rsi.git-harness.v3` 精简清单，平台产生的实验和发布提交使用 `rsi.git-harness.v2`。 |
+| DSH、Claude Code 以及 OpenCode `1.18.33`、`2.4.0`、`2.4.6` 的 Runtime 登记 | 平台只登记 OpenCode `1.18.31`、`1.18.32` 和 `2.5.1`。 |
 
-需要回放或发布上述格式的历史候选时，使用产生它的平台版本。Git 仓库里已有的 `rsi.git-harness.v1` 清单和已导入的 `rsi.benchmark.v2` 题包仍可读取。平台代码变化后，尚未执行的预检锁需要重新生成。
+需要回放或发布上述格式的历史候选时，使用产生它的平台版本。按 `businesses/<业务>/<harness>/` 目录布局存放的 `rsi.git-harness.v2` 基线和已导入的 `rsi.benchmark.v2` 题包仍可读取。平台代码变化后，尚未执行的预检锁需要重新生成。
 
 ## GEPA 0.1.4 的配置项
 
@@ -130,7 +132,7 @@ rsi benchmark show invoice-payable v2
 | 基线、候选及实验来源 | 平台保存基线与候选的完整 SHA、算法、Benchmark 和实验来源，用于验收和回放。 |
 | 正式发布验收 | 平台把正式发布记录写入发布 commit 的 `RSI-Release-Manifest`，发布 tag 指向这个 commit。业务接收器读取该记录，校验业务与 Harness 身份、运行时和验收状态。 |
 
-已有 `rsi.git-harness.v1` 和 `rsi.git-harness.v2` 清单与历史 tag 继续按原格式读取。实验 HTTP 由平台生成完整的候选载荷和加载校验所需的元数据。部署使用旧接收器时，先升级接收器再切换到精简格式的发布 tag。
+已有 `rsi.git-harness.v2` 清单与历史 tag 继续按原格式读取。实验 HTTP 由平台生成完整的候选载荷和加载校验所需的元数据。部署使用旧接收器时，先升级接收器再切换到精简格式的发布 tag。
 
 ## 正式业务加载
 

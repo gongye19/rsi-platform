@@ -15,7 +15,7 @@ header{padding:22px clamp(18px,3.5vw,54px) 16px;background:#fff;border-bottom:1p
 <h1>RSI Platform × 业务 Agent</h1>
 <p>模块架构与数据流 · 实验经 HTTP 下发整套 harness，正式业务启动时同步指定版本 tag 到本地目录。</p>
 <div class="toolbar">
-  <div class="tools"><label for="runtime">查看版本</label><select id="runtime"><optgroup label="支持新实验"><option value="opencode:1.18.31" selected>OpenCode 1.18.31</option><option value="opencode:1.18.32">OpenCode 1.18.32</option><option value="opencode:1.18.33">OpenCode 1.18.33</option><option value="dsh:0.2.3-alpha.4">DSH 0.2.3-alpha.4</option><option value="claude-code:2.1.334">Claude Code 2.1.334</option></optgroup><optgroup label="历史回放"><option value="opencode:2.4.0">OpenCode 2.4.0</option><option value="opencode:2.4.6">OpenCode 2.4.6</option><option value="dsh:0.2.2-rc.5">DSH 0.2.2-rc.5</option><option value="dsh:0.2.3-alpha.3">DSH 0.2.3-alpha.3</option></optgroup></select></div>
+  <div class="tools"><label for="runtime">查看版本</label><select id="runtime"><option value="opencode:1.18.31" selected>OpenCode 1.18.31</option><option value="opencode:1.18.32">OpenCode 1.18.32</option><option value="opencode:2.5.1">OpenCode 2.5.1</option></select></div>
   <div class="tools" id="flows" aria-label="突出显示数据流"><button data-phase="all" aria-pressed="true">全链路</button><button data-phase="discover" aria-pressed="false">组件发现</button><button data-phase="search" aria-pressed="false">搜索与评测</button><button data-phase="deliver" aria-pressed="false">Git 交付</button></div>
   <div class="tools" aria-label="缩放"><button id="fit" aria-pressed="true">适合窗口</button><button id="actual" aria-pressed="false">实际大小</button></div>
 </div>
@@ -31,13 +31,7 @@ const opencodeV1 = ['OpenCode 1.x 原生资源', 'agent.<id>.prompt · skills.pa
 const runtimes = {
   'opencode:1.18.31': opencodeV1,
   'opencode:1.18.32': opencodeV1,
-  'opencode:1.18.33': opencodeV1,
-  'claude-code:2.1.334': ['Claude Code 原生资源', 'CLAUDE.md · .claude/skills', '原生 Agent 和配置回执'],
-  'opencode:2.4.0': ['16 类 · OpenCode 2.4 配置', 'agents.<id>.system · skills[]', 'plugins 目录，session.context 取证'],
-  'opencode:2.4.6': ['16 类 · OpenCode 2.4 配置', 'agents.<id>.system · skills[]', 'plugins 目录，支持 model.request hook'],
-  'dsh:0.2.2-rc.5': ['13 类 · DSH RC 模块', 'system-prompt.personaPrefix · tool-executor', 'Cordis patch 行 + 原生 Skill 根目录'],
-  'dsh:0.2.3-alpha.3': ['14 类 · DSH alpha 模块', 'system-prompt.personaPrefix · tool-registry', 'Cordis patch 行 + Agent preset'],
-  'dsh:0.2.3-alpha.4': ['16 类 · DSH alpha 模块', 'tool-registry · agent-preset-registry', '另有会话恢复与 SSH 环境配置'],
+  'opencode:2.5.1': ['OpenCode 2.x 原生资源', 'agents.<id>.system · skills[]', 'plugins 目录，支持 model.request hook'],
 };
 const zones = [
  ['platform',12,12,538,803,'RSI Platform','实验配置、原版优化器和平台账本'],
@@ -63,8 +57,8 @@ const nodes = [
  ['snapshot','business','discover',910,82,281,93,'业务 Git 命名空间','business_id / harness_id','标识对应的业务和 harness','实验服务配置业务 ID 和 harness ID，通过 HTTP 报告运行时、命名空间和接收格式。','业务实验服务配置','实验归属和上传能力','record'],
  ['identity','business','discover',1269,82,295,93,'业务 runtime 身份','<runtime>','固定发行物及版本','平台用实际运行时版本匹配独立组件目录，业务只提供身份与事实。','业务部署和 CLI 发行物','业务身份、版本号、发行物摘要'],
  ['runbox','business','search deliver',910,217,281,90,'接单与执行工作区','request_id / result.json','解包到每次请求的独立目录','业务核对上传的候选身份、清单、文件和基线摘要，把收到的原生文件写到本次请求目录。','幂等请求、清单及整套文件','隔离执行工作区、本次运行状态'],
- ['loader','business','search deliver',1269,217,295,90,'原生装配器','<mapping>','<loader>','OpenCode 读其配置、规则、Agent 或 Skill；DSH 以 profile 和 Cordis patch 组装模块。选择不同版本可以对照差异。','经过校验的 checkout 或候选文件','本次实际加载的运行配置'],
- ['runtime','business','search deliver',1269,361,295,86,'运行自己的业务 Agent','OpenCode / DSH / Claude Code','调用业务工具，生成答案或产物','运行发生在业务环境。原生运行时继续使用业务代码、模型客户端、工具和数据。','任务、原生配置、运行环境','工具调用、模型请求、答案与会话'],
+ ['loader','business','search deliver',1269,217,295,90,'原生装配器','<mapping>','<loader>','OpenCode 读其配置、规则、Agent 或 Skill。选择不同版本可以对照差异。','经过校验的 checkout 或候选文件','本次实际加载的运行配置'],
+ ['runtime','business','search deliver',1269,361,295,86,'运行自己的业务 Agent','OpenCode','调用业务工具，生成答案或产物','运行发生在业务环境。原生运行时继续使用业务代码、模型客户端、工具和数据。','任务、原生配置、运行环境','工具调用、模型请求、答案与会话'],
  ['businessdata','business','search deliver',910,361,281,86,'业务工具与数据','业务自有服务','查表、报告、图表等','数据和工具留在业务执行端。业务结束后返回结果以及可供评分和优化的执行证据。','Agent 的工具调用','业务结果与工具返回','record'],
  ['sources','storage','search deliver',1269,512,295,87,'原生证据采集','session / effective config','可见 prompt、Skill、hook 等','按组件类型采集模型请求、有效配置、工具或 hook 事件。自定义模块需要对应的业务证据。','原生会话及加载结果','原生事件、逐组件证据及用量','record'],
  ['response','business','search deliver',910,512,281,87,'结果与回执','receipt + trace','输出与摘要一起返回','业务打包任务输出和执行证据。v2 回执携带受管文件树摘要及逐资源摘要，Git 回放带 commit。','任务结果、会话、文件树与组件观察','output、receipt、trace、usage'],

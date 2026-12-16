@@ -68,9 +68,7 @@ class NativeBundle:
             value = self._value(self.files, grant)
             if grant.selector and (grant.create or grant.delete):
                 raise ValueError("Field grants may replace values; file grants govern create/delete")
-            if (grant.writable and grant.choices is None and grant.component in
-                    {"permissions", "tool_availability", "mcp_servers", "bundle_composition", "execution_environment",
-                     "session_resume"}):
+            if grant.writable and grant.choices is None and grant.component in {"permissions", "tool_availability", "mcp_servers"}:
                 raise ValueError(f"Business must enumerate the permitted values for {grant.component}")
             self.value_types[grant.id] = type(value)
             text = value if isinstance(value, str) or value is None and not grant.selector else canonical(value).decode()
@@ -96,7 +94,7 @@ class NativeBundle:
         if not grant.selector:
             return files.get(grant.path)
         spec = self.mappings[grant.id]
-        return locate_value(parse_document(files[grant.path], spec.kind), grant.selector, spec.kind)[2]
+        return locate_value(parse_document(files[grant.path], spec.kind), grant.selector)[2]
 
     def baseline_candidate(self) -> Candidate:
         return self.candidate_files(self.projection.baseline)
@@ -120,7 +118,7 @@ class NativeBundle:
             spec = self.mappings[grant.id]
             if grant.path not in documents:
                 documents[grant.path] = (spec.kind, parse_document(files[grant.path], spec.kind))
-            parent, key, previous = locate_value(documents[grant.path][1], grant.selector, spec.kind)
+            parent, key, previous = locate_value(documents[grant.path][1], grant.selector)
             typed = value if type(previous) is str else json.loads(value)
             if type(typed) is not self.value_types[grant.id]:
                 raise ValueError("Native value type differs from frozen selector")

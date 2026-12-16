@@ -9,13 +9,7 @@ _OPENCODE_V1 = "6b40213ec49b7a21b7e9c8b0adb7a72bae10a2448bf6b6504048a779d3c78d0d
 _PUBLISHED = {
     ("opencode", "1.18.31"): _OPENCODE_V1,
     ("opencode", "1.18.32"): _OPENCODE_V1,
-    ("opencode", "1.18.33"): _OPENCODE_V1,
-    ("opencode", "2.4.0"): "74e26cf09f528d2af852537b71e289e7919885d6b6a571da21fd1a91830b07b9",
-    ("opencode", "2.4.6"): "a32c1ed73006e322413661ce9ac969a96052f8aea864389c0a01f06612b7da2a",
-    ("dsh", "0.2.2-rc.5"): "61bbb8de8d192933b046d661999efc866722f90bd3e18f0a72c69421eed2061c",
-    ("dsh", "0.2.3-alpha.3"): "6e423b6988fc8fe7626d0e875bc8f26aa34d0f1367fdcf7e0bf67c01695ec480",
-    ("dsh", "0.2.3-alpha.4"): "05a251e1f7605cd31f557b3023622f2bdcb4ed8cfe9aeb49f7f5e01e0426e80b",
-    ("claude-code", "2.1.334"): "d02ed1d1bf353a2319d57a5555bfad7761748dff6a5dd4d38df8269120504415",
+    ("opencode", "2.5.1"): "a8d82bb2ec5dbae7225c7a4fd7de8bb241ae94a9b933cf25df46a594261d5a09",
 }
 
 

@@ -12,7 +12,7 @@ from rsi_platform.integrations.harnesses.selectors import checked_files, decode_
 from rsi_platform.protocols.model import ActivationRejected, Binding, digest
 
 
-def binding(family="opencode", version="2.4.6"):
+def binding(family="opencode", version="2.5.1"):
     return Binding("demo", "v1", "invoice", family, version, BUNDLE_PROTOCOL,
                    catalog_revision(family, version), "invoice")
 
@@ -27,18 +27,9 @@ class NativeBundleTest(unittest.TestCase):
         for release in catalog_records():
             specs = specs_for(release["family"], release["version"])
             names = {spec.component for spec in specs}
-            if release["family"] == "opencode":
-                self.assertEqual(len(names), 16)
-            elif release["version"] == "0.2.2-rc.5":
-                self.assertIn("tool_executor", names)
-                self.assertNotIn("agent_preset", names)
-            elif release["family"] == "dsh":
-                self.assertIn("tool_registry", names)
-                self.assertIn("agent_preset", names)
-            else:
-                self.assertEqual(release["family"], "claude-code")
-                self.assertEqual(set(group_catalog(names)), set(GROUPS))
-                self.assertTrue(all(row["components"] for row in group_catalog(names).values()))
+            self.assertEqual(len(names), 16)
+            self.assertEqual(set(group_catalog(names)), set(GROUPS))
+            self.assertTrue(all(row["components"] for row in group_catalog(names).values()))
 
     def test_merges_disjoint_selectors_without_touching_other_native_values(self):
         path = "project/opencode.json"
@@ -61,16 +52,6 @@ class NativeBundleTest(unittest.TestCase):
         changed = {**candidate.native["files"], "project/AGENTS.md": "Unauthorized"}
         with self.assertRaises(ActivationRejected):
             native_bundle.verify(replace(candidate, native={**candidate.native, "files": changed}))
-
-    def test_cordis_replaces_field_and_preserves_whole_row(self):
-        path = "cordis.patch.yml"
-        files = {path: "- id: system-prompt\n  config:\n    personaPrefix: old\n    personaSuffix: frozen\n"}
-        entries = [grant("persona", "system-prompt.personaPrefix", path, selector=["system-prompt", "config", "personaPrefix"])]
-        native_bundle = NativeBundle(binding("dsh", "0.2.2-rc.5"), "1"*64, files, entries, ["persona"])
-        candidate = native_bundle.candidate_files({"persona.md": "new"})
-        self.assertEqual(json.loads(candidate.native["files"][path]), [
-            {"id": "system-prompt", "config": {"personaPrefix": "new", "personaSuffix": "frozen"}}])
-        native_bundle.verify(candidate)
 
     def test_markdown_body_and_frontmatter_are_separate_resources(self):
         path = "project/.opencode/agents/invoice.md"
@@ -130,10 +111,10 @@ class NativeBundleTest(unittest.TestCase):
 
     def test_configuration_aliases_are_declared_by_the_runtime_mapping(self):
         aliases = {"project/opencode.jsonc", "project/.opencode/opencode.json", "project/.opencode/opencode.jsonc"}
-        configs = [spec for spec in specs_for("opencode", "2.4.6") if spec.location == "project/opencode.json"]
+        configs = [spec for spec in specs_for("opencode", "2.5.1") if spec.location == "project/opencode.json"]
         self.assertTrue(configs)
         self.assertTrue(all(set(spec.aliases) == aliases for spec in configs))
-        self.assertFalse(any(spec.aliases for spec in specs_for("dsh", "0.2.3-alpha.4")))
+        self.assertFalse(any(spec.aliases for spec in specs_for("opencode", "2.5.1") if spec.location != "project/opencode.json"))
         self.assertFalse(matches_path("project/opencode.json", "project/opencode.jsonc", directory=False))
         self.assertTrue(all(matches_spec(configs[0], path) for path in aliases | {"project/opencode.json"}))
 

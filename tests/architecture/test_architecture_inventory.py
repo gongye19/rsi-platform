@@ -19,7 +19,7 @@ from rsi_platform.integrations.harnesses.runtimes import catalog_revision
 from rsi_platform.protocols.model import ActivationRejected, Binding, digest
 
 
-def binding(family="opencode", version="2.4.6"):
+def binding(family="opencode", version="2.5.1"):
     return Binding("invoices", "live.v1", "invoice", family, version, BUNDLE_PROTOCOL,
                    catalog_revision(family, version), "experiment")
 
@@ -57,17 +57,11 @@ class ArchitectureInventoryTest(unittest.TestCase):
                 with self.assertRaises(ActivationRejected):
                     restore_business_candidate(tampered.record(), facts, files, "fixture")
 
-    def test_exact_version_drives_json_and_cordis_selectors(self):
+    def test_exact_version_drives_json_selectors(self):
         old = {"project/opencode.json": '{"agent":{"invoice":{"prompt":"old"}}}'}
         oc1 = discover_resources("opencode", "1.18.32", old)
         self.assertIn(resource_id("system_prompt", "project/opencode.json", ("agent", "invoice", "prompt")), oc1)
-        self.assertNotIn("system_prompt", {item.component for item in discover_resources("opencode", "2.4.6", old).values()})
-        rows = {"cordis.patch.yml": '[{"id":"tool-executor-native","disabled":false},'
-                                    '{"id":"tool-registry-native","disabled":false}]'}
-        rc = discover_resources("dsh", "0.2.2-rc.5", rows)
-        alpha = discover_resources("dsh", "0.2.3-alpha.4", rows)
-        self.assertEqual({item.component for item in rc.values()}, {"tool_executor"})
-        self.assertEqual({item.component for item in alpha.values()}, {"tool_registry"})
+        self.assertNotIn("system_prompt", {item.component for item in discover_resources("opencode", "2.5.1", old).values()})
 
     def test_indexed_configuration_selection_requires_current_baseline(self):
         files = {"project/opencode.json": '{"permissions":[{"action":"read","effect":"deny"}]}'}

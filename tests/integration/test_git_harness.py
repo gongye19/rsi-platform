@@ -16,7 +16,6 @@ from rsi_platform.integrations.harnesses.inventory import compile_edit_plan, ind
 from rsi_platform.integrations.harnesses.runtimes import catalog_revision
 from rsi_platform.integrations.harnesses.git_manifest import (
     COMPACT_FORMAT,
-    LEGACY_FORMAT,
     UPLOAD_FORMAT,
     restore_execution_upload,
 )
@@ -50,17 +49,17 @@ class GitHarnessTest(unittest.TestCase):
         git(self.bare, "init", "--bare", "-b", "main")
         git(self.work, "init", "-b", "main")
         self.repository = HarnessRepository(str(self.bare), "orders", "opencode", self.artifact)
-        self.seed(self.repository, self.work, "opencode", "2.4.6", "AGENTS.md", "Original rules")
+        self.seed(self.repository, self.work, "opencode", "2.5.1", "AGENTS.md", "Original rules")
         git(self.work, "add", ".")
         git(self.work, "-c", "user.name=Test", "-c", "user.email=test@localhost", "commit", "-m", "Seed the Orders harness")
         self.baseline = git(self.work, "rev-parse", "HEAD")
         self.ref = self.repository.release_ref("v0")
         git(self.work, "push", str(self.bare), "main", f"{self.baseline}:{self.ref}")
         self.snapshot = self.repository.load(self.ref, expected=self.baseline)
-        self.binding = Binding("orders", "demo.v1", "invoice", "opencode", "2.4.6", BUNDLE_PROTOCOL,
-                               catalog_revision("opencode", "2.4.6"), "invoice")
+        self.binding = Binding("orders", "demo.v1", "invoice", "opencode", "2.5.1", BUNDLE_PROTOCOL,
+                               catalog_revision("opencode", "2.5.1"), "invoice")
         self.source = GitHarness(self.repository, self.snapshot, self.ref)
-        self.index = indexed_resources("opencode", "2.4.6", self.snapshot.files, self.snapshot.manifest["resources"])
+        self.index = indexed_resources("opencode", "2.5.1", self.snapshot.files, self.snapshot.manifest["resources"])
         plan = compile_edit_plan(self.binding, self.snapshot.files, {"targets": [{"id": self.target}]}, native_paths=False,
                                  resources=self.index)
         self.native_bundle = NativeBundle(self.binding, self.artifact, self.snapshot.files, plan, [self.target],
@@ -111,7 +110,7 @@ class GitHarnessTest(unittest.TestCase):
             repo = local.local.repository if commit == early.commit else self.bare
             self.assertEqual(git(repo, "ls-tree", "-r", "--name-only", commit).splitlines(), names)
         header = {"format": COMPACT_FORMAT, "business_id": "orders", "harness_id": "opencode",
-                  "runtime": {"family": "opencode", "version": "2.4.6"}}
+                  "runtime": {"family": "opencode", "version": "2.5.1"}}
         for commit in (self.baseline, release.commit):
             self.assertEqual(json.loads(git(self.bare, "show", f"{commit}:harness.json")), header)
         self.assertEqual(git(self.bare, "for-each-ref", "refs/heads/experiments"), "")
@@ -168,11 +167,10 @@ class GitHarnessTest(unittest.TestCase):
                     restore_execution_upload(tampered, self.facts, "fixture", business_id="orders", harness_id="opencode")
 
     def test_explicit_index_stage_release_and_parallel_harness_in_one_repo(self):
-        other = HarnessRepository(str(self.bare), "orders", "dsh", self.artifact)
+        other = HarnessRepository(str(self.bare), "orders", "second", self.artifact)
         checkout = self.root / "other-editor"
         git(self.root, "init", str(checkout))
-        self.seed(other, checkout, "dsh", "0.2.3-alpha.4", "cordis.patch.yml",
-                  '[{"id":"system-prompt","config":{"personaPrefix":"Orders"}}]')
+        self.seed(other, checkout, "opencode", "2.5.1", "AGENTS.md", "Parallel rules")
         git(checkout, "add", ".")
         git(checkout, "-c", "user.name=Test", "-c", "user.email=test@localhost", "commit", "-m", "Seed the parallel harness")
         git(checkout, "push", str(self.bare), f"HEAD:{other.release_branch}", f"HEAD:{other.release_ref('v0')}")
@@ -207,7 +205,7 @@ class GitHarnessTest(unittest.TestCase):
         self.assertEqual(next_baseline.files["project/AGENTS.md"], "Improved rules")
         self.assertEqual(next_baseline.manifest["origin"]["candidate_commit"], staged.commit)
         self.assertEqual(other.load(other.release_branch), parallel)
-        self.assertIn('"Orders"', parallel.files["cordis.patch.yml"])
+        self.assertEqual(parallel.files["project/AGENTS.md"], "Parallel rules")
         with self.assertRaisesRegex(ValueError, "registered business and harness"):
             other.load(release.ref)
 
@@ -306,10 +304,6 @@ class GitHarnessTest(unittest.TestCase):
             self.assertEqual(self.repository.load_execution(delivery.reference(candidate.id), self.facts, "fixture")[0], candidate)
 
     def test_legacy_layout_still_loads_and_new_releases_are_flat(self):
-        candidate, reference, bundle = self.staging("Legacy-compatible candidate", "legacy-check")
-        snapshot = self.repository.load(reference.ref)
-        legacy_ref = self.repository.legacy_experiment_ref("opro", "legacy-check", candidate.id)
-        release_tag = self.repository.release_ref("old-v1")
         seed_ref = self.repository.release_ref("old-v0")
         checkout = self.root / "legacy-editor"
         git(self.root, "init", str(checkout))
@@ -328,16 +322,6 @@ class GitHarnessTest(unittest.TestCase):
 
         old_baseline = commit_legacy(self.snapshot.manifest, self.snapshot.files, seed_ref)
         git(checkout, "push", str(self.bare), f"HEAD:{self.repository.release_branch}")
-        origin = {**snapshot.manifest["origin"], "baseline_commit": old_baseline, "baseline_ref": seed_ref}
-        manifest = {**snapshot.manifest, "format": LEGACY_FORMAT, "origin": origin}
-        legacy_sha = commit_legacy(manifest, snapshot.files, legacy_ref)
-        release_manifest = {**manifest, "origin": {**origin, "stage": "released", "version": "old-v1",
-                                                   "candidate_commit": legacy_sha, "acceptance": bundle["validation"]}}
-        old_release = commit_legacy(release_manifest, snapshot.files, release_tag)
-        for ref in (legacy_ref, release_tag):
-            delivery = self.repository.load(ref).delivery(ref)
-            self.assertEqual(self.repository.load_execution(delivery.reference(candidate.id), self.facts, "fixture")[0], candidate)
-
         source = GitHarness(self.repository, self.repository.load(seed_ref), seed_ref)
         local = source.start_local(self.root / "migration.git", {})
         upgraded, _, accepted = self.staging("Flat published rules", "migrate-layout", source=local)
@@ -345,7 +329,6 @@ class GitHarnessTest(unittest.TestCase):
         self.assertEqual(git(self.bare, "rev-parse", f"{release.commit}^1"), old_baseline)
         self.assertEqual(git(self.bare, "show", f"{release.commit}:AGENTS.md"), "Flat published rules")
         self.assertEqual(git(self.bare, "ls-tree", "--name-only", release.commit), ".opencode\nAGENTS.md\nharness.json")
-        self.assertEqual(self.repository.load(release_tag).commit, old_release)
         self.assertEqual(self.repository.load_execution(release.reference(upgraded.id), self.facts, "fixture")[0], upgraded)
 
     def test_pinned_baseline_stays_available_when_branch_advances(self):

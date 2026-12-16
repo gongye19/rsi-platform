@@ -111,7 +111,7 @@ def match_native_spec(component: str, path: str, selector: tuple[str, ...], spec
 
 
 def is_prompt(component: str, selector: tuple[str, ...]) -> bool:
-    return (component in {"system_prompt", "system-prompt.personaPrefix", "tool_description", "tool_parameter_description"}
+    return (component in {"system_prompt", "tool_description", "tool_parameter_description"}
             or component == "instructions_rules" and not selector
             or component == "agent_definitions" and selector[-1:] == ("description",))
 
@@ -150,7 +150,7 @@ def parse_document(content: str, kind: str):
             clean = re.sub(strings + r"|,(?=\s*[}\]])",
                            lambda token: token[0] if token[0].startswith('"') else "", clean)
             return json.loads(clean)
-        return json.loads(canonical(yaml.safe_load(content)))
+        raise ValueError(f"No parser for {kind} resources")
     except (ValueError, yaml.YAMLError) as exc:
         raise ValueError(f"Invalid native {kind} configuration") from exc
 
@@ -243,14 +243,7 @@ def serialize_document(document, original: str, kind: str, edits=()) -> str:
     return "---\n" + yaml.safe_dump(document["frontmatter"], sort_keys=True) + "---\n" + document["body"]
 
 
-def locate_value(document, selector: tuple[str, ...], kind: str):
-    if kind == "cordis":
-        if not isinstance(document, list):
-            raise ValueError("Cordis patch must be a list of rows")
-        rows = [row for row in document if isinstance(row, dict) and row.get("id") == selector[0]]
-        if len(rows) != 1 or len(selector) < 2:
-            raise ValueError("Cordis selector requires one row ID and field")
-        document, selector = rows[0], selector[1:]
+def locate_value(document, selector: tuple[str, ...]):
     try:
         for part in selector[:-1]:
             document = document[_key(document, part)]

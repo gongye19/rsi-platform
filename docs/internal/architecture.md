@@ -221,7 +221,7 @@ max_trials = 30
 
 ## 算法与 Harness 版本组合
 
-表中列的是已准入的精确组合。新增组合须用真实 Runtime 核对加载证据，再更新兼容记录。历史回放版本可用 `rsi catalog` 查询。 [算法插件目录](../../backend/rsi_platform/integrations/optimizers/plugins/) · [原生联调脚本](../../tests/e2e/author_invoice.py)
+表中列的是已准入的精确组合。新增组合须用真实 Runtime 核对加载证据，再更新兼容记录。已登记的 Runtime 版本可用 `rsi catalog` 查询。 [算法插件目录](../../backend/rsi_platform/integrations/optimizers/plugins/) · [原生联调脚本](../../tests/e2e/author_invoice.py)
 
 | 新实验 Runtime | GEPA `v1` | RRSI `v1` |
 | --- | --- | --- |

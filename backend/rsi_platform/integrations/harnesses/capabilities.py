@@ -11,15 +11,13 @@ GROUPS = {
 }
 
 _COMPONENTS = {
-    "instructions": ("instructions_rules", "system_prompt", "system-prompt.personaPrefix"),
+    "instructions": ("instructions_rules", "system_prompt"),
     "skills_references": ("skills", "reference_sources"),
-    "tools_connections": ("tool_description", "tool_parameter_description", "custom_tools",
-                          "mcp_servers", "tool_executor", "tool_registry"),
-    "workflows_subagents": ("agent_definitions", "commands", "agent_loop", "subagent", "workflow", "agent_preset",
-                            "execution_policy"),
-    "lifecycle_extensions": ("plugin_tool_system", "bundle_sources", "bundle_composition", "hooks", "experimental_policies"),
-    "context_session_memory": ("context_management", "session_persistence", "session_resume", "memory"),
-    "permissions_execution": ("permissions", "tool_availability", "execution_environment"),
+    "tools_connections": ("tool_description", "tool_parameter_description", "custom_tools", "mcp_servers"),
+    "workflows_subagents": ("agent_definitions", "commands", "execution_policy"),
+    "lifecycle_extensions": ("plugin_tool_system", "experimental_policies"),
+    "context_session_memory": ("context_management",),
+    "permissions_execution": ("permissions", "tool_availability"),
 }
 COMPONENT_GROUP = {component: group for group, components in _COMPONENTS.items() for component in components}
 
