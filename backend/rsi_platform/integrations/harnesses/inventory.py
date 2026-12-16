@@ -6,17 +6,14 @@ from pathlib import PurePosixPath
 from urllib.parse import quote
 
 from rsi_platform.integrations.harnesses.capabilities import COMPONENT_GROUP, group_catalog
+from rsi_platform.integrations.harnesses.documents import locate_value, parse_document
+from rsi_platform.integrations.harnesses.native_files import checked_files, relative_path
 from rsi_platform.integrations.harnesses.selectors import (
-    checked_files,
     declared_text_role,
     Grant,
-    locate_value,
     match_grant,
     matches_part,
     matches_spec,
-    parse_document,
-    relative_path,
-    text_role,
     whole_agent_file,
 )
 from rsi_platform.integrations.harnesses.runtimes import specs_for, text_edits_for
@@ -29,7 +26,7 @@ def resource_id(component: str, path: str, selector=()) -> str:
 
 
 def _role(component: str, path: str, selector: tuple[str, ...], value, edit) -> str:
-    role = declared_text_role(edit, path, selector) or text_role(component, path, selector)
+    role = declared_text_role(edit, path, selector)
     if role and (isinstance(value, str) or value is None and not selector):
         return role
     if component == "plugin_tool_system" and not selector:
@@ -91,7 +88,10 @@ def discover_resources(family: str, version: str, files: dict) -> dict[str, Nati
             else:
                 key = path, spec.kind
                 if key not in parsed:
-                    parsed[key] = parse_document(text, spec.kind)
+                    try:
+                        parsed[key] = parse_document(text, spec.kind)
+                    except ValueError as exc:
+                        raise ValueError(f"{path}: {exc}") from exc
                 fields = [match for pattern in spec.selectors for match in _fields(parsed[key], pattern)]
             for selector, value in fields:
                 native = NativeResource.resolve(spec, path, selector, value, edits.get(spec))
@@ -172,6 +172,11 @@ def compile_edit_plan(binding: Binding, files: dict, selection: dict, *, native_
         if "choices" in entry:
             item["choices"] = entry["choices"]
         plan.append(item)
+    projected: dict[str, str] = {}
+    for item in plan:
+        if (other := projected.setdefault(item["projection"], item["id"])) != item["id"]:
+            raise ValueError(f"{other} and {item['id']} would both be shown to the optimizer as {item['projection']}. "
+                             "Give one of them a projection in [[targets]]")
     return plan
 
 

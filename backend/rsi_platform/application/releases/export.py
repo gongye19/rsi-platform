@@ -6,7 +6,7 @@ from pathlib import Path
 from rsi_platform.application.releases.bundles import accepted_candidate
 from rsi_platform.infrastructure.files import write_bytes, write_json
 from rsi_platform.integrations.harnesses.bundle import runtime_lock
-from rsi_platform.integrations.harnesses.selectors import check_distinct_paths, checked_files, relative_path
+from rsi_platform.integrations.harnesses.native_files import check_distinct_paths, checked_files, relative_path
 from rsi_platform.protocols.model import digest
 from rsi_platform.protocols.validation import HEX
 

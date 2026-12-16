@@ -18,6 +18,10 @@ from rsi_platform.protocols.model import ActivationRejected, Binding, BusinessRe
 from support import GEPA, phases, trial_settings
 
 
+DECISION = {"search_digest": "search", "validation_digest": "validation", "validation_split": "val",
+            "benchmark_lock": None, "author_optimizer": {"benchmark_adapter": None}}
+
+
 class ValidationTest(unittest.IsolatedAsyncioTestCase):
     async def test_unmatched_business_version_receipt_is_archived_without_a_grade(self):
         versions = {"code_commit": "a" * 40, "data_version": "snapshot-1", "model": {"id": "test-model"}}
@@ -40,7 +44,8 @@ class ValidationTest(unittest.IsolatedAsyncioTestCase):
                 entry, = ledger.db.execute("SELECT state, score, trace_digest, error FROM trials")
                 state, score, trace_digest, error = entry
                 self.assertEqual((state, score, error), ("failed", None, "activation_rejected"))
-                self.assertEqual(ledger.result(trace_digest)["receipt"]["business_versions"]["data_version"], "snapshot-2")
+                archived = json.loads((root / "traces" / f"{trace_digest}.json").read_bytes())
+                self.assertEqual(archived["receipt"]["business_versions"]["data_version"], "snapshot-2")
 
     async def test_gepa_receives_mean_and_acceptance_runs_fresh_trials(self):
         with TemporaryDirectory() as directory:
@@ -100,8 +105,7 @@ class ValidationTest(unittest.IsolatedAsyncioTestCase):
                 benchmark=SimpleNamespace(method="text_exact", validation_cases=lambda: (cases, "validation"),
                                           grade=lambda case, result, *_args, **_kw:
                                           Grade(float(result.output), "Fixture score")))
-            decision = {"search_digest": "search", "validation_digest": "validation", "validation_split": "val",
-                        "validation_min_correct_delta": 2}
+            decision = {**DECISION, "validation_min_correct_delta": 2}
             with Ledger(root, "repeat", 48, LocalTraceArchive(root)) as ledger:
                 old = await search_feedback(settings, ledger, baseline, list(cases), capture_traces=False, baseline=baseline)
                 new = await search_feedback(settings, ledger, candidate, list(cases), capture_traces=False, baseline=baseline)
@@ -183,7 +187,7 @@ class ValidationTest(unittest.IsolatedAsyncioTestCase):
                 return BusinessResult(current.native["resource_digests"]["rules"], {}, {}, {"request_id": request_id})
 
             settings = trial_settings(run, benchmark=benchmark, benchmark_version=benchmark.version, max_parallel_trials=2)
-            decision = {"search_digest": "search", "validation_split": "val", "validation_digest": "validation"}
+            decision = DECISION
             run_root = Path(directory) / "run"
             with Ledger(run_root, "run", 7, LocalTraceArchive(run_root)) as ledger:
                 ledger.register(baseline)
@@ -200,3 +204,26 @@ class ValidationTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(unchanged["state"], "no_upgrade")
             self.assertEqual(set(calls[3:]), {(version.id, case.id) for version in (baseline, candidate) for case in cases})
             self.assertFalse(any("reused" in row for row in report["baseline"] + report["candidate"]))
+
+    async def test_thresholded_feedback_fills_in_baseline_runs_the_optimizer_has_not_asked_for(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory) / "run"
+            binding = Binding("battery", "v1", "test", "opencode", "1", "test", "catalog", "rules")
+            baseline = Candidate(binding, "base", {"resource_digests": {"rule": "baseline"}})
+            candidate = Candidate(binding, "base", {"resource_digests": {"rule": "candidate"}})
+            case = Case("claim", "val", {"question": "claim"}, True)
+            scores = {baseline.id: cycle("000"), candidate.id: cycle("111")}
+
+            def run(current, _public, request_id):
+                return BusinessResult(next(scores[current.id]), {}, {}, {"request_id": request_id})
+
+            settings = trial_settings(
+                run, validation_repeats=3, validation_min_correct_delta=2,
+                benchmark=SimpleNamespace(method="text_exact", grade=lambda case, result, *_args, **_kw:
+                                          Grade(float(result.output), "Fixture score")))
+            with Ledger(root, "fill", 6, LocalTraceArchive(root)) as ledger:
+                ledger.register(baseline)
+                row, = await search_feedback(settings, ledger, candidate, [case], capture_traces=False, baseline=baseline)
+                self.assertEqual(row["score"], 1.0)
+                self.assertEqual(ledger.remaining(), 0)
+

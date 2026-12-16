@@ -1,4 +1,4 @@
-"""Run a pinned author program with stdin/stdout as its only I/O to the host."""
+"""Fetch pinned optimizer sources and run them in a Docker sandbox whose only channel to the host is stdin/stdout."""
 
 import asyncio
 import json
@@ -15,14 +15,18 @@ from rsi_platform.protocols.model import InfrastructureError, canonical
 _MAX_LINE = 4 * 1024 * 1024
 
 
+class GuestFault(Exception):
+    """The guest process broke the wire protocol or stopped. Host callback errors are never wrapped in this."""
+
+
 def require_image(optimizer) -> None:
     try:
         result = subprocess.run(["docker", "image", "inspect", optimizer.image],
                                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=10, check=False)
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise InfrastructureError("Docker is unavailable for the author optimizer") from exc
+        raise InfrastructureError("Docker is unavailable for the optimizer sandbox") from exc
     if result.returncode:
-        raise InfrastructureError(f"Author Docker image is unavailable locally: {optimizer.image}")
+        raise InfrastructureError(f"Optimizer Docker image is unavailable locally: {optimizer.image}")
 
 
 def fetch_source(optimizer, destination: Path) -> None:
@@ -69,7 +73,7 @@ async def run_guest(optimizer, source: Path, start: dict, handle, *, timeout: fl
             async def send(message):
                 data = canonical(message)
                 if len(data) >= _MAX_LINE:
-                    raise InfrastructureError("Author sandbox message exceeds the broker limit")
+                    raise InfrastructureError("Optimizer sandbox message exceeds the broker limit")
                 process.stdin.write(data + b"\n")
                 await process.stdin.drain()
 
@@ -78,22 +82,30 @@ async def run_guest(optimizer, source: Path, start: dict, handle, *, timeout: fl
                 async with asyncio.timeout(timeout) as clock:
                     await send(start)
                     while line := await process.stdout.readline():
-                        message = json.loads(line)
+                        try:
+                            message = json.loads(line)
+                        except ValueError as exc:
+                            raise GuestFault(f"Optimizer sandbox wrote a line that is not JSON: {exc}") from exc
                         if not isinstance(message, dict):
-                            raise ValueError("Author sandbox request must be a JSON object")
+                            raise GuestFault("Optimizer sandbox request must be a JSON object")
                         if message.get("operation") == "selected":
+                            if "candidate" not in message:
+                                raise GuestFault("Optimizer sandbox selected no candidate")
                             if await process.stdout.read(1) or await process.wait():
-                                raise InfrastructureError("Author sandbox failed after returning its selection")
+                                raise GuestFault("Optimizer sandbox failed after returning its selection")
                             return message["candidate"]
                         # HTTP, Git and the model gateway have their own timeouts.
                         remaining = clock.when() - loop.time()
                         clock.reschedule(None)
+                        # A failure here belongs to the host callback (a trial, a grader, a rejected
+                        # request) and keeps its own type and message instead of being blamed on the guest.
                         reply = await handle(message)
                         clock.reschedule(loop.time() + remaining)
                         await send({"value": reply})
-                raise InfrastructureError(f"Author sandbox stopped without selecting a candidate. See {log}")
-            except (TimeoutError, ValueError, TypeError, KeyError, BrokenPipeError, ConnectionResetError) as exc:
-                raise InfrastructureError(f"Author sandbox failed. See {log}. {exc}") from exc
+                raise GuestFault("Optimizer sandbox stopped without selecting a candidate")
+            except (GuestFault, TimeoutError, BrokenPipeError, ConnectionResetError) as exc:
+                reason = "timed out" if isinstance(exc, TimeoutError) else str(exc) or type(exc).__name__
+                raise InfrastructureError(f"Optimizer sandbox failed: {reason}. See {log}") from exc
             finally:
                 if process.returncode is None:
                     try:

@@ -14,12 +14,12 @@ def runtime_identity(binding: Binding, artifact: str) -> dict:
             "artifact_digest": artifact}
 
 
-def restore_business_candidate(value: dict, runtime: dict, files: dict, stage: str) -> tuple[Candidate, NativeBundle]:
-    """Validate and rebuild a v2 execution plan from the submitted candidate and local baseline."""
+def restore_business_candidate(value: dict, identity: dict, files: dict, stage: str) -> tuple[Candidate, NativeBundle]:
+    """Check a submitted candidate against the business's runtime identity and baseline files, and rebuild its edit plan."""
     try:
         binding = Binding(**value["binding"])
-        artifact = runtime["artifact_digest"]
-        if binding.protocol != BUNDLE_PROTOCOL or runtime_identity(binding, artifact) != runtime:
+        artifact = identity["artifact_digest"]
+        if binding.protocol != BUNDLE_PROTOCOL or runtime_identity(binding, artifact) != identity:
             raise ValueError("Candidate has a different business runtime")
         candidate = Candidate(binding, value["base_digest"], value["native"])
         if candidate.record() != value:

@@ -6,6 +6,7 @@ from contextlib import chdir
 from pathlib import Path
 from unittest.mock import patch
 
+from rsi_platform.application.experiments.lock import _behavior_digest
 from rsi_platform.application.setup.platform import load_platform_config
 from rsi_platform.application.setup.registrations import read_experiment
 from rsi_platform.infrastructure.optimizer.reflection import ReflectionModel
@@ -62,7 +63,7 @@ optimizer = "gepa@v1"
     def test_reflection_identity_records_the_declared_model_version(self):
         worker = {"mode": "chat-completions", "url": "http://127.0.0.1:8000", "model": "test-model",
                   "model_version": "deployment-01"}
-        model = ReflectionModel(worker, self.root, max_calls=1)
+        model = ReflectionModel(worker, max_calls=1)
         self.assertEqual(model.identity["model"], "test-model")
         self.assertEqual(model.identity["model_version"], "deployment-01")
 
@@ -97,3 +98,10 @@ optimizer = "gepa@v1"
             with self.assertRaisesRegex(ValueError, "does not allow Harness namespace invoice/primary"):
                 read_experiment(experiment, platform_config=platform)
             connect.assert_not_called()
+
+    def test_platform_build_ignores_comments_layout_and_docstrings(self):
+        original = b'"""Module."""\ndef f(x):\n    """Doc."""\n    return x + 1\n'
+        reworded = b'"""Another description."""\n# a comment\ndef f(x):\n\n    """Other doc."""\n    return x + 1  # same\n'
+        self.assertEqual(_behavior_digest(original), _behavior_digest(reworded))
+        self.assertNotEqual(_behavior_digest(original), _behavior_digest(original.replace(b"x + 1", b"x + 2")))
+

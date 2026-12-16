@@ -4,7 +4,6 @@ from __future__ import annotations
 import json
 
 from rsi_platform.integrations.businesses.trace.opencode import opencode_events
-from rsi_platform.protocols.model import canonical
 from rsi_platform.protocols.trace import CANONICAL_TRACE_FORMAT, TRACE_FORMAT, timestamp
 
 
@@ -21,7 +20,11 @@ def _availability(*entries):
 def normalize_terminal(raw, attachments, candidate, *, mapping_error=None):
     trace = raw["trace"]
     if trace["format"] == CANONICAL_TRACE_FORMAT:
-        return raw
+        if mapping_error is None:
+            return raw
+        # Keep the reason a business-supplied v2 record was rejected next to the record that is archived.
+        source = {**trace.get("extensions", {}).get("rsi.source", {}), "mapping_error": mapping_error}
+        return {**raw, "trace": {**trace, "extensions": {**trace.get("extensions", {}), "rsi.source": source}}}
     if trace["format"] != TRACE_FORMAT:
         raise ValueError("Unsupported business trace source")
     receipt = raw.get("receipt")
@@ -96,20 +99,3 @@ def _runtime_starts(trace, binding):
 def _total(measured, key):
     values = [item.get(key) for item in measured]
     return sum(values) if values and all(type(value) is int and value >= 0 for value in values) else None
-
-
-def scoring_output(output, trace, attachments):
-    if isinstance(output, str):
-        return output
-    if not isinstance(output, dict) or not isinstance(output.get("media_type"), str):
-        raise ValueError("Invalid business output")
-    content = output["content"]
-    if content["kind"] == "inline":
-        value = content["value"]
-        return value if isinstance(value, str) else canonical(value).decode()
-    if content["kind"] == "artifact":
-        if output["media_type"].startswith("text/") or output["media_type"] == "application/json":
-            ref = next(item for item in trace["attachments"] if item["artifact_id"] == content["artifact_id"])
-            return attachments[ref["sha256"]].decode("utf-8")
-        return canonical(content).decode()
-    raise ValueError("Completed business output must be inline or an artifact")

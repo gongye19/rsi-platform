@@ -10,7 +10,7 @@ from pathlib import Path
 
 from rsi_platform.infrastructure.files import write_json
 from rsi_platform.integrations.harnesses.repository import HarnessRepository
-from rsi_platform.integrations.harnesses.selectors import relative_path
+from rsi_platform.integrations.harnesses.native_files import relative_path
 from rsi_platform.integrations.harnesses.git_manifest import (
     OBJECT_ID,
     GitSnapshot,

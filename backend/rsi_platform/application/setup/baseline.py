@@ -11,7 +11,7 @@ from rsi_platform.integrations.harnesses.activation import runtime_identity
 from rsi_platform.integrations.harnesses.bundle import BUNDLE_PROTOCOL, runtime_lock
 from rsi_platform.integrations.harnesses.inventory import indexed_resources, inventory_record
 from rsi_platform.integrations.harnesses.runtimes import catalog_revision
-from rsi_platform.integrations.harnesses.git_manifest import OBJECT_ID
+from rsi_platform.integrations.harnesses.git_manifest import OBJECT_ID, GitSnapshot
 from rsi_platform.application.releases.versions import GitHarness
 from rsi_platform.protocols.model import Binding
 from rsi_platform.protocols.validation import check_fields, positive, required_text
@@ -53,10 +53,7 @@ def _baseline_ref(config: dict, capabilities: dict, frozen: dict | None) -> tupl
     if commit is not None and not _full_commit(commit):
         raise ValueError("Git baseline_commit must be a full commit ID")
     if "baseline" in config:
-        ref = required_text(config, "baseline")
-        if ref.startswith("refs/heads/") and commit is None:
-            raise ValueError("Pin baseline_commit when the Git baseline is a branch")
-        return ref, commit
+        return required_text(config, "baseline"), commit
     if commit is not None:
         return commit, commit
     if frozen is not None:
@@ -70,6 +67,14 @@ def _baseline_ref(config: dict, capabilities: dict, frozen: dict | None) -> tupl
         raise ValueError("Business did not report active_harness.git_commit as a full Git commit. "
                          "Activate a harness or set [baseline] explicitly.")
     return commit, commit
+
+
+def open_local_baseline(local_root: Path, remote: HarnessRepository, commit: str) -> tuple[HarnessRepository, GitSnapshot]:
+    """Open the candidate repository a finished run left behind and read the baseline it was seeded with."""
+    if not (local_root / "HEAD").is_file():
+        raise ValueError("The original local experiment repository is required")
+    local = HarnessRepository(str(local_root.resolve()), remote.business_id, remote.harness_id, remote.artifact_digest)
+    return local, local.load(local.baseline_ref(commit), expected=commit, baseline=True)
 
 
 def load_git_harness(config: dict, business_id: str, *, capabilities: dict | None = None, frozen: dict | None = None,
@@ -88,11 +93,9 @@ def load_git_harness(config: dict, business_id: str, *, capabilities: dict | Non
         baseline = repository.load(ref, expected=commit, baseline=True)
         local = None
     else:
-        if not (local_root / "HEAD").is_file() or frozen is None:
-            raise ValueError("The original local experiment repository is required")
-        local = HarnessRepository(str(local_root.resolve()), business_id, repository.harness_id, artifact)
-        pinned = required_text(frozen, "baseline_commit")
-        baseline = local.load(local.baseline_ref(pinned), expected=pinned, baseline=True)
+        if frozen is None:
+            raise ValueError("The original local experiment repository requires its frozen baseline")
+        local, baseline = open_local_baseline(local_root, repository, required_text(frozen, "baseline_commit"))
     if baseline.manifest["origin"]["stage"] not in {"baseline", "released"}:
         raise ValueError("Git baseline must be an initial or released harness")
     if artifact is not None and baseline.manifest["runtime"]["artifact_digest"] != artifact:

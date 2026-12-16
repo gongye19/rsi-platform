@@ -19,7 +19,7 @@ from rsi_platform.protocols.model import BusinessResult, canonical, digest
 from rsi_platform.receiver.model_gateway import serving
 
 
-class RegistryTest(unittest.TestCase):
+class BenchmarkStoreTest(unittest.TestCase):
     def setUp(self):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)

@@ -14,37 +14,36 @@ from rsi_platform.protocols.validation import required_text
 
 LOCK_SCHEMA = "rsi.experiment-lock.v1"
 LOCK_FILE = "experiment.lock.json"
+VALIDATION_REPORT = "validation-report.json"
+VALIDATION_DIGEST_KEY = "validation_digest"  # where a decision records the digest of its validation split
 LOCK_METADATA = {"lock_digest", "source_config", "source_platform_config"}
+
+
+def _behavior_digest(source: bytes) -> str:
+    """Hash a module's syntax tree without comments, layout or docstrings, so only code changes move the lock."""
+    tree = ast.parse(source)
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and ast.get_docstring(node) is not None:
+            node.body = node.body[1:] or [ast.Pass()]
+    return hashlib.sha256(ast.dump(tree).encode()).hexdigest()
 
 
 def _platform_build() -> str:
     root = files("rsi_platform")
     components = {}
+
     def include(directory, prefix: str = "") -> None:
         for path in directory.iterdir():
             name = f"{prefix}{path.name}"
             if path.is_dir() and path.name != "__pycache__":
                 include(path, name + "/")
             elif path.name.endswith(".py"):
-                # The syntax tree omits comments and layout, so only behavior changes move the lock.
-                components[name] = hashlib.sha256(ast.dump(ast.parse(path.read_bytes())).encode()).hexdigest()
+                components[name] = _behavior_digest(path.read_bytes())
             elif path.name.endswith(".toml"):
                 components[name] = digest(tomllib.loads(path.read_text(encoding="utf-8")))
 
     include(root)
     return digest(components)
-
-
-def capture_policy(data: dict) -> dict:
-    capture = data.get("capture", {})
-    if not isinstance(capture, dict) or capture.keys() - {"optimizer_debug", "optimizer_exports"}:
-        raise ValueError("Invalid capture configuration")
-    debug, exports = capture.get("optimizer_debug", False), capture.get("optimizer_exports", [])
-    if type(debug) is not bool or not isinstance(exports, list) or not all(isinstance(item, str) and item for item in exports):
-        raise ValueError("capture requires a boolean optimizer_debug and an array of optimizer export IDs")
-    if len(exports) != len(set(exports)):
-        raise ValueError("Duplicate optimizer export ID")
-    return {"optimizer_debug": debug, "optimizer_exports": exports}
 
 
 def make_lock(experiment, settings, decision: dict) -> dict:
@@ -79,7 +78,7 @@ def make_lock(experiment, settings, decision: dict) -> dict:
                 lock["business"]["active_harness_commit"] = capabilities["active_harness"]["git_commit"]
         if "business_versions" in decision:
             lock["business"]["versions"] = decision["business_versions"]
-        lock["business"].update(connector=business.get("adapter", "http"), trace_format=settings.source_trace_format,
+        lock["business"].update(connector=business["adapter"], trace_format=settings.source_trace_format,
                                 protocol=CANONICAL_TRACE_FORMAT, endpoint_digest=digest(required_text(business, "url")))
         lock["benchmark"] = {**registered["benchmark"], "snapshot": decision["benchmark_lock"],
                              "package_digest": decision["benchmark_package_digest"], "method": settings.benchmark.method}
@@ -105,10 +104,13 @@ def load_lock(path: Path) -> dict:
     return lock
 
 
+def verify_bundle_lock(bundle: dict, lock: dict) -> None:
+    if bundle.get("lock_digest") != lock["lock_digest"] or bundle.get("compatibility") != lock["decision"]:
+        raise ValueError("The accepted bundle does not match its original experiment lock")
+
+
 def verify_prepared_lock(expected: dict | None, actual: dict) -> None:
     if expected is not None and expected["lock_digest"] != actual["lock_digest"]:
-        if expected.get("config_entry") != actual.get("config_entry"):
-            raise ValueError("Experiment configuration entry changed. Generate a new preflight lock")
         fields = sorted(key for key in set(expected) | set(actual) if key not in LOCK_METADATA
                         and (key not in expected or key not in actual or digest(expected[key]) != digest(actual[key])))
         raise ValueError(f"Experiment conditions changed since preflight: {', '.join(fields)}")

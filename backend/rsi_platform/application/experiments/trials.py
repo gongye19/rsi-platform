@@ -1,4 +1,4 @@
-"""Coordinate a business trial, evidence storage, and Benchmark scoring."""
+"""Coordinate a business trial, its archived trace, and Benchmark scoring."""
 from __future__ import annotations
 
 import asyncio
@@ -37,7 +37,7 @@ async def trial(settings: Settings, ledger: TrialLedger, candidate: Candidate, c
     key = ledger.reserve(candidate, phase, case.id, case.public)
     try:
         if delivery is None:
-            delivery = await stage(settings, ledger, candidate)
+            delivery = await stage(settings, ledger, candidate, settings.benchmark_version)
         upload = await asyncio.to_thread(settings.git.execution_upload, delivery, candidate)
         result = await asyncio.to_thread(settings.service.run_bundle, candidate, case.public, key, delivery, upload)
         trace_digest = ledger.collect(key, result)
@@ -65,7 +65,8 @@ async def independent_eval(settings: Settings, ledger: TrialLedger, candidate: C
 
 
 async def validation_score(settings, ledger, candidate, case, phase, delivery=None, *, reuse):
-    repeats = settings.validation_repeats if case.split == "val" else 1
+    """Score one validation case `validation_repeats` times. `reuse` counts the search-phase runs already graded."""
+    repeats = settings.validation_repeats
     rows = []
     if reuse:
         rows = [{**row, "reused": True}
@@ -81,12 +82,12 @@ async def validation_score(settings, ledger, candidate, case, phase, delivery=No
             "trace_digest": rows[0]["trace_digest"], "repetitions": rows}
 
 
-async def stage(settings: Settings, ledger: TrialLedger, candidate: Candidate) -> GitDelivery:
+async def stage(settings, ledger: TrialLedger, candidate: Candidate, benchmark_version: str | None = None) -> GitDelivery:
+    """Commit a candidate to the run's Git branch and record the commit in the ledger."""
     delivery = await asyncio.to_thread(settings.git.stage, candidate, ledger.run_id, settings.optimizer.name,
-                                       settings.optimizer.id, settings.benchmark_version,
+                                       settings.optimizer.id, benchmark_version,
                                        algorithm_source=settings.optimizer.commit)
-    if settings.git.local is not None:
-        ledger.candidate_commit(candidate.id, delivery.reference(candidate.id))
+    ledger.candidate_commit(candidate.id, delivery.reference(candidate.id))
     return delivery
 
 
@@ -137,6 +138,8 @@ async def search_feedback(settings: Settings, ledger: TrialLedger, candidate: Ca
     benchmark_adapter = settings.optimizer.benchmark_adapter
     component_feedback = settings.optimizer.component_trace() if capture_traces else None
     include_usage = settings.optimizer.target_token_usage
+    validation_reserve = (2 * settings.benchmark.search_snapshot().validation_count * settings.validation_repeats
+                          if include_usage else 0)
 
     async def evaluate(case: Case) -> dict:
         failed = False
@@ -147,10 +150,12 @@ async def search_feedback(settings: Settings, ledger: TrialLedger, candidate: Ca
             trial_delta = settings.validation_trial_score_delta
             if minimum is not None or trial_delta is not None:
                 if baseline is None:
-                    raise ValueError("Binary validation requires the frozen baseline candidate")
-                prior = (row["repetitions"] if baseline.id == candidate.id else
-                         ledger.validation_results(baseline, case.id, case.public, settings.validation_repeats))
-                outcome = compare_case(prior, row["repetitions"], repeats=settings.validation_repeats,
+                    raise ValueError("Thresholded validation requires the frozen baseline candidate")
+                # An optimizer may score a candidate on a case before it scored the baseline there,
+                # so the baseline's runs are filled in on demand and then reused.
+                prior = row if baseline.id == candidate.id else await validation_score(
+                    settings, ledger, baseline, case, "val", reuse=True)
+                outcome = compare_case(prior["repetitions"], row["repetitions"], repeats=settings.validation_repeats,
                                        minimum_correct_delta=minimum, trial_score_delta=trial_delta)
                 # Keep GEPA's validation grades on the existing zero-to-one scale.
                 score = (outcome["score"] + 1) / 2
@@ -158,9 +163,11 @@ async def search_feedback(settings: Settings, ledger: TrialLedger, candidate: Ca
         else:
             try:
                 request_id, result, trace_digest = await trial(settings, ledger, candidate, case, case.split)
-                if include_usage and result.usage.get("total_tokens") is None:
+                if include_usage and result.usage.get("total_tokens") is None and ledger.remaining() > validation_reserve:
                     # Preserve the incomplete attempt and obtain a new measurement instead of
                     # letting one rate-limited model request invalidate the whole search baseline.
+                    # The optimizer's own budget does not count this extra trial, so it is only spent
+                    # while the trials reserved for final validation stay untouched.
                     ledger.fail(request_id, "agent_usage_unavailable")
                     request_id, result, trace_digest = await trial(settings, ledger, candidate, case, case.split)
             except BusinessRunFailed as error:

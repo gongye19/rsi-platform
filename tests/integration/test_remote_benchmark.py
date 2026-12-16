@@ -11,9 +11,10 @@ from threading import Thread
 from urllib.parse import parse_qs, urlsplit
 from unittest.mock import patch
 
+from rsi_platform.infrastructure.http import JsonHttp
 from rsi_platform.integrations.benchmarks.graders.remote import (
     FORMAT,
-    RemoteBenchmark,
+    RemoteGrader,
     RemoteGradeError,
     wire_digest,
 )
@@ -58,7 +59,7 @@ def provider(*, fail_grade=False, tamper=False, score=0):
             elif path.path.endswith("/cases"):
                 split = parse_qs(path.query)["split"][0]
                 seen.append((split, token))
-                if (split == "sealed") != (token == "Bearer sealed"):
+                if token != "Bearer search":
                     self.write({}, 403)
                     return
                 rows = cases[split]
@@ -81,20 +82,20 @@ def provider(*, fail_grade=False, tamper=False, score=0):
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
-            benchmark = RemoteBenchmark(f"http://127.0.0.1:{server.server_port}", "smoke", "v1", "search",
-                                        interval=0.001)
+            benchmark = RemoteGrader(JsonHttp(f"http://127.0.0.1:{server.server_port}", "search"), "smoke", "v1",
+                                     interval=0.001)
             yield benchmark, seen, submitted
         finally:
             server.shutdown()
             thread.join()
 
 
-class RemoteBenchmarkTest(unittest.TestCase):
+class RemoteGraderTest(unittest.TestCase):
     def test_registered_snapshot_pins_continuous_grader_and_uses_canonical_cases(self):
         with provider(score=0.625) as (remote, _, submitted), TemporaryDirectory() as directory:
             path = Path(directory)
             cases = {split: [{"id": case.id, "split": split, "public": case.public, "expected": None}
-                             for case in remote.search_snapshot().cases if case.split == split]
+                             for case in remote.cases() if case.split == split]
                      for split in ("train", "val")}
             source = {"splits": {split: _split_metadata(rows) for split, rows in cases.items()},
                       "input_schema": {"type": "object"}, "output_schema": {"type": "string"}, "fixtures": []}
@@ -119,26 +120,24 @@ class RemoteBenchmarkTest(unittest.TestCase):
             self.assertEqual(grade.score, 0.625)
             self.assertEqual(submitted["body"]["benchmark_digest"], upstream["benchmark_digest"])
 
-    def test_search_only_fetches_two_splits_and_grades_async(self):
+    def test_fetches_each_split_once_and_grades_async(self):
         with provider() as (benchmark, seen, submitted):
-            snapshot = benchmark.search_snapshot()
+            cases = benchmark.cases()
             self.assertEqual(seen, [("train", "Bearer search"), ("val", "Bearer search")])
-            self.assertEqual(snapshot.split_counts, {"train": 1, "val": 1})
-            case = snapshot.cases[1]
+            self.assertEqual([case.split for case in cases], ["train", "val"])
+            case = cases[1]
             saved = {}
             grade = benchmark.grade(case, BusinessResult("wrong", {}, {}, {"trace": {}}), "a" * 64,
                                     request_id="b" * 64, candidate_id="candidate", record=saved.__setitem__)
             self.assertEqual(grade.score, 0)
             self.assertEqual(submitted["key"], grade.evaluation_id)
             self.assertEqual(saved["job"]["state"], "completed")
-            validation, digest = benchmark.validation_cases()
+            self.assertEqual(benchmark.cases(), cases)
             self.assertEqual(seen, [("train", "Bearer search"), ("val", "Bearer search")])
-            self.assertEqual([case.split for case in validation], ["val"])
-            self.assertEqual(digest, snapshot.validation_digest)
 
     def test_failed_judge_is_diagnostic_without_score(self):
         with provider(fail_grade=True) as (benchmark, _, _):
-            case = benchmark.search_snapshot().cases[0]
+            case = benchmark.cases()[0]
             saved = {}
             with self.assertRaisesRegex(RemoteGradeError, "judge_timeout"):
                 benchmark.grade(case, BusinessResult("answer", {}, {}, {"trace": {}}), "a" * 64,
@@ -149,4 +148,4 @@ class RemoteBenchmarkTest(unittest.TestCase):
     def test_rejects_changed_case_at_pinned_version(self):
         with provider(tamper=True) as (benchmark, _, _):
             with self.assertRaisesRegex(ValueError, "split digest mismatch"):
-                benchmark.search_snapshot()
+                benchmark.cases()

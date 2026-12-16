@@ -11,7 +11,7 @@ from referencing import Registry
 from referencing.exceptions import Unresolvable
 
 from rsi_platform.integrations.benchmarks.cases import parse_cases, validate_split_isolation
-from rsi_platform.integrations.benchmarks.contracts import GRADERS, VALIDATION_BENCHMARK_FORMAT, Case, Grade, RemoteGrader, SearchSnapshot
+from rsi_platform.integrations.benchmarks.contracts import GRADERS, PACKAGE_FORMAT, Case, Grade, Grader, SearchSnapshot
 from rsi_platform.integrations.benchmarks.graders.local import JSON_METHODS, decode_json_output, score_case
 from rsi_platform.protocols.model import canonical, digest
 from rsi_platform.protocols.validation import HEX, IDENTIFIER
@@ -103,17 +103,17 @@ class RegisteredBenchmark:
     cases: dict[str, list[dict]]
     _parsed: dict[str, tuple[Case, ...]] = field(repr=False)
     _output_schema: Draft202012Validator = field(repr=False)
-    _grader: RemoteGrader | None = field(default=None, repr=False, compare=False)
+    _grader: Grader | None = field(default=None, repr=False, compare=False)
 
     @classmethod
     def from_source(cls, manifest, cases) -> RegisteredBenchmark:
         if not isinstance(manifest, dict) or not isinstance(cases, dict) or set(cases) != set(SPLITS):
             raise ValueError("A Benchmark snapshot requires a manifest and train/val cases")
         source_format = manifest.get("format")
-        legacy = source_format == VALIDATION_BENCHMARK_FORMAT
+        legacy = source_format == PACKAGE_FORMAT
         required = LEGACY_FIELDS if legacy else MANIFEST_FIELDS
-        if source_format not in (VALIDATION_BENCHMARK_FORMAT, SNAPSHOT_FORMAT) or not required <= manifest.keys() <= required | {"context"}:
-            raise ValueError(f"Import requires a {SNAPSHOT_FORMAT} snapshot or a {VALIDATION_BENCHMARK_FORMAT} package")
+        if source_format not in (PACKAGE_FORMAT, SNAPSHOT_FORMAT) or not required <= manifest.keys() <= required | {"context"}:
+            raise ValueError(f"Import requires a {SNAPSHOT_FORMAT} snapshot or a {PACKAGE_FORMAT} package")
         validate_identity(manifest["benchmark_id"], manifest["version"])
         if not isinstance(manifest["splits"], dict) or set(manifest["splits"]) != set(SPLITS):
             raise ValueError("Benchmark manifest must contain train and val splits")
@@ -140,7 +140,7 @@ class RegisteredBenchmark:
             rows = cases[split]
             if not isinstance(rows, list):
                 raise ValueError(f"Benchmark {split} cases must be an array")
-            parsed[split] = parse_cases(enumerate(rows, start=1), {split}, method=method, packaged=True,
+            parsed[split] = parse_cases(enumerate(rows, start=1), split, method=method,
                                         requires_question=legacy, fixture_ids=None if legacy else fixture_ids)
             for case in parsed[split]:
                 try:

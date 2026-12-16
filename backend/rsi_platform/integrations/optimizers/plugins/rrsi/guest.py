@@ -65,7 +65,7 @@ def bounded_workspace(workspace_type, targets):
             name = self._safe(rel).relative_to(self.dir).as_posix()
             grant = targets.get(name)
             if not grant or not (grant["create"] or grant["delete"]):
-                return f"ERROR: creating {name} is outside the edit plan"
+                return f"ERROR: writing the whole file {name} is outside the edit plan; use edit_file on its content"
             return super().write(rel, content)
 
     return Workspace

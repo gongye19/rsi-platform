@@ -5,19 +5,18 @@ from importlib import import_module
 from pathlib import Path
 
 from rsi_platform.application.setup.baseline import git_inventory, registered_harness
+from rsi_platform.application.setup.platform import CAPTURE_FIELDS
 from rsi_platform.application.setup.registrations import ExperimentInput
 from rsi_platform.application.experiments.context import Settings, EvidenceSettings
-from rsi_platform.application.experiments.lock import capture_policy
 from rsi_platform.integrations.benchmarks.registration import connect_registered_grader, load_run_benchmark
-from rsi_platform.integrations.harnesses.bundle import NativeBundle
+from rsi_platform.integrations.harnesses.bundle import BUNDLE_OPERATION, NativeBundle
 from rsi_platform.integrations.harnesses.git_manifest import UPLOAD_FORMAT
 from rsi_platform.integrations.harnesses.inventory import compile_edit_plan
-from rsi_platform.integrations.harnesses.runtime_releases import ACTIVE_RELEASES, BUNDLE_OPERATION
+from rsi_platform.integrations.harnesses.runtime_releases import ACTIVE_RELEASES
 from rsi_platform.integrations.optimizers.compatibility import automatic_edit_plan, require_runtime_pair
 from rsi_platform.infrastructure.optimizer.reflection import ReflectionModel
 from rsi_platform.infrastructure.optimizer.sandbox import run_guest
-from rsi_platform.integrations.optimizers.host import SearchHost, EvidenceAnalysis, EvidenceConfig, SearchConfig
-from rsi_platform.integrations.optimizers.text_projection import optimizer_projection
+from rsi_platform.integrations.optimizers.host import EvidenceAnalysis, EvidenceConfig, SearchConfig, SearchHost, optimizer_projection
 from rsi_platform.protocols.trace import CANONICAL_TRACE_FORMAT, TRACE_FORMAT
 from rsi_platform.protocols.validation import check_fields, positive
 
@@ -60,34 +59,42 @@ def load_settings(experiment: ExperimentInput, *, replaying: bool = False,
             if compatible is not None and compatible["operation"] != target.operation:
                 raise ValueError(f"The selected target {item['id']} requires {compatible['operation']}")
     budget = experiment.budget
-    capture = capture_policy({"capture": experiment.capture})
+    capture = capture_policy(experiment.capture)
     max_proposals = positive(budget.get("max_proposals", 20), "max_proposals", integer=True)
-    config_dir = experiment.path.parent
     if benchmark is None:
-        if budget.keys() - {"max_proposals"}:
-            raise ValueError("Archived evidence experiments use a proposal budget without trial or validation settings")
         return EvidenceSettings(native_bundle=native_bundle, optimizer=optimizer, parameters=experiment.parameters, reflection_model=experiment.reflection_model,
-                                config_dir=config_dir, max_proposals=max_proposals, git=source,
+                                max_proposals=max_proposals, git=source,
                                 inputs=experiment.inputs, capture=capture)
     capabilities = harness.capabilities
     check_fields(capabilities, {"harness_bundle_format": UPLOAD_FORMAT}, what="Business capabilities")
     trace_format = capabilities.get("trace_format")
     if trace_format not in (TRACE_FORMAT, CANONICAL_TRACE_FORMAT) or CANONICAL_TRACE_FORMAT not in optimizer.trace_formats:
-        raise ValueError(f"Author experiments require {CANONICAL_TRACE_FORMAT} or a supported source mapped to it")
+        raise ValueError(f"Benchmark experiments require {CANONICAL_TRACE_FORMAT} or a supported source mapped to it")
     benchmark = connect_registered_grader(benchmark, experiment.benchmark, capabilities)
     repeats, minimum, trial_delta = validation_policy(budget, benchmark, optimizer)
     business = experiment.business
-    service = harness.endpoint.runner(native_bundle, positive(business.get("timeout_seconds", 60), "timeout_seconds"),
-                                      positive(business.get("poll_seconds", 0.25), "poll_seconds"))
+    service = harness.endpoint.runner(native_bundle, positive(business.get("timeout_seconds", 60), "business.timeout_seconds"),
+                                      positive(business.get("poll_seconds", 0.25), "business.poll_seconds"))
     return Settings(
         native_bundle=native_bundle, service=service, optimizer=optimizer, parameters=experiment.parameters, benchmark=benchmark,
-        reflection_model=experiment.reflection_model, config_dir=config_dir,
+        reflection_model=experiment.reflection_model,
         max_trials=positive(budget.get("max_trials", 100), "max_trials", integer=True),
         max_proposals=max_proposals, git=source, trace_events=optimizer.trace_events,
         max_parallel_trials=positive(budget.get("max_parallel_trials", 1), "max_parallel_trials", integer=True),
         validation_repeats=repeats, validation_min_correct_delta=minimum, validation_trial_score_delta=trial_delta,
         source_trace_format=trace_format, capture=capture, inputs=experiment.inputs, business_capabilities=capabilities,
     )
+
+
+def capture_policy(capture: dict) -> dict:
+    if not isinstance(capture, dict) or capture.keys() - CAPTURE_FIELDS:
+        raise ValueError(f"capture accepts {', '.join(sorted(CAPTURE_FIELDS))}")
+    debug, exports = capture.get("optimizer_debug", False), capture.get("optimizer_exports", [])
+    if type(debug) is not bool or not isinstance(exports, list) or not all(isinstance(item, str) and item for item in exports):
+        raise ValueError("capture requires a boolean optimizer_debug and an array of optimizer export IDs")
+    if len(exports) != len(set(exports)):
+        raise ValueError("Duplicate optimizer export ID")
+    return {"optimizer_debug": debug, "optimizer_exports": exports}
 
 
 def validation_policy(budget, benchmark, optimizer):
@@ -114,5 +121,5 @@ def configured_host(config: SearchConfig | EvidenceConfig) -> SearchHost | Evide
     expected = SearchHost if config.optimizer.benchmark_adapter is not None else EvidenceAnalysis
     if not issubclass(strategy, expected):
         raise ValueError(f"{config.optimizer.id} host does not implement its declared experiment workflow")
-    reflection = ReflectionModel(config.reflection_model, config.config_dir, config.max_proposals)
+    reflection = ReflectionModel(config.reflection_model, config.max_proposals)
     return strategy(config, reflection, run_guest)

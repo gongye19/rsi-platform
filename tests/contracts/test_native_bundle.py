@@ -7,8 +7,12 @@ from pathlib import Path
 from rsi_platform.integrations.harnesses.bundle import BUNDLE_PROTOCOL, NativeBundle
 from rsi_platform.integrations.harnesses.capabilities import GROUPS, group_catalog
 from rsi_platform.integrations.harnesses.runtime_releases import catalog_records
+from rsi_platform.integrations.harnesses.documents import parse_document, split_skill_document
+from rsi_platform.integrations.harnesses.inventory import compile_edit_plan, discover_resources
+from rsi_platform.integrations.harnesses.repository import bundle_paths_for, checkout_paths_for
 from rsi_platform.integrations.harnesses.runtimes import catalog_revision, specs_for
-from rsi_platform.integrations.harnesses.selectors import checked_files, decode_native_file, matches_path, matches_spec
+from rsi_platform.integrations.harnesses.native_files import checked_files, decode_native_file
+from rsi_platform.integrations.harnesses.selectors import matches_path, matches_spec
 from rsi_platform.protocols.model import ActivationRejected, Binding, digest
 
 
@@ -130,3 +134,34 @@ class NativeBundleTest(unittest.TestCase):
                 checked_files(files)
         with self.assertRaisesRegex(ValueError, "must be UTF-8 text, not binary: project/.DS_Store"):
             decode_native_file("project/.DS_Store", b"\x00\x01\xff\xfe")
+
+    def test_checkout_paths_map_back_to_the_same_bundle_paths_or_are_refused(self):
+        runtime = {"family": "opencode", "version": "2.5.1"}
+        paths = ["project/AGENTS.md", "project/.opencode/agents/audit.md", "skills/invoice/SKILL.md"]
+        stored = checkout_paths_for(paths, runtime)
+        self.assertEqual(stored["project/AGENTS.md"], "AGENTS.md")
+        self.assertEqual(bundle_paths_for(stored.values(), runtime), stored)
+        with self.assertRaisesRegex(ValueError, "project/skills/a/SKILL.md would be stored as skills/a/SKILL.md"):
+            checkout_paths_for(["project/skills/a/SKILL.md"], runtime)
+        with self.assertRaisesRegex(ValueError, "must be under project/ or one of skills/: notes/a.md"):
+            checkout_paths_for(["notes/a.md"], runtime)
+
+    def test_frontmatter_is_split_by_one_rule_for_parsing_and_for_skill_bodies(self):
+        skill = "---\nname: invoice\ndescription: |\n  Totals.\n  ---\n  Still the description.\n---\nBody\n"
+        header, body = split_skill_document("skills/invoice/SKILL.md", skill)
+        self.assertEqual((header + body, body), (skill, "Body\n"))
+        self.assertEqual(parse_document(skill, "markdown")["body"], body)
+        with self.assertRaisesRegex(ValueError, "requires valid native frontmatter"):
+            split_skill_document("skills/invoice/SKILL.md", "---\nname: invoice\n---\nBody\n")
+        with self.assertRaisesRegex(ValueError, "Invalid native markdown configuration"):
+            parse_document("---\nupdated: 2026-12-01\n---\nBody\n", "markdown")
+        with self.assertRaisesRegex(ValueError, "project/.opencode/agents/a.md: Invalid native markdown"):
+            discover_resources("opencode", "2.5.1", {"project/.opencode/agents/a.md": "---\nupdated: 2026-12-01\n---\nBody\n"})
+
+    def test_two_resources_cannot_share_one_projected_name(self):
+        files = {"skills/foo/SKILL.md": "---\nname: foo\ndescription: d\n---\nA",
+                 "project/.opencode/skills/foo/SKILL.md": "---\nname: foo\ndescription: d\n---\nB"}
+        targets = [{"id": f"skills:{path}"} for path in files]
+        with self.assertRaisesRegex(ValueError, "would both be shown to the optimizer as skills/foo/SKILL.md"):
+            compile_edit_plan(binding("opencode", "1.18.32"), files, {"targets": targets}, native_paths=False)
+

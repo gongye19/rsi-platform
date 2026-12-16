@@ -1,4 +1,4 @@
-"""Regression tests for shared catalog and author candidate write boundaries."""
+"""Regression tests for the shared catalog and the write boundaries of optimizer candidates."""
 
 import json
 import tempfile
@@ -40,8 +40,8 @@ CREATES_RULES = replace(GEPA, runtime_rules=(*GEPA.runtime_rules, RuntimeRule(
     "opencode", ("1.18.32",), "instructions_rules", "project/AGENTS.md", "create_text_file", "verified", "test fixture")))
 
 
-class AuthorContractTest(unittest.TestCase):
-    def test_registered_authors_have_a_host_strategy_and_guest_entrypoint(self):
+class OptimizerContractTest(unittest.TestCase):
+    def test_registered_optimizers_have_a_host_strategy_and_guest_entrypoint(self):
         for name in OPTIMIZERS:
             for optimizer in optimizer_versions(name):
                 with self.subTest(optimizer=optimizer.id, commit=optimizer.commit):

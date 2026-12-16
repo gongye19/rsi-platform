@@ -1,4 +1,4 @@
-"""Read a versioned experiment and observe the registered business deployment."""
+"""Read a versioned experiment and resolve the registrations it references."""
 from __future__ import annotations
 
 import tomllib
@@ -15,6 +15,7 @@ from rsi_platform.application.setup.platform import (
     table,
 )
 from rsi_platform.integrations.benchmarks.registration import BENCHMARK_FIELDS
+from rsi_platform.integrations.harnesses.bundle import BUNDLE_OPERATION
 from rsi_platform.integrations.inputs import InputSnapshot, load_input_snapshot, restore_input_snapshot
 from rsi_platform.integrations.optimizers.manifests import OptimizerManifest, resolve_optimizer
 from rsi_platform.protocols.model import digest
@@ -87,7 +88,7 @@ def read_experiment(path: Path, *, platform_config: Path | None = None, recorded
     benchmark_entry = platform.entry("benchmarks", benchmark_ref, BENCHMARK_FIELDS) if benchmark_ref else {}
     name, optimizer_version = reference(optimizer_ref)
 
-    # A registration's selected platform adapter version pins the author commit.
+    # The selected platform version of an optimizer pins its upstream commit.
     optimizer = resolve_optimizer(name, version=optimizer_version)
     if (optimizer.benchmark_adapter is not None) != (benchmark_ref is not None):
         requirement = "requires" if optimizer.benchmark_adapter is not None else "does not accept"
@@ -137,7 +138,7 @@ def read_experiment(path: Path, *, platform_config: Path | None = None, recorded
         parameters=_optimizer_parameters(data.get("parameters", {}), platform, optimizer_ref, optimizer),
         budget=_run_budget(defaults, data, uses_benchmark=benchmark is not None),
         capture=defaults.get("capture", {}) | table(data, "capture", CAPTURE_FIELDS),
-        targets=_edit_targets(data.get("targets", []), native=optimizer.operation == "edit_native_resources"),
+        targets=_edit_targets(data.get("targets", []), native=optimizer.operation == BUNDLE_OPERATION),
         target=target, registrations=registrations, platform=platform, inputs=inputs,
     )
 

@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from rsi_platform.infrastructure.files import write_json
-from rsi_platform.integrations.harnesses.repository import flat_file_paths
+from rsi_platform.integrations.harnesses.repository import checkout_paths_for
 
 PROJECT = Path(__file__).resolve().parents[2]
 
@@ -34,7 +34,7 @@ def cli(env: dict, *args, expect=0, timeout=420) -> dict:
 def seed_git_demo(root, editor, env, repository, runtime, files, index=None):
     baseline_ref = repository.release_ref("v0")
     source = root / "baseline-source"
-    for name, git_path in flat_file_paths(files).items():
+    for name, git_path in checkout_paths_for(files, runtime).items():
         target = source / git_path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(files[name], encoding="utf-8")

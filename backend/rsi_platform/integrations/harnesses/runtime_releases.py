@@ -8,7 +8,6 @@ from importlib.resources import files
 
 from rsi_platform.protocols.validation import HEX
 
-BUNDLE_OPERATION = "edit_native_resources"
 
 
 def _load_releases() -> dict:
@@ -41,15 +40,6 @@ ACTIVE_RELEASES = frozenset(key for key, row in _TARGETS.items() if row["mainten
 def opencode_uses_v1_config(version: str) -> bool:
     resolve("opencode", version)
     return _TARGETS["opencode", version]["config_generation"] == "v1"
-
-
-@dataclass(frozen=True)
-class Component:
-    id: str
-    operation: str
-    protocol: str
-    loader: str
-    evidence: str
 
 
 @dataclass(frozen=True)

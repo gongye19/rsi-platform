@@ -1,15 +1,11 @@
-"""Run original author search and paired validation."""
+"""Run an optimizer search with paired validation, or a proposal from archived inputs."""
 from __future__ import annotations
 
-import asyncio
 from functools import partial
 from statistics import mean
 
-from rsi_platform.integrations.benchmarks.contracts import (
-    VALIDATION_DIGEST_KEY,
-    VALIDATION_REPORT,
-    VALIDATION_SPLIT,
-)
+from rsi_platform.application.experiments.lock import VALIDATION_DIGEST_KEY, VALIDATION_REPORT
+from rsi_platform.integrations.benchmarks.contracts import VALIDATION_SPLIT
 from rsi_platform.application.experiments.context import Settings, EvidenceSettings
 from rsi_platform.application.experiments.trials import (
     ACCEPTANCE_PHASE,
@@ -44,14 +40,14 @@ async def validate_selection(settings, ledger, candidate, baseline, decision, pr
     An optimizer may rank candidates on `val` scores. Reusing those scores here would accept the
     candidate on the same noisy sample that selected it, so both versions are run again.
     """
-    validation_hash = decision[VALIDATION_DIGEST_KEY]
+    validation_digest = decision[VALIDATION_DIGEST_KEY]
     ledger.state("frozen", candidate_id=candidate.id, baseline_id=baseline.id)
     if candidate.id == baseline.id:
         ledger.state("no_upgrade", candidate_id=candidate.id, reason="algorithm selected the baseline", proposals=proposals)
         return {"state": "no_upgrade", "run_id": ledger.run_id, "candidate_id": candidate.id}
-    ledger.state("validating", candidate_id=candidate.id, **{VALIDATION_DIGEST_KEY: validation_hash})
+    ledger.state("validating", candidate_id=candidate.id, **{VALIDATION_DIGEST_KEY: validation_digest})
     validation, actual_digest = settings.benchmark.validation_cases()
-    if actual_digest != validation_hash:
+    if actual_digest != validation_digest:
         raise ValueError("The Benchmark validation split changed after the candidate was frozen")
     old = await independent_eval(settings, ledger, baseline, validation, ACCEPTANCE_PHASE)
     new = await independent_eval(settings, ledger, candidate, validation, ACCEPTANCE_PHASE)
@@ -69,22 +65,20 @@ async def validate_selection(settings, ledger, candidate, baseline, decision, pr
     state = "accepted" if accepted else "no_upgrade"
     report = {"state": state, "run_id": ledger.run_id, "algorithm": settings.optimizer.name, "proposals": proposals,
               "baseline_id": baseline.id, "candidate_id": candidate.id, "benchmark_version": settings.benchmark_version,
-              "search_digest": decision["search_digest"], VALIDATION_DIGEST_KEY: validation_hash,
+              "search_digest": decision["search_digest"], VALIDATION_DIGEST_KEY: validation_digest,
               "baseline_mean": old_mean, "candidate_mean": new_mean, "baseline": old, "candidate": new,
               "validation_split": VALIDATION_SPLIT, "validation_repeats": settings.validation_repeats,
               "validation_runs": "independent", "lock_digest": lock_digest}
     if comparison:
         report["validation_comparison"] = comparison
-    if "benchmark_lock" in decision:
-        report["benchmark_lock"] = decision["benchmark_lock"]
-    if adapter := decision.get("author_optimizer", {}).get("benchmark_adapter"):
-        report["benchmark_adapter"] = adapter
+    report["benchmark_lock"] = decision["benchmark_lock"]
+    report["benchmark_adapter"] = decision["author_optimizer"]["benchmark_adapter"]
     ledger.write_report(VALIDATION_REPORT, report)
     origin = {}
     if accepted:
         changed_slots = [name for name, signature in candidate.native["resource_digests"].items()
                          if signature != baseline.native["resource_digests"][name]]
-        delivery = await stage(settings, ledger, candidate)
+        delivery = await stage(settings, ledger, candidate, settings.benchmark_version)
         origin["git_candidate"] = delivery.reference(candidate.id)
         bundle = {"format": HARNESS_BUNDLE_FORMAT, "candidate": candidate.record(), "compatibility": decision,
                   "changed_slots": changed_slots, "report_digest": digest(report),
@@ -108,10 +102,7 @@ async def propose_from_evidence(settings: EvidenceSettings, ledger: TrialLedger,
     result = {"state": "proposed" if candidate.id != baseline.id else "no_change",
               "run_id": ledger.run_id, "candidate_id": candidate.id}
     if candidate.id != baseline.id:
-        delivery = await asyncio.to_thread(settings.git.stage, candidate, ledger.run_id, settings.optimizer.name,
-                                           settings.optimizer.id, algorithm_source=settings.optimizer.commit)
-        reference = delivery.reference(candidate.id)
-        ledger.candidate_commit(candidate.id, reference)
+        reference = (await stage(settings, ledger, candidate)).reference(candidate.id)
         result["git_candidate"] = reference
         ledger.write_report("harness-proposal.json", {
             "format": "rsi.harness-proposal.v1", "lock_digest": lock_digest,

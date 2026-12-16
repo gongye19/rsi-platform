@@ -123,7 +123,7 @@ operation = "create_native_file"
             trace = await handle({"operation": "evidence_item", "ref": "trace@v1", "index": 0})
             with self.assertRaisesRegex(ValueError, "outside the frozen experiment"):
                 await handle({"operation": "evidence_item", "ref": "../secret", "index": 0})
-            with self.assertRaisesRegex(ValueError, "Unsupported author operation"):
+            with self.assertRaisesRegex(ValueError, "Unsupported optimizer operation"):
                 await handle({"operation": "evaluate"})
             advice = await handle({"operation": "evidence_item", "ref": "expert@v1", "index": 0})
             self.assertEqual(trace["request_id"], self.trace["request_id"])

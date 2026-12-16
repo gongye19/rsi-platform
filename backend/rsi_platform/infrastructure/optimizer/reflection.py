@@ -11,17 +11,17 @@ from rsi_platform.protocols.validation import positive, required_text
 
 
 class ReflectionModel:
-    def __init__(self, settings: dict, config_dir: Path, max_calls: int):
+    def __init__(self, settings: dict, max_calls: int):
         mode = required_text(settings, "mode")
         self.calls = 0
         self.max_calls = max_calls
         self.fixture = None
         self.script = None
         if mode == "fixture":
-            self.fixture = (config_dir / required_text(settings, "proposal_file")).read_text(encoding="utf-8")
+            self.fixture = Path(required_text(settings, "proposal_file")).read_text(encoding="utf-8")
             self.identity = {"mode": mode, "response_digest": digest(self.fixture)}
         elif mode == "chat-fixture":
-            self.script = json.loads((config_dir / required_text(settings, "proposal_file")).read_text())
+            self.script = json.loads(Path(required_text(settings, "proposal_file")).read_text(encoding="utf-8"))
             if not isinstance(self.script, list) or not self.script or any(
                 not isinstance(row, dict) or not isinstance(row.get("contains"), str)
                 or not row["contains"] or not isinstance(row.get("message"), dict) for row in self.script
@@ -53,14 +53,14 @@ class ReflectionModel:
             if self.options:
                 self.identity["model_options"] = self.options
         else:
-            raise ValueError("Author reflection requires a chat-completions model or fixture")
+            raise ValueError("Reflection requires a chat-completions model or fixture")
 
     def chat(self, request: dict) -> dict:
         messages = request.get("messages")
         if not isinstance(messages, list) or not messages or not all(isinstance(row, dict) for row in messages):
-            raise InfrastructureError("Invalid author model messages")
+            raise InfrastructureError("Invalid optimizer model messages")
         if self.calls >= self.max_calls:
-            raise InfrastructureError("Author model call budget exceeded")
+            raise InfrastructureError("Optimizer model call budget exceeded")
         self.calls += 1
         if self.fixture is not None or self.script is not None:
             message = {"content": self.fixture} if self.script is None else None
@@ -68,7 +68,7 @@ class ReflectionModel:
                 text = json.dumps(messages, ensure_ascii=False)
                 message = next((row["message"] for row in self.script if row["contains"] in text), None)
             if message is None:
-                raise InfrastructureError("No chat fixture matched the author request")
+                raise InfrastructureError("No chat fixture matched the optimizer request")
             return {"id": "rsi-fixture", "created": 0, "model": "rsi-fixture", "object": "chat.completion",
                     "choices": [{"index": 0, "message": {"role": "assistant", **message}, "finish_reason": "stop"}],
                     "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}}

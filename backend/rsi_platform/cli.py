@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import sqlite3
 import sys
 import uuid
 from pathlib import Path
@@ -48,26 +50,26 @@ def main(argv=None) -> int:
     benchmark_show = benchmark_commands.add_parser("show", help="Verify and display a registered Benchmark manifest")
     benchmark_show.add_argument("benchmark_id")
     benchmark_show.add_argument("version")
-    install = commands.add_parser("fetch-optimizer", help="Fetch and verify an author source archive")
-    install.add_argument("algorithm", help="Algorithm ID or id@platform-version")
-    install.add_argument("destination", type=Path, nargs="?", help="Defaults to the shared configuration's archive path")
-    install.add_argument("--commit", help="Select a registered author source commit")
-    inventory = commands.add_parser("discover", help="Show indexed resources for a registered runtime and baseline")
-    inventory.add_argument("config", type=Path)
-    preflight = commands.add_parser("preflight", help="Check business binding, algorithm and benchmark without running tasks")
-    preflight.add_argument("config", type=Path)
-    preflight.add_argument("--write-lock", type=Path)
+    fetch = commands.add_parser("fetch-optimizer", help="Fetch and verify an optimizer source archive")
+    fetch.add_argument("algorithm", help="Algorithm ID or id@platform-version")
+    fetch.add_argument("destination", type=Path, nargs="?", help="Defaults to the shared configuration's archive path")
+    fetch.add_argument("--commit", help="Select a registered optimizer source commit")
+    discover_parser = commands.add_parser("discover", help="Show indexed resources for a registered runtime and baseline")
+    discover_parser.add_argument("config", type=Path)
+    preflight_parser = commands.add_parser("preflight", help="Check business binding, algorithm and benchmark without running tasks")
+    preflight_parser.add_argument("config", type=Path)
+    preflight_parser.add_argument("--write-lock", type=Path)
     run = commands.add_parser("run", help="Search, freeze, independently evaluate, and export an accepted bundle")
-    verify = commands.add_parser("replay", help="Reload an accepted native bundle in a fresh business request")
+    replay_parser = commands.add_parser("replay", help="Reload an accepted native bundle in a fresh business request")
     run.add_argument("config", type=Path, nargs="?")
     run.add_argument("--lock", type=Path)
-    verify.add_argument("config", type=Path)
-    for command in (run, verify):
+    replay_parser.add_argument("config", type=Path)
+    for command in (run, replay_parser):
         command.add_argument("--output", type=Path, help="Defaults to the shared state directory's runs/ or ./runs")
         command.add_argument("--run-id", default=None)
-    verify.add_argument("bundle", type=Path)
-    verify.add_argument("--case-id", default=None)
-    replay_ref = verify.add_mutually_exclusive_group()
+    replay_parser.add_argument("bundle", type=Path)
+    replay_parser.add_argument("--case-id", default=None)
+    replay_ref = replay_parser.add_mutually_exclusive_group()
     replay_ref.add_argument("--git-commit", help="Replay this exact harness commit")
     replay_ref.add_argument("--git-ref", help="Load an experiment branch, release branch, or published tag")
     export = commands.add_parser("export-git", help="Write native inputs into a caller-owned harness checkout")
@@ -89,14 +91,19 @@ def main(argv=None) -> int:
             parser.error(str(exc))
     try:
         result = dispatch(args)
-    except KeyError as exc:
-        print(f"rsi: missing required field {exc}", file=sys.stderr)
-        return 1
     except KeyboardInterrupt:
         print("rsi: interrupted", file=sys.stderr)
         return 1
-    except (ExperimentError, OSError, TypeError, ValueError) as exc:
+    except (ExperimentError, OSError, ValueError) as exc:
         print(f"rsi: {exc}", file=sys.stderr)
+        return 1
+    except (KeyError, IndexError, TypeError, AttributeError, sqlite3.Error) as exc:
+        # These come from a malformed document (a config, lock, manifest or service reply) or from a
+        # platform defect. The traceback tells the two apart, so it is one environment variable away.
+        if os.environ.get("RSI_DEBUG"):
+            raise
+        print(f"rsi: malformed input or internal error ({type(exc).__name__}: {exc}). "
+              "Set RSI_DEBUG=1 to see where it was raised", file=sys.stderr)
         return 1
     print(json.dumps(result, indent=2 if args.command in {"catalog", "discover"} else None, ensure_ascii=False))
     return 0
@@ -137,20 +144,18 @@ def benchmark_action(args):
         return list_benchmarks(args.benchmark_id, registry_path=registry_path)
     if args.benchmark_command == "show":
         return show_benchmark(args.benchmark_id, args.version, registry_path=registry_path)
+    explicit = any(value is not None for value in (args.benchmark_id, args.version, args.token_env))
+    if args.url is None and explicit:
+        source = "--ref" if args.ref is not None else "--registration" if args.registration is not None else "--directory"
+        raise ValueError(f"{source} reads the Benchmark identity from its source; --benchmark-id, --version and --token-env belong to --url")
     if args.ref is not None:
         if platform is None:
             raise ValueError("--ref requires platform.toml")
-        if any(value is not None for value in (args.benchmark_id, args.version, args.token_env)):
-            raise ValueError("--ref reads identity and source settings from platform.toml")
         registration = platform.entry("benchmarks", args.ref, BENCHMARK_FIELDS)
         return import_benchmark_entry(reference(args.ref), registration, platform.path.parent, registry_path=registry_path)
     if args.registration is not None:
-        if any(value is not None for value in (args.benchmark_id, args.version, args.token_env)):
-            raise ValueError("--registration reads identity and source settings from its TOML")
         return import_benchmark_registration(args.registration, registry_path=registry_path)
     if args.directory is not None:
-        if any(value is not None for value in (args.benchmark_id, args.version, args.token_env)):
-            raise ValueError("--directory reads identity from its manifest; HTTP options require --url")
         return import_benchmark_directory(args.directory, registry_path=registry_path)
     if args.benchmark_id is None or args.version is None:
         raise ValueError("--url requires --benchmark-id and --version")

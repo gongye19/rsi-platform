@@ -23,7 +23,7 @@ from invoice.scenario import (
     agent_prompt_selector,
 )
 from rsi_platform.infrastructure.files import write_json
-from rsi_platform.integrations.benchmarks.contracts import VALIDATION_BENCHMARK_FORMAT
+from rsi_platform.integrations.benchmarks.contracts import PACKAGE_FORMAT
 from rsi_platform.integrations.harnesses.runtime_releases import ACTIVE_RELEASES
 from rsi_platform.integrations.harnesses.inventory import resource_id
 from rsi_platform.receiver import (
@@ -188,7 +188,7 @@ def run(args):
         source = HERE / "invoice" / f"{split}.jsonl"
         copyfile(source, root / source.name)
     write_json(root / "benchmark.json", {
-        "format": VALIDATION_BENCHMARK_FORMAT, "benchmark_id": "author-invoice", "version": "author-invoice.v2",
+        "format": PACKAGE_FORMAT, "benchmark_id": "author-invoice", "version": "author-invoice.v2",
         "splits": {"train": "train.jsonl", "val": "val.jsonl"}, "grading": {"method": "text_exact"},
     })
     namespace = {"business_id": business, "harness_id": "invoice"}

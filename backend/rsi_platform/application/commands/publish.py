@@ -4,12 +4,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from rsi_platform.application.commands.experiment import verify_bundle_lock
-from rsi_platform.application.experiments.lock import LOCK_FILE, load_lock
+from rsi_platform.application.experiments.lock import LOCK_FILE, VALIDATION_REPORT, load_lock, verify_bundle_lock
 from rsi_platform.application.releases.bundles import accepted_candidate
 from rsi_platform.application.releases.versions import GitHarness
+from rsi_platform.application.setup.baseline import open_local_baseline
 from rsi_platform.integrations.harnesses.repository import HarnessRepository
-from rsi_platform.integrations.benchmarks.contracts import VALIDATION_REPORT
 from rsi_platform.protocols.model import digest
 from rsi_platform.protocols.validation import required_text
 
@@ -36,11 +35,7 @@ def publish_run(run: Path, version: str) -> dict:
     commit = required_text(git, "baseline_commit")
     artifact = candidate.native["runtime_lock"]["artifact_digest"]
     remote = HarnessRepository(required_text(lock["harness"], "repository"), git["business_id"], git["harness_id"], artifact)
-    local_root = run / "harness.git"
-    if not (local_root / "HEAD").is_file():
-        raise ValueError("The original local experiment repository is required")
-    local = HarnessRepository(str(local_root), remote.business_id, remote.harness_id, artifact)
-    baseline = local.load(local.baseline_ref(commit), expected=commit, baseline=True)
+    local, baseline = open_local_baseline(run / "harness.git", remote, commit)
     source = GitHarness(remote, baseline, required_text(lock["harness"], "baseline_ref"), local=local)
     delivery = source.publish(bundle, version)
     return {"state": "released", "version": version, **source.identity, **delivery.reference(candidate.id)}

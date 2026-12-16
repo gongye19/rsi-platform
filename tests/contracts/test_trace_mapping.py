@@ -6,7 +6,9 @@ from base64 import b64decode
 from hashlib import sha256
 from pathlib import Path
 
-from rsi_platform.integrations.businesses.trace.mapping import normalize_terminal, scoring_output
+from rsi_platform.integrations.businesses.http_runner import scoring_output
+from rsi_platform.integrations.businesses.trace.mapping import normalize_terminal
+from rsi_platform.integrations.businesses.trace.opencode import _body
 from rsi_platform.integrations.optimizers.plugins.gepa.trace import component_feedback
 from rsi_platform.protocols.model import Binding, Candidate, canonical
 from rsi_platform.protocols.trace import CANONICAL_TRACE_FORMAT, COVERAGE, TRACE_FORMAT, timestamp, validate_trace
@@ -53,7 +55,7 @@ class TraceMappingTest(unittest.TestCase):
         self.assertEqual(started["span_id"], span["span_id"])
         validate_trace(trace, record["request_id"], receipt=receipt)
 
-    def test_legacy_http_mapping_preserves_real_tool_failure(self):
+    def test_v1_trace_mapping_preserves_real_tool_failure(self):
         record = normalized_example()
         trace = record["trace"]
         trace["format"] = TRACE_FORMAT
@@ -82,3 +84,16 @@ class TraceMappingTest(unittest.TestCase):
         self.assertEqual(result["data"]["error"]["message"], "database unavailable")
         self.assertEqual(result["data"]["state"], "failed")
         self.assertEqual(mapped["trace"]["coverage"]["model"]["status"], "partial")
+
+    def test_provider_nulls_do_not_break_the_model_reply(self):
+        reply, finish = _body({"choices": [{"message": {"content": "ok", "tool_calls": None}, "finish_reason": "stop"},
+                                           {"delta": None, "message": None}]})
+        self.assertEqual((reply, finish), ({"text": "ok", "tool_calls": []}, "stop"))
+
+    def test_rejected_v2_record_keeps_the_reason_it_was_rejected(self):
+        raw = normalized_example()
+        rejected = normalize_terminal(raw, {}, None, mapping_error="Failed normalized run contains a final output")
+        self.assertEqual(rejected["trace"]["extensions"]["rsi.source"]["mapping_error"],
+                         "Failed normalized run contains a final output")
+        self.assertIs(normalize_terminal(raw, {}, None), raw)
+

@@ -17,7 +17,6 @@ RSI Platform 为已有业务 Agent 运行 Harness 优化实验。平台管理 Ru
 | 理解架构、目录与扩展入口 | [架构与扩展](docs/internal/architecture.md) · [交互架构图](docs/internal/architecture.html) |
 | 配置、运行、发布和回滚 | [运行手册](docs/internal/runbook.md) |
 | 核对 HTTP、Trace、题包与评分 | [实验数据契约](docs/internal/data-contracts.md) |
-| 查看前端原型 | [静态管理界面](console/README.md) |
 
 开发使用 Python 3.11+、Git 和 Docker。依赖通过 `uv sync --locked` 安装。
 

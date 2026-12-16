@@ -79,6 +79,10 @@ class Ledger:
                             (key, ordinal, candidate.id, phase, case_id, digest(public)))
             return key
 
+    def remaining(self) -> int:
+        """Trials still available in this run's budget."""
+        return self.max_trials - self.db.execute("SELECT count(*) FROM trials").fetchone()[0]
+
     def collect(self, request_id: str, result: BusinessResult) -> str:
         return self.archive(request_id, result.raw_trace, result.attachments)
 
@@ -94,13 +98,12 @@ class Ledger:
             self.db.execute("UPDATE trials SET state='graded', score=? WHERE request_id=?", (score, request_id))
 
     def validation_results(self, candidate: Candidate, case_id: str, public: dict, limit: int) -> list[dict]:
-        # Search-phase scores only. A single rollout keeps the latest score. Repeated evaluation
-        # freezes the first complete sample so an optimizer sees one stable grade per candidate.
-        order = "ASC" if limit > 1 else "DESC"
-        rows = self.db.execute(f"""
+        # Search-phase scores only. The first graded runs are kept, so an optimizer sees one
+        # stable grade per candidate and case however often it asks.
+        rows = self.db.execute("""
             SELECT request_id, score, trace_digest FROM trials
             WHERE candidate_id=? AND phase='val' AND case_id=? AND input_digest=? AND state='graded'
-            ORDER BY ordinal {order} LIMIT ?
+            ORDER BY ordinal ASC LIMIT ?
         """, (candidate.id, case_id, digest(public), limit))
         results = []
         for request_id, score, trace_digest in rows:
@@ -110,9 +113,6 @@ class Ledger:
                 raise InfrastructureError("Stored validation feedback does not match the graded trial")
             results.append(feedback)
         return results
-
-    def result(self, trace_digest: str) -> dict:
-        return self.trace_archive.read(trace_digest)
 
     def fail(self, request_id: str, code: str) -> None:
         with self.db:

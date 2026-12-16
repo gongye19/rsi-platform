@@ -36,7 +36,7 @@ class PackageBoundariesTest(unittest.TestCase):
         suffixes = {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".css", ".html", ".sh"}
         generated = {"__pycache__", "node_modules", "out", "dist", "build"}
         oversized = []
-        for folder in ("backend", "console", "deploy", "docs", "examples", "tests"):
+        for folder in ("backend", "deploy", "docs", "examples", "tests"):
             for directory, children, names in os.walk(root / folder):
                 children[:] = [name for name in children if name not in generated and not name.startswith(".")]
                 for name in names:

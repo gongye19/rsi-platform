@@ -1,10 +1,11 @@
-"""Project a bounded native file/field edit plan into an author worktree."""
+"""Project a bounded native file and field edit plan into the worktree an optimizer edits."""
 
 import json
 from pathlib import PurePosixPath
 
 from rsi_platform.integrations.harnesses.inventory import NativeResource
-from rsi_platform.integrations.harnesses.selectors import parse_document
+from rsi_platform.integrations.harnesses.runtimes import text_edits_for
+from rsi_platform.integrations.harnesses.documents import parse_document
 from rsi_platform.integrations.optimizers.compatibility import native_match
 from rsi_platform.integrations.optimizers.manifests import CREATE_NATIVE, DELETE_NATIVE, REPLACE_NATIVE
 
@@ -15,10 +16,11 @@ class NativeProjection:
         self.matches = {}
         self.slots = {}
         self.targets = {}
+        edits = text_edits_for(bundle.binding.family, bundle.binding.runtime_version)
         for grant in bundle.grants:
             spec = bundle.mappings[grant.id]
-            value = bundle._value(bundle.files, grant)
-            resource = NativeResource.resolve(spec, grant.path, grant.selector, value, None)
+            value = bundle.value(bundle.files, grant)
+            resource = NativeResource.resolve(spec, grant.path, grant.selector, value, edits.get(spec))
             if grant.writable:
                 if grant.component == "execution_policy" and grant.choices and any(
                         type(choice) is not int or choice < 1 for choice in grant.choices):
@@ -43,7 +45,7 @@ class NativeProjection:
 
     def materialize(self, files):
         if not isinstance(files, dict) or not all(isinstance(value, str) for value in files.values()):
-            raise ValueError("Author must return projected UTF-8 text files")
+            raise ValueError("Optimizer must return projected UTF-8 text files")
         candidate = self.bundle.candidate_files(files)
         baseline = self.seed
         for name, target in self.targets.items():

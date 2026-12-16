@@ -2,19 +2,16 @@
 from __future__ import annotations
 
 import hashlib
-import json
 from pathlib import Path
 from typing import Protocol
 
 from rsi_platform.infrastructure.files import write_bytes
 from rsi_platform.protocols.model import InfrastructureError, canonical
-from rsi_platform.protocols.validation import HEX
 
 
 
 class TraceArchive(Protocol):
     def save(self, raw: dict, attachments: dict[str, bytes]) -> str: ...
-    def read(self, trace_digest: str) -> dict: ...
 
 
 class LocalTraceArchive:
@@ -35,8 +32,3 @@ class LocalTraceArchive:
         if not path.exists():
             write_bytes(path, payload)
         return trace_digest
-
-    def read(self, trace_digest: str) -> dict:
-        if not HEX.fullmatch(trace_digest):
-            raise ValueError("Invalid archived trace digest")
-        return json.loads((self.root / "traces" / f"{trace_digest}.json").read_bytes())

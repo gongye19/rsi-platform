@@ -15,8 +15,7 @@ from rsi_platform.protocols.model import digest
 
 @lru_cache
 def _load_mapping(family: str, mapping: str) -> tuple[tuple[NativeSpec, ...], str, MappingProxyType]:
-    name = "v1" if (family, mapping) == ("opencode", "opencode-v1") else mapping
-    path = files(__package__).joinpath(family.replace("-", "_"), "mappings", name + ".toml")
+    path = files(__package__).joinpath(family.replace("-", "_"), "mappings", mapping + ".toml")
     document = tomllib.loads(path.read_text(encoding="utf-8"))
     if (not {"schema", "resource"} <= document.keys() <= {"schema", "resource", "aliases"}
             or document["schema"] != "rsi.runtime-resources.v1"):

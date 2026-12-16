@@ -136,7 +136,10 @@ class GatewayHandler(BaseHTTPRequestHandler):
                     entry["usage"] = event["usage"]
                 if event.get("error") is not None:
                     raise ValueError("upstream SSE returned an error")
-                finished |= any(choice.get("finish_reason") for choice in event.get("choices", []))
+                choices = event.get("choices") or []
+                if not isinstance(choices, list) or not all(isinstance(choice, dict) for choice in choices):
+                    raise ValueError("invalid upstream SSE choices")
+                finished |= any(choice.get("finish_reason") for choice in choices)
         if event_lines or not (done or (finished and not upstream.length)) or not entry["response"]:
             raise ValueError("upstream SSE did not finish")
 

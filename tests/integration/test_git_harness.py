@@ -303,24 +303,24 @@ class GitHarnessTest(unittest.TestCase):
         for candidate, delivery in zip(candidates, deliveries, strict=True):
             self.assertEqual(self.repository.load_execution(delivery.reference(candidate.id), self.facts, "fixture")[0], candidate)
 
-    def test_legacy_layout_still_loads_and_new_releases_are_flat(self):
+    def test_namespaced_layout_still_loads_and_new_releases_are_flat(self):
         seed_ref = self.repository.release_ref("old-v0")
-        checkout = self.root / "legacy-editor"
+        checkout = self.root / "namespaced-editor"
         git(self.root, "init", str(checkout))
         namespace = checkout / "businesses/orders/opencode"
 
-        def commit_legacy(manifest, files, ref):
+        def commit_namespaced(manifest, files, ref):
             for name, body in files.items():
                 path = namespace / "files" / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(body, encoding="utf-8")
             (namespace / "harness.json").write_text(json.dumps(manifest), encoding="utf-8")
             git(checkout, "add", ".")
-            git(checkout, "-c", "user.name=Test", "-c", "user.email=test@localhost", "commit", "-m", "Legacy Git layout")
+            git(checkout, "-c", "user.name=Test", "-c", "user.email=test@localhost", "commit", "-m", "Namespaced Git layout")
             git(checkout, "push", str(self.bare), f"HEAD:{ref}")
             return git(checkout, "rev-parse", "HEAD")
 
-        old_baseline = commit_legacy(self.snapshot.manifest, self.snapshot.files, seed_ref)
+        old_baseline = commit_namespaced(self.snapshot.manifest, self.snapshot.files, seed_ref)
         git(checkout, "push", str(self.bare), f"HEAD:{self.repository.release_branch}")
         source = GitHarness(self.repository, self.repository.load(seed_ref), seed_ref)
         local = source.start_local(self.root / "migration.git", {})
@@ -424,3 +424,39 @@ proposal_file = "proposal.txt"
             facts.pop("active_harness")
             with self.assertRaisesRegex(ValueError, "active_harness.git_commit"):
                 baseline_commit()
+
+    def test_edited_release_commit_is_a_new_baseline_and_not_that_release(self):
+        _, _, bundle = self.staging("Released rules", "amend")
+        release = self.source.publish(bundle, "v1")
+        checkout = self.root / "amend"
+        git(self.root, "clone", "-q", str(self.bare), str(checkout))
+        git(checkout, "fetch", "-q", "origin", release.ref)
+        git(checkout, "checkout", "-q", release.commit)
+        (checkout / "AGENTS.md").write_text("Hand edited rules", encoding="utf-8")
+        git(checkout, "add", "AGENTS.md")
+        git(checkout, "-c", "user.name=Test", "-c", "user.email=test@localhost", "commit", "-q", "--amend", "--no-edit")
+        self.assertIn("RSI-Release-Manifest:", git(checkout, "log", "-1", "--format=%B"))
+        git(checkout, "push", "-q", str(self.bare), "HEAD:refs/heads/manual")
+        edited = self.repository.load("refs/heads/manual")
+        self.assertTrue(edited.compact_baseline)
+        self.assertEqual(edited.manifest["origin"], {"stage": "baseline"})
+        self.assertEqual(edited.files["project/AGENTS.md"], "Hand edited rules")
+        self.assertEqual(self.repository.load(release.ref).manifest["origin"]["stage"], "released")
+
+    def test_sha256_repository_loads_by_branch_and_by_pinned_commit(self):
+        bare, work = self.root / "sha256.git", self.root / "sha256-work"
+        git(self.root, "init", "-q", "--bare", "--object-format=sha256", str(bare))
+        git(self.root, "init", "-q", "--object-format=sha256", "-b", "main", str(work))
+        (work / "AGENTS.md").write_text("Rules", encoding="utf-8")
+        (work / "harness.json").write_text(json.dumps({
+            "format": COMPACT_FORMAT, "business_id": "orders", "harness_id": "opencode",
+            "runtime": {"family": "opencode", "version": "2.5.1"}}), encoding="utf-8")
+        git(work, "add", ".")
+        git(work, "-c", "user.name=Test", "-c", "user.email=test@localhost", "commit", "-q", "-m", "Seed")
+        git(work, "push", "-q", str(bare), "main")
+        commit = git(work, "rev-parse", "HEAD")
+        self.assertEqual(len(commit), 64)
+        repository = HarnessRepository(str(bare), "orders", "opencode", self.artifact)
+        self.assertEqual(repository.load("refs/heads/main").commit, commit)
+        self.assertEqual(repository.load("refs/heads/main", expected=commit, baseline=True).files, {"project/AGENTS.md": "Rules"})
+

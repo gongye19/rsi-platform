@@ -1,3 +1,4 @@
+"""Canonical digests, candidate identity, business results, and the platform's error types."""
 from __future__ import annotations
 
 import hashlib

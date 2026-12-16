@@ -3,19 +3,13 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from rsi_platform.integrations.harnesses.runtime_releases import BUNDLE_OPERATION, Component, resolve
-from rsi_platform.integrations.harnesses.selectors import (
-    check_distinct_paths,
-    checked_files,
-    Grant,
-    locate_value,
-    match_grant,
-    parse_document,
-    serialize_document,
-)
+from rsi_platform.integrations.harnesses.runtime_releases import resolve
+from rsi_platform.integrations.harnesses.documents import locate_value, parse_document, serialize_document
+from rsi_platform.integrations.harnesses.native_files import check_distinct_paths, checked_files
+from rsi_platform.integrations.harnesses.selectors import Grant, match_grant
 from rsi_platform.integrations.harnesses.projection import Projection, Resource
 from rsi_platform.integrations.harnesses.runtimes import catalog_revision, specs_for
 from rsi_platform.protocols.model import (
@@ -27,6 +21,19 @@ from rsi_platform.protocols.model import (
 )
 
 BUNDLE_PROTOCOL = "rsi.native-bundle.v2"
+BUNDLE_OPERATION = "edit_native_resources"
+
+
+@dataclass(frozen=True)
+class Component:
+    """How the business loads a candidate and which evidence kind its receipt must carry."""
+    id: str
+    operation: str
+    protocol: str
+    loader: str
+    evidence: str
+
+
 BUNDLE_COMPONENT = Component("native_bundle", BUNDLE_OPERATION, BUNDLE_PROTOCOL, "business_native_loader",
                              "native_resources_loaded")
 
@@ -65,7 +72,9 @@ class NativeBundle:
         resources = []
         self.value_types = {}
         for grant in self.grants:
-            value = self._value(self.files, grant)
+            if grant.selector and grant.path not in self.files:
+                raise ValueError(f"Selected resource {grant.id} names a file the baseline does not contain: {grant.path}")
+            value = self.value(self.files, grant)
             if grant.selector and (grant.create or grant.delete):
                 raise ValueError("Field grants may replace values; file grants govern create/delete")
             if grant.writable and grant.choices is None and grant.component in {"permissions", "tool_availability", "mcp_servers"}:
@@ -90,7 +99,7 @@ class NativeBundle:
                              or other.selector == grant.selector[:len(other.selector)])):
                     raise ValueError("NATIVE_SELECTOR_CONFLICT: overlapping native grants")
 
-    def _value(self, files: dict[str, str], grant: Grant):
+    def value(self, files: dict[str, str], grant: Grant):
         if not grant.selector:
             return files.get(grant.path)
         spec = self.mappings[grant.id]
@@ -129,7 +138,7 @@ class NativeBundle:
         for path, (kind, document) in documents.items():
             files[path] = serialize_document(document, files[path], kind, edits[path])
         checked_files(files)
-        receipts = {grant.id: digest({"path": grant.path, "selector": grant.selector, "value": self._value(files, grant)})
+        receipts = {grant.id: digest({"path": grant.path, "selector": grant.selector, "value": self.value(files, grant)})
                     for grant in self.grants}
         native = {"runtime_lock": self.runtime_lock, "files": files, "resource_digests": receipts,
                   "removed": {p: digest(self.files[p]) for p in self.files.keys() - files.keys()},
@@ -145,7 +154,7 @@ class NativeBundle:
             files = checked_files(candidate.native["files"])
             values = {}
             for grant in self.grants:
-                value = self._value(files, grant)
+                value = self.value(files, grant)
                 if value is not None or grant.selector:
                     values[grant.projection] = value if isinstance(value, str) else canonical(value).decode()
             expected = self.candidate_files(values)
@@ -155,7 +164,7 @@ class NativeBundle:
             raise ActivationRejected("Bundle changed data outside the selected native grants")
 
     def materialize(self, candidate: Candidate, destination: Path) -> None:
-        """Write exact native inputs into a fresh, business-owned checkout root."""
+        """Write the candidate's files into a fresh directory in bundle layout (`project/...`, `skills/...`)."""
         self.verify(candidate)
         destination.mkdir(parents=True)
         for path, content in candidate.native["files"].items():
@@ -170,7 +179,11 @@ class NativeBundle:
         for grant in self.grants:
             path = self._observed_path(root, grant.path)
             files = {grant.path: path.read_bytes().decode()} if path.is_file() else {}
-            result[grant.id] = digest({"path": grant.path, "selector": grant.selector, "value": self._value(files, grant)})
+            try:
+                value = self.value(files, grant)
+            except (KeyError, ValueError) as exc:
+                raise ActivationRejected(f"Loaded harness lacks the selected resource {grant.id}") from exc
+            result[grant.id] = digest({"path": grant.path, "selector": grant.selector, "value": value})
         return result
 
     def observe_tree(self, root: Path, candidate: Candidate) -> str:

@@ -31,7 +31,8 @@ rsi-platform/
 │   │   │   └── trace/               # 归一化回执、事件和附件
 │   │   ├── benchmarks/              # importing.py 导入题包，store.py 本地题包库，snapshot.py 冻结快照
 │   │   │   └── graders/             # local.py 规则评分，remote.py HTTP 评分桥接
-│   │   ├── harnesses/               # repository.py Git 仓库，bundle.py 原生包，selectors.py 路径与选择器
+│   │   ├── harnesses/               # repository.py Git 仓库，bundle.py 原生包，native_files.py 文件规则，
+│   │   │                            # documents.py 配置读写，selectors.py 路径与选择器匹配
 │   │   │   └── runtimes/            # 家族、精确版本、原生位置、加载证据
 │   │   ├── optimizers/              # manifests.py 算法清单，host.py 宿主回调，guest_wire.py 沙箱内通信
 │   │   │   └── plugins/             # 每个作者算法的版本、兼容记录和实现
@@ -45,8 +46,7 @@ rsi-platform/
 │   └── internal/                    # 架构、运行手册、数据契约与必要样例
 ├── examples/                       # 参考业务与样例数据
 ├── tests/                           # 架构、契约、集成和端到端复跑
-├── deploy/optimizer-worker/         # 作者算法依赖镜像
-└── console/                         # 独立的 TypeScript 界面原型
+└── deploy/optimizer-worker/         # 作者算法依赖镜像
 ```
 
 `backend/` 是 Python 源码根，`rsi_platform` 是安装包名。`application/` 编排一次运行，`integrations/` 定义每一方的接法，`infrastructure/` 提供可替换的 I/O 实现，只依赖 `protocols/`。`receiver/` 只使用共享契约、Harness 解包与 Git 读取，可在业务侧独立导入。 [目录依赖检查](../../tests/architecture/test_package_boundaries.py)
@@ -66,6 +66,8 @@ rsi-platform/
 | 题包的 `identity` | 题包 ID、版本和各摘要 | `benchmark_lock` |
 | `inputs`（`InputSnapshot`） | 作为算法输入的冻结快照 | `[evidence]`、实验 `evidence`、锁里的 `evidence` |
 | `capabilities` | 业务 `GET /v1/capabilities` 的回应 | 锁里的 `capabilities_digest` |
+| `identity`（接收器入参） | 业务自己的 `runtime_identity(...)`，含 Agent、Runtime 版本和制品摘要 | 能力回应里的 `runtime` |
+| `FULL_FORMAT` / `COMPACT_FORMAT` | 平台产生的完整清单 / 业务手写的精简清单 | `rsi.git-harness.v2` / `rsi.git-harness.v3` |
 
 `evidence` 在代码里保留给加载证据和评分证据：`activation_evidence`、`evidence_stage`、题包的 `required_evidence`。
 
@@ -78,11 +80,11 @@ rsi-platform/
 | **Benchmark** | `benchmark = "<id>@<version>"` 选择冻结题包。分集、公开题目、私有评分资料、输入输出 Schema 和评分器摘要共同标识这版题包。 | 新数据直接导入。新读取渠道在 `integrations/benchmarks/importing.py` 接入，新增评分方式在 `graders/` 实现并验证算法可见性。 |
 | **作者算法** | `optimizer = "<id>@<version>"` 选择平台适配版本。该版本独立锁定作者提交、源码归档、镜像、编辑能力、Benchmark 可见性和 Trace 选择。 | 在 `integrations/optimizers/plugins/<id>/` 增加版本清单、`host.py`、`guest.py`，需要按组件提取证据时实现 `trace.py`。 |
 
-算法的上游版本、源码 SHA 与平台适配版本分别记录。相同上游提交可以有多个适配版本。不兼容的实现通过清单的 `implementation` 选择 `implementations/<实现名>/`。原生编辑许可放在 `compatibility/<算法适配版本>/<runtime>/<精确版本>.toml`，匹配组件、路径、选择器和操作。运行前用 `rsi discover` 看基线资源，用 `rsi preflight` 查实际准入。 [配置和命令](runbook.md)
+算法的上游版本、源码 SHA 与平台适配版本分别记录。相同上游提交可以有多个适配版本。原生编辑许可放在 `compatibility/<算法适配版本>/<runtime>/<精确版本>.toml`，匹配组件、路径、选择器和操作。运行前用 `rsi discover` 看基线资源，用 `rsi preflight` 查实际准入。 [配置和命令](runbook.md)
 
 ### OpenCode 的运行入口与组件登记
 
-**22 项运行入口**是对 OpenCode 1.18.31 的源码盘点，按能力实际从哪里进入运行流程统计。**16 个组件 ID**是平台为 OpenCode 基线文件和配置字段定义的登记类型，用在平台生成的内部资源索引中。 [OpenCode 源码盘点](../../backend/rsi_platform/integrations/harnesses/runtimes/opencode/audits/1.18.31.toml) · [平台原生映射](../../backend/rsi_platform/integrations/harnesses/runtimes/opencode/mappings/v1.toml)
+**22 项运行入口**是对 OpenCode 1.18.31 的源码盘点，按能力实际从哪里进入运行流程统计。**16 个组件 ID**是平台为 OpenCode 基线文件和配置字段定义的登记类型，用在平台生成的内部资源索引中。 [OpenCode 源码盘点](../../backend/rsi_platform/integrations/harnesses/runtimes/opencode/audits/1.18.31.toml) · [平台原生映射](../../backend/rsi_platform/integrations/harnesses/runtimes/opencode/mappings/opencode-v1.toml)
 
 | 源码盘点与平台登记的对应关系 | 对计数的影响 |
 | --- | ---: |
@@ -229,7 +231,7 @@ max_trials = 30
 | OpenCode 1.18.32 | `AGENTS.md`、命名 Agent Prompt、Skill 正文 | 规则、Agent Prompt 与委派说明、步数、完整 Skill、子 Agent、工具和 Hook 文件 |
 | OpenCode 2.5.1 | `AGENTS.md`、`agents.<id>.system`、Skill 正文 | V2 规则、Agent Prompt 与委派说明、步数、完整 Skill、子 Agent、插件工具和 Hook 文件 |
 
-平台用 `rsi.business-trace.v2` 归档这三个版本的业务运行。发布前支持复核两个固定题包，FDA `fdabench-report@lite-rs-train40-val20-s42` 和 NMC `nmc-claims-retrieval@train35-val15-json2-339f1b02e2c5`。旧 Runtime 继续用历史记录回放。 [业务版本与题包登记](../../configs/research.platform.example.toml) · [统一 Trace](data-contracts.md#终态与四类-trace-数据)
+平台用 `rsi.business-trace.v2` 归档这三个版本的业务运行。发布前支持复核两个固定题包，FDA `fdabench-report@lite-rs-train40-val20-s42` 和 NMC `nmc-claims-retrieval@train35-val15-json2-339f1b02e2c5`。[业务版本与题包登记](../../configs/research.platform.example.toml) · [统一 Trace](data-contracts.md#终态与四类-trace-数据)
 
 每个实验显式选择 `optimizer`。GEPA 读取命名文本目标。RRSI 在隔离 worktree 内编辑经准入的原生文件和配置字段，同一个候选可涉及多个能力组。业务仍通过 HTTP 接收候选 Bundle。真实使用范围取决于业务接收器和所登记的 Git 基线。 [运行配置](runbook.md#rrsi-v1) · [算法数据可见性](data-contracts.md#原版算法能读取什么)
 

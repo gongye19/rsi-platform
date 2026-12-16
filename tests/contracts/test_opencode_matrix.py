@@ -11,7 +11,7 @@ from rsi_platform.integrations.harnesses.inventory import indexed_resources, res
 from rsi_platform.integrations.harnesses.runtimes import catalog_revision
 from rsi_platform.integrations.optimizers.compatibility import automatic_edit_plan
 from rsi_platform.integrations.optimizers.manifests import OPTIMIZERS
-from rsi_platform.integrations.optimizers.text_projection import optimizer_projection
+from rsi_platform.integrations.optimizers.host import optimizer_projection
 from rsi_platform.protocols.model import Binding, BusinessResult
 from rsi_platform.protocols.trace import CANONICAL_TRACE_FORMAT
 

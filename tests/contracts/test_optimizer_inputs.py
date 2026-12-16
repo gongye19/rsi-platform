@@ -7,7 +7,7 @@ from rsi_platform.integrations.inputs import load_input_snapshot
 from rsi_platform.protocols.model import digest
 
 
-class EvidenceSnapshotTest(unittest.TestCase):
+class InputSnapshotTest(unittest.TestCase):
     def test_content_identity_and_isolation(self):
         document = {"schema": "rsi.evidence.v1", "kind": "expert_guidance", "items": [{"rule": "Check totals"}]}
         with tempfile.TemporaryDirectory() as output:

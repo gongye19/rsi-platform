@@ -2,7 +2,7 @@ import hashlib
 import unittest
 from copy import deepcopy
 
-from rsi_platform.integrations.benchmarks.contracts import VALIDATION_BENCHMARK_FORMAT
+from rsi_platform.integrations.benchmarks.contracts import PACKAGE_FORMAT
 from rsi_platform.integrations.benchmarks.snapshot import RegisteredBenchmark
 from rsi_platform.integrations.benchmarks.graders.local import score_case
 from rsi_platform.protocols.trace import (
@@ -64,7 +64,7 @@ class RunContractTest(unittest.TestCase):
 
 class BenchmarkPackageTest(unittest.TestCase):
     def test_packaged_benchmark_runs_same_scorer_for_train_and_val(self):
-        manifest = {"format": VALIDATION_BENCHMARK_FORMAT, "benchmark_id": "invoice", "version": "v1",
+        manifest = {"format": PACKAGE_FORMAT, "benchmark_id": "invoice", "version": "v1",
                     "splits": {"train": "train.jsonl", "val": "val.jsonl"}, "grading": {"method": "json_fields"}}
         rows = {split: [{"id": split, "split": split, "public": {"question": split},
                          "expected": {"net": 1465, "currency": "USD"}, "tags": ["invoice"]}]

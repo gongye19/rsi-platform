@@ -11,7 +11,7 @@ from pathlib import Path
 from rsi_platform.application.setup.config import configured_host, load_settings
 from rsi_platform.application.setup.registrations import ExperimentInput, read_experiment
 from rsi_platform.application.experiments.context import EvidenceSettings
-from rsi_platform.application.experiments.lock import LOCK_FILE, load_lock, make_lock, verify_prepared_lock
+from rsi_platform.application.experiments.lock import LOCK_FILE, load_lock, make_lock, verify_bundle_lock, verify_prepared_lock
 from rsi_platform.application.experiments.replay import replay
 from rsi_platform.application.experiments.resolve import proposal_plan, search_plan
 from rsi_platform.application.experiments.run import propose_from_evidence, search
@@ -28,11 +28,6 @@ RUN_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 def validate_run_id(run_id: str) -> None:
     if not RUN_ID_PATTERN.fullmatch(run_id):
         raise ValueError("--run-id must be 1–64 characters using letters, digits, dots, dashes, or underscores")
-
-
-def verify_bundle_lock(bundle: dict, lock: dict) -> None:
-    if bundle.get("lock_digest") != lock["lock_digest"] or bundle.get("compatibility") != lock["decision"]:
-        raise ValueError("The accepted bundle does not match its original experiment lock")
 
 
 def _prepare_run(experiment: ExperimentInput, settings, approved: dict | None = None):
@@ -163,6 +158,7 @@ def replay_bundle(config: Path, output: Path | None, run_id: str, bundle_path: P
     if isinstance(settings, EvidenceSettings):
         raise ValueError("An evidence proposal has no Benchmark case to replay")
     with _run_ledger(output, experiment, run_id, settings.max_trials) as ledger:
+        ledger.lock_digest = lock["lock_digest"]
         result = asyncio.run(replay(settings, ledger, bundle, case_id, git_commit, git_ref))
         root = ledger.root
     return {**result, "output": str(root)}

@@ -184,9 +184,15 @@ export BUSINESS_RSI_STATE_DIR=/var/lib/invoice-service/harness
 | 平台 | RSI Platform | `execution.platform_build`，包含平台代码和随包 TOML 的指纹 |
 | 平台 | 实验配置 | `targets`、`optimizer.parameters` 和 `execution`，含预算、验收条件与 `execution.effective_config_digest` |
 
-旧业务接收器可以分步接入版本字段。旧实验保留原锁里的记录。基于已归档证据的实验从 Git 基线和证据快照解析输入。新版回放会核对原实验记录过的业务代码、数据和模型版本。 [能力与回执协议](data-contracts.md#标准业务-http)
+业务接收器可以省略 `business_versions`，此时实验锁只记录业务已报告的版本。基于已归档证据的实验从 Git 基线和证据快照解析输入。回放会核对原实验记录过的业务代码、数据和模型版本。 [能力与回执协议](data-contracts.md#标准业务-http)
 
-依赖代码和运行事实改变后，为新实验重新生成预检锁。已经运行完的实验用自己的锁、验收包和候选库回放或发布。历史远端候选继续使用原配置与验收包。随着目录迁移，平台内部 Python 导入请使用 [当前目录](architecture.md#项目目录)。
+依赖代码和运行事实改变后，为新实验重新生成预检锁。已经运行完的实验用自己的锁、验收包和候选库回放或发布。
+
+### 报错怎么读
+
+CLI 把错误写到标准错误并以非零状态退出。配置、登记、题包和业务回执不符合要求时，报错直接说明哪个字段或哪个文件。报错以 `malformed input or internal error` 开头时，说明某份文档的结构出乎意料，或平台自身有缺陷。设置 `RSI_DEBUG=1` 重跑可以看到完整的调用栈，用来区分这两种情况。
+
+运行目录的 `state.json` 在失败时记录错误类别：`business_run_failed` 是业务任务失败，`benchmark_grading_failed` 是评分服务失败或不可用，`activation_rejected` 是候选、回执或 Git 引用未通过核对，`infrastructure_error` 是其余的网络、Git 和沙箱故障。优化器沙箱自身出错时报 `Optimizer sandbox failed` 并指向 `optimizer/author.stderr.log`；试跑或评分出错时保留各自原本的报错。
 
 ## 复跑与验收
 

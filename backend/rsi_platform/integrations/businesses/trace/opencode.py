@@ -21,12 +21,13 @@ def _body(parts):
         parts = [parts]
     text, calls, finish = [], {}, None
     for chunk in parts or []:
-        for choice in chunk.get("choices", []):
-            message = choice.get("delta", choice.get("message", {}))
+        for choice in chunk.get("choices") or []:
+            # Providers send explicit nulls for an absent delta, message or tool call list.
+            message = choice.get("delta") or choice.get("message") or {}
             if isinstance(message.get("content"), str):
                 text.append(message["content"])
             finish = choice.get("finish_reason") or finish
-            for tool in message.get("tool_calls", []):
+            for tool in message.get("tool_calls") or []:
                 call = calls.setdefault(tool.get("index", len(calls)), {"name": "", "arguments": ""})
                 if tool.get("id"):
                     call["tool_call_id"] = tool["id"]
@@ -76,7 +77,7 @@ def opencode_events(trace, attachments, receipt, candidate):
             raise ValueError("Duplicate OpenCode invocation or invalid call interval")
         span_ids.add(span_id)
         first, last = timestamp(started), timestamp(ended)
-        # The legacy business markers may be recorded just outside a subprocess's lifetime.
+        # The v1 trace's business markers may be recorded just outside a subprocess's lifetime.
         if end is not None:
             first, last = min(first, end), min(last, end)
         first, last = max(start, first), max(start, last)
@@ -146,7 +147,7 @@ def _record_uses(events, receipt, candidate, messages, span_id, at, call_id):
             if isinstance(content, str):
                 system_parts.append(content)
             elif isinstance(content, list):
-                system_parts.extend(part["text"] for part in content if isinstance(part.get("text"), str))
+                system_parts.extend(part["text"] for part in content if isinstance(part, dict) and isinstance(part.get("text"), str))
     for item in candidate.native.get("selection", []):
         if item["component"] != "instructions_rules" or item["selector"]:
             continue

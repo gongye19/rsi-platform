@@ -6,11 +6,11 @@ from dataclasses import replace
 
 from rsi_platform.infrastructure.http import TRANSIENT_STATUSES, HttpFailure, JsonHttp, connection, request_with_retry
 from rsi_platform.integrations.businesses.trace.attachments import collect_attachments
-from rsi_platform.integrations.businesses.trace.mapping import normalize_terminal, scoring_output
+from rsi_platform.integrations.businesses.trace.mapping import normalize_terminal
 from rsi_platform.integrations.businesses.trace.receipts import verify_bundle_receipt
 from rsi_platform.integrations.harnesses.bundle import NativeBundle
 from rsi_platform.integrations.harnesses.git_manifest import GitDelivery
-from rsi_platform.protocols.model import BusinessResult, BusinessRunFailed, Candidate, InfrastructureError
+from rsi_platform.protocols.model import BusinessResult, BusinessRunFailed, Candidate, InfrastructureError, canonical
 from rsi_platform.protocols.trace import validate_content, validate_run_request, validate_trace
 from rsi_platform.protocols.validation import check_fields
 
@@ -69,6 +69,22 @@ def _result(raw: dict, output: str, evidence: dict) -> BusinessResult:
     if tokens is not None and (type(tokens) is not int or tokens < 0):
         raise InfrastructureError("Remote total_tokens is invalid")
     return BusinessResult(output, evidence, {"total_tokens": tokens}, raw)
+
+
+def scoring_output(output, trace, attachments) -> str:
+    """The text a grader scores: the inline value, or the text artifact the output points to."""
+    if not isinstance(output, dict) or not isinstance(output.get("media_type"), str):
+        raise ValueError("Invalid business output")
+    content = output["content"]
+    if content["kind"] == "inline":
+        value = content["value"]
+        return value if isinstance(value, str) else canonical(value).decode()
+    if content["kind"] == "artifact":
+        if output["media_type"].startswith("text/") or output["media_type"] == "application/json":
+            ref = next(item for item in trace["attachments"] if item["artifact_id"] == content["artifact_id"])
+            return attachments[ref["sha256"]].decode("utf-8")
+        return canonical(content).decode()
+    raise ValueError("Completed business output must be inline or an artifact")
 
 
 class HttpBundleRunner:
@@ -134,5 +150,5 @@ class HttpBundleRunner:
             elif normalized.get("output") is not None:
                 raise ValueError("Failed normalized run contains a final output")
             return normalized
-        except (KeyError, TypeError, ValueError, OverflowError, OSError) as exc:
+        except (KeyError, TypeError, ValueError, AttributeError, OverflowError, OSError) as exc:
             raise InfrastructureError(f"Could not map business trace: {exc}") from exc

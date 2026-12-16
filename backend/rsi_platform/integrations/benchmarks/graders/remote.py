@@ -9,18 +9,16 @@ import re
 import time
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode
 
 import rfc8785
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 
-from rsi_platform.infrastructure.http import TRANSIENT_STATUSES, JsonHttp, request_with_retry
+from rsi_platform.infrastructure.http import TRANSIENT_STATUSES, JsonHttp, request_with_retry, require_https_or_loopback
 from rsi_platform.integrations.benchmarks.contracts import (
-    VALIDATION_SPLIT,
     Case,
     Grade,
-    SearchSnapshot,
     private_keys,
 )
 from rsi_platform.protocols.model import InfrastructureError
@@ -76,22 +74,19 @@ def wait(deadline: float, interval: float, retry_after: str | None = None):
     time.sleep(delay)
 
 
-class RemoteBenchmark:
-    method = "http"
-    requires_trace = True
+class RemoteGrader:
+    """The live grading service of one registered Benchmark version: its public cases and its grades."""
 
-    def __init__(self, url, benchmark_id, version, token, *, timeout=300, interval=0.25):
+    def __init__(self, http: JsonHttp, benchmark_id, version, *, timeout=300, interval=0.25):
         if any(not isinstance(part, str) or not _PART.fullmatch(part) for part in (benchmark_id, version)):
             raise ValueError("Invalid Benchmark id or version")
-        address = urlsplit(url)
-        if address.scheme != "https" and address.hostname not in {"localhost", "127.0.0.1", "::1"}:
-            raise ValueError("External Benchmark uses HTTPS or local loopback")
-        if not token:
+        require_https_or_loopback(http.base_url, "External Benchmark")
+        if not http.token:
             raise ValueError("External Benchmark requires a read and grading credential")
         self.version = version
         self.base = f"/v1/benchmarks/{benchmark_id}/versions/{version}"
         self.timeout, self.interval = timeout, interval
-        self.http = JsonHttp(url, token)
+        self.http = http
         self._cases: dict[str, tuple[Case, ...]] = {}
         manifest = self._request(self.base + "/manifest", time.monotonic() + self.timeout)
         self._validate_manifest(manifest, benchmark_id, version)
@@ -138,6 +133,15 @@ class RemoteBenchmark:
             self.http, path, deadline=deadline, body=body, idempotency_key=key, retry=_RETRY,
             pause=lambda attempt, exc: wait(deadline, max(self.interval, 2 ** attempt), exc.retry_after))
 
+    def _grade_request(self, path, deadline, *, body=None, key=None):
+        """Report an unreachable grader as a grading failure, whichever request hit the outage."""
+        try:
+            return self._request(path, deadline, body=body, key=key)
+        except RemoteGradeError:
+            raise
+        except InfrastructureError as exc:
+            raise RemoteGradeError(f"External grader is unavailable: {exc}") from exc
+
     def _load_cases(self, split: str):
         if split in self._cases:
             return self._cases[split]
@@ -181,15 +185,9 @@ class RemoteBenchmark:
         self._cases[split] = tuple(cases)
         return self._cases[split]
 
-    def search_snapshot(self) -> SearchSnapshot:
-        splits = self.manifest["splits"]
-        search = tuple(case for name in _SPLITS for case in self._load_cases(name))
-        validation = splits[VALIDATION_SPLIT]
-        return SearchSnapshot(search, wire_digest({name: splits[name]["sha256"] for name in _SPLITS}),
-                              validation["sha256"], validation["count"])
-
-    def validation_cases(self):
-        return self._load_cases(VALIDATION_SPLIT), self.manifest["splits"][VALIDATION_SPLIT]["sha256"]
+    def cases(self) -> tuple[Case, ...]:
+        """Every public case the service holds for this version, verified against the manifest digests."""
+        return tuple(case for name in _SPLITS for case in self._load_cases(name))
 
     def _evidence(self, trace: dict, artifacts: dict) -> list[dict]:
         evidence = []
@@ -228,15 +226,18 @@ class RemoteBenchmark:
             body["environment_revision"] = environment
         record("request", body)
         deadline = time.monotonic() + self.timeout
-        job = self._request(self.base + "/grades", deadline, body=body, key=evaluation_id)
+        job = self._grade_request(self.base + "/grades", deadline, body=body, key=evaluation_id)
         grade_id = job["grade_id"]
+        recorded = None
         if not _PART.fullmatch(grade_id):
             raise RemoteGradeError("Invalid external grade ID")
         while True:
             if any(job.get(key) != value for key, value in identity.items()) or job.get("grade_id") != grade_id:
                 raise RemoteGradeError("External grade job identity mismatch")
-            record("job", job)
             state = job["state"]
+            if state != recorded:
+                record("job", job)
+                recorded = state
             if (state == "completed") != ("feedback" in job) or (state == "failed") != ("problem" in job):
                 raise RemoteGradeError("External grade state and payload disagree")
             if state == "completed":
@@ -246,7 +247,7 @@ class RemoteBenchmark:
             if state not in {"queued", "running"}:
                 raise RemoteGradeError("Unknown external grade state")
             wait(deadline, self.interval)
-            job = self._request(self.base + "/grades/" + grade_id, deadline)
+            job = self._grade_request(self.base + "/grades/" + grade_id, deadline)
         feedback = job["feedback"]
         score, metrics, reason = feedback["score"], feedback.get("metrics", {}), feedback.get("reason", "")
         if (type(score) not in (float, int) or not 0 <= score <= 1

@@ -7,7 +7,7 @@ import tarfile
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).parent))
-from guest_wire import notify, request
+from guest_wire import evaluate, notify, request
 
 
 def main():
@@ -21,7 +21,7 @@ def main():
 
     class RemoteAdapter(GEPAAdapter):
         def evaluate(self, batch, candidate, capture_traces=False):
-            rows = request("evaluate", candidate=candidate, case_ids=batch, capture_traces=capture_traces)
+            rows = evaluate(candidate, batch, capture_traces=capture_traces)
             return EvaluationBatch(
                 outputs=[row["output"] for row in rows], scores=[row["score"] for row in rows],
                 trajectories=rows if capture_traces else None,

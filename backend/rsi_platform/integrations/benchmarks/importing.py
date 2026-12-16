@@ -4,10 +4,10 @@ from __future__ import annotations
 import json
 import time
 from pathlib import Path
-from urllib.parse import quote, urlparse
+from urllib.parse import quote
 
-from rsi_platform.infrastructure.http import connection
-from rsi_platform.integrations.benchmarks.contracts import VALIDATION_BENCHMARK_FORMAT
+from rsi_platform.infrastructure.http import connection, require_https_or_loopback
+from rsi_platform.integrations.benchmarks.contracts import PACKAGE_FORMAT
 from rsi_platform.integrations.benchmarks.snapshot import SNAPSHOT_FORMAT, SPLITS, RegisteredBenchmark, validate_identity
 
 SNAPSHOT_LIMIT = 32_000_000
@@ -24,7 +24,7 @@ def _read(path: Path) -> bytes:
 def directory_snapshot(directory: Path) -> RegisteredBenchmark:
     base = directory.resolve()
     manifest = json.loads(_read(base / "benchmark.json"))
-    if not isinstance(manifest, dict) or manifest.get("format") not in (VALIDATION_BENCHMARK_FORMAT, SNAPSHOT_FORMAT):
+    if not isinstance(manifest, dict) or manifest.get("format") not in (PACKAGE_FORMAT, SNAPSHOT_FORMAT):
         raise ValueError("Unsupported Benchmark directory manifest")
     splits = manifest.get("splits")
     if not isinstance(splits, dict) or set(splits) != set(SPLITS):
@@ -48,9 +48,7 @@ def directory_snapshot(directory: Path) -> RegisteredBenchmark:
 
 def http_snapshot(base_url: str, benchmark_id: str, version: str, token_env: str | None = None) -> RegisteredBenchmark:
     validate_identity(benchmark_id, version)
-    address = urlparse(base_url)
-    if address.scheme != "https" and address.hostname not in {"localhost", "127.0.0.1", "::1"}:
-        raise ValueError("External Benchmark exports use HTTPS or local loopback")
+    require_https_or_loopback(base_url, "External Benchmark export")
     config = {"url": base_url}
     if token_env is not None:
         config["token_env"] = token_env

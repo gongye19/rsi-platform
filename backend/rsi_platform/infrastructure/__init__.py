@@ -1,1 +1,1 @@
-"""Storage package."""
+"""Local storage, HTTP transport, and the optimizer sandbox."""

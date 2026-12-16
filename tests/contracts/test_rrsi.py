@@ -148,7 +148,7 @@ class RrsiBrokerTest(unittest.IsolatedAsyncioTestCase):
                 return [{"case_id": train.id, "score": 1, "total_tokens": 32}]
 
             settings = SearchConfig(optimizer, bundle, {"source_archive": str(archive), "sandbox_image": "sha256:" + "a" * 64},
-                                    {}, root, 10, 5, "text_exact", ())
+                                    {}, 10, 5, "text_exact", ())
             result = await RrsiSearch(settings, Reflection(), launch).evolve(root / "output", [train, val], 1,
                                                                               evaluate, lambda _: None)
             self.assertEqual(result, bundle.baseline_candidate())

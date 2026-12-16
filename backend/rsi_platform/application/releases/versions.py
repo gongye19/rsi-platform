@@ -8,7 +8,7 @@ from typing import Protocol
 
 from rsi_platform.application.releases.bundles import accepted_candidate
 from rsi_platform.integrations.harnesses.git_manifest import (
-    FORMAT,
+    FULL_FORMAT,
     OBJECT_ID,
     UPLOAD_FORMAT,
     GitDelivery,
@@ -112,7 +112,7 @@ class GitHarness:
                              for item in candidate.native["selection"] if item["create"] and item["path"] in files)
                 record = candidate.record()
                 record["native"] = {key: value for key, value in candidate.native.items() if key != "files"}
-                manifest = {**self.baseline.manifest, "format": FORMAT, "files": sorted(files), "resources": index, "candidate": record,
+                manifest = {**self.baseline.manifest, "format": FULL_FORMAT, "files": sorted(files), "resources": index, "candidate": record,
                             "origin": {"stage": "experiment", "baseline_commit": self.baseline.commit,
                                        "baseline_ref": self.baseline_ref, "run_id": run_id,
                                        "algorithm": algorithm, "algorithm_profile": profile, "algorithm_source": algorithm_source,
@@ -132,7 +132,7 @@ class GitHarness:
             head = repository.current(root, ref)
             tip = head.commit if head is not None else None
             if head is not None:
-                if (head.manifest["format"] != FORMAT or head.manifest["origin"] != manifest["origin"]
+                if (head.manifest["origin"] != manifest["origin"]
                         or head.candidate().base_digest != candidate.base_digest):
                     raise ValueError("Experiment branch belongs to a different run or frozen baseline")
                 for match in repository.candidate_commits(root, self.baseline.commit, head.commit, candidate.id):
@@ -206,15 +206,14 @@ class GitHarness:
                     if (saved["stage"] != "released" or saved["version"] != version or saved["acceptance"] != acceptance
                             or saved["candidate_commit"] != staged.commit or existing.candidate() != candidate):
                         raise ValueError(f"Immutable Git harness ref already contains a different version: {ref}")
-                    if existing.manifest["format"] == FORMAT:
-                        repository.fetch_execution(root, branch, expected=existing.commit)
+                    repository.fetch_execution(root, branch, expected=existing.commit)
                     return existing.delivery(ref)
                 head = repository.current(root, branch)
                 if head is not None and head.manifest["origin"]["stage"] not in {"baseline", "released"}:
                     raise ValueError("Release branch points outside the published harness history")
                 tip = head.commit if head is not None else None
                 updates = {branch: tip, ref: None}
-                release_baseline_ref = staged.manifest["origin"].get("baseline_ref", self.baseline_ref)
+                release_baseline_ref = staged.manifest["origin"]["baseline_ref"]
                 if self.local is not None:
                     release_baseline_ref = branch
                     if head is not None and not repository.is_ancestor(root, self.baseline.commit, head.commit):
@@ -229,7 +228,7 @@ class GitHarness:
                 origin = {**staged.manifest["origin"], "stage": "released", "version": version,
                           "candidate_commit": staged.commit, "baseline_ref": release_baseline_ref,
                           "acceptance": acceptance}
-                manifest = {**staged.manifest, "format": FORMAT, "origin": origin}
+                manifest = {**staged.manifest, "origin": origin}
                 released = repository.create_commit(root, head or self.baseline, manifest, staged.files)
                 try:
                     if release_baseline_ref != branch and release_baseline_ref in updates:

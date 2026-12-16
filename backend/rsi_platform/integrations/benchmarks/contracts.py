@@ -6,10 +6,8 @@ from typing import Protocol
 
 from rsi_platform.protocols.model import BusinessResult
 
-VALIDATION_BENCHMARK_FORMAT = "rsi.benchmark.v2"
+PACKAGE_FORMAT = "rsi.benchmark.v2"  # a directory package; importing turns it into a rsi.benchmark.v3 snapshot
 VALIDATION_SPLIT = "val"
-VALIDATION_DIGEST_KEY = "validation_digest"
-VALIDATION_REPORT = "validation-report.json"
 GRADERS = {"text_exact", "json_exact", "json_fields", "artifact_checks"}
 PRIVATE_FIELDS = {"answer", "expected", "reference", "ground_truth"}
 
@@ -52,7 +50,7 @@ def private_keys(value) -> bool:
     return False
 
 
-class RemoteGrader(Protocol):
+class Grader(Protocol):
     def grade(self, case: Case, result: BusinessResult, trace_digest: str, *,
               request_id: str, candidate_id: str, record) -> Grade: ...
 

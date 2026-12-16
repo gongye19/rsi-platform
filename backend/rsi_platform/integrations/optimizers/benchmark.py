@@ -1,4 +1,4 @@
-"""Versioned projection of a registered Benchmark into an author's optimizer interface."""
+"""What a registered Benchmark shows an optimizer: startup inputs and per-trial feedback."""
 from dataclasses import asdict, dataclass
 
 from rsi_platform.protocols.model import digest
@@ -59,23 +59,17 @@ class BenchmarkAdapter:
         return groups
 
     def feedback(self, case, result, grade, trace_digest, *, capture_traces, trace_events, grading_method,
-                 component_feedback=None):
-        return optimizer_feedback(self, case, result, grade, trace_digest, capture_traces=capture_traces,
-                                  trace_events=trace_events, grading_method=grading_method,
-                                  component_feedback=component_feedback)
-
-
-def optimizer_feedback(adapter, case, result, grade, trace_digest, *, capture_traces, trace_events, grading_method,
-                       component_feedback=None):
-    score_only = case.split == "val" and (
-        adapter.validation_feedback == "scores" or grading_method == "http")
-    row = {"case_id": case.id, "score": grade.score,
-           "input": {} if score_only else case.public,
-           "output": "" if score_only else result.output[:12000],
-           "reason": "" if score_only else grade.reason,
-           "trace": trace_feedback(result.raw_trace, trace_events) if capture_traces and not score_only else ()}
-    if not score_only:
-        row["trace_digest"] = trace_digest
-    if case.split == "train" and capture_traces and component_feedback is not None:
-        row["component_trace"] = component_feedback(result.raw_trace)
-    return row
+                 component_feedback=None) -> dict:
+        """Project one scored trial into the row an optimizer may see. Validation rows may carry only the score."""
+        score_only = case.split == "val" and (
+            self.validation_feedback == "scores" or grading_method == "http")
+        row = {"case_id": case.id, "score": grade.score,
+               "input": {} if score_only else case.public,
+               "output": "" if score_only else result.output[:12000],
+               "reason": "" if score_only else grade.reason,
+               "trace": trace_feedback(result.raw_trace, trace_events) if capture_traces and not score_only else ()}
+        if not score_only:
+            row["trace_digest"] = trace_digest
+        if case.split == "train" and capture_traces and component_feedback is not None:
+            row["component_trace"] = component_feedback(result.raw_trace)
+        return row

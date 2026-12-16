@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 
 from rsi_platform.application.releases.versions import GitHarness
 from rsi_platform.integrations.benchmarks.contracts import Benchmark
@@ -23,7 +22,6 @@ class Settings:
     parameters: dict
     benchmark: Benchmark
     reflection_model: dict
-    config_dir: Path
     max_trials: int
     max_proposals: int
     git: GitHarness
@@ -42,7 +40,7 @@ class Settings:
         return self.benchmark.version
 
     def host_config(self) -> SearchConfig:
-        return SearchConfig(self.optimizer, self.native_bundle, self.parameters, self.reflection_model, self.config_dir,
+        return SearchConfig(self.optimizer, self.native_bundle, self.parameters, self.reflection_model,
                             self.max_trials, self.max_proposals, self.benchmark.method, self.trace_events,
                             self.validation_repeats, self.capture, self.inputs)
 
@@ -57,12 +55,11 @@ class EvidenceSettings:
     optimizer: OptimizerManifest
     parameters: dict
     reflection_model: dict
-    config_dir: Path
     max_proposals: int
     git: GitHarness
     inputs: tuple[InputSnapshot, ...]
     capture: dict
 
     def host_config(self) -> EvidenceConfig:
-        return EvidenceConfig(self.optimizer, self.native_bundle, self.parameters, self.reflection_model, self.config_dir,
+        return EvidenceConfig(self.optimizer, self.native_bundle, self.parameters, self.reflection_model,
                               self.max_proposals, self.capture, self.inputs)

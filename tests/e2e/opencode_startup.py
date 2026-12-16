@@ -18,7 +18,7 @@ from queue import Empty, Queue
 from platform_driver import cli, git, seed_git_demo
 from rsi_platform.integrations.businesses.http_runner import submit_and_wait
 from rsi_platform.infrastructure.http import JsonHttp
-from rsi_platform.integrations.benchmarks.contracts import VALIDATION_BENCHMARK_FORMAT
+from rsi_platform.integrations.benchmarks.contracts import PACKAGE_FORMAT
 from rsi_platform.receiver import (
     HarnessRepository,
     digest,
@@ -97,7 +97,7 @@ def make_benchmark(root: Path, demo: Path) -> dict:
         if split == "val":
             validation = rows
     (root / "benchmark.json").write_text(json.dumps({
-        "format": VALIDATION_BENCHMARK_FORMAT, "benchmark_id": "harnesslens-invoice", "version": "startup-fixture.v1",
+        "format": PACKAGE_FORMAT, "benchmark_id": "harnesslens-invoice", "version": "startup-fixture.v1",
         "splits": {"train": "train.jsonl", "val": "val.jsonl"}, "grading": {"method": "text_exact"},
     }))
     return next(case for case in validation if case["public"]["adjustment_cents"])

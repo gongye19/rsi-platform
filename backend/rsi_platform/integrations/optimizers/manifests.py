@@ -1,4 +1,4 @@
-"""Versioned author optimizer declarations and source identity."""
+"""Versioned optimizer declarations: what each may edit, on which runtimes, and its pinned source."""
 
 import hashlib
 import re
@@ -8,7 +8,7 @@ from importlib import import_module
 from importlib.resources import files
 from pathlib import Path
 
-from rsi_platform.integrations.harnesses.runtime_releases import BUNDLE_OPERATION
+from rsi_platform.integrations.harnesses.bundle import BUNDLE_OPERATION
 from rsi_platform.integrations.harnesses.runtimes import specs_for, text_edits_for
 from rsi_platform.integrations.harnesses.selectors import matches_selector, whole_agent_file
 from rsi_platform.integrations.optimizers.benchmark import BenchmarkAdapter
@@ -22,6 +22,10 @@ REPLACE_NATIVE = "replace_native_resource"
 CREATE_NATIVE = "create_native_file"
 DELETE_NATIVE = "delete_native_file"
 NATIVE_OPERATIONS = {REPLACE_NATIVE, CREATE_NATIVE, DELETE_NATIVE}
+# How an optimizer works on a candidate: named text components, or a native worktree.
+TEXT_OPERATION = "replace_native_resources"
+OPERATIONS = {TEXT_OPERATION, BUNDLE_OPERATION}
+CONTENT_ADDRESSED_IMAGE = re.compile(r"(?:[A-Za-z0-9./:_-]+@)?sha256:[0-9a-f]{64}")
 TEXT_ROLES = {
     "prompt": {REPLACE_TEXT, CREATE_TEXT_FILE},
     "skill": {REPLACE_SKILL_BODY},
@@ -65,26 +69,25 @@ class OptimizerManifest:
     operation: str
     edits: tuple[EditCapability, ...]
     benchmark_adapter: BenchmarkAdapter | None
-    target_limit: int | None = None
-    runtime_rules: tuple[RuntimeRule, ...] = ()
-    upstream_version: str | None = None
-    version: str = "v1"
-    trace_formats: tuple[str, ...] = ()
-    trace_events: tuple[str, ...] = ()
-    trace_adapter: str = "legacy"
-    exports: tuple[dict, ...] = ()
-    manifest_digest: str = ""
-    implementation: str | None = None
-    required_inputs: tuple[str, ...] = ()
-    optional_inputs: tuple[str, ...] = ()
-    evaluation_splits: tuple[str, ...] = ("train", "val")
-    target_token_usage: bool = False
-    score_agent_failures: bool = False
+    target_limit: int | None
+    runtime_rules: tuple[RuntimeRule, ...]
+    upstream_version: str | None
+    version: str
+    trace_formats: tuple[str, ...]
+    trace_events: tuple[str, ...]
+    trace_adapter: str
+    exports: tuple[dict, ...]
+    manifest_digest: str
+    required_inputs: tuple[str, ...]
+    optional_inputs: tuple[str, ...]
+    evaluation_splits: tuple[str, ...]
+    target_token_usage: bool
+    score_agent_failures: bool
 
     def verify_source(self, path: Path) -> None:
         with path.open("rb") as stream:
             if hashlib.file_digest(stream, "sha256").hexdigest() != self.archive_sha256:
-                raise ValueError("Author archive SHA-256 differs from the platform pin")
+                raise ValueError("Optimizer archive SHA-256 differs from the platform pin")
 
     @property
     def url(self) -> str:
@@ -92,27 +95,24 @@ class OptimizerManifest:
 
     @property
     def identity(self) -> dict:
-        identity = asdict(self)
-        for key in ("runtime_rules", "version", "trace_formats", "trace_events", "trace_adapter", "exports",
-                    "manifest_digest", "implementation", "required_inputs", "optional_inputs",
-                    "evaluation_splits", "target_token_usage", "score_agent_failures"):
-            del identity[key]
-        if self.benchmark_adapter is None:
-            del identity["benchmark_adapter"]
-        else:
+        """The fields recorded in experiment locks. A field enters a lock only by being listed here."""
+        identity = {key: getattr(self, key) for key in (
+            "name", "id", "repository", "commit", "archive_sha256", "image", "entrypoint", "strategy", "operation",
+            "target_limit")}
+        identity["edits"] = [asdict(edit) for edit in self.edits]
+        if self.benchmark_adapter is not None:
             identity["benchmark_adapter"] = self.benchmark_adapter.identity
         if self.required_inputs or self.optional_inputs:
             identity["evidence_inputs"] = {"required": self.required_inputs, "optional": self.optional_inputs}
-        if self.upstream_version is None:
-            del identity["upstream_version"]
+        if self.upstream_version is not None:
+            identity["upstream_version"] = self.upstream_version
         return {**identity, "roles": tuple(edit.role for edit in self.edits),
                 "evidence": tuple(dict.fromkeys(kind for edit in self.edits for kind in edit.evidence)),
                 "archive_url": self.url, "execution": "offline-docker-stdio"}
 
     @property
     def package(self) -> str:
-        family = f"{__package__}.plugins.{self.name}"
-        return family if self.implementation is None else f"{family}.implementations.{self.implementation}"
+        return f"{__package__}.plugins.{self.name}"
 
     def component_trace(self):
         if self.benchmark_adapter is not None and self.benchmark_adapter.train_component_trace:
@@ -123,10 +123,9 @@ class OptimizerManifest:
     def registration(self) -> dict:
         root = files(__package__)
         plugin = files(self.package)
-        code = [root.joinpath(name) for name in ("host.py", "benchmark.py", "text_projection.py",
-                                                 "guest_wire.py")]
-        if self.operation == BUNDLE_OPERATION:
-            code.append(root.joinpath("native_projection.py"))
+        projection = "native_projection.py" if self.operation == BUNDLE_OPERATION else "text_projection.py"
+        code = [root.joinpath(name) for name in ("host.py", "benchmark.py", "compatibility.py", "guest_wire.py", projection)]
+        # trace.py exists only for optimizers that read component traces.
         code.extend(plugin.joinpath(name) for name in ("host.py", "guest.py", "trace.py"))
         return {"ref": f"{self.name}@{self.version}", "manifest_digest": self.manifest_digest,
                 "implementation_digest": digest([hashlib.sha256(path.read_bytes()).hexdigest()
@@ -234,7 +233,7 @@ def _load_manifest(path, plugin) -> tuple[OptimizerManifest, bool]:
     required = {"schema", "name", "id", "repository", "commit", "archive_sha256", "entrypoint", "strategy",
                 "operation", "edit", "default", "version", "trace"}
     fields = required - {"schema", "default", "edit", "trace"}
-    if (not required <= data.keys() <= required | {"image", "target_limit", "upstream_version", "artifacts", "implementation",
+    if (not required <= data.keys() <= required | {"image", "target_limit", "upstream_version", "artifacts",
                                                   "benchmark_adapter", "evidence", "trial"}
             or not all(isinstance(data[key], str) and data[key] for key in fields)
             or data["schema"] != "rsi.author-optimizer.v1" or data["name"] != plugin.name
@@ -249,7 +248,7 @@ def _load_manifest(path, plugin) -> tuple[OptimizerManifest, bool]:
         raise ValueError(f"Empty or duplicate edits: {path}")
     image, limit = data.get("image"), data.get("target_limit")
     upstream_version = data.get("upstream_version")
-    if (image is not None and not re.fullmatch(r"(?:[A-Za-z0-9./:_-]+@)?sha256:[0-9a-f]{64}", image)
+    if (image is not None and not CONTENT_ADDRESSED_IMAGE.fullmatch(image)
             or limit is not None and (type(limit) is not int or limit <= 0)
             or upstream_version is not None and (not isinstance(upstream_version, str) or not upstream_version.strip())):
         raise ValueError(f"Invalid image, target limit or upstream version: {path}")
@@ -259,36 +258,34 @@ def _load_manifest(path, plugin) -> tuple[OptimizerManifest, bool]:
         raise ValueError(f"Invalid optimizer Trace declaration: {path}")
     rules = _compatibility(plugin, data["version"], edits)
     benchmark = BenchmarkAdapter.load(data["benchmark_adapter"]) if "benchmark_adapter" in data else None
-    evidence = data.get("evidence", {})
-    if not isinstance(evidence, dict) or evidence.keys() - {"required", "optional"}:
-        raise ValueError("Invalid optimizer evidence declaration")
-    required_inputs = _strings(evidence["required"]) if "required" in evidence else ()
-    optional_inputs = _strings(evidence["optional"]) if "optional" in evidence else ()
+    declared_inputs = data.get("evidence", {})
+    if not isinstance(declared_inputs, dict) or declared_inputs.keys() - {"required", "optional"}:
+        raise ValueError(f"Invalid optimizer evidence declaration: {path}")
+    required_inputs = _strings(declared_inputs["required"]) if "required" in declared_inputs else ()
+    optional_inputs = _strings(declared_inputs["optional"]) if "optional" in declared_inputs else ()
     if (set(required_inputs) & set(optional_inputs)
             or any(not IDENTIFIER.fullmatch(kind) for kind in (*required_inputs, *optional_inputs))
             or (benchmark is None and not required_inputs)):
-        raise ValueError("Invalid optimizer evidence requirements")
+        raise ValueError(f"An optimizer without a Benchmark adapter needs required evidence, and kinds cannot repeat: {path}")
     trial = data.get("trial", {})
     if (not isinstance(trial, dict) or trial.keys() - {"evaluation_splits", "target_token_usage", "score_agent_failures"}
             or any(type(trial[key]) is not bool for key in trial.keys() & {"target_token_usage", "score_agent_failures"})):
-        raise ValueError("Invalid optimizer trial requirements")
+        raise ValueError(f"Invalid optimizer trial requirements: {path}")
+    if trial and benchmark is None:
+        raise ValueError(f"A [trial] table requires a [benchmark_adapter]: {path}")
     evaluation_splits = _strings(trial.get("evaluation_splits", ["train", "val"]))
-    if not set(evaluation_splits) <= {"train", "val"} or trial and benchmark is None:
-        raise ValueError("Invalid optimizer trial evaluation splits")
-    implementation = data.get("implementation")
-    code = plugin
-    if implementation is not None:
-        if not isinstance(implementation, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", implementation):
-            raise ValueError(f"Invalid optimizer implementation: {path}")
-        code = plugin.joinpath("implementations", implementation)
+    if not set(evaluation_splits) <= {"train", "val"}:
+        raise ValueError(f"evaluation_splits accepts train and val: {path}")
+    if data["operation"] not in OPERATIONS:
+        raise ValueError(f"operation must be one of {', '.join(sorted(OPERATIONS))}: {path}")
     required_code = ("host.py", "guest.py", "trace.py") if benchmark and benchmark.train_component_trace else ("host.py", "guest.py")
-    if not all(code.joinpath(name).is_file() for name in required_code):
+    if not all(plugin.joinpath(name).is_file() for name in required_code):
         raise ValueError(f"Missing optimizer implementation files: {path}")
     return OptimizerManifest(**{key: data[key] for key in fields}, image=image, target_limit=limit,
                            edits=edits, runtime_rules=rules, upstream_version=upstream_version,
                            trace_formats=_strings(trace["formats"]), trace_events=_strings(trace["events"]),
                            trace_adapter=trace["adapter"], exports=_exports(data.get("artifacts", {})),
-                           manifest_digest=digest(data), implementation=implementation,
+                           manifest_digest=digest(data),
                            benchmark_adapter=benchmark, required_inputs=required_inputs,
                            optional_inputs=optional_inputs, evaluation_splits=evaluation_splits,
                            target_token_usage=trial.get("target_token_usage", False),
@@ -332,7 +329,7 @@ def resolve_optimizer(name: str, commit: str | None = None, *, version: str | No
         if version is not None:
             optimizer = _VERSIONS[name, version]
             if commit is not None and commit != optimizer.commit:
-                raise ValueError(f"Optimizer {name}@{version} does not match the pinned author commit")
+                raise ValueError(f"Optimizer {name}@{version} does not match the pinned upstream commit")
             return optimizer
         default = OPTIMIZERS[name]
         if commit is None or default.commit == commit:
@@ -341,7 +338,7 @@ def resolve_optimizer(name: str, commit: str | None = None, *, version: str | No
         if len(matches) == 1:
             return matches[0]
         if matches:
-            raise ValueError(f"Multiple platform versions use the author commit {commit}; choose {name}@<version>")
+            raise ValueError(f"Multiple platform versions use the upstream commit {commit}; choose {name}@<version>")
         raise KeyError(commit)
     except KeyError:
         selection = name if commit is None and version is None else f"{name}@{version or commit}"

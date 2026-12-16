@@ -1,6 +1,7 @@
 """Freeze the inputs the selected workflow has been authorized to use."""
 from rsi_platform.application.experiments.context import Settings, EvidenceSettings
-from rsi_platform.integrations.benchmarks.contracts import VALIDATION_DIGEST_KEY, VALIDATION_SPLIT
+from rsi_platform.application.experiments.lock import VALIDATION_DIGEST_KEY
+from rsi_platform.integrations.benchmarks.contracts import VALIDATION_SPLIT
 from rsi_platform.integrations.optimizers.host import SearchHost, EvidenceAnalysis
 from rsi_platform.protocols.model import digest
 

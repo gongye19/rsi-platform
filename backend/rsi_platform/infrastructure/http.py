@@ -69,8 +69,14 @@ class JsonHttp:
         except (URLError, OSError, http.client.HTTPException):
             raise HttpFailure(None, method, path) from None
         if len(payload) > limit:
-            raise InfrastructureError(f"Business response exceeds {limit} bytes")
+            raise InfrastructureError(f"Response from {path} exceeds {limit} bytes")
         return payload
+
+
+def require_https_or_loopback(url: str, what: str) -> None:
+    address = urlparse(url)
+    if address.scheme != "https" and address.hostname not in {"localhost", "127.0.0.1", "::1"}:
+        raise ValueError(f"{what} uses HTTPS or local loopback")
 
 
 TRANSIENT_STATUSES = frozenset({None, 429, 502, 503, 504})

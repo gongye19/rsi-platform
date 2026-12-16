@@ -2,14 +2,14 @@
 
 from rsi_platform.integrations.harnesses.capabilities import COMPONENT_GROUP
 from rsi_platform.integrations.harnesses.inventory import NativeResource, compile_edit_plan, resource_id
+from rsi_platform.integrations.harnesses.native_files import relative_path
 from rsi_platform.integrations.harnesses.selectors import (
     declared_text_role,
     match_native_spec,
     matches_selector,
-    relative_path,
     whole_agent_file,
 )
-from rsi_platform.integrations.harnesses.runtime_releases import BUNDLE_OPERATION
+from rsi_platform.integrations.harnesses.bundle import BUNDLE_OPERATION
 from rsi_platform.integrations.harnesses.runtimes import specs_for, text_edits_for
 from rsi_platform.integrations.optimizers.manifests import (
     CREATE_NATIVE, CREATE_TEXT_FILE, DELETE_NATIVE, REPLACE_NATIVE, REPLACE_SKILL_BODY, REPLACE_TEXT,
@@ -23,7 +23,7 @@ def edit_operation(role: str, *, create: bool = False) -> str:
     return REPLACE_SKILL_BODY if role == "skill" else REPLACE_TEXT
 
 
-def match_target(optimizer, spec, native_edit, *, family, version, path, selector, value_type, operation) -> dict | None:
+def text_match(optimizer, spec, native_edit, *, family, version, path, selector, value_type, operation) -> dict | None:
     role = declared_text_role(native_edit, path, selector)
     if role is None or (operation == CREATE_TEXT_FILE and not native_edit.create):
         return None
@@ -68,6 +68,7 @@ def require_runtime_pair(optimizer, family: str, version: str) -> None:
 def catalog_targets(specs, optimizer, *, family, version) -> list[dict]:
     if optimizer.operation == BUNDLE_OPERATION:
         targets = []
+        edits = text_edits_for(family, version)
         samples = {"str": "", "int": 1, "bool": False, "list": [], "dict": {}}
         for spec in specs:
             path = spec.location
@@ -75,7 +76,7 @@ def catalog_targets(specs, optimizer, *, family, version) -> list[dict]:
                 path += "/<id>/SKILL.md" if spec.component == "skills" else "/<id>.ts"
             for selector in (*spec.selectors, ()) if whole_agent_file(spec) else spec.selectors or ((),):
                 for kind in sorted({edit.value_type for edit in optimizer.edits}):
-                    resource = NativeResource.resolve(spec, path, selector, samples[kind], None)
+                    resource = NativeResource.resolve(spec, path, selector, samples[kind], edits.get(spec))
                     for operation in (REPLACE_NATIVE, CREATE_NATIVE, DELETE_NATIVE) if not selector else (REPLACE_NATIVE,):
                         match = native_match(optimizer, spec, resource, family, version, operation)
                         if match is not None and match not in targets:
@@ -93,7 +94,7 @@ def catalog_targets(specs, optimizer, *, family, version) -> list[dict]:
         for selector in edit.selectors:
             operations = (edit_operation(edit.role), CREATE_TEXT_FILE) if edit.create else (edit_operation(edit.role),)
             for operation in operations:
-                match = match_target(optimizer, spec, edit, family=family, version=version, path=path, selector=selector,
+                match = text_match(optimizer, spec, edit, family=family, version=version, path=path, selector=selector,
                                      value_type="str", operation=operation)
                 if match is not None:
                     targets.append(match)
@@ -124,7 +125,7 @@ def automatic_edit_plan(binding: Binding, files: dict[str, str], resources: dict
                                  native_paths=True, resources=resources)
     for resource in resources.values():
         spec = match_native_spec(resource.component, resource.path, resource.selector, specs)
-        match = match_target(optimizer, spec, edits.get(spec), family=family, version=version, path=resource.path,
+        match = text_match(optimizer, spec, edits.get(spec), family=family, version=version, path=resource.path,
                              selector=resource.selector, value_type=resource.value_type, operation=edit_operation(resource.role))
         if match is not None and match["status"] == "verified" and match["role"] == resource.role:
             entry = {"id": resource.id}

@@ -11,7 +11,7 @@ from contextlib import closing
 from pathlib import Path
 
 from rsi_platform.infrastructure.files import write_json
-from rsi_platform.integrations.harnesses.selectors import split_skill_document
+from rsi_platform.integrations.harnesses.documents import split_skill_document
 from rsi_platform.protocols.model import canonical, digest
 
 from service import HERE, RULE, ResearchBusiness, saw_model_text

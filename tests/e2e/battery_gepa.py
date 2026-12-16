@@ -13,7 +13,7 @@ from pathlib import Path
 
 from platform_driver import PROJECT, cli, git, seed_git_demo
 from rsi_platform.infrastructure.files import write_json
-from rsi_platform.integrations.benchmarks.contracts import VALIDATION_BENCHMARK_FORMAT
+from rsi_platform.integrations.benchmarks.contracts import PACKAGE_FORMAT
 from rsi_platform.integrations.harnesses.inventory import resource_id
 from rsi_platform.protocols.trace import CANONICAL_TRACE_FORMAT
 from rsi_platform.receiver import (BUNDLE_PROTOCOL, Binding, HarnessRepository,
@@ -79,7 +79,7 @@ def write_benchmark(root, corpus, version):
         rows = [{"id": row["topic"], "split": split, "public": {"question": question},
                  "expected": {"answer": row["answer"], "citations": [row["doi"]]}} for row, question in pairs]
         (root / f"{split}.jsonl").write_bytes(b"".join(canonical(row) + b"\n" for row in rows))
-    write_json(root / "benchmark.json", {"format": VALIDATION_BENCHMARK_FORMAT, "benchmark_id": "battery-literature",
+    write_json(root / "benchmark.json", {"format": PACKAGE_FORMAT, "benchmark_id": "battery-literature",
                "version": f"literature-{version[:16]}", "splits": {"train": "train.jsonl", "val": "val.jsonl"},
                "grading": {"method": "json_fields"}, "context": {"database_revision": version}})
 

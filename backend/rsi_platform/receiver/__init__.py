@@ -4,7 +4,7 @@ from rsi_platform.integrations.harnesses.repository import HarnessRepository
 from rsi_platform.integrations.harnesses.activation import runtime_identity
 from rsi_platform.integrations.harnesses.bundle import BUNDLE_COMPONENT, BUNDLE_PROTOCOL
 from rsi_platform.integrations.harnesses.runtimes import catalog_revision
-from rsi_platform.integrations.harnesses.selectors import split_skill_document
+from rsi_platform.integrations.harnesses.documents import split_skill_document
 from rsi_platform.integrations.harnesses.runtime_releases import opencode_uses_v1_config
 from rsi_platform.integrations.harnesses.git_manifest import (
                                          OBJECT_ID,

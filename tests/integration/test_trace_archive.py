@@ -1,6 +1,7 @@
 """Trace archive files and SQLite trial references survive success and failure."""
 
 import hashlib
+import json
 import sqlite3
 import unittest
 from contextlib import closing
@@ -40,7 +41,7 @@ class TraceArchiveTest(unittest.IsolatedAsyncioTestCase):
                 ledger.register(candidate)
                 key, result, trace_digest = await trial(settings, ledger, candidate, case, "val")
                 self.assertEqual(trace_digest, digest(result.raw_trace))
-                self.assertEqual(ledger.result(trace_digest), result.raw_trace)
+                self.assertEqual(json.loads((root / "traces" / f"{trace_digest}.json").read_bytes()), result.raw_trace)
                 with self.assertRaises(BusinessRunFailed) as failed:
                     await trial(settings, ledger, candidate, case, "train")
             failure = failed.exception.result
@@ -48,6 +49,6 @@ class TraceArchiveTest(unittest.IsolatedAsyncioTestCase):
                 rows = db.execute("SELECT request_id, state, trace_digest, score, error FROM trials ORDER BY ordinal").fetchall()
             self.assertEqual(rows, [(key, "collected", trace_digest, None, None),
                                     (failure["request_id"], "failed", digest(failure), None, "business_run_failed")])
-            self.assertEqual(LocalTraceArchive(root).read(digest(failure)), failure)
+            self.assertEqual(json.loads((root / "traces" / f"{digest(failure)}.json").read_bytes()), failure)
             self.assertEqual(list((root / "artifacts").iterdir()), [root / "artifacts" / attachment])
             self.assertEqual((root / "artifacts" / attachment).read_bytes(), artifact)
