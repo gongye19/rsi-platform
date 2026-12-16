@@ -104,7 +104,7 @@ class NativeBundle:
     def candidate_files(self, values: dict[str, str]) -> Candidate:
         self.projection.check(values)
         files = self.files.copy()
-        documents = {}
+        documents, edits = {}, {}
         for grant in self.grants:
             value = values.get(grant.projection)
             if value == self.projection.baseline.get(grant.projection):
@@ -127,8 +127,9 @@ class NativeBundle:
             if grant.choices is not None and typed not in grant.choices:
                 raise ValueError("OPERATION_NOT_ALLOWED: native value outside business choices")
             parent[key] = typed
+            edits.setdefault(grant.path, []).append((grant.selector, typed))
         for path, (kind, document) in documents.items():
-            files[path] = serialize_document(document, files[path], kind)
+            files[path] = serialize_document(document, files[path], kind, edits[path])
         checked_files(files)
         receipts = {grant.id: digest({"path": grant.path, "selector": grant.selector, "value": self._value(files, grant)})
                     for grant in self.grants}

@@ -12,19 +12,29 @@ from rsi_platform.integrations.harnesses.runtimes.spec import NativeSpec, Native
 from rsi_platform.protocols.model import canonical
 
 
+MAX_FILE_BYTES = 65_536
+
+
 def relative_path(path: str) -> str:
     if (not isinstance(path, str) or not path or len(path) > 300 or
             not all(re.fullmatch(r"[A-Za-z0-9_.-]+", part) and part.casefold() not in {".", "..", ".git"}
                     for part in path.split("/"))):
-        raise ValueError("Expected a safe literal relative file path")
+        raise ValueError(f"Expected a safe literal relative file path, got {str(path)[:200]!r}. "
+                         "Use letters, digits, '_', '.', and '-' in each path segment")
     return path
 
 
 def check_distinct_paths(paths) -> None:
-    normalized = [relative_path(path).casefold() for path in paths]
-    names = set(normalized)
-    if len(names) != len(normalized) or any(str(parent) in names for path in names for parent in PurePosixPath(path).parents):
-        raise ValueError("File paths overlap")
+    seen: dict[str, str] = {}
+    for path in paths:
+        name = relative_path(path).casefold()
+        if name in seen:
+            raise ValueError(f"File paths overlap: {seen[name]} and {path} differ only by case or repeat")
+        seen[name] = path
+    for name, path in seen.items():
+        for parent in PurePosixPath(name).parents:
+            if str(parent) in seen:
+                raise ValueError(f"File paths overlap: {seen[str(parent)]} is both a file and a directory of {path}")
 
 
 def matches_part(template: str, part: str) -> bool:
@@ -36,13 +46,15 @@ def matches_part(template: str, part: str) -> bool:
 
 
 def matches_path(template: str, path: str, *, directory: bool) -> bool:
-    if template == "project/opencode.json" and path in {
-        "project/opencode.jsonc", "project/.opencode/opencode.json", "project/.opencode/opencode.jsonc",
-    }:
-        return not directory
     parts, actual = template.rstrip("/").split("/"), path.split("/")
     return ((len(actual) > len(parts) if directory else len(actual) == len(parts))
             and all(matches_part(pattern, value) for pattern, value in zip(parts, actual)))
+
+
+def matches_spec(spec: NativeSpec, path: str) -> bool:
+    """A resource lives at its mapped location or at one of the runtime's alternative locations for it."""
+    directory = spec.kind == "directory"
+    return any(matches_path(location, path, directory=directory) for location in (spec.location, *spec.aliases))
 
 
 @dataclass(frozen=True)
@@ -89,7 +101,7 @@ def match_grant(grant: Grant, specs: tuple[NativeSpec, ...]) -> NativeSpec:
 
 def match_native_spec(component: str, path: str, selector: tuple[str, ...], specs: tuple[NativeSpec, ...]) -> NativeSpec:
     for spec in specs:
-        if spec.component != component or not matches_path(spec.location, path, directory=spec.kind == "directory"):
+        if spec.component != component or not matches_spec(spec, path):
             continue
         if not selector and (spec.kind in {"file", "directory"} or whole_agent_file(spec)):
             return spec
@@ -143,7 +155,85 @@ def parse_document(content: str, kind: str):
         raise ValueError(f"Invalid native {kind} configuration") from exc
 
 
-def serialize_document(document, original: str, kind: str) -> str:
+_JSON_SKIP = re.compile(r"(?:\s+|//[^\r\n]*|/\*[\s\S]*?\*/)*")
+_JSON_STRING = re.compile(r'"(?:[^"\\]|\\.)*"')
+_JSON_SCALAR = re.compile(r"[^\s,\]}/]+")
+
+
+def _json_skip(text: str, index: int) -> int:
+    return _JSON_SKIP.match(text, index).end()
+
+
+def _json_value_end(text: str, index: int) -> int:
+    """Return the index just past the JSONC value that starts at `index`."""
+    if text[index] == '"':
+        return _JSON_STRING.match(text, index).end()
+    if text[index] in "{[":
+        close = "}" if text[index] == "{" else "]"
+        index = _json_skip(text, index + 1)
+        while text[index] != close:
+            index = _json_skip(text, _json_value_end(text, index))
+            if text[index] == ":":
+                index = _json_skip(text, _json_value_end(text, _json_skip(text, index + 1)))
+            if text[index] == ",":
+                index = _json_skip(text, index + 1)
+        return index + 1
+    return _JSON_SCALAR.match(text, index).end()
+
+
+def _json_value_span(text: str, index: int, selector: tuple[str, ...]) -> tuple[int, int]:
+    index = _json_skip(text, index)
+    if not selector:
+        return index, _json_value_end(text, index)
+    opening, position = text[index], 0
+    if opening not in "{[":
+        raise ValueError("JSONC selector passes through a scalar")
+    index = _json_skip(text, index + 1)
+    while text[index] not in "}]":
+        if opening == "{":
+            name = json.loads(_JSON_STRING.match(text, index)[0])
+            index = _json_skip(text, _json_value_end(text, index))
+            if text[index] != ":":
+                raise ValueError("Malformed JSONC object")
+            index = _json_skip(text, index + 1)
+        else:
+            name = str(position)
+        if name == selector[0]:
+            return _json_value_span(text, index, selector[1:])
+        index, position = _json_skip(text, _json_value_end(text, index)), position + 1
+        if text[index] == ",":
+            index = _json_skip(text, index + 1)
+    raise ValueError("JSONC selector does not resolve")
+
+
+def _patch_jsonc(original: str, document, edits) -> str | None:
+    """Replace only the edited values, keeping the author's comments and layout. None when that is not safe."""
+    try:
+        spans = sorted(((*_json_value_span(original, 0, selector), value) for selector, value in edits), reverse=True)
+        text = original
+        for start, end, value in spans:
+            text = text[:start] + json.dumps(value, ensure_ascii=False, allow_nan=False) + text[end:]
+        return text if parse_document(text, "json") == document else None
+    except (ValueError, TypeError, IndexError, AttributeError):
+        return None
+
+
+def _is_strict_json(text: str) -> bool:
+    try:
+        json.loads(text)
+    except ValueError:
+        return False
+    return True
+
+
+def serialize_document(document, original: str, kind: str, edits=()) -> str:
+    """Write an edited configuration back. `edits` lists the (selector, value) pairs that changed."""
+    if kind == "json" and edits and not _is_strict_json(original):
+        # A JSONC file carries comments its owner wrote. Plain JSON keeps the canonical form that
+        # recorded candidates were built with, so their content and identity do not change.
+        preserved = _patch_jsonc(original, document, edits)
+        if preserved is not None:
+            return preserved
     if kind != "markdown":
         return canonical(document).decode() + "\n"
     if parse_document(original, kind)["frontmatter"] == document["frontmatter"]:
@@ -183,9 +273,18 @@ def checked_files(files: dict) -> dict[str, str]:
         raise ValueError("Native bundle requires 1–128 UTF-8 files")
     check_distinct_paths(files)
     for path, value in files.items():
-        if not isinstance(value, str) or "\0" in value or len(value.encode()) > 65_536:
-            raise ValueError(f"Invalid native file: {path}")
+        if not isinstance(value, str) or "\0" in value:
+            raise ValueError(f"Native file must be UTF-8 text without NUL characters: {path}")
+        if (size := len(value.encode())) > MAX_FILE_BYTES:
+            raise ValueError(f"Native file is {size} bytes, above the {MAX_FILE_BYTES}-byte limit: {path}")
     return files
+
+
+def decode_native_file(path: str, data: bytes) -> str:
+    try:
+        return data.decode()
+    except UnicodeDecodeError:
+        raise ValueError(f"Native file must be UTF-8 text, not binary: {path}") from None
 
 
 def split_skill_document(path: str, baseline: str) -> tuple[str, str]:

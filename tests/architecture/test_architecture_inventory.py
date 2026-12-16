@@ -1,6 +1,6 @@
 import tempfile
 import unittest
-from dataclasses import asdict, replace
+from dataclasses import replace
 from pathlib import Path
 
 from rsi_platform.integrations.harnesses.activation import (
@@ -15,13 +15,13 @@ from rsi_platform.integrations.harnesses.inventory import (
     resource_id,
 )
 from rsi_platform.integrations.harnesses.projection import Projection, Resource
-from rsi_platform.integrations.harnesses.runtimes import specs_for
+from rsi_platform.integrations.harnesses.runtimes import catalog_revision
 from rsi_platform.protocols.model import ActivationRejected, Binding, digest
 
 
 def binding(family="opencode", version="2.4.6"):
     return Binding("invoices", "live.v1", "invoice", family, version, BUNDLE_PROTOCOL,
-                   digest([asdict(spec) for spec in specs_for(family, version)]), "experiment")
+                   catalog_revision(family, version), "experiment")
 
 
 class ArchitectureInventoryTest(unittest.TestCase):

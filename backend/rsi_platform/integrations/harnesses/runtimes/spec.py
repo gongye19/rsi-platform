@@ -11,6 +11,7 @@ class NativeSpec:
     kind: str
     selectors: tuple[tuple[str, ...], ...] = ()
     evidence: str = "native_loaded"
+    aliases: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

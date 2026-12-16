@@ -5,7 +5,6 @@ import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
-from dataclasses import asdict
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -14,7 +13,7 @@ from rsi_platform.application.setup.baseline import discover, load_git_harness
 from rsi_platform.integrations.harnesses.activation import runtime_identity
 from rsi_platform.integrations.harnesses.bundle import BUNDLE_PROTOCOL, NativeBundle
 from rsi_platform.integrations.harnesses.inventory import compile_edit_plan, indexed_resources
-from rsi_platform.integrations.harnesses.runtimes import specs_for
+from rsi_platform.integrations.harnesses.runtimes import catalog_revision
 from rsi_platform.integrations.harnesses.git_manifest import (
     COMPACT_FORMAT,
     LEGACY_FORMAT,
@@ -59,7 +58,7 @@ class GitHarnessTest(unittest.TestCase):
         git(self.work, "push", str(self.bare), "main", f"{self.baseline}:{self.ref}")
         self.snapshot = self.repository.load(self.ref, expected=self.baseline)
         self.binding = Binding("orders", "demo.v1", "invoice", "opencode", "2.4.6", BUNDLE_PROTOCOL,
-                               digest([asdict(row) for row in specs_for("opencode", "2.4.6")]), "invoice")
+                               catalog_revision("opencode", "2.4.6"), "invoice")
         self.source = GitHarness(self.repository, self.snapshot, self.ref)
         self.index = indexed_resources("opencode", "2.4.6", self.snapshot.files, self.snapshot.manifest["resources"])
         plan = compile_edit_plan(self.binding, self.snapshot.files, {"targets": [{"id": self.target}]}, native_paths=False,

@@ -13,7 +13,7 @@ from rsi_platform.integrations.harnesses.selectors import (
     locate_value,
     match_grant,
     matches_part,
-    matches_path,
+    matches_spec,
     parse_document,
     relative_path,
     text_role,
@@ -98,7 +98,7 @@ def discover_resources(family: str, version: str, files: dict) -> dict[str, Nati
     edits = text_edits_for(family, version)
     for spec in specs_for(family, version):
         for path, text in files.items():
-            if not matches_path(spec.location, path, directory=spec.kind == "directory"):
+            if not matches_spec(spec, path):
                 continue
             if not spec.selectors:
                 fields = [((), text)]
@@ -167,7 +167,7 @@ def compile_edit_plan(binding: Binding, files: dict, selection: dict, *, native_
                 raise ValueError("An existing native file must be selected by inventory ID")
             spec = next((item for item in specs if item.component == component
                          and (not item.selectors or whole_agent_file(item))
-                         and matches_path(item.location, path, directory=item.kind == "directory")), None)
+                         and matches_spec(item, path)), None)
             if spec is None:
                 raise ValueError(f"Runtime has no creation location for {component} at {path}")
             target = NativeResource.resolve(spec, path, (), None, edits.get(spec))

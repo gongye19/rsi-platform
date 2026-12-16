@@ -3,7 +3,7 @@
 import json
 import tempfile
 import unittest
-from dataclasses import asdict, replace
+from dataclasses import replace
 from importlib import import_module
 from importlib.resources import files
 from pathlib import Path
@@ -205,7 +205,7 @@ class AuthorContractTest(unittest.TestCase):
                 GEPA.verify_source(wrong)
 
     def bundle(self, files, targets, family="claude-code", version="2.1.334"):
-        revision = digest([asdict(spec) for spec in specs_for(family, version)])
+        revision = catalog_revision(family, version)
         binding = Binding("invoice", "1", "claude", family, version, BUNDLE_PROTOCOL, revision, "harness")
         grants = compile_edit_plan(binding, files, {"targets": targets}, native_paths=False)
         return NativeBundle(binding, "1" * 64, files, grants, [grant["id"] for grant in grants])

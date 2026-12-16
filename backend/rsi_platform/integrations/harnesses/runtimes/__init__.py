@@ -18,8 +18,15 @@ def _load_mapping(family: str, mapping: str) -> tuple[tuple[NativeSpec, ...], st
     name = "v1" if (family, mapping) == ("opencode", "opencode-v1") else mapping
     path = files(__package__).joinpath(family.replace("-", "_"), "mappings", name + ".toml")
     document = tomllib.loads(path.read_text(encoding="utf-8"))
-    if document.keys() != {"schema", "resource"} or document["schema"] != "rsi.runtime-resources.v1":
+    if (not {"schema", "resource"} <= document.keys() <= {"schema", "resource", "aliases"}
+            or document["schema"] != "rsi.runtime-resources.v1"):
         raise ValueError(f"Invalid native resource manifest: {path.name}")
+    aliases = document.get("aliases", {})
+    if (not isinstance(aliases, dict) or any(
+            not isinstance(names, list) or not names or len(set(names)) != len(names)
+            or any(not isinstance(name, str) or not name or name == location for name in names)
+            for location, names in aliases.items())):
+        raise ValueError(f"Invalid native location aliases: {path.name}")
     specs = []
     edits = {}
     for entry in document["resource"]:
@@ -34,7 +41,10 @@ def _load_mapping(family: str, mapping: str) -> tuple[tuple[NativeSpec, ...], st
                        any(not isinstance(part, str) or not part for part in selector) for selector in selectors)
                 or bool(selectors) != (entry["kind"] not in {"file", "directory"})):
             raise ValueError(f"Invalid native resource in {path.name}: {entry}")
-        spec = NativeSpec(**{key: entry[key] for key in fields}, selectors=tuple(tuple(item) for item in selectors))
+        if entry["location"] in aliases and entry["kind"] == "directory":
+            raise ValueError(f"Aliases apply to files, not directories: {entry['location']} in {path.name}")
+        spec = NativeSpec(**{key: entry[key] for key in fields}, selectors=tuple(tuple(item) for item in selectors),
+                          aliases=tuple(aliases.get(entry["location"], ())))
         specs.append(spec)
         if "text" in entry:
             text = entry["text"]
@@ -50,7 +60,12 @@ def _load_mapping(family: str, mapping: str) -> tuple[tuple[NativeSpec, ...], st
             edits[spec] = NativeTextEdit(text["role"], tuple(tuple(item) for item in text_selectors), create)
     if not specs or len(set(specs)) != len(specs):
         raise ValueError(f"Empty or duplicate native resources: {path.name}")
-    return tuple(specs), digest([asdict(spec) for spec in specs]), MappingProxyType(edits)
+    if unused := aliases.keys() - {spec.location for spec in specs}:
+        raise ValueError(f"Aliases name unknown locations in {path.name}: {', '.join(sorted(unused))}")
+    # Published catalog revisions identify the native coordinates. Alternative file names for the
+    # same coordinates stay outside that identity, so adding one does not invalidate recorded candidates.
+    coordinates = [{key: value for key, value in asdict(spec).items() if key != "aliases"} for spec in specs]
+    return tuple(specs), digest(coordinates), MappingProxyType(edits)
 
 
 def _resolved_mapping(family: str, version: str) -> tuple[tuple[NativeSpec, ...], str, MappingProxyType]:

@@ -1,20 +1,20 @@
 import json
 import tempfile
 import unittest
-from dataclasses import asdict, replace
+from dataclasses import replace
 from pathlib import Path
 
 from rsi_platform.integrations.harnesses.bundle import BUNDLE_PROTOCOL, NativeBundle
 from rsi_platform.integrations.harnesses.capabilities import GROUPS, group_catalog
 from rsi_platform.integrations.harnesses.runtime_releases import catalog_records
-from rsi_platform.integrations.harnesses.runtimes import specs_for
+from rsi_platform.integrations.harnesses.runtimes import catalog_revision, specs_for
+from rsi_platform.integrations.harnesses.selectors import checked_files, decode_native_file, matches_path, matches_spec
 from rsi_platform.protocols.model import ActivationRejected, Binding, digest
 
 
 def binding(family="opencode", version="2.4.6"):
-    specs = specs_for(family, version)
     return Binding("demo", "v1", "invoice", family, version, BUNDLE_PROTOCOL,
-                   digest([asdict(spec) for spec in specs]), "invoice")
+                   catalog_revision(family, version), "invoice")
 
 
 def grant(identifier, component, path, *, selector=None, label="prompt", writable=True, **options):
@@ -104,3 +104,48 @@ class NativeBundleTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "paths overlap"):
             NativeBundle(binding(), "1" * 64, {path: "Original", "project/agents.md": "Alias"},
                          [grant("rules", "instructions_rules", path)], ["rules"])
+
+    def test_jsonc_field_edit_keeps_the_owners_comments_and_layout(self):
+        path = "project/opencode.jsonc"
+        original = """{
+  // Reviewed by the invoice team.
+  "agents": {"invoice": {"system": "original // not a comment", "steps": 5,}, /* frozen */ "other": {"system": "x"},},
+}
+"""
+        entries = [grant("prompt", "system_prompt", path, selector=["agents", "invoice", "system"])]
+        native_bundle = NativeBundle(binding(), "1" * 64, {path: original}, entries, ["prompt"])
+        candidate = native_bundle.candidate_files({"prompt.md": 'updated "rule"'})
+        self.assertEqual(candidate.native["files"][path],
+                         original.replace('"original // not a comment"', '"updated \\"rule\\""'))
+        native_bundle.verify(candidate)
+        self.assertEqual(native_bundle.baseline_candidate().native["files"][path], original)
+
+    def test_plain_json_edit_keeps_the_canonical_form_of_recorded_candidates(self):
+        path = "project/opencode.json"
+        entries = [grant("prompt", "system_prompt", path, selector=["agents", "invoice", "system"])]
+        native_bundle = NativeBundle(binding(), "1" * 64, {path: '{\n  "agents": {"invoice": {"system": "original"}}\n}\n'},
+                                     entries, ["prompt"])
+        self.assertEqual(native_bundle.candidate_files({"prompt.md": "updated"}).native["files"][path],
+                         '{"agents":{"invoice":{"system":"updated"}}}\n')
+
+    def test_configuration_aliases_are_declared_by_the_runtime_mapping(self):
+        aliases = {"project/opencode.jsonc", "project/.opencode/opencode.json", "project/.opencode/opencode.jsonc"}
+        configs = [spec for spec in specs_for("opencode", "2.4.6") if spec.location == "project/opencode.json"]
+        self.assertTrue(configs)
+        self.assertTrue(all(set(spec.aliases) == aliases for spec in configs))
+        self.assertFalse(any(spec.aliases for spec in specs_for("dsh", "0.2.3-alpha.4")))
+        self.assertFalse(matches_path("project/opencode.json", "project/opencode.jsonc", directory=False))
+        self.assertTrue(all(matches_spec(configs[0], path) for path in aliases | {"project/opencode.json"}))
+
+    def test_rejected_files_are_named_with_the_reason(self):
+        for files, message in (
+            ({"project/my notes.md": "x"}, r"safe literal relative file path, got 'project/my notes.md'"),
+            ({"project/AGENTS.md": "x", "project/agents.md": "y"}, r"project/AGENTS.md and project/agents.md"),
+            ({"project/tools": "x", "project/tools/a.ts": "y"}, r"project/tools is both a file and a directory of project/tools/a.ts"),
+            ({"project/data.txt": "x" * 70_000}, r"70000 bytes, above the 65536-byte limit: project/data.txt"),
+            ({"project/blob.bin": "a\0b"}, r"without NUL characters: project/blob.bin"),
+        ):
+            with self.subTest(files=sorted(files)), self.assertRaisesRegex(ValueError, message):
+                checked_files(files)
+        with self.assertRaisesRegex(ValueError, "must be UTF-8 text, not binary: project/.DS_Store"):
+            decode_native_file("project/.DS_Store", b"\x00\x01\xff\xfe")

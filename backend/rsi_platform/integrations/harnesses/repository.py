@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 from rsi_platform.integrations.harnesses.activation import restore_business_candidate
 from rsi_platform.integrations.harnesses.bundle import NativeBundle
 from rsi_platform.integrations.harnesses.runtimes import specs_for
-from rsi_platform.integrations.harnesses.selectors import check_distinct_paths, checked_files
+from rsi_platform.integrations.harnesses.selectors import MAX_FILE_BYTES, check_distinct_paths, checked_files, decode_native_file
 from rsi_platform.integrations.harnesses.git_manifest import (
     COMPACT_FORMAT,
     FORMAT,
@@ -163,10 +163,10 @@ class HarnessRepository:
             raise ActivationRejected("Git ref does not resolve to the requested exact commit")
         return commit
 
-    def _read_blob(self, root: Path, object_id: str, limit: int) -> bytes:
+    def _read_blob(self, root: Path, object_id: str, limit: int, name: str) -> bytes:
         size = int(_git(root, "cat-file", "-s", object_id))
         if size > limit:
-            raise ValueError("Git harness file exceeds its size limit")
+            raise ValueError(f"Git harness file is {size} bytes, above the {limit}-byte limit: {name}")
         return _git(root, "cat-file", "blob", object_id)
 
     def fetch_baseline(self, root: Path, ref: str, *, expected: str | None = None) -> str:
@@ -217,7 +217,7 @@ class HarnessRepository:
         manifest_entry = tree.get(MANIFEST_PATH)
         if manifest_entry is None or manifest_entry[:2] != ("100644", "blob"):
             raise ValueError(f"Missing regular Git harness manifest for {self.business_id}/{self.harness_id}")
-        manifest = json.loads(self._read_blob(root, manifest_entry[2], MANIFEST_LIMIT))
+        manifest = json.loads(self._read_blob(root, manifest_entry[2], MANIFEST_LIMIT, MANIFEST_PATH))
         compact = isinstance(manifest, dict) and manifest.get("format") == COMPACT_FORMAT
         if compact:
             if not flat:
@@ -244,8 +244,9 @@ class HarnessRepository:
         for path, git_path in indexed_paths.items():
             mode, kind, object_id = tree[git_path]
             if mode != "100644" or kind != "blob":
-                raise ValueError(f"Git native file must be regular UTF-8 text: {path}")
-            files[path] = self._read_blob(root, object_id, 65_536).decode()
+                found = {"120000": "a symbolic link", "100755": "an executable file", "160000": "a submodule"}.get(mode, f"mode {mode}")
+                raise ValueError(f"Git native file must be a regular non-executable text file, found {found}: {path}")
+            files[path] = decode_native_file(path, self._read_blob(root, object_id, MAX_FILE_BYTES, path))
         if compact_baseline:
             manifest = expand_baseline(manifest, files, artifact_digest or self.artifact_digest)
         validate_manifest(manifest, files, self.business_id, self.harness_id)
@@ -394,7 +395,7 @@ def _seed_files(native: Path, indexed_paths: dict[str, str]) -> dict[str, str]:
         if any(path.is_symlink() for path in (target, *target.parents) if path.is_relative_to(native)) or not target.is_file():
             raise ValueError(f"Seed input must be a regular file: {name}")
         with target.open("rb") as stream:
-            files[name] = stream.read(65_537).decode()
+            files[name] = decode_native_file(name, stream.read(MAX_FILE_BYTES + 1))
     return checked_files(files)
 
 
