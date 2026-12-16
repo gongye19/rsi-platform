@@ -93,7 +93,7 @@
 
 ## 5. 实际案例：OpenCode 发票核算
 
-这个发票演示接入使用 **OpenCode 1.18.32**。业务先校验发票参数，在本次请求的临时目录加载 `project/AGENTS.md`，再由 OpenCode 调用 `invoice_lookup`，最后整理应付金额和交付附件。以下是实际验证运行的字段节选，长 ID 和部分字段已省略。
+这个发票演示接入使用 **OpenCode 1.18.32**。业务先校验发票参数，在本次请求的临时目录加载 `project/AGENTS.md`，再由 OpenCode 调用 `invoice_lookup`，最后整理应付金额和交付附件。标准接口可对照[完整响应样例](../internal/reference/business-trace-v2.example.json)。
 
 | 实际路由 | 请求或返回的主要字段 |
 | --- | --- |
@@ -101,47 +101,6 @@
 | `POST /v1/runs` | 接收 `request_id`、`task` 和 `harness_bundle`，异步接单。 |
 | `GET /v1/runs/{request_id}` | 查询状态。终态返回业务输出、回执、Trace 和错误字段。 |
 | `GET /v1/runs/{request_id}/artifacts/{artifact_id}` | 下载终态索引中列出的附件。 |
-
-```json
-{
-  "request_id": "3aff394d…",
-  "task": {
-    "question": "What is the total amount payable for this invoice in USD?",
-    "quantity": 11,
-    "unit_price_cents": 140,
-    "adjustment_cents": 75
-  },
-  "harness_bundle": {
-    "format": "rsi.git-harness-upload.v1",
-    "reference": {"candidate_id": "42f407a4…", "git_commit": "b4882ddb…"}
-  }
-}
-```
-
-完整请求还含 `harness_bundle.manifest`、`files` 和 `baseline_delta`。同一次运行的终态归一化后如下。
-
-```json
-{
-  "request_id": "3aff394d…",
-  "state": "completed",
-  "output": {"media_type": "text/plain", "content": {"kind": "inline", "value": "USD 14.65"}},
-  "error": null,
-  "receipt": {
-    "candidate_id": "42f407a4…",
-    "git_commit": "b4882ddb…",
-    "session_id": "ses_d91c1622…",
-    "binding": {"family": "opencode", "runtime_version": "1.18.32"},
-    "activation_evidence": {"tree_digest": "e7a932f5…"}
-  },
-  "trace": {
-    "format": "rsi.business-trace.v2",
-    "attachments": [
-      {"artifact_id": "opencode-events", "media_type": "application/x-ndjson", "size_bytes": 2078},
-      {"artifact_id": "invoice-result", "media_type": "application/json", "size_bytes": 30}
-    ]
-  }
-}
-```
 
 | 四类数据 | 这个案例怎么采 |
 | --- | --- |

@@ -4,6 +4,8 @@
 
 ## 目录怎么放
 
+使用 OpenCode 时先对照[各版本的文件位置和配置字段](opencode-harness-template.md)。
+
 以 OpenCode `1.18.31` 和 `1.18.32` 的项目布局为例。交付时保留业务实际使用的 Harness 文件及其依赖的相对路径。
 
 ```text

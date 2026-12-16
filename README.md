@@ -1,26 +1,25 @@
 # RSI Platform
 
-RSI Platform 为已有业务 Agent 运行 Harness 优化实验。平台管理 Runtime 版本、原生组件映射和原版优化算法。后端通过一份实验 TOML 冻结基线、执行候选、评分并验收。通过验收的候选经人工审核，由 CLI 发布到登记的 Git 仓库。
+RSI Platform 在现有业务 Agent 上试跑不同的 Harness 配置，比较它们与基线的表现。平台用 Git 固定候选，在 Docker 里运行优化算法，调用业务 API 执行任务。验收通过后，由操作者审核并发布固定版本。
 
-外部依赖统一登记在 `configs/platform.toml`。接入时填写业务 API、Benchmark、Harness 仓库和反思模型，运行时用一份实验 TOML 选择本轮组合。 [从配置到第一轮实验](docs/quickstart.md)
+**第一次使用**　按[快速上手](docs/quickstart.md)运行发票示例。还没有业务测试环境时，可以先做[本机联调](docs/quickstart.md#本机联调案例)。
 
-| 首次接入提供什么 | 内容 |
+| 我要做什么 | 入口 |
 | --- | --- |
-| 业务 API | 提供完整任务入口，支持按任务加载候选 Harness，返回最终结果、加载回执和可取得的 Trace。 |
-| Benchmark | 提供 `train`、`val` 用例及参考答案或评分规则。可以交付文件，也可以使用版本化 HTTP 导出。 |
-| Harness 仓库 | 每个业务提供一个 GitHub 或 GitLab 仓库及初始 Harness SHA 或 tag。原生文件平铺在分支根目录，需要并行维护的 Harness 使用独立的发布分支。 |
+| 给接入方发要求 | [业务 API](docs/external/business-agent-handoff.md) · [Benchmark](docs/external/benchmark-handoff.md) · [Harness 仓库](docs/external/harness-repository-handoff.md) · [OpenCode 目录](docs/external/opencode-harness-template.md) |
+| 配置实验 | [平台登记](configs/platform.example.toml) · [GEPA](configs/gepa.experiment.example.toml) · [RRSI](configs/rrsi.experiment.example.toml) · [FDA / NMC](configs/research.platform.example.toml) |
+| 查看进度、验收或回滚 | [运行手册](docs/internal/runbook.md) · [异常排查](docs/internal/runbook.md#报错怎么读) |
+| 联调接口、核对评分 | [数据契约](docs/internal/data-contracts.md) · [Benchmark OpenAPI](docs/internal/reference/benchmark.openapi.yaml) · [Trace 示例](docs/internal/reference/business-trace-v2.example.json) |
+| 读代码或修改平台 | [架构与测试](docs/internal/architecture.md) · [交互架构图](docs/internal/architecture.html) |
 
-| 用途 | 文档 |
-| --- | --- |
-| 平台和实验模板 | [平台模板](configs/platform.example.toml) · [GEPA](configs/gepa.experiment.example.toml) · [RRSI](configs/rrsi.experiment.example.toml) · [FDA 与 NMC 平台模板](configs/research.platform.example.toml) · [发票示例题包](examples/invoice_benchmark/) |
-| 转发给接入方 | [业务 Agent 接入](docs/external/business-agent-handoff.md) · [Benchmark 收集与交付](docs/external/benchmark-handoff.md) · [Harness 仓库接入](docs/external/harness-repository-handoff.md) |
-| 理解架构、目录与扩展入口 | [架构与扩展](docs/internal/architecture.md) · [交互架构图](docs/internal/architecture.html) |
-| 配置、运行、发布和回滚 | [运行手册](docs/internal/runbook.md) |
-| 核对 HTTP、Trace、题包与评分 | [实验数据契约](docs/internal/data-contracts.md) |
+## 本地检查
 
-开发使用 Python 3.11+、Git 和 Docker。依赖通过 `uv sync --locked` 安装。
+需要 Python 3.11+、uv 和 Git。运行优化算法还需要 Docker。
 
 ```sh
+uv sync --locked
 uv run rsi catalog
 uv run python -m unittest discover -s tests -q
 ```
+
+维护文档时，每个主题保留一处完整说明，其他页面链接到对应章节。配置和协议示例以仓库中的模板为准。单篇指南尽量控制在 150 行内，新增内容时先合并重复段落。
