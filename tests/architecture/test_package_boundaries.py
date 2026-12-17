@@ -12,6 +12,8 @@ from pathlib import Path
 import rsi_platform
 
 _ALLOWED = {
+    "cli": {"application.commands", "application.releases.export", "application.setup.baseline",
+            "infrastructure.artifacts", "infrastructure.progress", "integrations.harnesses.checkout", "protocols"},
     "application": set(),
     "application.commands": {"protocols", "integrations", "infrastructure", "application.setup",
                              "application.experiments", "application.releases"},
@@ -36,7 +38,7 @@ class PackageBoundariesTest(unittest.TestCase):
         suffixes = {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".css", ".html", ".sh"}
         generated = {"__pycache__", "node_modules", "out", "dist", "build"}
         oversized = []
-        for folder in ("backend", "deploy", "docs", "examples", "tests"):
+        for folder in ("backend", "docs", "examples", "tests"):
             for directory, children, names in os.walk(root / folder):
                 children[:] = [name for name in children if name not in generated and not name.startswith(".")]
                 for name in names:
@@ -60,8 +62,9 @@ class PackageBoundariesTest(unittest.TestCase):
             relative = path.relative_to(package_dir)
             if len(relative.parts) == 1:
                 self.assertIn(path.name, {"__init__.py", "__main__.py", "cli.py"}, relative)
-                continue
-            layer = relative.parts[0]
+                if path.name != "cli.py":
+                    continue
+            layer = relative.parts[0] if len(relative.parts) > 1 else path.stem
             owner = ".".join(relative.parts[:2]) if layer in {"application", "integrations"} and len(relative.parts) > 2 else layer
             self.assertIn(owner, _ALLOWED, relative)
             parents = ".".join(("rsi_platform", *relative.parts[:-1]))
@@ -69,6 +72,8 @@ class PackageBoundariesTest(unittest.TestCase):
                 if isinstance(node, ast.ImportFrom):
                     name = resolve_name("." * node.level + (node.module or ""), parents) if node.level else node.module
                     names = [name]
+                    # "from package import submodule" has the same dependency as "import package.submodule".
+                    names.extend(f"{name}.{item.name}" for item in node.names if f"{name}.{item.name}" in modules)
                 elif isinstance(node, ast.Import):
                     names = [item.name for item in node.names]
                 else:
@@ -76,6 +81,11 @@ class PackageBoundariesTest(unittest.TestCase):
                 for name in (name for name in names if name and name.startswith("rsi_platform.")):
                     self.assertIn(name, modules, f"{relative}:{node.lineno} imports a missing module")
                     target = name.removeprefix("rsi_platform.")
+                    # Concrete optimizers are selected from manifests. A plugin may import its own helpers.
+                    if target.startswith("integrations.optimizers.plugins."):
+                        plugin = target.split(".")[3]
+                        self.assertEqual(relative.parts[:4], ("integrations", "optimizers", "plugins", plugin),
+                                         f"{relative}:{node.lineno} depends on plugin {plugin}")
                     self.assertTrue(any(target == group or target.startswith(f"{group}.")
                                         for group in _ALLOWED[owner] | {owner}), f"{relative}:{node.lineno} -> {name}")
 

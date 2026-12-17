@@ -2,25 +2,30 @@
 import base64
 import hashlib
 import json
-import tempfile
 import sys
-from unittest.mock import patch
+import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from unittest.mock import patch
 
-from rsi_platform.integrations.harnesses.bundle import BUNDLE_PROTOCOL, NativeBundle
-from rsi_platform.integrations.harnesses.inventory import compile_edit_plan, discover_resources, indexed_resources, resource_id
-from rsi_platform.integrations.harnesses.runtimes import catalog_revision
-from rsi_platform.integrations.optimizers.compatibility import automatic_edit_plan, require_runtime_pair
-from rsi_platform.integrations.optimizers.native_projection import NativeProjection
-from rsi_platform.integrations.optimizers.manifests import OPTIMIZERS
 from rsi_platform.integrations.benchmarks.contracts import Case
-from rsi_platform.integrations.optimizers.host import SearchConfig
-from rsi_platform.integrations.optimizers.plugins.rrsi.host import RrsiSearch
-from rsi_platform.protocols.model import Binding
-from rsi_platform.protocols.budget import TrialBudget
+from rsi_platform.integrations.harnesses.bundle import BUNDLE_PROTOCOL, NativeBundle
+from rsi_platform.integrations.harnesses.inventory import (
+    compile_edit_plan,
+    discover_resources,
+    indexed_resources,
+    resource_id,
+)
+from rsi_platform.integrations.harnesses.runtimes import catalog_revision
 from rsi_platform.integrations.optimizers import guest_wire
+from rsi_platform.integrations.optimizers.compatibility import automatic_edit_plan, require_runtime_pair
+from rsi_platform.integrations.optimizers.host import SearchConfig
+from rsi_platform.integrations.optimizers.manifests import OPTIMIZERS
+from rsi_platform.integrations.optimizers.native_projection import NativeProjection
+from rsi_platform.integrations.optimizers.plugins.rrsi.host import RrsiSearch
+from rsi_platform.protocols.budget import TrialBudget
+from rsi_platform.protocols.model import Binding
 
 RRSI = OPTIMIZERS["rrsi"]
 
@@ -122,6 +127,12 @@ class RrsiContractTest(unittest.TestCase):
             projected.materialize({**candidate_values, "project/unapproved.ts": "unapproved"})
         with self.assertRaisesRegex(ValueError, "Agent edits must preserve"):
             projected.materialize({**candidate_values, AGENT: candidate_values[AGENT].replace("mode: subagent", "mode: primary")})
+
+    def test_skill_requires_a_matching_name_and_nonempty_description(self):
+        projection = self.projection(self.explicit_plan({"path": SKILL, "component": "skills", "create": True}))
+        for name, description in (("different", "Check invoices"), ("invoice", "''")):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "Invalid Skill"):
+                projection.materialize({SKILL: f"---\nname: {name}\ndescription: {description}\n---\nBody"})
 
     def test_native_steps_enforce_the_runtime_type_with_optional_choices(self):
         step = resource_id("execution_policy", CONFIG, ("agent", "build", "steps"))

@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from rsi_platform.infrastructure.files import write_json
-from rsi_platform.integrations.harnesses.repository import checkout_paths_for
+from rsi_platform.integrations.harnesses.checkout import checkout_paths_for
 
 PROJECT = Path(__file__).resolve().parents[2]
 

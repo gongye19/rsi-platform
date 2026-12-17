@@ -6,14 +6,13 @@ import json
 import os
 import secrets
 import sqlite3
-from contextlib import closing
 import subprocess
 import threading
+from contextlib import closing
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from shutil import copyfile, copytree, ignore_patterns
 
-from platform_driver import cli, commit, git, seed_git_demo
 from invoice.receiver import NativeInvoiceService, QuietHandler
 from invoice.runtimes import OPENCODE_MODEL
 from invoice.scenario import (
@@ -24,12 +23,13 @@ from invoice.scenario import (
     SKILL_PATH,
     agent_prompt_selector,
 )
+from platform_driver import cli, commit, git, seed_git_demo
 from rsi_platform.infrastructure.files import write_json
 from rsi_platform.integrations.benchmarks.contracts import PACKAGE_FORMAT
 from rsi_platform.integrations.benchmarks.importing import directory_snapshot
 from rsi_platform.integrations.benchmarks.snapshot import _split_metadata
-from rsi_platform.integrations.harnesses.runtime_releases import ACTIVE_RELEASES
 from rsi_platform.integrations.harnesses.inventory import resource_id
+from rsi_platform.integrations.harnesses.runtimes.releases import ACTIVE_RELEASES
 from rsi_platform.receiver import (
     BUNDLE_PROTOCOL,
     Binding,

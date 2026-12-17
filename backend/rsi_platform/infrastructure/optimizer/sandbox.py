@@ -6,7 +6,6 @@ import shutil
 import subprocess
 import tempfile
 import urllib.request
-from importlib.resources import files
 from pathlib import Path
 from uuid import uuid4
 
@@ -65,7 +64,6 @@ def fetch_source(optimizer, destination: Path) -> None:
 async def run_guest(optimizer, source: Path, start: dict, handle, *, timeout: float, log: Path) -> dict:
     startup = check_startup(start)
     name = f"rsi-{uuid4().hex}"
-    resources = files("rsi_platform.integrations.optimizers")
     cache = Path.home() / ".cache" / "rsi-platform" / "sandbox"
     cache.mkdir(parents=True, mode=0o700, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="rsi-author-source-", dir=cache) as directory:
@@ -75,9 +73,7 @@ async def run_guest(optimizer, source: Path, start: dict, handle, *, timeout: fl
         pinned.chmod(0o444)
         adapters = Path(directory) / "adapters"
         adapters.mkdir(mode=0o755)
-        entrypoint = files(optimizer.package).joinpath("guest.py")
-        for filename, packaged in ((optimizer.entrypoint, entrypoint),
-                                  ("guest_wire.py", resources.joinpath("guest_wire.py"))):
+        for filename, packaged in optimizer.guest_files().items():
             filename_path = adapters / filename
             filename_path.write_bytes(packaged.read_bytes())
             filename_path.chmod(0o444)

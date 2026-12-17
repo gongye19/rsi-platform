@@ -26,9 +26,9 @@ flowchart LR
 | 验收 | [实验编排](../../backend/rsi_platform/application/experiments/run.py) · [评分比较](../../backend/rsi_platform/application/experiments/comparison.py) | 冻结候选，独立重跑基线和候选。只在通过时生成验收包。 |
 | 存档与发布 | [账本](../../backend/rsi_platform/infrastructure/ledger.py) · [发布检查](../../backend/rsi_platform/application/commands/publish.py) · [Git 版本](../../backend/rsi_platform/application/releases/versions.py) | 实验结论与归档状态分别记录。人工发布前重新核验证据和交付目标。 |
 
-[接收器](../../backend/rsi_platform/receiver/)可以在业务端独立加载。平台和接收器共享[协议](../../backend/rsi_platform/protocols/)与 Harness 校验逻辑。业务服务无需安装优化器或评分依赖。[包依赖测试](../../tests/architecture/test_package_boundaries.py)约束跨层导入。
+[包依赖测试](../../tests/architecture/test_package_boundaries.py)检查跨层导入和插件隔离，确保业务接收器能独立于算法和评分依赖加载。
 
-## 统一配置入口设计
+## 配置与身份
 
 - 平台配置按 `--config`、`RSI_CONFIG`、锁记录的路径、当前目录的 `configs/platform.toml` 依次选择。明确指定的文件不可用时立即报错。相对路径基于声明文件解析。
 - [平台模板](../../configs/platform.example.toml)登记业务、仓库、题包、反思模型和算法制品。实验按 `id@version` 引用。预算、验收和采集按字段从实验、共享默认、平台默认依次取值。
@@ -44,15 +44,27 @@ flowchart LR
 
 `rsi catalog` 列出已登记的组合，`discover` 列出实际基线资源，`preflight` 的 `selection` 给出本轮可写范围。真实可用性还取决于业务接收器能否提供对应的加载证据。[版本目录对照](../external/opencode-harness-template.md) · [算法清单](../../backend/rsi_platform/integrations/optimizers/plugins/)
 
+## 修改功能时从哪里入手
+
+[CLI](../../backend/rsi_platform/cli.py)解析参数、分派命令和显示错误。[应用层](../../backend/rsi_platform/application/)编排流程，[集成层](../../backend/rsi_platform/integrations/)对接具体系统，[基础设施](../../backend/rsi_platform/infrastructure/)负责存储、日志和进程。新增功能优先放到已有职责下。
+
+| 要改什么 | 从哪里改 |
+| --- | --- |
+| 配置和默认值 | [平台配置](../../backend/rsi_platform/application/setup/platform.py)处理共享路径和默认项，[实验登记](../../backend/rsi_platform/application/setup/registrations.py)解析引用和覆盖项，[装配](../../backend/rsi_platform/application/setup/config.py)检查依赖。 |
+| Harness 版本和编辑范围 | [运行时目录](../../backend/rsi_platform/integrations/harnesses/runtimes/)按家族存放版本、映射、审计和[原生编辑规则](../../backend/rsi_platform/integrations/harnesses/runtimes/opencode/edits.py)。[资源清单](../../backend/rsi_platform/integrations/harnesses/inventory.py)发现目标，[授权包](../../backend/rsi_platform/integrations/harnesses/bundle.py)限制变更。 |
+| Git 基线和交付 | [工作区](../../backend/rsi_platform/integrations/harnesses/checkout.py)负责路径转换与初始文件，[仓库](../../backend/rsi_platform/integrations/harnesses/repository.py)读写提交和引用，[发布](../../backend/rsi_platform/application/releases/)决定交付内容和版本。 |
+| 算法行为和镜像 | [插件目录](../../backend/rsi_platform/integrations/optimizers/plugins/)内的 `host.py` 校验参数与预算，`guest.py` 运行算法。版本、兼容清单和专用 [Dockerfile](../../backend/rsi_platform/integrations/optimizers/plugins/rrsi/Dockerfile)随插件维护。[通用沙箱](../../backend/rsi_platform/infrastructure/optimizer/sandbox.py)负责容器隔离和通信。 |
+| 题包和评分 | [命令](../../backend/rsi_platform/application/commands/benchmark.py)选择来源与登记库，[Benchmark](../../backend/rsi_platform/integrations/benchmarks/)处理快照与评分，[反馈适配器](../../backend/rsi_platform/integrations/optimizers/benchmark.py)控制算法能看到的内容。 |
+| 业务接入与 Trace | [业务客户端](../../backend/rsi_platform/integrations/businesses/)处理请求、加载回执和 Trace 转换。[接收器](../../backend/rsi_platform/receiver/)提供业务侧公开接口，双方共享[数据协议](../../backend/rsi_platform/protocols/)。 |
+| 日志与归档 | [进度](../../backend/rsi_platform/infrastructure/progress.py)写终端和 `run.log`，[账本](../../backend/rsi_platform/infrastructure/ledger.py)记试跑与状态，[归档](../../backend/rsi_platform/infrastructure/artifacts.py)统一构建、重建和核验索引。 |
+
 ## 后续维护边界
 
-目前保留单进程 CLI、每次实验一份 SQLite 账本和本地 Git。强制终止后不支持自动续跑。以下是后续需求对应的改动位置。
+目前使用单进程 CLI、每次实验一份 SQLite 账本和本地 Git。强制终止后不支持自动续跑。
 
-| 需求 | 复用和新增工作 |
+| 扩展方向 | 要验证的边界 |
 | --- | --- |
-| 新 Harness | 在[运行时映射](../../backend/rsi_platform/integrations/harnesses/runtimes/)中登记版本、路径和选择器。用真实运行时验证加载、实际消费证据和回放，更新算法兼容清单。 |
-| 新算法 | 在[插件](../../backend/rsi_platform/integrations/optimizers/plugins/)内维护种群、变异和选优。宿主负责授权、最坏试跑预算、受限反馈和已评测候选检查。 |
-| 新 Benchmark | 复用[导入、快照和评分](../../backend/rsi_platform/integrations/benchmarks/)，定义评分范围、版本、失败处理和公开字段。 |
+| 新 Harness 或算法 | 显式登记兼容组合，验证目标权限、实际加载证据、预算和回放。算法实现或原生编辑规则变更后重新预检。 |
 | 无评分信号 | [证据快照](data-contracts.md#证据快照)能支持离线提案。两个内置算法都需要 Benchmark，目前只有[测试插件](../../tests/integration/test_evidence_experiment.py)验证该路径。历史 Trace 可以支持问题定位，正式发布仍需独立验收。 |
 | 整仓优化 | 当前仅支持受限的 UTF-8 Harness 文件。未来需要独立的基线 SHA、补丁、隔离工作树、构建与外部测试、产物身份和交付流程。预算、账本与证据可以复用。 |
 

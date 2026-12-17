@@ -48,7 +48,7 @@ rsi run --lock experiments/pilot.lock.json --run-id pilot-01
 ## RRSI v1
 
 ```sh
-docker build -f deploy/optimizer-worker/rrsi.Dockerfile -t rsi-rrsi-worker:v1 deploy/optimizer-worker
+docker build -t rsi-rrsi-worker:v1 backend/rsi_platform/integrations/optimizers/plugins/rrsi
 docker image inspect rsi-rrsi-worker:v1 --format '{{.Id}}'
 ```
 

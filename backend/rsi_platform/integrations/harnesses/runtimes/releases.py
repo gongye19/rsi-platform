@@ -9,9 +9,8 @@ from importlib.resources import files
 from rsi_platform.protocols.validation import HEX
 
 
-
 def _load_releases() -> dict:
-    root = files(__package__).joinpath("runtimes")
+    root = files(__package__)
     releases = {}
     for family in sorted(root.iterdir(), key=lambda path: path.name):
         versions = family.joinpath("releases")
@@ -37,9 +36,9 @@ _TARGETS = _load_releases()
 ACTIVE_RELEASES = frozenset(key for key, row in _TARGETS.items() if row["maintenance"] == "active")
 
 
-def opencode_uses_v1_config(version: str) -> bool:
-    resolve("opencode", version)
-    return _TARGETS["opencode", version]["config_generation"] == "v1"
+def config_generation(family: str, version: str) -> str:
+    resolve(family, version)
+    return _TARGETS[family, version]["config_generation"]
 
 
 @dataclass(frozen=True)

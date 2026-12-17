@@ -6,12 +6,12 @@ from pathlib import Path
 
 from rsi_platform.integrations.harnesses.bundle import BUNDLE_PROTOCOL, NativeBundle
 from rsi_platform.integrations.harnesses.capabilities import GROUPS, group_catalog
-from rsi_platform.integrations.harnesses.runtime_releases import catalog_records
+from rsi_platform.integrations.harnesses.checkout import bundle_paths_for, checkout_paths_for
 from rsi_platform.integrations.harnesses.documents import parse_document, split_skill_document
 from rsi_platform.integrations.harnesses.inventory import compile_edit_plan, discover_resources
-from rsi_platform.integrations.harnesses.repository import bundle_paths_for, checkout_paths_for
-from rsi_platform.integrations.harnesses.runtimes import catalog_revision, specs_for
 from rsi_platform.integrations.harnesses.native_files import checked_files, decode_native_file
+from rsi_platform.integrations.harnesses.runtimes import catalog_revision, specs_for
+from rsi_platform.integrations.harnesses.runtimes.releases import catalog_records
 from rsi_platform.integrations.harnesses.selectors import matches_path, matches_spec
 from rsi_platform.protocols.model import ActivationRejected, Binding
 

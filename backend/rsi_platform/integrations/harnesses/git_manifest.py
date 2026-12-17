@@ -6,9 +6,9 @@ from dataclasses import dataclass
 
 from rsi_platform.integrations.harnesses.activation import restore_business_candidate
 from rsi_platform.integrations.harnesses.bundle import NativeBundle
-from rsi_platform.integrations.harnesses.runtime_releases import resolve
 from rsi_platform.integrations.harnesses.inventory import discover_resources, indexed_resources
 from rsi_platform.integrations.harnesses.native_files import checked_files, relative_path
+from rsi_platform.integrations.harnesses.runtimes.releases import resolve
 from rsi_platform.protocols.model import ActivationRejected, Binding, Candidate, digest
 from rsi_platform.protocols.validation import HEX, IDENTIFIER
 

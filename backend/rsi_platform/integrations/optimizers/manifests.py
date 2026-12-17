@@ -6,10 +6,11 @@ import tomllib
 from dataclasses import asdict, dataclass
 from importlib import import_module
 from importlib.resources import files
+from importlib.resources.abc import Traversable
 from pathlib import Path
 
 from rsi_platform.integrations.harnesses.bundle import BUNDLE_OPERATION
-from rsi_platform.integrations.harnesses.runtimes import specs_for, text_edits_for
+from rsi_platform.integrations.harnesses.runtimes import native_edit_source, specs_for, text_edits_for
 from rsi_platform.integrations.harnesses.selectors import matches_selector, whole_agent_file
 from rsi_platform.integrations.optimizers.benchmark import BenchmarkAdapter
 from rsi_platform.protocols.model import digest
@@ -119,6 +120,16 @@ class OptimizerManifest:
             raise ValueError(f"{self.id} does not support Benchmark evaluation")
         return self.benchmark_adapter
 
+    def guest_files(self) -> dict[str, Traversable]:
+        """The exact guest files hashed for a lock and mounted by the sandbox."""
+        return {
+            self.entrypoint: files(self.package).joinpath("guest.py"),
+            "guest_wire.py": files(__package__).joinpath("guest_wire.py"),
+        }
+
+    def host_strategy(self):
+        return import_module(f"{self.package}.host").STRATEGY
+
     def component_trace(self):
         if self.benchmark_adapter is not None and self.benchmark_adapter.train_component_trace:
             return import_module(f"{self.package}.trace").component_feedback
@@ -129,12 +140,19 @@ class OptimizerManifest:
         root = files(__package__)
         plugin = files(self.package)
         projection = "native_projection.py" if self.operation == BUNDLE_OPERATION else "text_projection.py"
-        code = [root.joinpath(name) for name in ("host.py", "benchmark.py", "compatibility.py", "guest_wire.py", projection)]
-        # trace.py exists only for optimizers that read component traces.
-        code.extend(plugin.joinpath(name) for name in ("host.py", "guest.py", "trace.py"))
+        guest = self.guest_files()
+        code = [root.joinpath("host.py"), root.joinpath("benchmark.py"), root.joinpath("compatibility.py"),
+                guest["guest_wire.py"], root.joinpath(projection)]
+        # Runtime checks are part of native materialization and must stay pinned in experiment locks.
+        if self.operation == BUNDLE_OPERATION:
+            for family in sorted({rule.family for rule in self.runtime_rules}):
+                code.append(native_edit_source(family))
+        code.extend((plugin.joinpath("host.py"), guest[self.entrypoint]))
+        if (trace := plugin.joinpath("trace.py")).is_file():
+            code.append(trace)
         return {"ref": f"{self.name}@{self.version}", "manifest_digest": self.manifest_digest,
                 "implementation_digest": digest([hashlib.sha256(path.read_bytes()).hexdigest()
-                                                  for path in code if path.is_file()]),
+                                                  for path in code]),
                 "compatibility_digest": digest([asdict(rule) for rule in self.runtime_rules]),
                 "trace": {"adapter": self.trace_adapter, "formats": self.trace_formats, "events": self.trace_events}}
 
@@ -245,7 +263,7 @@ def _load_manifest(path, plugin) -> tuple[OptimizerManifest, bool]:
             or not IDENTIFIER.fullmatch(data["version"]) or path.name != data["version"] + ".toml"
             or not re.fullmatch(r"[0-9a-f]{40}", data["commit"])
             or not HEX.fullmatch(data["archive_sha256"])
-            or not re.fullmatch(r"[A-Za-z0-9_]+\.py", data["entrypoint"])
+            or not re.fullmatch(r"[A-Za-z0-9_]+\.py", data["entrypoint"]) or data["entrypoint"] == "guest_wire.py"
             or type(data["default"]) is not bool):
         raise ValueError(f"Invalid optimizer manifest: {path}")
     edits = tuple(_edit(row) for row in data["edit"])

@@ -1,24 +1,29 @@
 """Resolve a versioned experiment directly into its executable dependencies."""
 from __future__ import annotations
 
-from importlib import import_module
 from pathlib import Path
 
+from rsi_platform.application.experiments.context import EvidenceSettings, Settings, ValidationPolicy
 from rsi_platform.application.setup.baseline import HarnessBaseline, git_inventory, registered_harness
 from rsi_platform.application.setup.platform import CAPTURE_FIELDS
 from rsi_platform.application.setup.registrations import ExperimentInput
-from rsi_platform.application.experiments.context import Settings, EvidenceSettings, ValidationPolicy
-from rsi_platform.integrations.benchmarks.snapshot import RegisteredBenchmark
+from rsi_platform.infrastructure.optimizer.reflection import ReflectionModel
+from rsi_platform.infrastructure.optimizer.sandbox import run_guest
 from rsi_platform.integrations.benchmarks.registration import connect_registered_grader, load_run_benchmark
+from rsi_platform.integrations.benchmarks.snapshot import RegisteredBenchmark
 from rsi_platform.integrations.harnesses.bundle import BUNDLE_OPERATION, NativeBundle
 from rsi_platform.integrations.harnesses.git_manifest import UPLOAD_FORMAT
 from rsi_platform.integrations.harnesses.inventory import compile_edit_plan
-from rsi_platform.integrations.harnesses.runtime_releases import ACTIVE_RELEASES
+from rsi_platform.integrations.harnesses.runtimes.releases import ACTIVE_RELEASES
 from rsi_platform.integrations.optimizers.compatibility import automatic_edit_plan, require_runtime_pair
-from rsi_platform.infrastructure.optimizer.reflection import ReflectionModel
-from rsi_platform.infrastructure.optimizer.sandbox import run_guest
+from rsi_platform.integrations.optimizers.host import (
+    EvidenceAnalysis,
+    EvidenceConfig,
+    SearchConfig,
+    SearchHost,
+    optimizer_projection,
+)
 from rsi_platform.integrations.optimizers.manifests import OptimizerManifest
-from rsi_platform.integrations.optimizers.host import EvidenceAnalysis, EvidenceConfig, SearchConfig, SearchHost, optimizer_projection
 from rsi_platform.protocols.model import digest
 from rsi_platform.protocols.trace import CANONICAL_TRACE_FORMAT, TRACE_FORMAT
 from rsi_platform.protocols.validation import check_fields, positive
@@ -134,7 +139,7 @@ def validation_policy(budget: dict, benchmark: RegisteredBenchmark, optimizer: O
 
 
 def configured_host(config: SearchConfig | EvidenceConfig) -> SearchHost | EvidenceAnalysis:
-    strategy = import_module(f"{config.optimizer.package}.host").STRATEGY
+    strategy = config.optimizer.host_strategy()
     reflection = ReflectionModel(config.reflection_model, config.max_proposals)
     if isinstance(config, SearchConfig) and config.optimizer.benchmark_adapter and issubclass(strategy, SearchHost):
         return strategy(config, reflection, run_guest)

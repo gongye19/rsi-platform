@@ -3,29 +3,32 @@
 import io
 import json
 import sys
-from unittest.mock import patch
 import tempfile
 import unittest
 from dataclasses import replace
-from importlib import import_module
 from importlib.resources import files
 from pathlib import Path
+from unittest.mock import patch
 
 from rsi_platform.application.commands.catalog import catalog
 from rsi_platform.infrastructure.optimizer.sandbox import reply_lines
-from rsi_platform.integrations.optimizers import guest_wire
-from rsi_platform.integrations.optimizers.host import EvidenceAnalysis, SearchHost
 from rsi_platform.integrations.benchmarks.contracts import Case, Grade
 from rsi_platform.integrations.harnesses.bundle import BUNDLE_PROTOCOL, NativeBundle
 from rsi_platform.integrations.harnesses.capabilities import GROUPS, group_catalog
-from rsi_platform.integrations.harnesses.runtime_releases import (
+from rsi_platform.integrations.harnesses.inventory import compile_edit_plan, discover_resources, resource_id
+from rsi_platform.integrations.harnesses.runtimes import catalog_revision, specs_for
+from rsi_platform.integrations.harnesses.runtimes.releases import (
     ACTIVE_RELEASES,
     catalog_records,
     resolve,
 )
-from rsi_platform.integrations.harnesses.inventory import compile_edit_plan, discover_resources, resource_id
-from rsi_platform.integrations.harnesses.runtimes import catalog_revision, specs_for
-from rsi_platform.integrations.optimizers.compatibility import automatic_edit_plan, catalog_targets, require_runtime_pair
+from rsi_platform.integrations.optimizers import guest_wire
+from rsi_platform.integrations.optimizers.compatibility import (
+    automatic_edit_plan,
+    catalog_targets,
+    require_runtime_pair,
+)
+from rsi_platform.integrations.optimizers.host import EvidenceAnalysis, SearchHost
 from rsi_platform.integrations.optimizers.manifests import (
     OPTIMIZERS,
     RuntimeRule,
@@ -61,8 +64,11 @@ class OptimizerContractTest(unittest.TestCase):
                 with self.subTest(optimizer=optimizer.id, commit=optimizer.commit):
                     package = optimizer.package
                     expected = SearchHost if optimizer.benchmark_adapter else EvidenceAnalysis
-                    self.assertTrue(issubclass(import_module(f"{package}.host").STRATEGY, expected))
-                    self.assertTrue(files(package).joinpath("guest.py").is_file())
+                    self.assertTrue(issubclass(optimizer.host_strategy(), expected))
+                    guest = optimizer.guest_files()
+                    self.assertEqual(set(guest), {optimizer.entrypoint, "guest_wire.py"})
+                    self.assertEqual(guest[optimizer.entrypoint].read_bytes(), files(package).joinpath("guest.py").read_bytes())
+                    self.assertTrue(guest["guest_wire.py"].is_file())
 
     def test_exact_optimizer_version_declares_its_benchmark_inputs(self):
         train = Case("train-1", "train", {"question": "training"}, "train-key")
@@ -84,6 +90,28 @@ class OptimizerContractTest(unittest.TestCase):
         row = GEPA.benchmark_adapter.feedback(case, result, Grade(0.5, "private feedback"), "digest",
                                               capture_traces=True, trace_events=(), grading_method="json_fields")
         self.assertEqual(row, {"case_id": "val-1", "score": 0.5, "input": {}, "output": "", "reason": "", "trace": ()})
+
+    def test_token_feedback_limits_apply_after_validation_redaction(self):
+        adapter = RRSI.require_benchmark_adapter()
+        result = BusinessResult("private output", {}, {"total_tokens": 45}, {})
+        for split in ("train", "val"):
+            case = Case("sample", split, {"question": "长" * 8_000}, "private reference")
+            row = adapter.feedback(case, result, Grade(0, "x" * 5_000), "digest", capture_traces=False,
+                                   trace_events=(), grading_method="json_fields", target_token_usage=True, failed=True)
+            self.assertEqual(row["total_tokens"], 45)
+            self.assertTrue(row["failed"])
+            if split == "train":
+                self.assertLessEqual(len(row["input"]["truncated"].encode()), 16_000)
+                self.assertEqual(len(row["reason"]), 4_000)
+            else:
+                self.assertEqual((row["input"], row["output"], row["reason"]), ({}, "", ""))
+                self.assertNotIn("trace_digest", row)
+
+    def test_native_validators_affect_only_native_optimizer_locks(self):
+        digests = {opt.name: opt.registration["implementation_digest"] for opt in (RRSI, GEPA)}
+        with patch("rsi_platform.integrations.optimizers.manifests.native_edit_source", return_value=Path(__file__)):
+            self.assertNotEqual(RRSI.registration["implementation_digest"], digests["rrsi"])
+            self.assertEqual(GEPA.registration["implementation_digest"], digests["gepa"])
 
     def test_opencode_patch_releases_share_selectors_with_distinct_runtime_locks(self):
         versions = ("1.18.31", "1.18.32")

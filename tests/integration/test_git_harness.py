@@ -8,22 +8,22 @@ from copy import deepcopy
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from rsi_platform.integrations.harnesses.repository import HarnessRepository, seed_harness
+from rsi_platform.application.releases.versions import GitHarness
 from rsi_platform.application.setup.baseline import discover, load_git_harness
 from rsi_platform.integrations.harnesses.activation import runtime_identity
 from rsi_platform.integrations.harnesses.bundle import BUNDLE_PROTOCOL, NativeBundle
-from rsi_platform.integrations.harnesses.inventory import compile_edit_plan, indexed_resources
-from rsi_platform.integrations.harnesses.runtimes import catalog_revision
+from rsi_platform.integrations.harnesses.checkout import seed_harness
 from rsi_platform.integrations.harnesses.git_manifest import (
     COMPACT_FORMAT,
     UPLOAD_FORMAT,
     restore_execution_upload,
 )
-from rsi_platform.application.releases.versions import GitHarness
+from rsi_platform.integrations.harnesses.inventory import compile_edit_plan, indexed_resources
+from rsi_platform.integrations.harnesses.repository import HarnessRepository
+from rsi_platform.integrations.harnesses.runtimes import catalog_revision
 from rsi_platform.protocols.model import ActivationRejected, Binding, InfrastructureError, digest
 from rsi_platform.protocols.trace import TRACE_FORMAT
 from rsi_platform.receiver import ReleaseCache, StartupRelease
-
 
 SOURCE = "c" * 40
 CONTEXT = "project/.opencode/skills/context/SKILL.md"

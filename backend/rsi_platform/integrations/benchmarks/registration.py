@@ -7,9 +7,9 @@ from pathlib import Path
 
 from rsi_platform.infrastructure.http import connection
 from rsi_platform.integrations.benchmarks.graders.remote import RemoteGrader
-from rsi_platform.integrations.benchmarks.store import BenchmarkRegistry
 from rsi_platform.integrations.benchmarks.importing import directory_snapshot, http_snapshot
 from rsi_platform.integrations.benchmarks.snapshot import RegisteredBenchmark, http_evaluator
+from rsi_platform.integrations.benchmarks.store import BenchmarkRegistry
 from rsi_platform.protocols.validation import positive, required_text
 
 BENCHMARK_SELECTOR = {"benchmark_id", "version"}
@@ -67,26 +67,16 @@ def connect_registered_grader(registered: RegisteredBenchmark, benchmark: dict, 
     return replace(registered, _grader=remote)
 
 
-def import_benchmark_directory(directory: Path, *, registry_path: Path | None = None) -> dict:
-    return BenchmarkRegistry(registry_path).register(directory_snapshot(directory))
-
-
-def import_benchmark_http(url: str, benchmark_id: str, version: str, token_env: str | None, *,
-                          registry_path: Path | None = None) -> dict:
-    return BenchmarkRegistry(registry_path).register(http_snapshot(url, benchmark_id, version, token_env))
-
-
-def import_benchmark_registration(path: Path, *, registry_path: Path | None = None) -> dict:
+def registration_snapshot(path: Path) -> RegisteredBenchmark:
     path = path.resolve()
     data = tomllib.loads(path.read_text(encoding="utf-8"))
     if data.get("schema") != BENCHMARK_REGISTRATION or data.keys() - ({"schema", "id", "version"} | BENCHMARK_FIELDS):
         raise ValueError("Invalid Benchmark registration")
     identity = (required_text(data, "id"), required_text(data, "version"))
-    return import_benchmark_entry(identity, data, path.parent, registry_path=registry_path)
+    return entry_snapshot(identity, data, path.parent)
 
 
-def import_benchmark_entry(identity: tuple[str, str], data: dict, directory: Path, *,
-                           registry_path: Path | None = None) -> dict:
+def entry_snapshot(identity: tuple[str, str], data: dict, directory: Path) -> RegisteredBenchmark:
     source = data.get("source")
     if not isinstance(source, dict):
         raise ValueError("Benchmark registration requires a source table for import")
@@ -102,13 +92,4 @@ def import_benchmark_entry(identity: tuple[str, str], data: dict, directory: Pat
         raise ValueError("Benchmark source identity does not match its registration")
     if "expected_package_digest" in data and snapshot.package_digest != required_text(data, "expected_package_digest"):
         raise ValueError("Benchmark source does not match expected_package_digest")
-    return BenchmarkRegistry(registry_path).register(snapshot)
-
-
-def list_benchmarks(benchmark_id: str | None, *, registry_path: Path | None = None) -> list[dict]:
-    return BenchmarkRegistry(registry_path).list(benchmark_id)
-
-
-def show_benchmark(benchmark_id: str, version: str, *, registry_path: Path | None = None) -> dict:
-    snapshot = BenchmarkRegistry(registry_path).load(benchmark_id, version)
-    return {"manifest": snapshot.manifest, "lock": snapshot.identity}
+    return snapshot

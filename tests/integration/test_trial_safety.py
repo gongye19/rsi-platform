@@ -1,7 +1,7 @@
 """Exercise physical trial accounting, stop conditions and offline recovery."""
 import asyncio
-import threading
 import json
+import threading
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,8 +9,14 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from rsi_platform.application.commands.experiment import _run_ledger, validate_run_id
-from rsi_platform.application.experiments.trials import ACCEPTANCE_PHASE, independent_eval, ordered_trials, search_feedback
-from rsi_platform.infrastructure.ledger import Ledger, rebuild_index
+from rsi_platform.application.experiments.trials import (
+    ACCEPTANCE_PHASE,
+    independent_eval,
+    ordered_trials,
+    search_feedback,
+)
+from rsi_platform.infrastructure.artifacts import rebuild_index
+from rsi_platform.infrastructure.ledger import Ledger
 from rsi_platform.infrastructure.trace_archive import LocalTraceArchive
 from rsi_platform.integrations.benchmarks.contracts import Case, Grade
 from rsi_platform.integrations.optimizers.manifests import OPTIMIZERS
@@ -142,7 +148,7 @@ class TrialSafetyTest(unittest.IsolatedAsyncioTestCase):
 
     def test_index_failure_preserves_verdict_and_can_be_repaired_without_new_trials(self):
         root = self.root / "test"
-        with patch("rsi_platform.infrastructure.ledger.index_artifacts", side_effect=OSError("full")):
+        with patch("rsi_platform.infrastructure.artifacts.index_artifacts", side_effect=OSError("full")):
             with self.assertRaises(OSError), _run_ledger(self.root, SimpleNamespace(), "test", 1) as ledger:
                 ledger.lock_digest = "a" * 64
                 ledger.state("accepted", candidate_id="candidate")
@@ -154,7 +160,7 @@ class TrialSafetyTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue((root / "artifact-index.json").is_file())
 
     def test_archive_failure_does_not_hide_the_original_error_or_log_private_values(self):
-        with patch("rsi_platform.infrastructure.ledger.index_artifacts", side_effect=OSError("full")):
+        with patch("rsi_platform.infrastructure.artifacts.index_artifacts", side_effect=OSError("full")):
             with self.assertRaises(KeyError), _run_ledger(self.root, SimpleNamespace(), "test", 1) as ledger:
                 ledger.lock_digest = "a" * 64
                 raise KeyError("private-value")

@@ -10,7 +10,7 @@ RSI Platform 在现有业务 Agent 上试跑不同的 Harness 配置，比较它
 | 配置实验 | [平台登记](configs/platform.example.toml) · [GEPA](configs/gepa.experiment.example.toml) · [RRSI](configs/rrsi.experiment.example.toml) · [FDA / NMC](configs/research.platform.example.toml) |
 | 查看进度、验收或回滚 | [运行手册](docs/internal/runbook.md) · [异常排查](docs/internal/runbook.md#报错怎么读) |
 | 联调接口、核对评分 | [数据契约](docs/internal/data-contracts.md) · [Benchmark OpenAPI](docs/internal/reference/benchmark.openapi.yaml) · [Trace 示例](docs/internal/reference/business-trace-v2.example.json) |
-| 读代码或修改平台 | [架构与测试](docs/internal/architecture.md) · [交互架构图](docs/internal/architecture.html) |
+| 读代码或修改平台 | [按功能找代码](docs/internal/architecture.md#修改功能时从哪里入手) · [架构与测试](docs/internal/architecture.md) · [交互架构图](docs/internal/architecture.html) |
 
 ## 本地检查
 

@@ -14,7 +14,7 @@ from unittest.mock import patch
 from rsi_platform import cli
 from rsi_platform.application.commands.experiment import _run_ledger
 from rsi_platform.application.experiments.lock import verify_replay_targets
-from rsi_platform.infrastructure.ledger import rebuild_index, verify_archive
+from rsi_platform.infrastructure.artifacts import rebuild_index, verify_archive
 from rsi_platform.protocols.model import Binding, Candidate, InfrastructureError, digest
 from support import fake_git
 

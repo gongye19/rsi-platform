@@ -8,25 +8,16 @@ import sys
 import uuid
 from pathlib import Path
 
-from rsi_platform.application.releases.export import export_git
-from rsi_platform.integrations.harnesses.repository import seed_harness
-from rsi_platform.application.setup.baseline import discover
-from rsi_platform.application.setup.platform import load_platform_config, reference
-from rsi_platform.integrations.benchmarks.registration import (
-    BENCHMARK_FIELDS,
-    import_benchmark_directory,
-    import_benchmark_entry,
-    import_benchmark_http,
-    import_benchmark_registration,
-    list_benchmarks,
-    show_benchmark,
-)
+from rsi_platform.application.commands.benchmark import import_benchmark, list_benchmarks, show_benchmark
 from rsi_platform.application.commands.catalog import catalog, fetch_optimizer
 from rsi_platform.application.commands.experiment import preflight, replay_bundle, run_experiment, validate_run_id
 from rsi_platform.application.commands.publish import publish_run
-from rsi_platform.protocols.model import ExperimentError
-from rsi_platform.infrastructure.ledger import rebuild_index
+from rsi_platform.application.releases.export import export_git
+from rsi_platform.application.setup.baseline import discover
+from rsi_platform.infrastructure.artifacts import rebuild_index
 from rsi_platform.infrastructure.progress import progress, progress_log
+from rsi_platform.integrations.harnesses.checkout import seed_harness
+from rsi_platform.protocols.model import ExperimentError
 
 
 def main(argv=None) -> int:
@@ -141,7 +132,13 @@ def dispatch(args):
         case "catalog":
             return catalog()
         case "benchmark":
-            return benchmark_action(args)
+            if args.benchmark_command == "list":
+                return list_benchmarks(args.benchmark_id, platform_config=args.platform_config)
+            if args.benchmark_command == "show":
+                return show_benchmark(args.benchmark_id, args.version, platform_config=args.platform_config)
+            return import_benchmark(platform_config=args.platform_config, ref=args.ref, registration=args.registration,
+                                    directory=args.directory, url=args.url, benchmark_id=args.benchmark_id,
+                                    version=args.version, token_env=args.token_env)
         case "discover":
             return discover(args.config, platform_config=args.platform_config)
         case "preflight":
@@ -164,31 +161,6 @@ def dispatch(args):
         case "replay":
             return replay_bundle(args.config, args.output, args.run_id, args.bundle, case_id=args.case_id,
                                  git_commit=args.git_commit, git_ref=args.git_ref, platform_config=args.platform_config)
-
-
-def benchmark_action(args):
-    platform = load_platform_config(args.platform_config)
-    registry_path = platform.benchmark_registry if platform else None
-    if args.benchmark_command == "list":
-        return list_benchmarks(args.benchmark_id, registry_path=registry_path)
-    if args.benchmark_command == "show":
-        return show_benchmark(args.benchmark_id, args.version, registry_path=registry_path)
-    explicit = any(value is not None for value in (args.benchmark_id, args.version, args.token_env))
-    if args.url is None and explicit:
-        source = "--ref" if args.ref is not None else "--registration" if args.registration is not None else "--directory"
-        raise ValueError(f"{source} reads the Benchmark identity from its source; --benchmark-id, --version and --token-env belong to --url")
-    if args.ref is not None:
-        if platform is None:
-            raise ValueError("--ref requires platform.toml")
-        registration = platform.entry("benchmarks", args.ref, BENCHMARK_FIELDS)
-        return import_benchmark_entry(reference(args.ref), registration, platform.path.parent, registry_path=registry_path)
-    if args.registration is not None:
-        return import_benchmark_registration(args.registration, registry_path=registry_path)
-    if args.directory is not None:
-        return import_benchmark_directory(args.directory, registry_path=registry_path)
-    if args.url is None or args.benchmark_id is None or args.version is None:
-        raise ValueError("--url requires --benchmark-id and --version")
-    return import_benchmark_http(args.url, args.benchmark_id, args.version, args.token_env, registry_path=registry_path)
 
 
 if __name__ == "__main__":

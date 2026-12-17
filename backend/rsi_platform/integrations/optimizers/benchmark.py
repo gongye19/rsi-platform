@@ -1,7 +1,7 @@
 """What a registered Benchmark shows an optimizer: startup inputs and per-trial feedback."""
 from dataclasses import asdict, dataclass
 
-from rsi_platform.protocols.model import digest
+from rsi_platform.protocols.model import canonical, digest
 from rsi_platform.protocols.trace import trace_feedback
 from rsi_platform.protocols.validation import IDENTIFIER
 
@@ -64,7 +64,7 @@ class BenchmarkAdapter:
         return groups
 
     def feedback(self, case, result, grade, trace_digest, *, capture_traces, trace_events, grading_method,
-                 component_feedback=None) -> dict:
+                 component_feedback=None, target_token_usage: bool = False, failed: bool = False) -> dict:
         """Project one scored trial into the row an optimizer may see. Validation rows may carry only the score."""
         score_only = case.split == "val" and (
             self.validation_feedback == "scores" or grading_method == "http")
@@ -77,4 +77,11 @@ class BenchmarkAdapter:
             row["trace_digest"] = trace_digest
         if case.split == "train" and capture_traces and component_feedback is not None:
             row["component_trace"] = component_feedback(result.raw_trace)
+        if target_token_usage and result is not None:
+            public = canonical(row["input"])
+            if len(public) > 16_000:
+                row["input"] = {"truncated": public[:16_000].decode("utf-8", errors="ignore")}
+            row["reason"] = row["reason"][:4_000]
+            row["total_tokens"] = result.usage.get("total_tokens") if isinstance(result.usage, dict) else None
+            row["failed"] = failed
         return row

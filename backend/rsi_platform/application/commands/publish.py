@@ -8,7 +8,7 @@ from rsi_platform.application.experiments.lock import LOCK_FILE, VALIDATION_REPO
 from rsi_platform.application.releases.bundles import accepted_candidate
 from rsi_platform.application.releases.versions import GitHarness
 from rsi_platform.application.setup.baseline import open_local_baseline
-from rsi_platform.infrastructure.ledger import verify_archive
+from rsi_platform.infrastructure.artifacts import verify_archive
 from rsi_platform.integrations.harnesses.repository import HarnessRepository
 from rsi_platform.protocols.model import digest
 from rsi_platform.protocols.validation import required_text

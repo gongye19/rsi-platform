@@ -7,12 +7,12 @@ from collections.abc import Iterator
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from rsi_platform.integrations.harnesses.runtime_releases import resolve
 from rsi_platform.integrations.harnesses.documents import locate_value, parse_document, serialize_document
 from rsi_platform.integrations.harnesses.native_files import check_distinct_paths, checked_files
-from rsi_platform.integrations.harnesses.selectors import Grant, match_grant
 from rsi_platform.integrations.harnesses.projection import Projection, Resource
 from rsi_platform.integrations.harnesses.runtimes import catalog_revision, specs_for
+from rsi_platform.integrations.harnesses.runtimes.releases import resolve
+from rsi_platform.integrations.harnesses.selectors import Grant, match_grant
 from rsi_platform.protocols.model import (
     ActivationRejected,
     Binding,

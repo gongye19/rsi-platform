@@ -12,14 +12,15 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from rsi_platform.integrations.benchmarks.store import BenchmarkRegistry
+from rsi_platform.application.commands.benchmark import import_benchmark, list_benchmarks, show_benchmark
+from rsi_platform.application.setup.config import validation_policy
 from rsi_platform.integrations.benchmarks.importing import directory_snapshot, http_snapshot
 from rsi_platform.integrations.benchmarks.registration import load_run_benchmark
-from rsi_platform.integrations.benchmarks.snapshot import RegisteredBenchmark, evaluator, _split_metadata
-from rsi_platform.application.setup.config import validation_policy
-from support import GEPA
+from rsi_platform.integrations.benchmarks.snapshot import RegisteredBenchmark, _split_metadata, evaluator
+from rsi_platform.integrations.benchmarks.store import BenchmarkRegistry
 from rsi_platform.protocols.model import BusinessResult, canonical, digest
 from rsi_platform.receiver.model_gateway import serving
+from support import GEPA
 
 
 class BenchmarkStoreTest(unittest.TestCase):
@@ -49,6 +50,27 @@ class BenchmarkStoreTest(unittest.TestCase):
         for split, rows in self.cases.items():
             data = [json.dumps(row, ensure_ascii=False).encode() for row in rows]
             (self.source / f"{split}.jsonl").write_bytes(b"\r\n" + b"\r\n".join(data) + b"\r\n")
+
+    def test_all_local_imports_share_the_configured_registry(self):
+        config = self.root / "platform.toml"
+        source = '[source]\nadapter = "directory@v1"\npath = "source"\n'
+        registration = self.root / "registration.toml"
+        registration.write_text('schema = "rsi.benchmark-registration.v1"\nid = "battery"\nversion = "v1"\n' + source)
+        config.write_text('schema = "rsi.platform-config.v1"\n[storage]\nstate_dir = "."\n'
+                          '[benchmarks."battery@v1".source]\nadapter = "directory@v1"\npath = "source"\n')
+        registered = import_benchmark(directory=self.source, platform_config=config)
+        self.assertEqual(registered["state"], "registered")
+        for options in ({"registration": registration}, {"ref": "battery@v1"}):
+            with self.subTest(options=options):
+                imported = import_benchmark(**options, platform_config=config)
+                self.assertEqual(imported, {**registered, "state": "existing"})
+        self.assertEqual(list_benchmarks(None, platform_config=config), self.registry.list())
+        shown = show_benchmark("battery", "v1", platform_config=config)
+        self.assertEqual(shown["lock"]["package_digest"], registered["package_digest"])
+        with self.assertRaisesRegex(ValueError, "belong to --url"):
+            import_benchmark(ref="battery@v1", version="v2", platform_config=config)
+        with self.assertRaisesRegex(ValueError, "--url requires"):
+            import_benchmark(url="https://example.invalid", platform_config=config)
 
     def test_holdout_is_locked_and_excluded_from_optimizer_cases(self):
         original = directory_snapshot(self.source)

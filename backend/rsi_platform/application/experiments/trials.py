@@ -5,23 +5,21 @@ import asyncio
 from collections.abc import Awaitable, Callable, Sequence
 from statistics import mean
 
-from rsi_platform.integrations.benchmarks.contracts import Case, Grade
+from rsi_platform.application.experiments.comparison import compare_case
 from rsi_platform.application.experiments.context import Settings
 from rsi_platform.application.experiments.ports import TrialLedger
-from rsi_platform.application.experiments.comparison import compare_case
+from rsi_platform.integrations.benchmarks.contracts import Case, Grade
 from rsi_platform.integrations.harnesses.git_manifest import GitDelivery
 from rsi_platform.protocols.model import (
+    ActivationRejected,
     BusinessResult,
-    canonical,
     BusinessRunFailed,
     Candidate,
     ExperimentError,
     InfrastructureError,
     digest,
-    ActivationRejected,
 )
 from rsi_platform.protocols.validation import check_fields
-
 
 # Trials recorded under this phase are kept apart from the `val` scores an optimizer saw during search.
 ACCEPTANCE_PHASE = "acceptance"
@@ -206,17 +204,11 @@ async def search_feedback(settings: Settings, ledger: TrialLedger, candidate: Ca
             result, trace_digest, failed = None, None, False
         else:
             grade, result, trace_digest, failed = await _search_trial(settings, ledger, candidate, case, stopped)
-        feedback = adapter.feedback(case, result, grade, trace_digest, capture_traces=capture_traces,
-                                    trace_events=settings.trace_events, grading_method=settings.benchmark.method,
-                                    component_feedback=component_feedback)
-        if settings.optimizer.target_token_usage and result is not None:
-            public = canonical(feedback["input"])
-            if len(public) > 16_000:
-                feedback["input"] = {"truncated": public[:16_000].decode("utf-8", errors="ignore")}
-            feedback["reason"] = feedback["reason"][:4_000]
-            feedback.update(total_tokens=result.usage.get("total_tokens") if isinstance(result.usage, dict) else None,
-                            failed=failed)
-        return feedback
+        return adapter.feedback(
+            case, result, grade, trace_digest, capture_traces=capture_traces, trace_events=settings.trace_events,
+            grading_method=settings.benchmark.method, component_feedback=component_feedback,
+            target_token_usage=settings.optimizer.target_token_usage, failed=failed,
+        )
 
     # Only repeated validation uses stable cached scores. Preserve every training sample.
     if settings.validation.repeats == 1:

@@ -8,9 +8,9 @@ from rsi_platform.application.setup.platform import load_platform_config
 from rsi_platform.infrastructure.optimizer.sandbox import fetch_source
 from rsi_platform.integrations.harnesses.bundle import BUNDLE_PROTOCOL
 from rsi_platform.integrations.harnesses.capabilities import group_catalog
-from rsi_platform.integrations.harnesses.runtime_releases import catalog_records
 from rsi_platform.integrations.harnesses.runtimes import catalog_revision, specs_for
 from rsi_platform.integrations.harnesses.runtimes.audit import source_inventory
+from rsi_platform.integrations.harnesses.runtimes.releases import catalog_records
 from rsi_platform.integrations.optimizers.compatibility import catalog_targets, group_coverage
 from rsi_platform.integrations.optimizers.manifests import OPTIMIZERS, optimizer_versions, resolve_optimizer
 

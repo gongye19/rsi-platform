@@ -9,18 +9,18 @@ import unittest
 from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import patch
 
 from rsi_platform.application.commands.catalog import catalog
 from rsi_platform.application.commands.experiment import preflight, run_experiment
 from rsi_platform.application.commands.publish import publish_run
-from rsi_platform.application.setup.registrations import read_experiment
 from rsi_platform.application.setup.baseline import discover
-from rsi_platform.integrations.harnesses.repository import HarnessRepository, seed_harness
-from rsi_platform.protocols.model import InfrastructureError
+from rsi_platform.application.setup.registrations import read_experiment
+from rsi_platform.integrations.harnesses.checkout import seed_harness
+from rsi_platform.integrations.harnesses.repository import HarnessRepository
 from rsi_platform.integrations.optimizers.host import EvidenceAnalysis
 from rsi_platform.integrations.optimizers.manifests import OPTIMIZERS
+from rsi_platform.protocols.model import InfrastructureError
 
 RRSI = OPTIMIZERS["rrsi"]
 
@@ -105,8 +105,7 @@ operation = "create_native_file"
 ''', encoding="utf-8")
         self.enterContext(patch("rsi_platform.application.setup.registrations.resolve_optimizer",
                                 return_value=self.optimizer))
-        self.enterContext(patch("rsi_platform.application.setup.config.import_module",
-                                return_value=SimpleNamespace(STRATEGY=EvidenceAnalysis)))
+        self.enterContext(patch.object(type(self.optimizer), "host_strategy", return_value=EvidenceAnalysis))
         self.enterContext(patch("rsi_platform.application.commands.experiment.require_image"))
         self.enterContext(patch("rsi_platform.application.setup.baseline.business_endpoint",
                                 side_effect=AssertionError("Archived evidence must not contact a business API")))
