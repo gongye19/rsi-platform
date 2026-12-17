@@ -15,7 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from queue import Empty, Queue
 
-from platform_driver import cli, git, seed_git_demo
+from platform_driver import cli, git, push_business_revision, seed_git_demo
 from rsi_platform.integrations.businesses.http_runner import submit_and_wait
 from rsi_platform.infrastructure.http import JsonHttp
 from rsi_platform.integrations.benchmarks.contracts import PACKAGE_FORMAT
@@ -210,8 +210,11 @@ def main():
         assert benchmark["splits"] == {"train": 6, "val": 3}, benchmark
         results.update(platform_config=platform.name, experiment_config=experiment.name, runtime=descriptor,
                        benchmark=benchmark, baseline={"git_ref": baseline_ref, "git_commit": baseline_commit})
-        discovered = cli(cli_env, "discover", experiment)["git_harness"]
         for tag in ("v1", "v2"):
+            if tag == "v2":
+                revision = push_business_revision(editor, repo)
+                experiment.write_text(experiment.read_text().replace('tag = "v0"', f'commit = "{revision}"'))
+            discovered = cli(cli_env, "discover", experiment)["git_harness"]
             refs_before = git(remote, "show-ref")
             preflight = cli(cli_env, "preflight", experiment)
             assert preflight["state"] == "compatible"
@@ -233,7 +236,7 @@ def main():
                             "config_digest": lock["config_digest"], "lock_digest": lock["lock_digest"],
                             "evaluation_report": str((run_dir / "validation-report.json").relative_to(root)),
                             "release": releases[tag]}
-        assert results["v1"]["config_digest"] == results["v2"]["config_digest"]
+        assert results["v1"]["config_digest"] != results["v2"]["config_digest"]
         assert git(remote, "for-each-ref", "refs/heads/experiments") == ""
         for name, tag in (("start-v1", "v1"), ("start-v2", "v2"), ("rollback-v1", "v1")):
             production_env = {**env, "BUSINESS_RSI_REPOSITORY": str(remote), "BUSINESS_RSI_HARNESS_VERSION": tag}

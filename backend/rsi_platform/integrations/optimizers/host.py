@@ -15,6 +15,7 @@ from rsi_platform.integrations.optimizers.manifests import CONTENT_ADDRESSED_IMA
 from rsi_platform.integrations.optimizers.native_projection import NativeProjection
 from rsi_platform.integrations.optimizers.text_projection import TextProjection
 from rsi_platform.protocols.budget import TrialBudget
+from rsi_platform.protocols.diagnostics import step
 from rsi_platform.protocols.model import InfrastructureError, canonical, digest
 from rsi_platform.protocols.validation import positive, required_text
 
@@ -71,7 +72,8 @@ class OptimizerHost(Generic[Config]):
         self.exports = {name: declared_exports[name] for name in requested_exports}
         self.options = config.parameters.copy()
         self.source = Path(required_text(self.options, "source_archive"))
-        self.optimizer.verify_source(self.source)
+        with step("校验算法源码", "源码包与内置 SHA-256 必须一致。请核对 source_archive 或重新下载指定版本。"):
+            self.optimizer.verify_source(self.source)
         del self.options["source_archive"]
         self.timeout = positive(self.options.pop("timeout_seconds", 1800), "optimizer.timeout_seconds")
         if self.optimizer.image is None:
@@ -91,7 +93,8 @@ class OptimizerHost(Generic[Config]):
         payload = message["prompt"] if operation == "reflect" else message["request"]
         call = self.reflection.complete if operation == "reflect" else self.reflection.chat
         try:
-            response = await asyncio.to_thread(call, payload)
+            with step("调用反思模型", "检查模型网关、凭据、模型名和额度。"):
+                response = await asyncio.to_thread(call, payload)
         except Exception as exc:
             if self.debug:
                 self._archive(output, "reflections.jsonl", {"call": self.reflection.calls, "operation": operation,
@@ -153,7 +156,8 @@ class OptimizerHost(Generic[Config]):
             raise ValueError(f"Unsupported optimizer operation: {operation}")
         log = output / "author.stderr.log"
         log.parent.mkdir()
-        selection = await self.launch(self.optimizer, self.source, start, handle, timeout=self.timeout, log=log)
+        with step("运行算法沙箱", "核对算法配置和 Docker 状态，查看本次实验的 author.stderr.log。"):
+            selection = await self.launch(self.optimizer, self.source, start, handle, timeout=self.timeout, log=log)
         missing = self.exports.keys() - exported
         if missing:
             self._archive(output, "export-status.json", {"missing": sorted(missing)})

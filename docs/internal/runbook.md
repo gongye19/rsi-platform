@@ -6,6 +6,8 @@
 
 ## 登记 Benchmark
 
+日常直接执行 `rsi run`。首次使用会按登记来源导入缺少的版本，下列命令仅用于提前准备或检查。
+
 在 [平台配置](../../configs/platform.example.toml) 的 `benchmarks."<id>@<version>".source` 设置 `directory@v1` 和 `path`，或 `http-export@v1` 和 `base_url`。凭据使用 `token_env`。题包可用 `expected_package_digest` 固定摘要。仅 HTTP 评分需要在同一登记下填写 `.grader`，适配器为 `http@v1`。
 
 ```sh
@@ -17,18 +19,20 @@ rsi benchmark show invoice-payable v2
 
 ## 登记、预检与运行
 
+仅在需要逐项审批或指定目标时使用以下流程。默认实验文件为 `configs/experiment.toml`。
+
 ```sh
-EXP=experiments/invoice-gepa.toml
+EXP=configs/experiment.toml
 RUN=.rsi/runs/pilot-01
 rsi discover "$EXP"
-rsi preflight "$EXP" --write-lock experiments/pilot.lock.json
-rsi run --lock experiments/pilot.lock.json --run-id pilot-01
+rsi preflight "$EXP" --write-lock .rsi/pilot.lock.json
+rsi run --lock .rsi/pilot.lock.json --run-id pilot-01
 ```
 
 1. 默认基线取业务 `active_harness.git_commit`。首次部署前可显式选 `[baseline].tag` 或 `commit`。初始仓库按[接入规范](../external/harness-repository-handoff.md)准备。
 2. 核对 `selection` 中的资源、操作和可写范围。显式选择数组元素时把 `discover` 的 `baseline_digest` 放在实验 TOML 顶层、首个表之前。基线改变后重新核对下标。
 3. 检查 `trial_budget`、业务版本、验收分集和镜像。启动消息按实际 JSON 编码必须小于 4 MiB，超限时缩小目标或输入。批量反馈可分行，单条仍受限。
-4. 配置、平台构建或运行条件改变后重新预检。每次使用新的 `--run-id`。指定 `--output` 时，运行目录为该路径下的 `<run-id>/`，相应调整 `RUN`。
+4. 配置、平台构建或运行条件改变后重新预检。省略 `--run-id` 时自动生成唯一 ID，手动指定时每轮换新值。指定 `--output` 时，运行目录为该路径下的 `<run-id>/`，相应调整 `RUN`。
 
 ## 预算与并发
 
@@ -47,12 +51,14 @@ rsi run --lock experiments/pilot.lock.json --run-id pilot-01
 
 ## RRSI v1
 
+使用 [RRSI 模板](../../configs/rrsi.experiment.example.toml) 即可自动准备源码并通过 Docker 缓存构建镜像。以下仅供运维在构建机提前制备镜像。
+
 ```sh
 docker build -t rsi-rrsi-worker:v1 backend/rsi_platform/integrations/optimizers/plugins/rrsi
 docker image inspect rsi-rrsi-worker:v1 --format '{{.Id}}'
 ```
 
-把完整镜像 ID 填入 `optimizer_artifacts."rrsi@v1".sandbox_image`，再执行 `rsi fetch-optimizer rrsi@v1`。将 [RRSI 模板](../../configs/rrsi.experiment.example.toml)复制成新的实验文件，按上面的预检流程运行。
+把完整镜像 ID 填入 `optimizer_artifacts."rrsi@v1".sandbox_image`。离线时还需预置对应版本的 `source_archive`。
 
 - `T` 为轮数，`m` 为每轮候选数，`k` 为每题试跑次数，`b_min` 和 `b_max` 限制单候选机制数。默认从基线重复测量估计 `delta`。
 - 业务须返回真实 token 用量。搜索只使用 `train`。原生选优和编辑历史保存在 `optimizer/native/frontier.json` 和 `edit-history.jsonl`。
@@ -93,7 +99,7 @@ cat "$RUN/state.json"
 ## 报错怎么读
 
 - `business_run_failed` 查业务任务，`benchmark_grading_failed` 查评分器，`activation_rejected` 查候选、回执及 Git 引用。`infrastructure_error` 查网络、Git、Docker 和 `optimizer/author.stderr.log`。
-- `diagnostic.json` 保留异常类型和代码位置。缺少常规字段时 CLI 显示字段名。需要完整栈时在受控环境设置 `RSI_DEBUG=1`。转发材料前检查 Trace、评分文件和调试输出。
+- `diagnostic.json` 保留异常类型、失败步骤和代码位置。缺少常规字段时 CLI 显示字段名。需要完整栈时在受控环境设置 `RSI_DEBUG=1`。转发材料前检查 Trace、评分文件和调试输出。
 - **索引损坏**。修复存储或权限后执行 `rsi reindex "$RUN"`。它只重建索引，保留验收结论。Trace、附件或评分文件缺失或被修改时先恢复可信原件，没有备份就重新验收。
 - **强杀或断电**。`reindex` 只接受带锁摘要的终态实验。`searching`、`validating` 可能仍在执行。先查进程和远端任务，确认终止后保留原目录并换 ID 重跑。不能断点续跑或手改状态冒充完成。
 - **历史实验**。复用 `val` 的旧报告只核对引用的评分，独立验收严格核对全部 `acceptance` 记录。原本没有 `archive_state` 的状态文件保持不变。旧账本无法追补从未记录的文件摘要。
@@ -104,21 +110,26 @@ cat "$RUN/state.json"
 
 ## Git 仓库与版本规则
 
-候选保存在本轮 `harness.git`。发布前将当前线上版本与验收基线及候选做差异检查。若线上已更新，先复验，避免覆盖后续修复。审核通过后执行以下命令。
+一个业务对应一个仓库。`main` 只存模板。业务和平台共用工作分支，默认 `work`。并行维护时在平台对应槽位设置 `branch = "opencode-2"`，为这套 Harness 分配独立 ID。首次发布前，业务需要先推送工作分支。实验锁固定目标分支和仓库，发布时以原锁为准。
+
+业务随时可以提交，定版再打 Tag。平台按业务上报的 SHA 或显式指定的 Tag、SHA 取基线。业务上报 `active_harness.dirty = true` 时先处理本地修改。实验候选保存在本轮 `harness.git`。人工确认验收结果后，用全仓库下一个编号发布。下面假设最新 Tag 为 `v1`。
 
 ```sh
-rsi publish "$RUN" --version pilot-v1
-rsi replay "$EXP" "$RUN/harness-bundle.json" \
-  --git-ref refs/tags/harness/invoice-service/invoice/pilot-v1
+rsi publish "$RUN" --version v2 --message "计算应付金额时扣除发票调整额"
+rsi replay "$EXP" "$RUN/harness-bundle.json" --git-ref refs/tags/v2
 ```
 
-发布按原锁指定的仓库核验报告、账本和归档，原子更新 `releases/<业务>/<harness>` 分支和不可变 tag。按候选回放时将 `--git-ref` 换为 `--git-commit <候选完整 SHA>`。回放会发起真实请求并检查业务地址、连接器、槽位、Benchmark 和评分器登记。环境变更后恢复原登记或另开实验。
+省略 `--message` 时根据改动路径生成标题。平台用 `RSI Platform` 提交，附上 `RSI-Run`。附注 Tag 保存接收器离线校验所需的记录，提交和仓库文件均不携带验收报告。请在托管端保护已有 Tag，并限制发布权限。Git 作者名和附注本身不能证明提交人的身份。
 
-业务端设置 `BUSINESS_RSI_REPOSITORY` 和 `BUSINESS_RSI_HARNESS_VERSION=pilot-v1` 后重启。[接收器](../../backend/rsi_platform/receiver/release.py)核验身份、制品和完整文件树。回滚时切换到上一个已验收的 tag 并重启，发布分支保持不变。初始基线 `v0` 仅用于实验，首次上线应保留原部署方式。
+发布核对报告、账本和归档，要求远端分支头等于基线 SHA，再原子推送工作分支和新 Tag。分支已变化时保留原实验，在新基线上重新试验。Tag 已占用时先检查对应提交，同一份已发布结果可幂等重试。业务提交的普通 Tag 可作基线，正式接收器只接受已验收的发布。回放候选时可用 `--git-commit <完整 SHA>`。回放会发起真实业务请求。
+
+业务端设置 `BUSINESS_RSI_REPOSITORY` 和 `BUSINESS_RSI_HARNESS_VERSION=v2` 后重启。[接收器](../../backend/rsi_platform/receiver/release.py)核验身份、制品和完整文件树。回滚时切换至旧的已验收 Tag 并重启，工作分支保持不变。
+
+迁移旧仓库时先从当前基线创建并推送 `work`，再建立短 Tag。旧版含 `business_id` 的清单继续校验该字段。旧基线可用完整 `refs/tags/...` 或 SHA 读取，保留已被历史实验引用的对象。
 
 ## FDA 与 NMC 固定题包
 
-使用[研究平台模板](../../configs/research.platform.example.toml)，按上面的导入命令替换题包引用。下表为复现实验时的原设置，两者均使用 `repeats = 3`。
+使用[研究平台模板](../../configs/research.platform.example.toml)，在实验配置里选择对应的题包引用。下表为复现实验时的原设置，两者均使用 `repeats = 3`。
 
 | 业务与 Runtime | 题包 | 评分与阈值 |
 | --- | --- | --- |

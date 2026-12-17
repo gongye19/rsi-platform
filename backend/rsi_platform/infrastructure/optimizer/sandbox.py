@@ -9,6 +9,7 @@ import urllib.request
 from pathlib import Path
 from uuid import uuid4
 
+from rsi_platform.infrastructure.progress import progress
 from rsi_platform.protocols.model import InfrastructureError, canonical
 
 _MAX_LINE = 4 * 1024 * 1024
@@ -40,14 +41,41 @@ class GuestFault(Exception):
     """The guest process broke the wire protocol or stopped. Host callback errors are never wrapped in this."""
 
 
-def require_image(optimizer) -> None:
+def _docker(*args: str, timeout: int = 15, payload: bytes | None = None) -> str:
     try:
-        result = subprocess.run(["docker", "image", "inspect", optimizer.image],
-                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=10, check=False)
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise InfrastructureError("Docker is unavailable for the optimizer sandbox") from exc
+        result = subprocess.run(["docker", *args], input=payload, capture_output=True, timeout=timeout)
+    except FileNotFoundError as exc:
+        raise InfrastructureError("未找到 docker 命令，请安装 Docker 并检查 PATH") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise InfrastructureError(f"docker {args[0]} 超过 {timeout} 秒，请检查 Docker 服务和镜像源") from exc
     if result.returncode:
-        raise InfrastructureError(f"Optimizer Docker image is unavailable locally: {optimizer.image}")
+        detail = result.stderr.decode(errors="replace").strip().splitlines()
+        reason = detail[-1][:300] if detail else f"exit {result.returncode}"
+        raise InfrastructureError(f"docker {args[0]} failed: {reason}")
+    return result.stdout.decode().strip()
+
+
+def build_image(dockerfile: bytes) -> str:
+    # No checkout or local credentials are sent as the Docker build context.
+    progress("准备算法镜像，复用 Docker 构建缓存")
+    image = _docker("build", "--quiet", "-", payload=dockerfile, timeout=600)
+    if not image.startswith("sha256:"):
+        raise InfrastructureError("Docker 构建未返回本地镜像 ID，请检查构建器是否将镜像加载到本机")
+    return image
+
+
+def require_image(optimizer) -> None:
+    image = optimizer.image
+    try:
+        _docker("image", "inspect", "--format", "{{.Id}}", image)
+    except InfrastructureError as exc:
+        if not any(reason in str(exc).lower() for reason in ("no such image", "no such object")):
+            raise
+        if "@sha256:" not in image:
+            raise InfrastructureError(f"本地缺少镜像 {image}，请用 docker load 导入或核对 sandbox_image") from exc
+        progress("拉取固定版本镜像 %s", image)
+        _docker("pull", "--quiet", image, timeout=600)
+        _docker("image", "inspect", "--format", "{{.Id}}", image)
 
 
 def fetch_source(optimizer, destination: Path) -> None:

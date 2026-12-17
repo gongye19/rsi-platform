@@ -23,7 +23,7 @@ from invoice.scenario import (
     SKILL_PATH,
     agent_prompt_selector,
 )
-from platform_driver import cli, commit, git, seed_git_demo
+from platform_driver import cli, commit, git, push_business_revision, seed_git_demo
 from rsi_platform.infrastructure.files import write_json
 from rsi_platform.integrations.benchmarks.contracts import PACKAGE_FORMAT
 from rsi_platform.integrations.benchmarks.importing import directory_snapshot
@@ -285,10 +285,11 @@ def run(args):
 
 
 def verify_rollback(env, root, config, first_bundle, repository, first_release):
+    revision = push_business_revision(root / "editor", repository)
     second_config = root / "successor.toml"
     original = config.read_text(encoding="utf-8")
     second_config.write_text(original.replace('optimizer = "gepa@v1"',
-                                              'optimizer = "gepa@v1"\nworker = "reflection-successor@v1"'),
+                                              'optimizer = "gepa@v1"\nworker = "reflection-successor@v1"') + f'\n[baseline]\ncommit = "{revision}"\n',
                              encoding="utf-8")
     (root / "reflection-v2.md").write_text(f"```\n{BETTER} Use the invoice payable field.\n```\n", encoding="utf-8")
     cli(env, "run", second_config, "--output", root, "--run-id", "search-v2")

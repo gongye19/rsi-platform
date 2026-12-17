@@ -87,13 +87,15 @@ def _seed_files(native: Path, indexed_paths: dict[str, str]) -> dict[str, str]:
 
 
 def seed_harness(spec: dict, native: Path, checkout: Path) -> dict:
-    identity = {"business_id", "harness_id", "runtime"}
-    if not isinstance(spec, dict) or spec.keys() not in (identity, identity | {"format"}, identity | {"files", "resources"}):
-        raise ValueError("Seed spec requires business_id, harness_id and runtime")
-    business_id = segment(spec["business_id"], "business ID")
+    identity = {"harness_id", "runtime"}
+    if not isinstance(spec, dict) or spec.keys() - {"business_id"} not in (identity, identity | {"format"}, identity | {"files", "resources"}):
+        raise ValueError("Seed spec requires harness_id and runtime")
+    business_id = segment(spec["business_id"], "business ID") if "business_id" in spec else None
     harness_id = segment(spec["harness_id"], "harness ID")
     native = native.resolve()
     if "files" in spec:
+        if business_id is None:
+            raise ValueError("An indexed seed requires business_id")
         if not isinstance(spec["files"], list):
             raise ValueError("Seed spec requires an explicit files array")
         indexed_paths = checkout_paths_for(spec["files"], spec["runtime"])
@@ -102,6 +104,7 @@ def seed_harness(spec: dict, native: Path, checkout: Path) -> dict:
         validate_manifest(manifest, files, business_id, harness_id)
     else:
         manifest = {"format": COMPACT_FORMAT, **spec}
+        manifest.pop("business_id", None)
         validate_compact_manifest(manifest, business_id, harness_id)
         indexed_paths = _seed_file_paths(native)
         files = _seed_files(native, indexed_paths)

@@ -53,7 +53,7 @@ class EvidenceExperimentTest(unittest.TestCase):
             archive_sha256=hashlib.sha256(archive.read_bytes()).hexdigest(),
         )
         (self.root / "reflection.txt").write_text("Unused model fixture.", encoding="utf-8")
-        trace = Path(__file__).resolve().parents[2] / "docs/internal/reference/business-trace-v2.example.json"
+        trace = Path(__file__).resolve().parents[2] / "docs/external/business-trace-v2.example.json"
         self.trace = json.loads(trace.read_text(encoding="utf-8"))
         self.write_evidence("trace", [self.trace])
         self.write_evidence("expert_guidance", [{"rule": "Round the final payable amount once."}])

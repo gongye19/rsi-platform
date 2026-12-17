@@ -16,7 +16,7 @@ from rsi_platform.protocols.trace import CANONICAL_TRACE_FORMAT, COVERAGE, TRACE
 
 def normalized_example():
     root = Path(__file__).resolve().parents[2]
-    return json.loads((root / "docs/internal/reference/business-trace-v2.example.json").read_bytes())
+    return json.loads((root / "docs/external/business-trace-v2.example.json").read_bytes())
 
 
 class TraceMappingTest(unittest.TestCase):

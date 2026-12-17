@@ -95,13 +95,13 @@ class ReleaseCache:
 
     def sync(self, remote: str, version: str | None = None) -> dict:
         repository = HarnessRepository(remote, self.business_id, self.harness_id, self.runtime["artifact_digest"])
-        ref = repository.release_branch if version is None else repository.release_ref(version)
         versions = self.state / "versions"
         if versions.is_symlink():
             raise ActivationRejected("Invalid release cache root")
         versions.mkdir(parents=True, exist_ok=True, mode=0o700)
         with (self.state / "sync.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
+            ref = repository.release_branch if version is None else repository.published_ref(self.state, version)
             snapshot = repository.load_reference(ref)
             candidate = self._accepted(snapshot)
             reference = snapshot.delivery(ref).reference(candidate.id)

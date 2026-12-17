@@ -42,7 +42,7 @@ class NativeInvoiceService:
     def capabilities(self):
         facts = {"runtime": self.facts, "evidence_stage": "native", "git_harness": self.upload_namespace,
                  "harness_bundle_format": UPLOAD_FORMAT, "trace_format": CANONICAL_TRACE_FORMAT,
-                 "active_harness": {"git_commit": self.baseline_commit}}
+                 "active_harness": {"git_commit": self.baseline_commit, "dirty": False}}
         if self.business_versions is not None:
             facts["business_versions"] = self.business_versions
         return facts

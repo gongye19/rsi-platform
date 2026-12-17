@@ -10,6 +10,7 @@ from rsi_platform.application.releases.versions import GitHarness
 from rsi_platform.application.setup.baseline import open_local_baseline
 from rsi_platform.infrastructure.artifacts import verify_archive
 from rsi_platform.integrations.harnesses.repository import HarnessRepository
+from rsi_platform.protocols.diagnostics import step
 from rsi_platform.protocols.model import digest
 from rsi_platform.protocols.validation import required_text
 
@@ -23,7 +24,8 @@ def _verify_report(run: Path, bundle: dict, candidate_id: str) -> dict:
     return report
 
 
-def publish_run(run: Path, version: str) -> dict:
+@step("校验发布记录", "确认实验已通过验收，原始锁、报告和归档完整。")
+def publish_run(run: Path, version: str, message: str | None = None) -> dict:
     """Publish from the experiment lock, so a later registry change cannot redirect the release."""
     run = run.resolve()
     lock = load_lock(run / LOCK_FILE)
@@ -38,8 +40,10 @@ def publish_run(run: Path, version: str) -> dict:
     git = lock["harness"]["git"]
     commit = required_text(git, "baseline_commit")
     artifact = candidate.native["runtime_lock"]["artifact_digest"]
-    remote = HarnessRepository(required_text(lock["harness"], "repository"), git["business_id"], git["harness_id"], artifact)
+    remote = HarnessRepository(required_text(lock["harness"], "repository"), git["business_id"], git["harness_id"], artifact,
+                               branch=lock["harness"].get("branch", "work"))
     local, baseline = open_local_baseline(run / "harness.git", remote, commit)
     source = GitHarness(remote, baseline, required_text(lock["harness"], "baseline_ref"), local=local)
-    delivery = source.publish(bundle, version)
+    with step("发布 Harness", "检查远端分支是否已前移、tag 序号和仓库写权限。"):
+        delivery = source.publish(bundle, version, message=message)
     return {"state": "released", "version": version, **source.identity, **delivery.reference(candidate.id)}

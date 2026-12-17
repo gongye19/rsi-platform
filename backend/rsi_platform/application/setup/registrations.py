@@ -16,8 +16,10 @@ from rsi_platform.application.setup.platform import (
 )
 from rsi_platform.integrations.benchmarks.registration import BENCHMARK_FIELDS
 from rsi_platform.integrations.harnesses.bundle import BUNDLE_OPERATION
+from rsi_platform.integrations.harnesses.git_manifest import work_branch
 from rsi_platform.integrations.inputs import InputSnapshot, load_input_snapshot, restore_input_snapshot
 from rsi_platform.integrations.optimizers.manifests import OptimizerManifest, resolve_optimizer
+from rsi_platform.protocols.diagnostics import step
 from rsi_platform.protocols.model import digest
 from rsi_platform.protocols.validation import HEX, required_text
 
@@ -67,18 +69,26 @@ class ExperimentInput:
     inputs: tuple[InputSnapshot, ...]
 
 
+@step("读取配置", "检查实验和平台 TOML 路径、字段及 id@version。默认读取 configs/experiment.toml 和 configs/platform.toml。")
 def read_experiment(path: Path, *, platform_config: Path | None = None, recorded_platform: Path | None = None,
                     archived_inputs: tuple[Path, list[dict]] | None = None) -> ExperimentInput:
     path = path.resolve()
+    if not path.exists() and path == Path("configs/experiment.toml").resolve():
+        raise FileNotFoundError(f"缺少 {path}。请将 configs/gepa.experiment.example.toml 或 "
+                                "configs/rrsi.experiment.example.toml 复制为 configs/experiment.toml，或指定实验文件。")
     original = path.read_text(encoding="utf-8")
-    data = tomllib.loads(original)
+    try:
+        data = tomllib.loads(original)
+    except tomllib.TOMLDecodeError as exc:
+        raise ValueError(f"{path}: {exc}") from exc
     if data.get("schema") != EXPERIMENT_SCHEMA:
         raise ValueError(f'{path}: an experiment requires schema = "{EXPERIMENT_SCHEMA}"')
     if unknown := data.keys() - EXPERIMENT_FIELDS:
         raise ValueError(f"{path}: unknown experiment fields: {', '.join(sorted(unknown))}")
     platform = load_platform_config(platform_config, recorded=recorded_platform)
     if platform is None:
-        raise ValueError("No platform configuration. Pass --config, set RSI_CONFIG, or create configs/platform.toml")
+        raise ValueError("No platform configuration. 请复制 configs/platform.example.toml "
+                         "为 configs/platform.toml 并填写，或设置 RSI_CONFIG")
     business_ref = required_text(data, "business")
     benchmark_ref = required_text(data, "benchmark") if "benchmark" in data else None
     optimizer_ref = required_text(data, "optimizer")
@@ -95,7 +105,8 @@ def read_experiment(path: Path, *, platform_config: Path | None = None, recorded
         requirement = "requires" if optimizer.benchmark_adapter is not None else "does not accept"
         raise ValueError(f"{optimizer_ref} {requirement} a Benchmark")
     if archived_inputs is None:
-        inputs = _experiment_inputs(data.get("evidence", []), platform, optimizer, business_ref)
+        with step("读取实验输入", "检查 evidence 注册名、文件格式、路径和版本。"):
+            inputs = _experiment_inputs(data.get("evidence", []), platform, optimizer, business_ref)
     else:
         directory, identities = archived_inputs
         inputs = tuple(restore_input_snapshot(identity, directory) for identity in identities)
@@ -117,7 +128,7 @@ def read_experiment(path: Path, *, platform_config: Path | None = None, recorded
     runtime_assertions = tuple(reference(value) for value in
                                (slot_data.get("expected_runtime"), data.get("expected_runtime"))
                                if value is not None)
-    _apply_baseline(data, git, business["agent_id"])
+    _apply_baseline(data, git)
     benchmark = _benchmark_settings(benchmark_ref, benchmark_entry)
     recorded_reflection = {key: value for key, value in reflection_model.items() if key != "proposal_file"}
     if "proposal_file" in reflection_model:
@@ -161,13 +172,13 @@ def _business_connection(deployment: dict, slot: dict, *, uses_benchmark: bool) 
     return business
 
 
-def _apply_baseline(data: dict, git: dict, agent_id: str) -> None:
+def _apply_baseline(data: dict, git: dict) -> None:
     baseline = table(data, "baseline", {"commit", "tag"})
     if "commit" in baseline:
         git["baseline_commit"] = required_text(baseline, "commit")
     if "tag" in baseline:
         tag = required_text(baseline, "tag")
-        git["baseline"] = tag if tag.startswith("refs/tags/") else f"refs/tags/harness/{agent_id}/{git['harness_id']}/{tag}"
+        git["baseline"] = tag if tag.startswith("refs/tags/") else f"refs/tags/{tag}"
     if "tag" in baseline and "commit" in baseline:
         raise ValueError("Select a baseline commit or tag")
 
@@ -250,7 +261,7 @@ def _experiment_inputs(refs, platform, optimizer, business_ref):
 
 
 def _harness_repository(platform: PlatformConfig, slot: dict, agent_id: str) -> tuple[dict, dict]:
-    fields = {"base_url", "harness_repository", "harness_id", "expected_runtime", "source_trace_format", "runtime_id",
+    fields = {"base_url", "branch", "harness_repository", "harness_id", "expected_runtime", "source_trace_format", "runtime_id",
               "artifact_digest"}
     if slot.keys() - fields:
         raise ValueError("Invalid platform business slot. Reference a harness_repository registration")
@@ -263,11 +274,13 @@ def _harness_repository(platform: PlatformConfig, slot: dict, agent_id: str) -> 
         raise ValueError(f"{identity} does not allow Harness namespace {namespace}")
     address = required_text(entry, "repository")
     config = {"harness_id": harness_id, "repository": address}
+    if "branch" in slot:
+        config["branch"] = work_branch(required_text(slot, "branch"))
     if "artifact_digest" in slot:
         artifact = required_text(slot, "artifact_digest")
         if not HEX.fullmatch(artifact):
             raise ValueError("Harness slot artifact_digest must be a lowercase SHA-256")
         config["artifact_digest"] = artifact
     return config, {
-        "ref": identity, "digest": digest({"repository": address, "namespace": namespace}),
+        "ref": identity, "digest": digest({"repository": address, "namespace": namespace, "branch": config.get("branch", "work")}),
     }

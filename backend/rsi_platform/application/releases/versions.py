@@ -139,7 +139,8 @@ class GitHarness:
                 release = self.repository.load(ref)
                 if release.manifest["origin"]["stage"] != "released":
                     raise ValueError("The supplied commit is not a published harness or the experiment candidate")
-                ref = self.repository.release_ref(release.manifest["origin"]["version"])
+                origin = release.manifest["origin"]
+                ref = (self.repository.release_ref if "branch" in origin else self.repository.legacy_ref)(origin["version"])
         snapshot = self._repository_for_ref(ref).load_reference(ref, expected=expected)
         delivery = snapshot.delivery(ref)
         if snapshot.candidate() != candidate or snapshot.manifest["origin"]["baseline_commit"] != self.baseline.commit:
@@ -160,31 +161,13 @@ class GitHarness:
             return None
         saved = existing.manifest["origin"]
         if (saved["stage"] != "released" or saved["version"] != version or saved["acceptance"] != acceptance
+                or saved.get("branch") != self.repository.branch
                 or saved["candidate_commit"] != staged.commit or existing.candidate() != candidate):
             raise ValueError(f"Immutable Git harness ref already contains a different version: {ref}")
         self.repository.fetch_execution(root, self.repository.release_branch, expected=existing.commit)
         return existing.delivery(ref)
 
-    def _release_updates(self, root: Path, ref: str, staged: GitSnapshot,
-                         head: GitSnapshot | None) -> tuple[dict[str, str | None], str]:
-        """Preserve an independent baseline when the release history has diverged."""
-        if head is not None and head.manifest["origin"]["stage"] not in {"baseline", "released"}:
-            raise ValueError("Release branch points outside the published harness history")
-        branch = self.repository.release_branch
-        updates = {branch: head.commit if head else None, ref: None}
-        if self.local is None:
-            return updates, staged.manifest["origin"]["baseline_ref"]
-        if head is None or self.repository.is_ancestor(root, self.baseline.commit, head.commit):
-            return updates, branch
-        baseline_ref = self.local.baseline_ref(self.baseline.commit)
-        existing = self.repository.tip(root, baseline_ref)
-        if existing is None:
-            updates[baseline_ref] = None
-        elif existing != self.baseline.commit:
-            raise ActivationRejected("Remote immutable baseline ref points to a different commit")
-        return updates, baseline_ref
-
-    def publish(self, bundle: dict, version: str) -> GitDelivery:
+    def publish(self, bundle: dict, version: str, *, message: str | None = None) -> GitDelivery:
         candidate = accepted_candidate(bundle)
         repository = self.repository
         ref = repository.release_ref(version)
@@ -203,27 +186,27 @@ class GitHarness:
                 self.local.fetch_baseline(root, baseline_ref, expected=self.baseline.commit)
             else:
                 repository.fetch_execution(root, source.ref, expected=source.commit)
-            failure = None
-            previous_refs = None
-            for _ in range(3):
+            existing = self._existing_release(root, ref, version, acceptance, staged, candidate)
+            if existing is not None:
+                return existing
+            if repository.tip(root, branch) != self.baseline.commit:
+                raise ValueError(f"{branch} differs from the experiment baseline. Review the changes and rerun before publishing.")
+            next_tag = repository.next_version(root)
+            if version != next_tag:
+                raise ValueError(f"Use the next repository-wide release tag {next_tag}")
+            origin = {**staged.manifest["origin"], "stage": "released", "version": version,
+                      "candidate_commit": staged.commit, "baseline_ref": branch, "branch": repository.branch,
+                      "acceptance": acceptance}
+            manifest = {**staged.manifest, "origin": origin}
+            released = repository.create_commit(root, self.baseline, manifest, staged.files, title=message)
+            try:
+                repository.push_release(root, released, manifest)
+            except InfrastructureError as error:
+                # A transport error may follow a successful atomic update. Never rebase a stale tree.
                 existing = self._existing_release(root, ref, version, acceptance, staged, candidate)
                 if existing is not None:
                     return existing
-                head = repository.current(root, branch)
-                updates, release_baseline_ref = self._release_updates(root, ref, staged, head)
-                if failure is not None and updates == previous_refs:
-                    raise failure
-                origin = {**staged.manifest["origin"], "stage": "released", "version": version,
-                          "candidate_commit": staged.commit, "baseline_ref": release_baseline_ref,
-                          "acceptance": acceptance}
-                manifest = {**staged.manifest, "origin": origin}
-                released = repository.create_commit(root, head or self.baseline, manifest, staged.files)
-                try:
-                    if release_baseline_ref != branch and release_baseline_ref in updates:
-                        repository.push_release(root, released, updates, release_baseline_ref, self.baseline.commit)
-                    else:
-                        repository.push(root, released, updates)
-                    return GitDelivery(released, digest(manifest), ref)
-                except InfrastructureError as error:
-                    failure, previous_refs = error, updates
-            raise InfrastructureError("Release branch advanced repeatedly while publishing") from failure
+                if repository.tip(root, branch) != self.baseline.commit:
+                    raise ValueError(f"{branch} advanced during publication. Review changes and rerun.") from error
+                raise
+            return GitDelivery(released, digest(manifest), ref)

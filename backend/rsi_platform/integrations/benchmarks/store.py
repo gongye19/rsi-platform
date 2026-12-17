@@ -11,6 +11,10 @@ from rsi_platform.integrations.benchmarks.snapshot import RegisteredBenchmark, v
 from rsi_platform.protocols.model import canonical
 
 
+class MissingBenchmark(ValueError):
+    """Only an absent version can be populated from a source."""
+
+
 class BenchmarkRegistry:
     def __init__(self, path: Path | None = None):
         if path is None:
@@ -73,7 +77,7 @@ class BenchmarkRegistry:
         rows = self._read("""SELECT package_digest, manifest, cases FROM benchmark_versions
                              WHERE benchmark_id = ? AND version = ?""", (benchmark_id, version))
         if not rows:
-            raise ValueError(f"Unknown Benchmark {benchmark_id}@{version}; import that version first")
+            raise MissingBenchmark(f"Unknown Benchmark {benchmark_id}@{version}; import that version first")
         (package_digest, manifest, cases), = rows
         snapshot = RegisteredBenchmark.from_source(json.loads(manifest), json.loads(cases))
         if (snapshot.manifest["benchmark_id"], snapshot.version, snapshot.package_digest) != (benchmark_id, version, package_digest):

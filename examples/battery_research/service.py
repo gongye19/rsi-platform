@@ -103,7 +103,7 @@ class ResearchBusiness:
     def capabilities(self):
         return {"runtime": self.facts, "evidence_stage": "native", "git_harness": self.namespace,
                 "harness_bundle_format": UPLOAD_FORMAT, "trace_format": TRACE_FORMAT,
-                "active_harness": {"git_commit": self.baseline}}
+                "active_harness": {"git_commit": self.baseline, "dirty": False}}
 
     def prepare(self, task, workspace):
         question = " ".join(task["question"].split())

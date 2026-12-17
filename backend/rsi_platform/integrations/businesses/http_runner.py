@@ -10,6 +10,7 @@ from rsi_platform.integrations.businesses.trace.mapping import normalize_termina
 from rsi_platform.integrations.businesses.trace.receipts import verify_bundle_receipt
 from rsi_platform.integrations.harnesses.bundle import NativeBundle
 from rsi_platform.integrations.harnesses.git_manifest import GitDelivery
+from rsi_platform.protocols.diagnostics import step
 from rsi_platform.protocols.model import BusinessResult, BusinessRunFailed, Candidate, InfrastructureError, canonical
 from rsi_platform.protocols.trace import validate_content, validate_run_request, validate_trace
 from rsi_platform.protocols.validation import check_fields
@@ -38,25 +39,29 @@ def _wait(deadline: float, interval: float) -> None:
 def submit_and_wait(http: JsonHttp, create: str, status_path: str, body: dict, deadline: float, interval: float) -> dict:
     """Submit one run and poll it to a terminal state, returning failed runs with their evidence."""
     request_id = body["request_id"]
-    response = request_with_retry(http, create, body=body, deadline=deadline,
-                                  pause=lambda attempt, _exc: _wait(deadline, interval * (attempt + 1)))
-    check_fields(response, {"request_id": request_id})
+    with step("提交业务任务", "检查 POST /v1/runs、鉴权与请求 ID。重复提交应返回同一任务。"):
+        response = request_with_retry(http, create, body=body, deadline=deadline,
+                                      pause=lambda attempt, _exc: _wait(deadline, interval * (attempt + 1)))
+        check_fields(response, {"request_id": request_id})
 
     while True:
-        try:
-            status = http.request(status_path, deadline=deadline)
-        except HttpFailure as exc:
-            if exc.status not in TRANSIENT_STATUSES:
-                raise
+        with step("查询业务任务", "检查 GET /v1/runs/{request_id} 的可用性和业务超时设置。"):
+            try:
+                status = http.request(status_path, deadline=deadline)
+            except HttpFailure as exc:
+                if exc.status not in TRANSIENT_STATUSES:
+                    raise
+                if time.monotonic() + interval >= deadline:
+                    raise InfrastructureError(f"Remote job deadline expired. Last failure: {exc}") from exc
+                _wait(deadline, interval)
+                continue
+            check_fields(status, {"request_id": request_id})
+            state = status.get("state")
+            if state == "completed" or state in _TERMINAL_FAILURES:
+                return status
+            if state not in {"queued", "running"}:
+                raise InfrastructureError(f"Remote task did not complete ({state})")
             _wait(deadline, interval)
-            continue
-        check_fields(status, {"request_id": request_id})
-        state = status.get("state")
-        if state == "completed" or state in _TERMINAL_FAILURES:
-            return status
-        if state not in {"queued", "running"}:
-            raise InfrastructureError(f"Remote task did not complete ({state})")
-        _wait(deadline, interval)
 
 
 def _result(raw: dict, output: str, evidence: dict) -> BusinessResult:
@@ -102,9 +107,11 @@ class HttpBundleRunner:
         result = submit_and_wait(self.http, "/v1/runs", f"/v1/runs/{request_id}", body, deadline, self.poll)
         if result["state"] != "completed":
             raise self._failure(result, candidate, request_id, delivery, deadline)
-        receipt, evidence = verify_bundle_receipt(result, candidate, self.native_bundle, request_id, delivery)
-        attachments = self._trace_attachments(result, request_id, receipt, deadline)
-        result = self._normalize(result, attachments, candidate, request_id)
+        with step("核对候选加载回执", "核对候选 SHA、资源摘要、运行时和实际加载证据。"):
+            receipt, evidence = verify_bundle_receipt(result, candidate, self.native_bundle, request_id, delivery)
+        with step("读取 Trace 和附件", "检查 Trace 格式、附件地址、大小及摘要。"):
+            attachments = self._trace_attachments(result, request_id, receipt, deadline)
+            result = self._normalize(result, attachments, candidate, request_id)
         try:
             output = scoring_output(result.get("output"), result.get("trace"), attachments)
         except (KeyError, TypeError, ValueError) as exc:

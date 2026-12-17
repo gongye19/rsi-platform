@@ -30,6 +30,12 @@ def segment(value: object, name: str) -> str:
     return value
 
 
+def work_branch(name: str) -> str:
+    if segment(name, "work branch") == "main":
+        raise ValueError("Use a work branch other than the main template")
+    return name
+
+
 def checked_ref(value: object) -> str:
     if isinstance(value, str) and OBJECT_ID.fullmatch(value):
         return value
@@ -43,13 +49,14 @@ def checked_ref(value: object) -> str:
 def compact_manifest(manifest: dict) -> dict:
     """Reduce a full manifest to the identity and runtime a business keeps in its checkout."""
     runtime = manifest["runtime"]
-    return {"format": COMPACT_FORMAT, "business_id": manifest["business_id"], "harness_id": manifest["harness_id"],
+    return {"format": COMPACT_FORMAT, "harness_id": manifest["harness_id"],
             "runtime": {"family": runtime["family"], "version": runtime["version"]}}
 
 
-def validate_compact_manifest(manifest: dict, business_id: str, harness_id: str) -> None:
-    if (not isinstance(manifest, dict) or manifest.keys() != {"format", "business_id", "harness_id", "runtime"}
-            or manifest["format"] != COMPACT_FORMAT or manifest["business_id"] != business_id
+def validate_compact_manifest(manifest: dict, business_id: str | None, harness_id: str) -> None:
+    keys = {"format", "harness_id", "runtime"}
+    if (not isinstance(manifest, dict) or manifest.keys() not in (keys, keys | {"business_id"})
+            or manifest["format"] != COMPACT_FORMAT or manifest.get("business_id", business_id) != business_id
             or manifest["harness_id"] != harness_id):
         raise ValueError("Compact Git harness manifest does not match the registered business and harness")
     runtime = manifest["runtime"]
@@ -59,13 +66,13 @@ def validate_compact_manifest(manifest: dict, business_id: str, harness_id: str)
     resolve(runtime["family"], runtime["version"])
 
 
-def expand_baseline(manifest: dict, files: dict, artifact_digest: str | None) -> dict:
+def expand_baseline(manifest: dict, files: dict, artifact_digest: str | None, business_id: str) -> dict:
     """Build the full manifest of a business-written baseline: every file, and the resources found in them."""
     if not isinstance(artifact_digest, str) or not HEX.fullmatch(artifact_digest):
         raise ValueError("Compact baseline requires a runtime artifact_digest from business capabilities or the platform slot")
     runtime = manifest["runtime"]
     resources = discover_resources(runtime["family"], runtime["version"], files)
-    return {**manifest, "format": FULL_FORMAT, "runtime": {**runtime, "artifact_digest": artifact_digest},
+    return {**manifest, "business_id": business_id, "format": FULL_FORMAT, "runtime": {**runtime, "artifact_digest": artifact_digest},
             "files": sorted(files), "origin": {"stage": "baseline"},
             "resources": [{"component": row.component, "path": row.path, "selector": list(row.selector)}
                           for row in resources.values()]}
@@ -119,7 +126,10 @@ def validate_execution_ref(snapshot: GitSnapshot, ref: str) -> None:
     if origin["stage"] == "experiment":
         permitted.add(f"refs/heads/experiments/{namespace}/runs/{origin['run_id']}")
     elif origin["stage"] == "released":
-        permitted = {f"refs/tags/harness/{namespace}/{origin['version']}", f"refs/heads/releases/{namespace}"}
+        if "branch" in origin:
+            permitted = {f"refs/tags/{origin['version']}", f"refs/heads/{origin['branch']}"}
+        else:  # Legacy release commits carry their own manifest.
+            permitted = {f"refs/tags/harness/{namespace}/{origin['version']}", f"refs/heads/releases/{namespace}"}
     if checked_ref(ref) not in permitted:
         raise ActivationRejected("Git ref is outside the candidate's experiment or release namespace")
 
@@ -191,6 +201,8 @@ def validate_manifest(manifest: dict, files: dict, business_id: str, harness_id:
         segment(origin.get("algorithm"), "algorithm")
     if origin["stage"] == "released":
         segment(origin.get("version"), "release version")
+        if "branch" in origin:
+            work_branch(origin["branch"])
         if not _is_commit(origin.get("candidate_commit")):
             raise ValueError("Git harness release requires its candidate commit")
         acceptance = origin.get("acceptance")

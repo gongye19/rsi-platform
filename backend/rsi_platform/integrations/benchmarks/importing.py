@@ -21,9 +21,19 @@ def _read(path: Path) -> bytes:
     return data
 
 
+def _parse(path: Path, data: bytes, line: int = 1):
+    try:
+        return json.loads(data)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{path}:{line + exc.lineno - 1}:{exc.colno} {exc.msg}") from exc
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"{path}:{line} 请使用 UTF-8") from exc
+
+
 def directory_snapshot(directory: Path) -> RegisteredBenchmark:
     base = directory.resolve()
-    manifest = json.loads(_read(base / "benchmark.json"))
+    manifest_path = base / "benchmark.json"
+    manifest = _parse(manifest_path, _read(manifest_path))
     if not isinstance(manifest, dict) or manifest.get("format") not in (PACKAGE_FORMAT, SNAPSHOT_FORMAT):
         raise ValueError("Unsupported Benchmark directory manifest")
     splits = manifest.get("splits")
@@ -41,7 +51,7 @@ def directory_snapshot(directory: Path) -> RegisteredBenchmark:
         if not path.is_relative_to(base) or path in paths.values():
             raise ValueError("Benchmark split files must be distinct and inside the directory")
         paths[split] = path
-    rows = {split: [json.loads(line) for line in _read(path).splitlines() if line.strip()]
+    rows = {split: [_parse(path, line, number) for number, line in enumerate(_read(path).splitlines(), 1) if line.strip()]
             for split, path in paths.items()}
     return RegisteredBenchmark.from_source(manifest, rows)
 

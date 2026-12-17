@@ -5,6 +5,7 @@ import http.client
 import json
 import os
 import socket
+import ssl
 import threading
 import time
 from contextlib import suppress
@@ -18,10 +19,15 @@ from rsi_platform.protocols.validation import required_text
 
 
 class HttpFailure(InfrastructureError):
-    def __init__(self, status: int | None, method: str, path: str, retry_after: str | None = None):
+    def __init__(self, status: int | None, method: str, path: str, retry_after: str | None = None, *, reason: str = ""):
         self.status = status
         self.retry_after = retry_after
-        super().__init__(f"{method} {path}: {'HTTP ' + str(status) if status else 'transport failure'}")
+        hints = {400: "请求格式有误", 401: "凭据无效或已过期", 403: "账号无访问权限",
+                 404: "检查服务地址和接口路径", 409: "请求与现有记录冲突", 413: "请求体过大",
+                 429: "请求限流，请降低并发或稍后重试"}
+        detail = f"HTTP {status}" if status else "transport failure"
+        hint = reason or hints.get(status or 0, "上游服务异常" if status and status >= 500 else "")
+        super().__init__(f"{method} {path}: {detail}" + (f" ({hint})" if hint else ""))
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -101,14 +107,19 @@ class JsonHttp:
                 if time.monotonic() >= deadline:
                     raise InfrastructureError(f"Deadline expired for {method} {path}")
                 if len(payload) <= limit and response.length:
-                    raise HttpFailure(None, method, path)
+                    raise HttpFailure(None, method, path, reason="响应传输不完整")
         except HTTPError as exc:
             exc.close()
             raise HttpFailure(exc.code, method, path, exc.headers.get("Retry-After")) from None
-        except (URLError, OSError, http.client.HTTPException):
+        except (URLError, OSError, http.client.HTTPException) as exc:
             if time.monotonic() >= deadline:
                 raise InfrastructureError(f"Deadline expired for {method} {path}") from None
-            raise HttpFailure(None, method, path) from None
+            cause = exc.reason if isinstance(exc, URLError) else exc
+            reasons = {socket.gaierror: "域名解析失败", ssl.SSLError: "TLS 握手或证书校验失败",
+                       TimeoutError: "连接或读取超时", ConnectionRefusedError: "连接被拒绝，请检查服务端口",
+                       ConnectionResetError: "连接被重置"}
+            hint = next((text for kind, text in reasons.items() if isinstance(cause, kind)), type(cause).__name__)
+            raise HttpFailure(None, method, path, reason=hint) from None
         finally:
             if req.timer is not None:
                 req.timer.cancel()

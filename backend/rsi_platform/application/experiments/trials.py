@@ -10,6 +10,7 @@ from rsi_platform.application.experiments.context import Settings
 from rsi_platform.application.experiments.ports import TrialLedger
 from rsi_platform.integrations.benchmarks.contracts import Case, Grade
 from rsi_platform.integrations.harnesses.git_manifest import GitDelivery
+from rsi_platform.protocols.diagnostics import step
 from rsi_platform.protocols.model import (
     ActivationRejected,
     BusinessResult,
@@ -47,11 +48,14 @@ async def trial(settings: Settings, ledger: TrialLedger, candidate: Candidate, c
     try:
         if delivery is None:
             delivery = await stage(settings, ledger, candidate, settings.benchmark_version)
-        upload = await asyncio.to_thread(settings.git.execution_upload, delivery, candidate)
+        with step("打包候选 Harness", "检查实验 Git 仓库和候选文件。"):
+            upload = await asyncio.to_thread(settings.git.execution_upload, delivery, candidate)
         _check_dispatch(stopped)
-        result = await asyncio.to_thread(settings.service.run_bundle, candidate, case.public, request_id, delivery, upload)
-        trace_digest = ledger.collect(request_id, result)
-        _verify_trial_versions(settings, result.raw_trace)
+        with step("业务执行", "检查 /v1/runs 的任务状态、加载回执、Trace 和附件。"):
+            result = await asyncio.to_thread(settings.service.run_bundle, candidate, case.public, request_id, delivery, upload)
+        with step("归档和核对 Trace", "检查存储空间、回执版本和业务返回的 Trace。"):
+            trace_digest = ledger.collect(request_id, result)
+            _verify_trial_versions(settings, result.raw_trace)
         return request_id, result, trace_digest
     except BusinessRunFailed as exc:
         ledger.archive(request_id, exc.result, exc.attachments)
@@ -94,9 +98,10 @@ async def validation_score(settings, ledger, candidate, case, phase, delivery=No
 
 async def stage(settings, ledger: TrialLedger, candidate: Candidate, benchmark_version: str | None = None) -> GitDelivery:
     """Commit a candidate to the run's Git branch and record the commit in the ledger."""
-    delivery = await asyncio.to_thread(settings.git.stage, candidate, ledger.run_id, settings.optimizer.name,
-                                       settings.optimizer.id, benchmark_version,
-                                       algorithm_source=settings.optimizer.commit)
+    with step("保存候选版本", "检查候选文件、Git 和实验目录写权限。"):
+        delivery = await asyncio.to_thread(settings.git.stage, candidate, ledger.run_id, settings.optimizer.name,
+                                           settings.optimizer.id, benchmark_version,
+                                           algorithm_source=settings.optimizer.commit)
     ledger.candidate_commit(candidate.id, delivery.reference(candidate.id))
     return delivery
 
@@ -106,8 +111,9 @@ async def grade_trial(benchmark, ledger, case, candidate, request_id, result, tr
         ledger.write_report(f"grades/{request_id}/{kind}.json", body)
 
     try:
-        grade = await asyncio.to_thread(benchmark.grade, case, result, trace_digest, request_id=request_id,
-                                        candidate_id=candidate.id, record=record)
+        with step("Benchmark 评分", "检查评分规则、业务输出、所需证据或评分服务。"):
+            grade = await asyncio.to_thread(benchmark.grade, case, result, trace_digest, request_id=request_id,
+                                            candidate_id=candidate.id, record=record)
         if case.split == "val":
             record("feedback", grade_row(case.id, request_id, trace_digest, grade))
         ledger.grade(request_id, grade.score)

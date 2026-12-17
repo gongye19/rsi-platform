@@ -46,5 +46,16 @@ def seed_git_demo(root, editor, env, repository, runtime, files, index=None):
     write_json(seed_spec, spec)
     cli(env, "git-seed", seed_spec, source, editor)
     baseline_commit = commit(editor, "Initial version of the business harness")
-    git(editor, "push", "--atomic", "--", repository.repository, "main", f"{baseline_commit}:{baseline_ref}")
+    git(editor, "push", "--atomic", "--", repository.repository, f"HEAD:{repository.release_branch}", f"{baseline_commit}:{baseline_ref}")
     return baseline_ref, baseline_commit
+
+
+def push_business_revision(editor: Path, repository) -> str:
+    """Simulate a business edit that reintroduces the fixture defect after the first release."""
+    branch = repository.release_branch
+    git(editor, "fetch", "--no-tags", "--", repository.repository, branch)
+    git(editor, "switch", "--detach", "FETCH_HEAD")
+    git(editor, "restore", "--source=main", "--", ".")
+    revision = commit(editor, "Reproduce the original invoice calculation for another trial")
+    git(editor, "push", "--", repository.repository, f"HEAD:{branch}")
+    return revision

@@ -1,66 +1,25 @@
 # 跑通第一轮实验
 
-以下命令在仓库根目录执行。需要 Python 3.11+、uv、Git 和可用的 Docker。示例使用 GEPA 优化发票业务的 Harness。没有业务测试地址时，安装依赖后直接看[本机联调案例](#本机联调案例)。
-
-## 1. 准备配置
+已完成配置时，在仓库根目录执行一条命令。
 
 ```sh
-uv sync --locked
-docker info
-mkdir -p experiments
-cp -n configs/platform.example.toml configs/platform.toml
-cp -n configs/gepa.experiment.example.toml experiments/invoice-gepa.toml
+uv run --locked rsi run
 ```
 
-[平台配置](../configs/platform.example.toml)登记可复用的依赖。[实验配置](../configs/gepa.experiment.example.toml)选择本轮的 `business`、`benchmark`、`optimizer`、目标和预算。示例的登记名已经对应，先替换平台配置里的地址和凭据变量名。
+首次接入按[内网服务器首跑](internal/server-first-run.md)准备环境。将[业务交付清单](external/README.md)发给对接方，用[平台模板](../configs/platform.example.toml)配置测试服务、Git、题包、模型和存储。选择 [GEPA](../configs/gepa.experiment.example.toml) 或 [RRSI](../configs/rrsi.experiment.example.toml) 模板填写实验配置。平台不默认选择算法。
 
-| 登记项 | 开跑前确认 |
+| 需求 | 操作 |
 | --- | --- |
-| `businesses` | [业务 API](external/business-agent-handoff.md) 可访问。`agent_id`、部署修订、槽位、运行时版本与能力响应一致。`timeout_seconds` 覆盖任务执行和附件下载。 |
-| `harness_repositories` | [仓库](external/harness-repository-handoff.md)可读，命名空间允许 `<agent_id>/<harness_id>`。首次未激活基线时在实验的 `[baseline]` 填 `tag` 或完整 `commit`。 |
-| `benchmarks` | 默认使用[发票题包](../examples/invoice_benchmark/)。更换时核对 ID、版本、公开输入及评分方式。 |
-| `workers` | 填反思模型网关地址和模型名。`token_env` 只填环境变量名。示例需由运行环境注入 `RSI_INVOICE_TOKEN` 和 `RSI_REFLECTION_TOKEN`。 |
-| `storage` | 路径相对平台配置文件解析。模板将数据保存在仓库根目录的 `.rsi/`。 |
+| 平时开跑 | 默认读取 `configs/platform.toml` 和 `configs/experiment.toml`。执行上述命令即可。 |
+| 只检查配置和依赖 | `uv run rsi preflight`，会准备缓存、检查业务能力，不派发任务。 |
+| 换一份实验配置 | `uv run rsi run experiments/other.toml`。平台配置在其他位置时设置 `RSI_CONFIG`。 |
+| 查看结果 | 打开终端打印的 `directory`。看 `validation-report.json` 和 `experiment.lock.json`。 |
 
-配置放在其他位置时设置 `RSI_CONFIG`，或使用 `uv run rsi --config /path/to/platform.toml <子命令>`。
-
-## 2. 导入题包并准备算法
-
-```sh
-uv run rsi benchmark import --ref invoice-payable@v2
-uv run rsi benchmark show invoice-payable v2
-GEPA_IMAGE=$(uv run rsi fetch-optimizer gepa@v1 | python3 -c 'import json, sys; print(json.load(sys.stdin)["image"])')
-docker pull "$GEPA_IMAGE"
-```
-
-发票示例有 4 道训练题、2 道验证题，用 `text_exact` 比较金额。离线机器可以在 `optimizer_artifacts` 登记已校验的 `source_archive`，并预先导入[指定的镜像](../backend/rsi_platform/integrations/optimizers/plugins/gepa/releases/v1.toml)。使用其他组合请看 [RRSI](internal/runbook.md#rrsi-v1) 或 [FDA / NMC](internal/runbook.md#fda-与-nmc-固定题包)。
-
-## 3. 发现目标、预检、运行
-
-```sh
-uv run rsi discover experiments/invoice-gepa.toml
-```
-
-从输出选择资源 ID，按模板填写 `[[targets]]`。省略时会选取兼容的资源。首次接入建议限制到一个目标，并确认业务试跑环境不会产生不可逆操作。
-
-```sh
-uv run rsi preflight experiments/invoice-gepa.toml --write-lock experiments/invoice-gepa.lock.json
-uv run rsi run --lock experiments/invoice-gepa.lock.json --run-id invoice-gepa-01
-```
-
-预检后先核对 `selection`、`trial_budget` 和验收分集。条件变化时重新预检。每轮使用新 `--run-id`。终端实时显示进度，最终 JSON 写到标准输出。
-
-## 4. 核对结果
-
-打开终端打印的 `directory`。模板默认目录为 `.rsi/runs/invoice-gepa-01/`。
-
-- `no_upgrade` 表示本轮没有可发布的改进，命令仍可正常退出。
-- `accepted` 表示通过本轮评分规则。检查 `validation-report.json` 的退步题、验收集和基线，再按[发布与回滚步骤](internal/runbook.md#git-仓库与版本规则)操作。
-- 失败或中断时先看 `run.log` 和 `state.json`，按[运行手册](internal/runbook.md#报错怎么读)排查。
+日常运行自动选择兼容组件、生成 ID 并保存版本锁。指定目标、审批锁、发布与回滚见[进阶操作](internal/runbook.md)。
 
 ## 本机联调案例
 
-准备受支持的 OpenCode 可执行文件和上面的 GEPA 镜像。下例使用本地业务服务、测试模型和临时 Git 仓库，验证独立验收、发布、回放及回滚。把 `--runtime` 换为实际路径。
+准备受支持的 OpenCode 可执行文件和可用的 Docker 环境。下例使用本地业务服务、测试模型和临时 Git 仓库，验证独立验收、发布、回放及回滚。把 `--runtime` 换为实际路径。
 
 ```sh
 uv run rsi fetch-optimizer gepa@v1 .rsi/demo/gepa-v1.tar.gz

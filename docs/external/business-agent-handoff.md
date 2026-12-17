@@ -1,114 +1,102 @@
-# 业务 Agent 实验接入需求
+# 业务 Agent 测试接口
 
-请提供一个可供实验平台调用的业务入口。平台会发送一条测试任务和一套候选 Harness（例如规则、Prompt、Skill 和相关配置）。业务在本次任务中加载这套 Harness，执行完整业务流程，再交回最终结果、候选加载回执和可取得的执行记录。
+平台通过 HTTP 发送一条公开题目和一套候选 Harness，业务端在隔离目录加载候选，运行完整业务流程，返回结果和证据。请提供测试根地址、鉴权方式、超时与并发上限、一份能力响应和一份脱敏终态样例。不同路径或字段需要双方先对接适配器。
 
-可以沿用现有接口的 URL、字段名和响应结构。请提供字段说明和真实调用样例，平台方会根据样例编写适配器。下文的接口名称和 JSON 仅作参考。
+当前接口的[完整终态 JSON 示例](business-trace-v2.example.json)使用演示业务数据。请用实际请求的 ID、摘要、版本和观测结果替换示例值。若能力接口声明了业务版本，终态还要在 `receipt.business_versions` 返回同一组实际版本。使用 RRSI 时请回传目标 Agent 的真实 `usage.total_tokens`。
 
-## 1. 业务入口要做什么
+## 标准业务 HTTP
 
-| 环节 | 业务需要支持 |
+业务执行完整流程，包括前处理、Runtime 和后处理。请求使用 JSON，按登记的环境变量提供 Bearer 凭据。双方约定并发、超时和数据保留时间。
+
+| 接口 | 约定 |
 | --- | --- |
-| 接收任务 | 接收平台给的请求 ID、业务任务输入、候选标识和候选 Harness。候选可按相对路径提交全量文件，也可使用双方约定的打包方式。 |
-| 加载并执行 | 在本次任务独立的目录或上下文中加载候选。执行完整业务逻辑，包括前处理、OpenCode 等内部执行阶段、后处理和结果生成。并行试跑时，各请求加载各自的候选。 |
-| 取得结果 | 短任务可以同步返回。长任务可以先返回任务 ID，再提供查询状态和结果的接口。结果、Trace 和附件通过同一个请求 ID 或可关联的运行 ID 串起来。请说明相同请求 ID 重试时的行为，以便平台避免重复执行。 |
+| `GET /v1/capabilities` | 返回实际运行时、Harness 归属、上传格式、证据阶段和 Trace 格式。有活动版本时提供完整 SHA。 |
+| `POST /v1/runs` | 仅传 `request_id`、`task` 和 `harness_bundle`。`task` 是题目的 `public`。接单后可返回 202 和 `{request_id, state}`。 |
+| `GET /v1/runs/{request_id}` | 排队和运行时返回 `queued` 或 `running`，终态一次返回结果、回执、Trace 和错误信息。 |
+| `GET /v1/runs/{request_id}/artifacts/{artifact_id}` | 从同一业务服务获取附件原始字节。 |
 
-### 请求参考
+`request_id` 为 64 位小写十六进制。相同 ID 和载荷重发时返回已有状态或结果，载荷不同返回 409。接单时持久化请求，避免网络重试触发重复业务操作。
 
-例如 `POST /experiment/run`，请求体可按业务输入约定扩展。
+### 能力响应
 
 ```json
 {
-  "requestId": "trial-001",
-  "task": {"question": "汇总测试数据中各组的样本数量"},
-  "harness": {
-    "candidateId": "candidate-007",
-    "files": {
-      "AGENTS.md": "按组汇总样本数量，并给出数据来源。"
-    }
-  }
+  "runtime": {
+    "agent_id": "invoice-service", "business_revision": "invoice.v1",
+    "runtime_id": "invoice.opencode", "family": "opencode", "runtime_version": "1.18.32",
+    "artifact_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "git_harness": {"business_id": "invoice-service", "harness_id": "invoice"},
+  "active_harness": {"git_commit": "0123456789abcdef0123456789abcdef01234567", "dirty": false},
+  "business_versions": {
+    "code_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "data_version": "invoices-snapshot-01",
+    "model": {"id": "invoice-model", "version": "deployment-01"}
+  },
+  "evidence_stage": "native",
+  "harness_bundle_format": "rsi.git-harness-upload.v1",
+  "trace_format": "rsi.business-trace.v2"
 }
 ```
 
-文件路径按业务的实际 Harness 目录约定。平台可以用不同的候选对同一条任务重复试跑。
+`active_harness.dirty` 必须为布尔值。为真时平台拒绝在未保存的环境下开跑。旧接口未返回此字段时仍可用，平台无法判断其工作区状态。请按启动时实际加载的 SHA 检查 HEAD 偏移、暂存、未暂存和未跟踪的文件。
 
-## 2. 实验开跑前回报的业务版本
+示例摘要和 SHA 需替换为实际制品和提交。`business_versions` 可省略，省略后平台无法验证这些版本。声明时填写业务代码的完整 SHA，无法固定数据版本时填 `null`，模型版本可选。成功和可计分失败的回执必须与声明一致。
 
-平台在预检和开跑时调用 `GET /v1/capabilities`，将业务实际使用的五项版本写入实验锁。
+### 请求体和候选文件
 
-| 版本 | 响应字段 |
+`harness_bundle` 包含以下字段。接收器在请求专用目录恢复原生文件，校验候选标识和文件摘要后交给目标运行时。请保持各次请求相互隔离，避免覆盖常驻服务的 Harness。
+
+| 字段 | 说明 |
 | --- | --- |
-| 业务代码 | `business_versions.code_commit`，完整 Git SHA |
-| 当前 Harness 组件 | `active_harness.git_commit`，整套原生文件的 Git SHA。有已激活版本时返回。 |
-| 业务数据 | `business_versions.data_version`，数据集或快照标识。没有独立数据源或固定快照时填 `null`。 |
-| 业务模型 | `business_versions.model.id`，有部署版本时也返回 `model.version` |
-| OpenCode | `runtime.runtime_version`，另附实际运行制品的 `runtime.artifact_digest` |
+| `format`、`reference` | 格式同能力响应。引用包含 `git_commit`、`candidate_id`、`bundle_digest`，有分支或 tag 时附 `git_ref`。 |
+| `manifest` | 平台生成的完整内部清单，包含 Runtime、资源、候选和来源。`bundle_digest` 对应该清单。 |
+| `files` | 相对路径到 UTF-8 文件内容的映射。Git 根目录的 `AGENTS.md` 在协议中为 `project/AGENTS.md`。 |
+| `baseline_delta` | 变更路径对应的旧内容，新增文件填 `null`。 |
 
-接收器声明 `business_versions` 后，试跑回执要填写本次实际用到的同一组版本。平台核对版本后才会对试跑结果评分。Benchmark 和题内评分规则、进化算法、反思模型及候选验收配置由平台登记。 [完整响应样例](../internal/data-contracts.md#标准业务-http)
+## 终态与四类 Trace 数据
 
-## 3. 每次运行要回传什么
+业务完整返回答案即为 `completed`，答案正确性由评分器判定。其他终态为 `failed`、`cancelled`、`interrupted`，仍保留已有证据。
 
-| 数据 | 需要提供的信息 |
+### 1. 运行记录和加载回执
+
+| 字段 | 约束 |
 | --- | --- |
-| **运行记录** | 请求或运行 ID、状态、最终业务结果或错误。成功时提供候选加载回执，说明实际加载的是哪套候选、由哪个 Runtime 加载、加载是否成功，以及可用于核对的文件摘要或运行证据。 |
-| **模型调用** | 如已采集，提供模型标识、可共享的输入输出或引用、调用标识、状态，以及可得的耗时和用量。 |
-| **执行事件** | 如已采集，提供关键业务步骤和工具调用，例如查表、查库、绘图的主要输入、结果和错误。能定位候选实际生效时，可提供相关证据，例如规则出现在有效模型请求中，或某个 Skill 被实际调用。 |
-| **产物与变更** | 有报告、图表、表格等产物时，提供文件内容或平台可读取的引用。若评分依赖某个特定文件，请确保它可以按本次请求取到。 |
+| `request_id`、`state` | 与原请求关联，标明终态。 |
+| `output`、`error` | 成功返回 `{media_type, content}` 和 `null`。失败返回 `null` 和 `{code, message, span_id}`，无法定位阶段时用根 span。 |
+| `receipt` | 成功或已激活候选时返回，未激活时为 `null`。包含请求和候选 ID、Git 引用、`native_digest`、`bundle_digest`、`session_id`、`binding`、`runtime_lock`、`activation_evidence`，按声明附业务版本。无原生会话时会话 ID 为 `null`。 |
+| `receipt.activation_evidence` | 原生加载使用 `kind=native_resources_loaded`，包含请求和会话 ID、`stage`、`tree_digest`、按资源 ID 记录的 `observations`，每个值为 `{kind, digest}`。 |
+| `usage` | 可选，汇总目标 Agent 的真实用量。缺失计数用 `null`，不混入反思或评分调用。 |
 
-四类是信息分类，可以放在同一个运行响应里，也可以由已有接口分别提供。模型调用和执行事件按业务可观测范围交付；暂时取不到的信息请说明。首轮联调会确认所选组件的生效证据和评分所需产物。
+`trace` 采用 `rsi.business-trace.v2`，包含 `format`、`request_id`、`trace_id` 和下列字段。没有事件或附件时使用空数组。
 
-### 成功返回参考
+- `spans` 记录 `span_id`、`parent_span_id`、`kind`、`name`、起止时间和状态。唯一根节点为 `business`，父 ID 为 `null`。可附 `attributes`。中断且结束时间未知时 `ended_at` 为 `null`。
+- `events` 按唯一递增整数 `seq` 排序，记录带时区的 RFC 3339 时间 `at`、`span_id`、`type` 和对象 `data`。
+- `coverage` 固定为 `run`、`model`、`execution`、`artifacts`。各项 `status` 取 `captured`、`not_applicable`、`partial` 或 `unavailable`，后两种附具体 `reason`。
+- `activation` 等于回执的 `activation_evidence`，无回执时为 `null`。`attachments` 列出可取附件，可选 `extensions` 保存命名空间内的原生扩展。
 
-```json
-{
-  "requestId": "trial-001",
-  "status": "completed",
-  "result": {"groupA": 8, "groupB": 4},
-  "harnessReceipt": {
-    "loadedCandidateId": "candidate-007",
-    "runtime": "opencode",
-    "runtimeVersion": "1.18.31",
-    "loadStatus": "loaded",
-    "evidenceRef": "event-1"
-  },
-  "trace": {
-    "modelCalls": [{"callId": "model-1", "model": "example-model", "status": "completed"}],
-    "steps": [
-      {"id": "event-1", "name": "load-harness", "status": "completed", "loadedFiles": ["AGENTS.md"]},
-      {"id": "event-2", "name": "query-table", "status": "completed"}
-    ]
-  },
-  "artifacts": []
-}
-```
+**Content** 统一表示输入、输出和阶段内容。`kind=inline` 携带 JSON `value`，`artifact` 携带 `artifact_id`。`redacted` 与 `unavailable` 写明 `reason`，脱敏内容可提供 `preview`。最终可评分答案使用内联内容或可取附件。
 
-加载回执以实际加载环节产生的版本、文件摘要或事件为依据。需要验证规则或 Skill 在任务中实际生效时，请给出对应的执行证据。执行失败时，返回请求 ID、失败状态、错误阶段与原因，以及已采集的记录。
+### 2. 模型调用
 
-## 4. 联调时请提供
+每次尝试单独生成 `call_id`。`call.request` 和 `call.result` 的 `call_id`、`kind=model`、`target` 一致。重试用 `retry_of` 指向上次调用。
 
-- **接口说明和测试地址**。提供请求方式、鉴权方式、超时，以及同步返回或异步查询的方式。
-- **现有 Harness 与环境信息**。提供业务部署版本、Runtime 的实际版本和加载阶段、现有 Harness 原生文件或已登记仓库的基线 Git tag／SHA。如能提供实际运行制品的指纹，请一并附上。
-- **可复现的调用样例**。提供一份成功请求和响应、一份失败响应。如 Trace 或产物走独立接口，再附一份查询样例，注明用哪个 ID 和本次任务关联。
+- 请求记录 `provider`、`model`、`input`、实际 `parameters`。内联输入按实际情况保留有序 `messages`、独立 `instructions`、`tools` 和 `context_refs`。工具记录名称、描述及 `input_schema`，上下文引用提供 `kind` 和 `id`。
+- 结果记录 `state`、`duration_ms`、`usage`，以及成功的 `output` 或失败的 `error`。保留可得的 `finish_reason`，流式响应合为一条结果。`usage` 包含 `input_tokens`、`output_tokens`、`total_tokens`，未知时允许为空。
+- 输出可含 `text`、`structured`、`tool_calls`。工具调用保留名称、原始参数和可得的 `tool_call_id`。工具结果消息沿用该 ID。
 
-业务团队负责运行入口、候选加载和原始数据交付。平台团队根据接口样例实现数据映射，并负责派发实验、评测和优化。
+### 3. 执行事件
 
-## 5. 实际案例：OpenCode 发票核算
-
-这个发票演示接入使用 **OpenCode 1.18.32**。业务先校验发票参数，在本次请求的临时目录加载 `project/AGENTS.md`，再由 OpenCode 调用 `invoice_lookup`，最后整理应付金额和交付附件。标准接口可对照[完整响应样例](../internal/reference/business-trace-v2.example.json)。
-
-| 实际路由 | 请求或返回的主要字段 |
+| 事件 | `data` 内容 |
 | --- | --- |
-| `GET /v1/capabilities` | 返回当前 `runtime`、Harness 归属和 Trace 格式，已启用正式版本时也可提供活动 SHA。仓库内的发票 mock 提供 `business_versions` 扩展示例。 |
-| `POST /v1/runs` | 接收 `request_id`、`task` 和 `harness_bundle`，异步接单。 |
-| `GET /v1/runs/{request_id}` | 查询状态。终态返回业务输出、回执、Trace 和错误字段。 |
-| `GET /v1/runs/{request_id}/artifacts/{artifact_id}` | 下载终态索引中列出的附件。 |
+| `step.input`、`step.output` | 前处理、路由、校验和后处理的 `content`。 |
+| `runtime.started` | `runtime_id`、`family`、`runtime_version`，按实际附会话、父会话和 Agent ID。 |
+| `call.request`、`call.result` | `kind` 为 `tool` 或 `external_io`，按调用 ID 和目标配对。记录实际输入、参数、状态、耗时与输出或错误。关联模型时附 `requested_by_call_id` 和可得的 `tool_call_id`。 |
+| `harness.used` | 实际使用的 `resource_id`、`kind`、`digest`，与加载观察对齐。有对应调用时附 `call_id`。 |
+| `message.recorded` | 可选。原生会话和消息 ID、`role`、有序 `parts`，可附 `message_index`。 |
 
-| 四类数据 | 这个案例怎么采 |
-| --- | --- |
-| **运行记录** | 外层服务记录 `request_id` 和各业务阶段。候选从 HTTP 请求解包到任务工作区。加载回执绑定原生会话、实际文件树和候选身份。 |
-| **模型调用** | 实验服务的透传模型网关记录请求、响应和可用的耗时及用量，通过请求与原生会话关联。 |
-| **执行事件** | 从 `opencode run --format json` 的原生事件提取 `invoice_lookup` 的工具调用 ID、输入、输出与状态。业务自己的前后处理由外层代码取证。 |
-| **产物与变更** | `invoice-result` 附件记录最终金额。原生会话和日志可按终态清单下载，并校验附件长度及 SHA-256。 |
+### 4. 产物与变更
 
-平台用请求 ID 找到同一轮的记录，再用原生会话 ID 对齐加载回执与模型调用。发票规则出现在模型实际收到的系统指令中时，可以形成 `harness.used` 事件。已有 API 可以保留自己的字段和响应形状，由平台连接器转换后供算法使用。
+附件含本次唯一的 `artifact_id`、`media_type`、`size_bytes`、原始字节的 `sha256`，以及同服务下载路径 `uri` 或内联 `content_b64`，二选一。结果 JSON 和单附件各限 32,000,000 字节，附件合计限 64,000,000 字节，内联单件限 256,000 字节。
 
-仓库内的发票 mock 用独立 Git 快照标识本次运行的 mock 代码，回报确定性模型版本。发票输入随任务提供，因此样例的 `data_version` 为 `null`。 [发票 mock 接收器](../../tests/e2e/invoice/receiver.py) · [版本联调脚本](../../tests/e2e/author_invoice.py)
+`artifact.changed` 记录 `action`（`created`、`modified`、`deleted`、`moved`）与 `target`，可附 `call_id`、`before_ref`、`after_ref` 或 `diff_artifact_id`。

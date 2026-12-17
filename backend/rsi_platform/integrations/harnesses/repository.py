@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -24,9 +23,19 @@ from rsi_platform.integrations.harnesses.git_manifest import (
     compact_manifest,
     expand_baseline,
     segment,
+    work_branch,
     validate_compact_manifest,
     validate_execution_ref,
     validate_manifest,
+)
+from rsi_platform.integrations.harnesses.git_transport import (
+    MANIFEST_LIMIT,
+    PLATFORM_ID,
+    RELEASE_RECORD,
+    _git,
+    annotated_release,
+    next_version,
+    release_tag,
 )
 from rsi_platform.integrations.harnesses.native_files import (
     MAX_FILE_BYTES,
@@ -41,26 +50,6 @@ from rsi_platform.protocols.model import (
     canonical,
 )
 
-RELEASE_RECORD = b"RSI-Release-Manifest: "
-MANIFEST_LIMIT = 1_048_576
-
-
-def _git(root: Path, *args: str, data: bytes | None = None) -> bytes:
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
-    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR"):
-        env.pop(key, None)
-    try:
-        output = subprocess.run(["git", "-C", str(root), "-c", "core.hooksPath=/dev/null", "-c", "protocol.ext.allow=never",
-                                 *args], input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True,
-                                timeout=60, env=env)
-    except subprocess.TimeoutExpired as exc:
-        raise InfrastructureError(f"Git {args[0]} timed out after {exc.timeout:.0f}s for the configured harness repository") from exc
-    except subprocess.CalledProcessError as exc:
-        lines = (exc.stderr or b"").decode(errors="replace").strip().splitlines()
-        detail = f": {lines[-1][:300]}" if lines else ""
-        raise InfrastructureError(f"Git {args[0]} failed for the configured harness repository{detail}") from exc
-    return output.stdout
-
 
 @dataclass(frozen=True)
 class HarnessRepository:
@@ -68,8 +57,10 @@ class HarnessRepository:
     business_id: str
     harness_id: str
     artifact_digest: str | None = None
+    branch: str = "work"
 
     def __post_init__(self) -> None:
+        work_branch(self.branch)
         segment(self.business_id, "business ID")
         segment(self.harness_id, "harness ID")
         remote = self.repository
@@ -91,10 +82,21 @@ class HarnessRepository:
 
     @property
     def release_branch(self) -> str:
-        return f"refs/heads/releases/{self.business_id}/{self.harness_id}"
+        return f"refs/heads/{self.branch}"
 
     def release_ref(self, version: str) -> str:
+        return f"refs/tags/{segment(version, 'release version')}"
+
+    def legacy_ref(self, version: str) -> str:
         return f"refs/tags/harness/{self.business_id}/{self.harness_id}/{segment(version, 'release version')}"
+
+    def published_ref(self, root: Path, version: str) -> str:
+        """Prefer the repository-wide tag and never fall back past a conflicting short tag."""
+        ref = self.release_ref(version)
+        return ref if self.tip(root, ref) is not None else self.legacy_ref(version)
+
+    def next_version(self, root: Path) -> str:
+        return next_version(root, self.repository)
 
     def baseline_ref(self, commit: str) -> str:
         if not OBJECT_ID.fullmatch(commit):
@@ -110,7 +112,7 @@ class HarnessRepository:
         if self.read(root, commit, artifact_digest=artifact) != baseline:
             raise ActivationRejected("The local experiment baseline differs from the frozen Harness")
         _git(root, "update-ref", self.baseline_ref(commit), commit)
-        return HarnessRepository(str(root.resolve()), self.business_id, self.harness_id, artifact)
+        return HarnessRepository(str(root.resolve()), self.business_id, self.harness_id, artifact, self.branch)
 
     def is_ancestor(self, root: Path, commit: str, descendant: str) -> bool:
         try:
@@ -180,7 +182,7 @@ class HarnessRepository:
         return self.fetch(root, ref, expected=expected)
 
     def fetch_execution(self, root: Path, ref: str, *, expected: str | None = None) -> str:
-        if expected is not None and (ref.startswith(f"{self.experiment_prefix}runs/") or ref == self.release_branch):
+        if expected is not None and ref.startswith("refs/heads/"):
             return self._fetch_pinned(root, ref, expected, "Requested exact commit is not in the Git branch history")
         return self.fetch(root, ref, expected=expected)
 
@@ -258,24 +260,30 @@ class HarnessRepository:
             raise ValueError(f"Compact Git harness requires 1–{MAX_FILES} native files")
         check_distinct_paths([MANIFEST_PATH, *present])
         files = self._files(root, tree, bundle_paths_for(present, header["runtime"]))
-        manifest = expand_baseline(header, files, artifact_digest)
+        manifest = expand_baseline(header, files, artifact_digest, self.business_id)
         validate_manifest(manifest, files, self.business_id, self.harness_id)
         return GitSnapshot(commit, manifest, files, compact_baseline=True)
 
     def _release_record(self, root: Path, commit: str, header: dict) -> dict | None:
-        """The full release manifest recorded in the commit message, or None for a commit that has none."""
+        """Read an annotated release tag, or an older commit-embedded receipt."""
         message = _git(root, "show", "-s", "--format=%B", commit)
         records = [line.removeprefix(RELEASE_RECORD) for line in message.split(b"\n") if line.startswith(RELEASE_RECORD)]
-        if not records:
-            return None
-        if len(records) != 1 or len(records[0]) > MANIFEST_LIMIT:
-            raise ValueError("Invalid Git Harness release record")
-        record = json.loads(records[0])
+        if records:
+            if len(records) != 1 or len(records[0]) > MANIFEST_LIMIT:
+                raise ValueError("Invalid Git Harness release record")
+            record = json.loads(records[0])
+            if isinstance(record, dict) and isinstance(record.get("origin"), dict) and "branch" in record["origin"]:
+                raise ValueError("A work branch release requires an annotated tag")
+        else:
+            record = annotated_release(root, self.repository, commit, message)
+            if record is None:
+                return None
         if (not isinstance(record, dict) or record.get("format") != FULL_FORMAT
                 or not isinstance(record.get("origin"), dict) or record["origin"].get("stage") != "released"
                 or not isinstance(record.get("runtime"), dict) or not header.keys() <= record.keys()
                 or not {"family", "version"} <= record["runtime"].keys()
-                or compact_manifest(record) != header):
+                or record.get("business_id") != self.business_id
+                or compact_manifest(record) != {k: v for k, v in header.items() if k != "business_id"}):
             raise ValueError("Git Harness release record does not match its checkout manifest")
         return record
 
@@ -294,8 +302,8 @@ class HarnessRepository:
 
     def load_execution(self, reference: dict, identity: dict, stage: str) -> tuple[Candidate, NativeBundle, GitDelivery]:
         ref = checked_ref(reference["git_ref"])
-        if not (ref == self.release_branch or ref.startswith((self.experiment_prefix,
-                                                              f"refs/tags/harness/{self.business_id}/{self.harness_id}/"))):
+        if not (ref == self.release_branch or ref.startswith((self.experiment_prefix, "refs/tags/"))
+                or ref == f"refs/heads/releases/{self.business_id}/{self.harness_id}"):
             raise ActivationRejected("Git ref is outside the configured business and harness")
         with tempfile.TemporaryDirectory(prefix="rsi-git-business-") as directory:
             root = Path(directory)
@@ -332,11 +340,17 @@ class HarnessRepository:
                 self.fetch_baseline(root, origin["baseline_ref"], expected=baseline)
         return self.read(root, baseline, artifact_digest=artifact)
 
-    def create_commit(self, root: Path, parent: GitSnapshot, manifest: dict, files: dict) -> str:
+    def create_commit(self, root: Path, parent: GitSnapshot, manifest: dict, files: dict,
+                      *, title: str | None = None) -> str:
         validate_manifest(manifest, files, self.business_id, self.harness_id)
         released = manifest["format"] == FULL_FORMAT and manifest["origin"]["stage"] == "released"
         content = {git_path: files[path].encode() for path, git_path in checkout_paths_for(files, manifest["runtime"]).items()}
-        content[MANIFEST_PATH] = canonical(compact_manifest(manifest) if released else manifest) + b"\n"
+        header = compact_manifest(manifest) if released else manifest
+        content[MANIFEST_PATH] = canonical(header) + b"\n"
+        if released and (parent.compact_baseline or parent.manifest["origin"].get("branch")):
+            original = _git(root, "show", f"{parent.commit}:{MANIFEST_PATH}")
+            if json.loads(original) == header:
+                content[MANIFEST_PATH] = original
         _git(root, "read-tree", "--empty")
         entries = []
         for path, body in content.items():
@@ -344,25 +358,28 @@ class HarnessRepository:
             entries.append(f"100644 {object_id}\t{path}\0")
         _git(root, "update-index", "-z", "--index-info", data="".join(entries).encode())
         tree = _git(root, "write-tree").decode().strip()
-        title = f"RSI {manifest['origin']['stage']} {self.business_id}/{self.harness_id}"
-        trailer = f"RSI-Candidate: {manifest['candidate']['candidate_id']}"
-        message = f"{title}\n\n{trailer}\n".encode()
         if released:
-            record = canonical(manifest)
-            if len(record) > MANIFEST_LIMIT:
-                raise ValueError("Git Harness release record exceeds its size limit")
-            message += RELEASE_RECORD + record + b"\n"
-        return _git(root, "-c", "user.name=RSI Platform", "-c", "user.email=rsi-platform@localhost", "commit-tree", tree,
+            changes = sorted(path.removeprefix("project/") for path in parent.files.keys() | files.keys()
+                             if parent.files.get(path) != files.get(path))
+            summary = ", ".join(changes[:2]) + (f" 等 {len(changes)} 个文件" if len(changes) > 2 else "")
+            if title is not None and (not title.strip() or len(title.splitlines()) != 1 or "\0" in title):
+                raise ValueError("Use a single-line summary for the release commit")
+            title = title.strip() if title else f"优化 {summary}"
+            message = f"{title}\n\nRSI-Run: {manifest['origin']['run_id']}\n".encode()
+        else:
+            message = f"Stage experiment candidate\n\nRSI-Candidate: {manifest['candidate']['candidate_id']}\n".encode()
+        return _git(root, *PLATFORM_ID, "commit-tree", tree,
                     "-p", parent.commit, data=message).decode().strip()
 
     def push(self, root: Path, commit: str, refs: dict[str, str | None]) -> None:
         self._push(root, {ref: commit for ref in refs}, refs)
 
-    def push_release(self, root: Path, commit: str, refs: dict[str, str | None],
-                     baseline_ref: str, baseline_commit: str) -> None:
-        targets = dict.fromkeys(refs, commit)
-        targets[baseline_ref] = baseline_commit
-        self._push(root, targets, refs)
+    def push_release(self, root: Path, commit: str, manifest: dict) -> None:
+        origin = manifest["origin"]
+        ref = self.release_ref(origin["version"])
+        tag = release_tag(root, commit, manifest)
+        self._push(root, {self.release_branch: commit, ref: tag},
+                   {self.release_branch: origin["baseline_commit"], ref: None})
 
     def _push(self, root: Path, targets: dict[str, str], refs: dict[str, str | None]) -> None:
         options = [f"--force-with-lease={checked_ref(ref)}:{previous or ''}" for ref, previous in refs.items()]

@@ -10,6 +10,7 @@ from rsi_platform.integrations.harnesses.git_manifest import (
     restore_execution_upload,
     segment,
 )
+from rsi_platform.integrations.harnesses.git_transport import checkout_status
 from rsi_platform.integrations.harnesses.repository import HarnessRepository
 from rsi_platform.integrations.harnesses.runtimes import catalog_revision
 from rsi_platform.integrations.harnesses.runtimes.opencode import opencode_uses_v1_config
@@ -46,6 +47,7 @@ __all__ = [
     "attachment_path",
     "canonical",
     "catalog_revision",
+    "checkout_status",
     "digest",
     "opencode_uses_v1_config",
     "parse_json_output",

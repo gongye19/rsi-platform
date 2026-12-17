@@ -17,16 +17,25 @@ from rsi_platform.application.setup.baseline import discover
 from rsi_platform.infrastructure.artifacts import rebuild_index
 from rsi_platform.infrastructure.progress import progress, progress_log
 from rsi_platform.integrations.harnesses.checkout import seed_harness
+from rsi_platform.protocols.diagnostics import step
 from rsi_platform.protocols.model import ExperimentError
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(prog="rsi", description="Run a remote harness optimization experiment")
+    parser = argparse.ArgumentParser(
+        prog="rsi", description="日常使用 rsi run，首次接入可用 rsi preflight 只检查配置和依赖。",
+        epilog="默认从 configs/platform.toml 和 configs/experiment.toml 读取配置。")
     parser.add_argument("--config", dest="platform_config", type=Path,
-                        help="Shared platform TOML (default: RSI_CONFIG or configs/platform.toml)")
-    commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("catalog", help="Show exact runtime versions and their implemented component operations")
-    benchmark = commands.add_parser("benchmark", help="Import and inspect immutable Benchmark snapshots")
+                        help="平台配置，默认 RSI_CONFIG 或 configs/platform.toml")
+    commands = parser.add_subparsers(dest="command", metavar="COMMAND", required=True)
+    preflight_parser = commands.add_parser("preflight", help="准备依赖并检查接入，不派发业务任务")
+    preflight_parser.add_argument("config", type=Path, nargs="?", default=Path("configs/experiment.toml"))
+    preflight_parser.add_argument("--write-lock", type=Path, help="另存预检锁，用于人工审批")
+    run = commands.add_parser("run", help="自动准备并运行实验，验收结果保存在本地")
+    run.add_argument("config", type=Path, nargs="?", help="实验配置，默认 configs/experiment.toml")
+    run.add_argument("--lock", type=Path, help="使用已审批的预检锁")
+    commands.add_parser("catalog", help="查看运行时和组件支持范围")
+    benchmark = commands.add_parser("benchmark", help="手动导入或查看题包")
     benchmark_commands = benchmark.add_subparsers(dest="benchmark_command", required=True)
     add_benchmark = benchmark_commands.add_parser("import", help="Validate and register one Benchmark version")
     source = add_benchmark.add_mutually_exclusive_group(required=True)
@@ -42,43 +51,38 @@ def main(argv=None) -> int:
     benchmark_show = benchmark_commands.add_parser("show", help="Verify and display a registered Benchmark manifest")
     benchmark_show.add_argument("benchmark_id")
     benchmark_show.add_argument("version")
-    fetch = commands.add_parser("fetch-optimizer", help="Fetch and verify an optimizer source archive")
+    fetch = commands.add_parser("fetch-optimizer", help="提前下载并校验算法源码")
     fetch.add_argument("algorithm", help="Algorithm ID or id@platform-version")
     fetch.add_argument("destination", type=Path, nargs="?", help="Defaults to the shared configuration's archive path")
     fetch.add_argument("--commit", help="Select a registered optimizer source commit")
-    discover_parser = commands.add_parser("discover", help="Show indexed resources for a registered runtime and baseline")
+    discover_parser = commands.add_parser("discover", help="查看基线中的可选组件")
     discover_parser.add_argument("config", type=Path)
-    preflight_parser = commands.add_parser("preflight", help="Check business binding, algorithm and benchmark without running tasks")
-    preflight_parser.add_argument("config", type=Path)
-    preflight_parser.add_argument("--write-lock", type=Path)
-    run = commands.add_parser("run", help="Search, freeze, independently evaluate, and export an accepted bundle")
-    replay_parser = commands.add_parser("replay", help="Reload an accepted native bundle in a fresh business request")
-    run.add_argument("config", type=Path, nargs="?")
-    run.add_argument("--lock", type=Path)
+    replay_parser = commands.add_parser("replay", help="向业务重新提交已验收的候选")
     replay_parser.add_argument("config", type=Path)
     for command in (run, replay_parser):
-        command.add_argument("--output", type=Path, help="Defaults to the shared state directory's runs/ or ./runs")
-        command.add_argument("--run-id", default=None)
-        command.add_argument("--quiet", action="store_true", help="Hide live progress on stderr, keep run.log")
+        command.add_argument("--output", type=Path, help="输出根目录，默认使用存储目录下的 runs/")
+        command.add_argument("--run-id", help="实验 ID，默认自动生成")
+        command.add_argument("--quiet", action="store_true", help="隐藏实时进度，保留报错和运行日志")
     replay_parser.add_argument("bundle", type=Path)
     replay_parser.add_argument("--case-id", default=None)
     replay_ref = replay_parser.add_mutually_exclusive_group()
     replay_ref.add_argument("--git-commit", help="Replay this exact harness commit")
     replay_ref.add_argument("--git-ref", help="Load an experiment branch, release branch, or published tag")
-    export = commands.add_parser("export-git", help="Write native inputs into a caller-owned harness checkout")
+    export = commands.add_parser("export-git", help="导出到指定的 Harness 工作区")
     export.add_argument("bundle", type=Path)
     export.add_argument("destination", type=Path)
-    seed = commands.add_parser("git-seed", help="Write a native Harness baseline and manifest at the checkout root")
+    seed = commands.add_parser("git-seed", help="将原生基线和清单写入工作区")
     seed.add_argument("spec", type=Path)
     seed.add_argument("native", type=Path)
     seed.add_argument("checkout", type=Path)
-    reindex = commands.add_parser("reindex", help="Rebuild the artifact index of a finished run",
+    reindex = commands.add_parser("reindex", help="重建已结束实验的产物索引",
                                    description="Rebuild a finished run's index. Active or forcibly stopped "
                                                "runs without a final state cannot be indexed or resumed.")
     reindex.add_argument("run", type=Path)
-    publish = commands.add_parser("publish", help="Append an accepted version to the release branch and create its immutable tag")
+    publish = commands.add_parser("publish", help="核对基线，发布已验收的结果")
     publish.add_argument("run", type=Path, help="Run directory that holds harness-bundle.json and its experiment lock")
-    publish.add_argument("--version", required=True)
+    publish.add_argument("--message", help="Short description of the accepted change")
+    publish.add_argument("--version", required=True, help="Next repository-wide tag, e.g. v2")
     args = parser.parse_args(argv)
     if args.command in {"run", "replay"}:
         args.run_id = args.run_id or uuid.uuid4().hex
@@ -87,9 +91,9 @@ def main(argv=None) -> int:
         except ValueError as exc:
             parser.error(str(exc))
     try:
-        if args.command in {"run", "replay"}:
-            with progress_log(quiet=args.quiet):
-                progress("rsi %s run=%s preparing configuration and services", args.command, args.run_id)
+        if args.command in {"run", "replay", "preflight"}:
+            with progress_log(quiet=getattr(args, "quiet", False)):
+                progress("rsi %s 读取配置", args.command)
                 result = dispatch(args)
         else:
             result = dispatch(args)
@@ -123,11 +127,16 @@ def main(argv=None) -> int:
 
 def _show_run_notes(error: BaseException) -> None:
     for note in getattr(error, "__notes__", ()):
-        if note.startswith(("Run details:", "Archive incomplete.", "Could not finalize failed run:")):
+        if note.startswith(("步骤【", "Run details:", "Archive incomplete.", "Could not finalize failed run:")):
             print(f"rsi: {note}", file=sys.stderr)
 
 
 def dispatch(args):
+    with step(args.command, f"参数说明见 rsi {args.command} --help。"):
+        return _dispatch(args)
+
+
+def _dispatch(args):
     match args.command:
         case "catalog":
             return catalog()
@@ -150,12 +159,14 @@ def dispatch(args):
         case "reindex":
             return rebuild_index(args.run)
         case "publish":
-            return publish_run(args.run, args.version)
+            return publish_run(args.run, args.version, args.message)
         case "export-git":
             return export_git(json.loads(args.bundle.read_text(encoding="utf-8")), args.destination)
         case "run":
-            if (args.config is None) == (args.lock is None):
+            if args.config is not None and args.lock is not None:
                 raise ValueError("Select either an experiment TOML or --lock")
+            if args.config is None and args.lock is None:
+                args.config = Path("configs/experiment.toml")
             return run_experiment(args.config, args.output, args.run_id, lock_path=args.lock,
                                   platform_config=args.platform_config)
         case "replay":

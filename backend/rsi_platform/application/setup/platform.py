@@ -73,7 +73,10 @@ def load_platform_config(path: Path | None = None, *, recorded: Path | None = No
             return None
         path = default
     path = path.expanduser().resolve()
-    document = tomllib.loads(path.read_text(encoding="utf-8"))
+    try:
+        document = tomllib.loads(path.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as exc:
+        raise ValueError(f"{path}: {exc}") from exc
     groups = {"businesses", "benchmarks", "harness_repositories", "workers", "optimizer_artifacts", "evidence"}
     if document.get("schema") != PLATFORM_SCHEMA:
         raise ValueError(f'{path}: a platform configuration requires schema = "{PLATFORM_SCHEMA}"')

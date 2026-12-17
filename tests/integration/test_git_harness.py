@@ -23,7 +23,7 @@ from rsi_platform.integrations.harnesses.repository import HarnessRepository
 from rsi_platform.integrations.harnesses.runtimes import catalog_revision
 from rsi_platform.protocols.model import ActivationRejected, Binding, InfrastructureError, digest
 from rsi_platform.protocols.trace import TRACE_FORMAT
-from rsi_platform.receiver import ReleaseCache, StartupRelease
+from rsi_platform.receiver import ReleaseCache, StartupRelease, checkout_status
 
 SOURCE = "c" * 40
 CONTEXT = "project/.opencode/skills/context/SKILL.md"
@@ -54,7 +54,7 @@ class GitHarnessTest(unittest.TestCase):
         git(self.work, "-c", "user.name=Test", "-c", "user.email=test@localhost", "commit", "-m", "Seed the Orders harness")
         self.baseline = git(self.work, "rev-parse", "HEAD")
         self.ref = self.repository.release_ref("v0")
-        git(self.work, "push", str(self.bare), "main", f"{self.baseline}:{self.ref}")
+        git(self.work, "push", str(self.bare), "main", "HEAD:refs/heads/work", f"{self.baseline}:{self.ref}")
         self.snapshot = self.repository.load(self.ref, expected=self.baseline)
         self.binding = Binding("orders", "demo.v1", "invoice", "opencode", "2.5.1", BUNDLE_PROTOCOL,
                                catalog_revision("opencode", "2.5.1"), "invoice")
@@ -85,6 +85,34 @@ class GitHarnessTest(unittest.TestCase):
         bundle["bundle_digest"] = digest(bundle)
         return candidate, delivery, bundle
 
+    def test_business_checkout_tracks_edits_and_loaded_revision(self):
+        def status():
+            return checkout_status(self.work, self.baseline)
+        self.assertEqual(status(), {"git_commit": self.baseline, "dirty": False})
+        (self.work / "new.md").write_text("temporary")
+        self.assertTrue(status()["dirty"])
+        git(self.work, "add", "new.md")
+        self.assertTrue(status()["dirty"])
+        git(self.work, "-c", "user.name=Test", "-c", "user.email=test@localhost", "commit", "-m", "Save")
+        self.assertTrue(status()["dirty"])
+        loaded = git(self.work, "rev-parse", "HEAD")
+        self.assertFalse(checkout_status(self.work, loaded)["dirty"])
+        (self.work / "AGENTS.md").write_text("temporary")
+        self.assertTrue(checkout_status(self.work, loaded)["dirty"])
+
+    def test_parallel_branch_uses_shared_tag_sequence_and_preserves_work(self):
+        git(self.bare, "update-ref", "refs/heads/next", self.baseline)
+        parallel = HarnessRepository(str(self.bare), "orders", "opencode", self.artifact, branch="next")
+        source = GitHarness(parallel, self.snapshot, self.ref).start_local(self.root / "next.git", {})
+        _, _, bundle = self.staging("Parallel changes", "next", source=source)
+        published = source.publish(bundle, "v1")
+        self.assertEqual(parallel.load_reference("refs/heads/next").commit, published.commit)
+        self.assertEqual(git(self.bare, "rev-parse", "work"), self.baseline)
+        _, _, working = self.staging("Work changes", "work")
+        with self.assertRaisesRegex(ValueError, "Immutable"):
+            self.source.publish(working, "v1")
+        self.assertEqual(self.source.publish(working, "v2").ref, "refs/tags/v2")
+
     def test_local_experiment_preserves_remote_refs_until_manual_publish(self):
         original_refs = git(self.bare, "show-ref")
         local = self.source.start_local(self.root / "candidates.git", {"candidate_storage": "local"})
@@ -109,7 +137,7 @@ class GitHarnessTest(unittest.TestCase):
         for commit in (self.baseline, early.commit, release.commit):
             repo = local.local.repository if commit == early.commit else self.bare
             self.assertEqual(git(repo, "ls-tree", "-r", "--name-only", commit).splitlines(), names)
-        header = {"format": COMPACT_FORMAT, "business_id": "orders", "harness_id": "opencode",
+        header = {"format": COMPACT_FORMAT, "harness_id": "opencode",
                   "runtime": {"family": "opencode", "version": "2.5.1"}}
         for commit in (self.baseline, release.commit):
             self.assertEqual(json.loads(git(self.bare, "show", f"{commit}:harness.json")), header)
@@ -119,7 +147,7 @@ class GitHarnessTest(unittest.TestCase):
         self.assertEqual(loaded, candidate)
         self.assertEqual(self.repository.load(release.ref).manifest["origin"]["candidate_commit"], early.commit)
 
-    def test_manual_publish_keeps_a_diverged_baseline_reachable(self):
+    def test_manual_publish_refuses_a_diverged_baseline(self):
         local = self.source.start_local(self.root / "first.git", {})
         _, _, first_bundle = self.staging("First published version", "first", source=local)
         first = local.publish(first_bundle, "v1")
@@ -132,12 +160,61 @@ class GitHarnessTest(unittest.TestCase):
         next_run = source.start_local(self.root / "second.git", {})
         candidate, _, bundle = self.staging("Second published version", "second", source=next_run)
         git(self.bare, "update-ref", "-d", alternate_ref)
-        second = next_run.publish(bundle, "v2")
-        self.assertEqual(self.repository.load(self.repository.release_branch).commit, second.commit)
-        self.assertEqual(git(self.bare, "rev-parse", f"{second.commit}^"), first.commit)
-        baseline_ref = self.repository.baseline_ref(alternate)
-        self.assertEqual(git(self.bare, "rev-parse", baseline_ref), alternate)
-        self.assertEqual(self.repository.load_execution(second.reference(candidate.id), self.facts, "fixture")[0], candidate)
+        with self.assertRaisesRegex(ValueError, "differs from the experiment baseline"):
+            next_run.publish(bundle, "v2")
+        self.assertEqual(self.repository.load(self.repository.release_branch).commit, first.commit)
+        self.assertEqual(git(self.bare, "tag", "-l", "v2"), "")
+        self.assertEqual(next_run.replay_delivery(bundle, candidate).commit, bundle["git_candidate"]["git_commit"])
+
+    def test_atomic_publish_does_not_overwrite_a_racing_business_push(self):
+        local = self.source.start_local(self.root / "race.git", {})
+        _, _, bundle = self.staging("Proposed", "race", source=local)
+        original = HarnessRepository.push_release
+
+        def race(repo, *args):
+            (self.work / "AGENTS.md").write_text("Business edit")
+            git(self.work, "-c", "user.name=Test", "-c", "user.email=test@localhost", "commit", "-am", "Keep edit")
+            git(self.work, "push", str(self.bare), "HEAD:refs/heads/work")
+            return original(repo, *args)
+
+        with patch.object(HarnessRepository, "push_release", race), self.assertRaisesRegex(ValueError, "advanced"):
+            local.publish(bundle, "v1")
+        self.assertEqual(git(self.bare, "show", "work:AGENTS.md"), "Business edit")
+        self.assertEqual(git(self.bare, "tag", "-l"), "v0")
+        with self.assertRaisesRegex(ValueError, "differs from the experiment baseline"):
+            local.publish(bundle, "v1")
+
+    def test_short_tags_and_offline_baseline_from_platform_release(self):
+        self.assertEqual(self.repository.release_branch, "refs/heads/work")
+        self.assertEqual(self.ref, "refs/tags/v0")
+        with self.assertRaisesRegex(ValueError, "template"):
+            HarnessRepository(str(self.bare), "orders", "opencode", branch="main")
+        _, _, bundle = self.staging("Improved rules", "search")
+        with self.assertRaisesRegex(ValueError, "next repository-wide"):
+            self.source.publish(bundle, "v4")
+        release = self.source.publish(bundle, "v1", message="Clarify adjustments")
+        self.assertEqual(git(self.bare, "log", "-1", "--format=%an%n%B", release.commit),
+                         "RSI Platform\nClarify adjustments\n\nRSI-Run: search")
+        self.assertEqual(git(self.bare, "cat-file", "-t", "refs/tags/v1"), "tag")
+        self.assertIn("RSI-Release-Manifest:", git(self.bare, "cat-file", "tag", "v1"))
+        published = self.repository.load(release.commit)
+        self.assertEqual(published.delivery(release.ref), release)
+        local = GitHarness(self.repository, published, release.commit).start_local(self.root / "offline.git", {})
+        git(self.bare, "tag", "v2", release.commit)
+        with self.assertRaises(ActivationRejected):
+            self.repository.load_reference("refs/tags/v2")
+        self.bare.rename(self.root / "offline-remote")
+        self.assertEqual(local.local.load(local.local.baseline_ref(release.commit)), published)
+
+    def successor(self, first, text):
+        snapshot = self.repository.load(first.ref)
+        source = GitHarness(self.repository, snapshot, first.ref)
+        plan = compile_edit_plan(self.binding, snapshot.files, {"targets": [{"id": self.target}]},
+                                 native_paths=False, resources=self.index)
+        self.native_bundle = NativeBundle(self.binding, self.artifact, snapshot.files, plan, [self.target],
+                                         evidence_stage="fixture")
+        candidate, _, bundle = self.staging(text, "successor", source=source)
+        return candidate, source.publish(bundle, "v2")
 
     def test_platform_uploads_exact_old_commit_and_business_validates_without_git(self):
         first, pinned, _ = self.staging("First rules", "uploads")
@@ -167,14 +244,14 @@ class GitHarnessTest(unittest.TestCase):
                     restore_execution_upload(tampered, self.facts, "fixture", business_id="orders", harness_id="opencode")
 
     def test_explicit_index_stage_release_and_parallel_harness_in_one_repo(self):
-        other = HarnessRepository(str(self.bare), "orders", "second", self.artifact)
+        other = HarnessRepository(str(self.bare), "orders", "second", self.artifact, branch="next")
         checkout = self.root / "other-editor"
         git(self.root, "init", str(checkout))
         self.seed(other, checkout, "opencode", "2.5.1", "AGENTS.md", "Parallel rules")
         git(checkout, "add", ".")
         git(checkout, "-c", "user.name=Test", "-c", "user.email=test@localhost", "commit", "-m", "Seed the parallel harness")
-        git(checkout, "push", str(self.bare), f"HEAD:{other.release_branch}", f"HEAD:{other.release_ref('v0')}")
-        parallel = other.load(other.release_ref("v0"))
+        git(checkout, "push", str(self.bare), f"HEAD:{other.release_branch}", f"HEAD:{other.release_ref('parallel-seed')}")
+        parallel = other.load(other.release_ref("parallel-seed"))
         self.assertEqual(set(self.index), {self.target, f"skills:{CONTEXT}"})
         with self.assertRaisesRegex(ValueError, "Unknown native resource"):
             compile_edit_plan(self.binding, self.snapshot.files,
@@ -222,7 +299,9 @@ class GitHarnessTest(unittest.TestCase):
         self.assertEqual(reloaded.native["files"]["project/AGENTS.md"], "First candidate")
 
         v1 = self.source.publish(first_bundle, "v1")
-        v2 = self.source.publish(second_bundle, "v2")
+        with self.assertRaisesRegex(ValueError, "differs from the experiment baseline"):
+            self.source.publish(second_bundle, "v2")
+        second, v2 = self.successor(v1, "Second candidate")
         branch = self.repository.release_branch
         self.assertEqual(git(self.bare, "rev-parse", branch), v2.commit)
         self.assertEqual(git(self.bare, "rev-parse", v2.commit + "^1"), v1.commit)
@@ -260,9 +339,8 @@ class GitHarnessTest(unittest.TestCase):
 
     def test_startup_release_pins_tags_and_keeps_last_activation_on_failure(self):
         _, _, first_bundle = self.staging("First line\r\nSecond line\r\n", "startup-first")
-        _, _, second_bundle = self.staging("Updated rules", "startup-second")
         first = self.source.publish(first_bundle, "v1")
-        second = self.source.publish(second_bundle, "v2")
+        _, second = self.successor(first, "Updated rules")
         cache = ReleaseCache(self.root / "cache", "orders", "opencode", self.snapshot.manifest["runtime"],
                              lambda candidate: self.assertEqual(candidate.binding, self.binding))
 
@@ -344,11 +422,11 @@ class GitHarnessTest(unittest.TestCase):
             return git(checkout, "rev-parse", "HEAD")
 
         old_baseline = commit_namespaced(self.snapshot.manifest, self.snapshot.files, seed_ref)
-        git(checkout, "push", str(self.bare), f"HEAD:{self.repository.release_branch}")
+        git(self.bare, "update-ref", self.repository.release_branch, old_baseline)
         source = GitHarness(self.repository, self.repository.load(seed_ref), seed_ref)
         local = source.start_local(self.root / "migration.git", {})
         upgraded, _, accepted = self.staging("Flat published rules", "migrate-layout", source=local)
-        release = local.publish(accepted, "new-v1")
+        release = local.publish(accepted, "v1")
         self.assertEqual(git(self.bare, "rev-parse", f"{release.commit}^1"), old_baseline)
         self.assertEqual(git(self.bare, "show", f"{release.commit}:AGENTS.md"), "Flat published rules")
         self.assertEqual(git(self.bare, "ls-tree", "--name-only", release.commit), ".opencode\nAGENTS.md\nharness.json")
@@ -380,7 +458,9 @@ class GitHarnessTest(unittest.TestCase):
         first, _, first_bundle = self.staging("First release rules", "first-release")
         _, _, second_bundle = self.staging("Second release rules", "second-release")
         v1 = self.source.publish(first_bundle, "v1")
-        v2 = self.source.publish(second_bundle, "v2")
+        with self.assertRaisesRegex(ValueError, "differs from the experiment baseline"):
+            self.source.publish(second_bundle, "v2")
+        second, v2 = self.successor(v1, "Second candidate")
         self.assertEqual(self.repository.load(self.repository.release_branch).commit, v2.commit)
 
         platform = self.root / "platform.toml"
@@ -444,6 +524,14 @@ proposal_file = "proposal.txt"
                     path.write_text(f"{config}[baseline]\n{manual}\n", encoding="utf-8")
                     self.assertEqual(baseline_commit(), v2.commit)
             path.write_text(config, encoding="utf-8")
+            facts["active_harness"]["dirty"] = True
+            with self.assertRaisesRegex(ValueError, "uncommitted"):
+                baseline_commit()
+            facts["active_harness"]["dirty"] = "false"
+            with self.assertRaisesRegex(ValueError, "boolean"):
+                baseline_commit()
+            facts["active_harness"]["dirty"] = False
+            self.assertEqual(baseline_commit(), v1.commit)
             facts.pop("active_harness")
             with self.assertRaisesRegex(ValueError, "active_harness.git_commit"):
                 baseline_commit()
@@ -458,7 +546,7 @@ proposal_file = "proposal.txt"
         (checkout / "AGENTS.md").write_text("Hand edited rules", encoding="utf-8")
         git(checkout, "add", "AGENTS.md")
         git(checkout, "-c", "user.name=Test", "-c", "user.email=test@localhost", "commit", "-q", "--amend", "--no-edit")
-        self.assertIn("RSI-Release-Manifest:", git(checkout, "log", "-1", "--format=%B"))
+        self.assertIn("RSI-Run: amend", git(checkout, "log", "-1", "--format=%B"))
         git(checkout, "push", "-q", str(self.bare), "HEAD:refs/heads/manual")
         edited = self.repository.load("refs/heads/manual")
         self.assertTrue(edited.compact_baseline)
