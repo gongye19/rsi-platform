@@ -1,11 +1,19 @@
 optimizer = "rrsi@v1"  # 优化算法和版本
 expected_runtime = "opencode@1.18.32"  # 核对业务运行时版本
-components = ["system_prompt"]  # 系统提示词（agent.<名称>.prompt），可在列表里多选
-# 可选 instructions_rules（规则）、agent_definitions（Agent 定义）
-# 以及 execution_policy（步数）、custom_tools（工具）、plugin_tool_system（插件）
-# 本版工具和插件分别位于 tools 和 plugins 目录。
 
-# 技能模式三选一，取消对应行的注释。只优化技能时，注释掉上面的 components 行。
+# RRSI 可选 7 类组件。默认只改系统提示词，取消其他行的注释可多选。
+components = [
+    "system_prompt",          # 系统提示词（agent.<名称>.prompt 或 Agent Markdown 正文）
+    # "instructions_rules",   # 项目规则（AGENTS.md）
+    # "skills",               # 修改已有技能文件（SKILL.md）
+    # "agent_definitions",    # Agent 定义中的描述（description）
+    # "execution_policy",     # Agent 执行步数上限（steps）
+    # "custom_tools",         # 自定义工具实现（tools/）
+    # "plugin_tool_system",   # 插件与 Hook 实现（plugins/）
+]
+
+# 使用下方任一技能模式时，保持数组中的 "skills" 行注释，避免重复设置。
+# 若只用技能模式，删除整个 components 数组。三种模式任选一种。
 # skills = "existing"  # 只改已有技能
 # skills = "new"       # 保留已有技能，只允许新增
 # skills = "both"      # 既能改已有技能，也能新增

@@ -78,15 +78,23 @@ class ConfigExamplesTest(unittest.TestCase):
                     ref = registration["registration"]["ref"]
                     folder = CONFIGS / "experiments" / name / ref.split("@")[1] / "opencode"
                     text = (folder / f"{version}.example.toml").read_text()
-                    self.assertEqual(tomllib.loads(text)["optimizer"], ref)
-                    self.assertEqual(tomllib.loads(text)["expected_runtime"], f"opencode@{version}")
+                    defaults = tomllib.loads(text)
+                    self.assertEqual(defaults["optimizer"], ref)
+                    self.assertEqual(defaults["expected_runtime"], f"opencode@{version}")
+                    self.assertEqual(defaults["components"], ["system_prompt"])
                     self.assertEqual({g.component for g in self.prepare(text, harness).grants}, {"system_prompt"})
-                    template = "\n".join(line for line in text.splitlines() if not line.startswith("components ="))
                     allowed = {row["component"] for row in registration["target_compatibility"]
                                if row["status"] == "verified" and row["operation"].startswith("replace_")}
-                    for component in allowed:
-                        self.assertIn(component, text)
-                    menu = text.replace('["system_prompt"]', json.dumps(sorted(allowed)), 1)
+                    # Enable the choices as written, so a missing component or comma fails the test.
+                    prefix, choices = text.split("components = [", 1)
+                    choices, suffix = choices.split("]", 1)
+                    template = prefix + suffix
+                    menu = prefix + "components = [" + choices.replace('# "', '"') + "]" + suffix
+                    self.assertCountEqual(tomllib.loads(menu)["components"], allowed)
+                    for component in sorted(allowed):
+                        with self.subTest(component=component):
+                            one = prefix + f'components = ["{component}"]' + suffix
+                            self.assertEqual({g.component for g in self.prepare(one, harness).grants}, {component})
                     bundle = self.prepare(menu, harness)
                     self.assertEqual({grant.component for grant in bundle.grants}, allowed)
                     with patch("rsi_platform.application.setup.baseline.registered_harness", return_value=harness):

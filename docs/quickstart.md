@@ -12,7 +12,7 @@ rsi run
 | --- | --- |
 | 查看结果 | 打开终端打印的 `directory`。先看 `state.json`，进入独立验收后再看 `validation-report.json`。 |
 | 查看帮助 | `rsi` 查看全部命令，`rsi run --help` 查看运行参数。 |
-| 限定优化范围 | 只优化技能时，用 `skills = "existing"`、`"new"` 或 `"both"` 替换 `components` 行。新增数量用 `skill_slots` 设置。[三种模式](internal/server-first-run.md#实验配置-configsexperimenttoml) |
+| 限定优化范围 | 在 `components` 数组中取消所需组件的注释。只用技能模式时，删除整个数组，选择一种模式。[三种模式](internal/server-first-run.md#实验配置-configsexperimenttoml) |
 | 只检查接入 | `rsi preflight` 会准备缓存、检查业务能力，不派发任务。 |
 | 换一份实验配置 | `rsi run experiments/other.toml`。平台配置在其他位置时设置 `RSI_CONFIG`。 |
 

@@ -45,7 +45,9 @@ cp -n configs/experiments/gepa/v1/opencode/1.18.32.example.toml configs/experime
 
 ### 实验配置 `configs/experiment.toml`
 
-模板默认只改系统提示词。只优化技能时，用下表中的 `skills` 设置替换 `components` 行，保留 `[budget]` 里的试跑和反思上限。GEPA 和 RRSI 都支持以下三种模式。
+模板的 `components` 数组列出全部可选组件。GEPA v1 有 3 类，RRSI v1 有 7 类。默认只启用 `system_prompt`。取消所需行的注释即可多选，把不需要的行注释掉。
+
+数组中的 `"skills"` 只改已有技能。使用下表任一模式时，请将数组里的 `"skills"` 行注释掉。若只使用技能模式，删除整个 `components` 数组，保留 `[budget]`。
 
 | 想做什么 | 模式 | 新增槽位 |
 | --- | --- | --- |

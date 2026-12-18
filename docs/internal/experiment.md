@@ -2,7 +2,7 @@
 
 从 [GEPA](../../configs/experiments/gepa/) 或 [RRSI](../../configs/experiments/rrsi/) 目录按算法版本、Harness 和运行时版本选一份模板，复制为 `configs/experiment.toml`。[服务器指南](server-first-run.md#实验配置-configsexperimenttoml)列出三种技能模式。以下配置按需添加。
 
-简版配置必须明确选择优化范围。`skills` 控制技能，`components` 可同时选择提示词等其他组件。`components = ["skills"]` 等同于 `skills = "existing"`，不要重复设置。旧文件显式写了 `schema = "rsi.experiment.v1"` 且未指定范围时，仍会自动选择全部兼容资源。
+在模板的 `components` 数组中按行选择组件，至少保留一项。`"skills"` 等同于顶层 `skills = "existing"`，两种写法任选一种。只使用顶层技能模式时删除整个数组。旧文件显式写了 `schema = "rsi.experiment.v1"` 且未指定范围时，仍会自动选择全部兼容资源。
 
 ## 选择业务和版本
 
