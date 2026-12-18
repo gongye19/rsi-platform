@@ -87,6 +87,9 @@ def _seed_files(native: Path, indexed_paths: dict[str, str]) -> dict[str, str]:
 
 
 def seed_harness(spec: dict, native: Path, checkout: Path) -> dict:
+    # Reusing a published checkout as a seed must not copy its acceptance claim.
+    if isinstance(spec, dict) and spec.get("format") == COMPACT_FORMAT:
+        spec = {key: value for key, value in spec.items() if key != "experiment"}
     identity = {"harness_id", "runtime"}
     if not isinstance(spec, dict) or spec.keys() - {"business_id"} not in (identity, identity | {"format"}, identity | {"files", "resources"}):
         raise ValueError("Seed spec requires harness_id and runtime")

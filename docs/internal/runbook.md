@@ -124,7 +124,9 @@ rsi publish "$RUN" --version v2 --message "计算应付金额时扣除发票调�
 rsi replay "$EXP" "$RUN/harness-bundle.json" --git-ref refs/tags/v2
 ```
 
-省略 `--message` 时根据改动路径生成标题。平台用 `RSI Platform` 提交，附上 `RSI-Run`。附注 Tag 保存接收器离线校验所需的记录，提交和仓库文件均不携带验收报告。请在托管端保护已有 Tag，并限制发布权限。Git 作者名和附注本身不能证明提交人的身份。
+省略 `--message` 时根据改动路径生成标题。平台用 `RSI Platform` 提交，附上 `RSI-Run`。发布时自动更新 `harness.json` 的 `experiment`，完整报告和日志保留在实验目录。首次使用新版清单前，先升级读取清单的 RSI 接收器。新版可读取没有摘要的旧 Tag。
+
+`targets` 列出授权范围，实际改动查看 Git diff。`candidate_commit` 指向本轮本地 `harness.git` 里的候选。接收器会将摘要与附注 Tag 的验收记录核对。请在托管端保护已有 Tag，并限制发布权限。Git 作者名和附注本身不能证明提交人的身份。
 
 发布核对报告、账本和归档，要求远端分支头等于基线 SHA，再原子推送工作分支和新 Tag。分支已变化时保留原实验，在新基线上重新试验。Tag 已占用时先检查对应提交，同一份已发布结果可幂等重试。业务提交的普通 Tag 可作基线，正式接收器只接受已验收的发布。回放候选时可用 `--git-commit <完整 SHA>`。回放会发起真实业务请求。
 

@@ -46,16 +46,38 @@ def checked_ref(value: object) -> str:
     return value
 
 
-def compact_manifest(manifest: dict) -> dict:
-    """Reduce a full manifest to the identity and runtime a business keeps in its checkout."""
+def compact_manifest(manifest: dict, *, include_experiment: bool = True) -> dict:
+    """Project the release receipt into the checkout. Older releases only have the header."""
     runtime = manifest["runtime"]
-    return {"format": COMPACT_FORMAT, "harness_id": manifest["harness_id"],
-            "runtime": {"family": runtime["family"], "version": runtime["version"]}}
+    header = {"format": COMPACT_FORMAT, "harness_id": manifest["harness_id"],
+              "runtime": {"family": runtime["family"], "version": runtime["version"]}}
+    if not include_experiment:
+        return header
+    origin = manifest["origin"]
+    acceptance = origin["acceptance"]
+    selection = manifest["candidate"]["native"]["selection"]
+    # Expose the scope, never resource contents, allowed values or the full experiment config.
+    fields = ("component", "path", "selector", "writable", "create", "delete")
+    header["experiment"] = {
+        "run_id": origin["run_id"],
+        "optimizer": origin.get("optimizer_registration", origin["algorithm"]),
+        "benchmark": {"id": origin.get("benchmark_id"), "version": acceptance["benchmark_version"]},
+        "baseline_commit": origin["baseline_commit"],
+        "candidate_commit": origin["candidate_commit"],
+        "targets": [{key: grant[key] for key in fields} for grant in selection],
+        "baseline_mean": acceptance["baseline_mean"],
+        "candidate_mean": acceptance["candidate_mean"],
+        "state": acceptance["state"],
+        "lock_digest": origin.get("lock_digest"),
+        "report_digest": acceptance["report_digest"],
+    }
+    return header
 
 
 def validate_compact_manifest(manifest: dict, business_id: str | None, harness_id: str) -> None:
     keys = {"format", "harness_id", "runtime"}
-    if (not isinstance(manifest, dict) or manifest.keys() not in (keys, keys | {"business_id"})
+    if (not isinstance(manifest, dict) or manifest.keys() - {"business_id", "experiment"} != keys
+            or not isinstance(manifest.get("experiment", {}), dict)
             or manifest["format"] != COMPACT_FORMAT or manifest.get("business_id", business_id) != business_id
             or manifest["harness_id"] != harness_id):
         raise ValueError("Compact Git harness manifest does not match the registered business and harness")
@@ -72,7 +94,9 @@ def expand_baseline(manifest: dict, files: dict, artifact_digest: str | None, bu
         raise ValueError("Compact baseline requires a runtime artifact_digest from business capabilities or the platform slot")
     runtime = manifest["runtime"]
     resources = discover_resources(runtime["family"], runtime["version"], files)
-    return {**manifest, "business_id": business_id, "format": FULL_FORMAT, "runtime": {**runtime, "artifact_digest": artifact_digest},
+    # A business edit can retain the last publication's summary. It grants no rights to this baseline.
+    return {"harness_id": manifest["harness_id"], "business_id": business_id, "format": FULL_FORMAT,
+            "runtime": {**runtime, "artifact_digest": artifact_digest},
             "files": sorted(files), "origin": {"stage": "baseline"},
             "resources": [{"component": row.component, "path": row.path, "selector": list(row.selector)}
                           for row in resources.values()]}

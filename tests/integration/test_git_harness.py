@@ -115,7 +115,9 @@ class GitHarnessTest(unittest.TestCase):
 
     def test_local_experiment_preserves_remote_refs_until_manual_publish(self):
         original_refs = git(self.bare, "show-ref")
-        local = self.source.start_local(self.root / "candidates.git", {"candidate_storage": "local"})
+        provenance = {"candidate_storage": "local", "lock_digest": "4" * 64,
+                      "optimizer_registration": "opro@v1", "benchmark_id": "invoice"}
+        local = self.source.start_local(self.root / "candidates.git", provenance)
         candidate, early, bundle = self.staging("Reviewed candidate", "local-run", source=local)
         _, latest, _ = self.staging("Rejected candidate", "local-run", source=local)
         self.assertNotEqual(early.commit, latest.commit)
@@ -139,13 +141,43 @@ class GitHarnessTest(unittest.TestCase):
             self.assertEqual(git(repo, "ls-tree", "-r", "--name-only", commit).splitlines(), names)
         header = {"format": COMPACT_FORMAT, "harness_id": "opencode",
                   "runtime": {"family": "opencode", "version": "2.5.1"}}
-        for commit in (self.baseline, release.commit):
-            self.assertEqual(json.loads(git(self.bare, "show", f"{commit}:harness.json")), header)
+        self.assertEqual(json.loads(git(self.bare, "show", f"{self.baseline}:harness.json")), header)
+        published = json.loads(git(self.bare, "show", f"{release.commit}:harness.json"))
+        self.assertEqual(published, {**header, "experiment": {
+            "run_id": "local-run", "optimizer": "opro@v1", "benchmark": {"id": "invoice", "version": "invoice.v1"},
+            "baseline_commit": self.baseline, "candidate_commit": early.commit,
+            "targets": [{"component": "instructions_rules", "path": "project/AGENTS.md", "selector": [],
+                         "writable": True, "create": False, "delete": False}],
+            "baseline_mean": 0.5, "candidate_mean": 1.0, "state": "accepted",
+            "lock_digest": "4" * 64, "report_digest": bundle["report_digest"],
+        }})
+        seed_harness(published, self.root / "native-opencode", self.root / "new-seed")
+        self.assertEqual(json.loads((self.root / "new-seed/harness.json").read_text()), header)
         self.assertEqual(git(self.bare, "for-each-ref", "refs/heads/experiments"), "")
         self.assertEqual(git(self.bare, "rev-parse", f"{release.commit}^"), self.baseline)
         loaded, _, _ = self.repository.load_execution(release.reference(candidate.id), self.facts, "fixture")
         self.assertEqual(loaded, candidate)
         self.assertEqual(self.repository.load(release.ref).manifest["origin"]["candidate_commit"], early.commit)
+
+    def test_release_summary_must_match_the_annotated_tag(self):
+        _, _, bundle = self.staging("Accepted rules", "receipt")
+        release = self.source.publish(bundle, "v1")
+        record = self.repository.load(release.ref).manifest
+        record["origin"]["acceptance"]["candidate_mean"] = 0.25
+        with patch("rsi_platform.integrations.harnesses.repository.annotated_release", return_value=record):
+            with self.assertRaisesRegex(ValueError, "does not match its checkout manifest"):
+                self.repository.load_reference(release.ref)
+
+    def test_release_without_summary_remains_loadable_after_a_new_publication(self):
+        _, _, bundle = self.staging("Earlier rules", "legacy")
+        header = json.loads(git(self.bare, "show", f"{self.baseline}:harness.json"))
+        with patch("rsi_platform.integrations.harnesses.repository.compact_manifest", return_value=header):
+            previous = self.source.publish(bundle, "v1")
+        _, current = self.successor(previous, "Updated rules")
+        self.assertEqual(self.repository.load_reference(previous.ref).commit, previous.commit)
+        summary = json.loads(git(self.bare, "show", f"{current.commit}:harness.json"))["experiment"]
+        self.assertEqual(summary["run_id"], "successor")
+        self.assertEqual(summary["baseline_commit"], previous.commit)
 
     def test_manual_publish_refuses_a_diverged_baseline(self):
         local = self.source.start_local(self.root / "first.git", {})
@@ -325,6 +357,8 @@ class GitHarnessTest(unittest.TestCase):
             git(checkout, "switch", "--detach", release.ref)
             self.assertEqual(git(checkout, "rev-parse", "HEAD"), release.commit)
             self.assertEqual((checkout / "AGENTS.md").read_text(), expected)
+            summary = json.loads((checkout / "harness.json").read_text())["experiment"]
+            self.assertEqual(summary["run_id"], "single-run" if release == v1 else "successor")
             self.assertTrue((checkout / CONTEXT.removeprefix("project/")).is_file())
         (checkout / "AGENTS.md").write_text("Business rules for the next baseline", encoding="utf-8")
         git(checkout, "add", "AGENTS.md")
@@ -333,6 +367,7 @@ class GitHarnessTest(unittest.TestCase):
         git(checkout, "push", "origin", f"HEAD:{baseline_tag}")
         successor = self.repository.load(baseline_tag)
         self.assertEqual(successor.manifest["origin"], {"stage": "baseline"})
+        self.assertNotIn("experiment", successor.manifest)
         self.assertEqual(successor.files["project/AGENTS.md"], "Business rules for the next baseline")
         self.assertEqual(git(self.bare, "show", f"{v1.commit}:harness.json"),
                          git(self.bare, "show", f"{successor.commit}:harness.json"))

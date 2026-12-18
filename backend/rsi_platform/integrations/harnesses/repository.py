@@ -280,10 +280,15 @@ class HarnessRepository:
                 return None
         if (not isinstance(record, dict) or record.get("format") != FULL_FORMAT
                 or not isinstance(record.get("origin"), dict) or record["origin"].get("stage") != "released"
-                or not isinstance(record.get("runtime"), dict) or not header.keys() <= record.keys()
+                or not isinstance(record.get("runtime"), dict) or record.get("harness_id") != self.harness_id
                 or not {"family", "version"} <= record["runtime"].keys()
-                or record.get("business_id") != self.business_id
-                or compact_manifest(record) != {k: v for k, v in header.items() if k != "business_id"}):
+                or record.get("business_id") != self.business_id):
+            raise ValueError("Git Harness release record does not match its checkout manifest")
+        try:
+            expected = compact_manifest(record, include_experiment="experiment" in header)
+        except (KeyError, TypeError) as exc:
+            raise ValueError("Incomplete Git Harness release record") from exc
+        if canonical(expected) != canonical({k: v for k, v in header.items() if k != "business_id"}):
             raise ValueError("Git Harness release record does not match its checkout manifest")
         return record
 
@@ -345,12 +350,13 @@ class HarnessRepository:
         validate_manifest(manifest, files, self.business_id, self.harness_id)
         released = manifest["format"] == FULL_FORMAT and manifest["origin"]["stage"] == "released"
         content = {git_path: files[path].encode() for path, git_path in checkout_paths_for(files, manifest["runtime"]).items()}
-        header = compact_manifest(manifest) if released else manifest
-        content[MANIFEST_PATH] = canonical(header) + b"\n"
-        if released and (parent.compact_baseline or parent.manifest["origin"].get("branch")):
-            original = _git(root, "show", f"{parent.commit}:{MANIFEST_PATH}")
-            if json.loads(original) == header:
-                content[MANIFEST_PATH] = original
+        if released:
+            header = compact_manifest(manifest)
+            content[MANIFEST_PATH] = (json.dumps(header, indent=2, ensure_ascii=False, allow_nan=False) + "\n").encode()
+            if len(content[MANIFEST_PATH]) > MANIFEST_LIMIT:
+                raise ValueError("Git Harness checkout manifest exceeds its size limit")
+        else:
+            content[MANIFEST_PATH] = canonical(manifest) + b"\n"
         _git(root, "read-tree", "--empty")
         entries = []
         for path, body in content.items():
