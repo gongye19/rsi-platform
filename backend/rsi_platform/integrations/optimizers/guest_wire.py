@@ -8,12 +8,12 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from threading import Lock
 
-_wire = sys.stdout
 _mutex = Lock()
 
 
 def notify(operation, **payload):
-    print(json.dumps({"operation": operation, **payload}, allow_nan=False), file=_wire, flush=True)
+    # GEPA imports this module with stdout redirected to the SDK log. The host reads the original pipe.
+    print(json.dumps({"operation": operation, **payload}, allow_nan=False), file=sys.__stdout__, flush=True)
 
 
 def request(operation, **payload):

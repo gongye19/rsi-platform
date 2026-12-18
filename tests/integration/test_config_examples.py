@@ -267,7 +267,7 @@ class ConfigExamplesTest(unittest.TestCase):
         harness = example_harness("1.18.32")
         for name, overrides, exact in zip(("gepa", "rrsi"), params, targets):
             with self.subTest(optimizer=name):
-                template = (CONFIGS / f"{name}.experiment.example.toml").read_text()
+                template = (CONFIGS / f"experiments/{name}/v1/opencode/1.18.32.example.toml").read_text()
                 self.assertEqual({g.component for g in self.prepare(template, harness).grants}, {"system_prompt"})
                 self.prepare(f'optimizer = "{name}"\n' + exact, harness)
                 example = template + "\n" + overrides

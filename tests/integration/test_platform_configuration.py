@@ -82,7 +82,7 @@ budget.max_trials = 40
         self.assertEqual(explicit.budget, {"max_trials": 40, "max_parallel_trials": 2, "validation_repeats": 3})
 
     def test_multiple_choices_require_selection_and_explicit_benchmark_wins(self):
-        platform = CONFIGS / "research.platform.example.toml"
+        platform = CONFIGS.parent / "examples/research.platform.example.toml"
         experiment = self.root / "experiment.toml"
         basic = 'schema = "rsi.experiment.v1"\noptimizer = "gepa"\n'
         experiment.write_text(basic)

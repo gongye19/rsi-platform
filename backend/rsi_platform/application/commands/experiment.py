@@ -108,13 +108,13 @@ def _run_ledger(output: Path | None, experiment: ExperimentInput, run_id: str, m
             exc.add_note(f"Run details: {root / 'run.log'}")
             try:
                 code = "interrupted" if isinstance(exc, KeyboardInterrupt) else getattr(exc, "code", type(exc).__name__)
-                stage = failure_step(exc)
-                progress("run stopped phase=%s error=%s %s", ledger.phase, code, stage or "")
+                progress("run stopped phase=%s error=%s", ledger.phase, code)
                 ledger.state("failed", error=code, failed_phase=ledger.phase)
                 if not isinstance(exc, KeyboardInterrupt):
                     frames = [{"file": Path(frame.filename).name, "function": frame.name, "line": frame.lineno}
                               for frame in traceback.extract_tb(exc.__traceback__)]
-                    ledger.write_report("diagnostic.json", {"error": type(exc).__name__, "step": stage, "frames": frames})
+                    ledger.write_report("diagnostic.json", {"error": type(exc).__name__, "step": failure_step(exc),
+                                                            "frames": frames})
                 ledger.write_artifact_index()
             except Exception as archive_error:
                 progress("failure archive incomplete error=%s", type(archive_error).__name__)
@@ -213,7 +213,9 @@ def run_experiment(config: Path | None, output: Path | None, run_id: str, *, loc
             git = settings.git.start_local(root / "harness.git", provenance)
         with step("执行实验", "检查 run.log、state.json 中的阶段和实验产物。"):
             result = asyncio.run(execute(ledger, git))
-    return {**result, "output": str(root)}
+            if not from_evidence:
+                result.update(trials=ledger.max_trials - ledger.remaining(), max_trials=ledger.max_trials)
+    return {**result, "optimizer": host.optimizer.registration["ref"], "output": str(root)}
 
 
 def replay_bundle(config: Path, output: Path | None, run_id: str, bundle_path: Path, *, case_id: str | None = None,

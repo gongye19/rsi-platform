@@ -1,4 +1,4 @@
-"""Parse command arguments and present platform operations as JSON."""
+"""Present interactive run summaries and machine-readable command results."""
 from __future__ import annotations
 
 import argparse
@@ -34,6 +34,7 @@ def main(argv=None) -> int:
                               description="启动时自动检查配置和依赖。验收通过后将候选保存在本地，发布需单独执行 rsi publish。")
     run.add_argument("config", type=Path, nargs="?", help=f"实验配置，默认 {DEFAULT_EXPERIMENT}")
     run.add_argument("--lock", type=Path, help="使用已审批的预检锁")
+    run.add_argument("--json", action="store_true", help="以 JSON 输出结果，重定向时自动启用")
     preflight_parser = commands.add_parser("preflight", help="可选，仅检查接入和准备依赖，不派发业务任务")
     preflight_parser.add_argument("config", type=Path, nargs="?", default=DEFAULT_EXPERIMENT,
                                   help=f"实验配置，默认 {DEFAULT_EXPERIMENT}")
@@ -131,8 +132,40 @@ def main(argv=None) -> int:
                 detail = f"missing field {key!r} (KeyError)"
         print(f"rsi: {detail}. Set RSI_DEBUG=1 to see where it was raised", file=sys.stderr)
         return 1
-    print(json.dumps(result, indent=2 if args.command in {"catalog", "discover"} else None, ensure_ascii=False))
+    if args.command == "run" and not (args.json or args.quiet) and sys.stdout.isatty():
+        print(_run_summary(result))
+    else:
+        print(json.dumps(result, indent=2 if args.command in {"catalog", "discover"} else None, ensure_ascii=False))
     return 0
+
+
+def _run_summary(result: dict) -> str:
+    state = result["state"]
+    validated = "baseline_mean" in result
+    outcome = {
+        "accepted": "验收通过，候选已保存在本地，尚未发布",
+        "no_upgrade": "验收未通过，保留基线" if validated else "算法选回基线，跳过独立验收",
+        "proposed": "已生成提案，尚未验收",
+        "no_change": "未产生改动",
+    }
+    lines = ["", f"实验结果  {result['run_id']}  ·  {result['optimizer']}",
+             f"运行状态  {outcome.get(state, state)} ({state})"]
+    if "trials" in result:
+        lines.append(f"试跑次数  {result['trials']} / {result['max_trials']}（预算上限）")
+    if validated:
+        before, after = result["baseline_mean"], result["candidate_mean"]
+        lines.extend([
+            f"独立验收  {result['validation_split']}  ·  {result['validation_cases']} 题"
+            f"  ·  得分下降 {result['regressed_cases']} 题",
+            f"平均得分  基线 {before:.4f}  →  候选 {after:.4f}  （变化 {after - before:+.4f}）",
+            "验收报告  validation-report.json",
+        ])
+    lines.extend([f"结果目录  {result['output']}", "运行日志  run.log"])
+    if state == "accepted":
+        lines.append("发布操作  审核 harness-bundle.json 后，按需手动执行 rsi publish")
+    elif state == "proposed":
+        lines.append("候选提案  harness-proposal.json")
+    return "\n".join(lines)
 
 
 def _show_run_notes(error: BaseException) -> None:

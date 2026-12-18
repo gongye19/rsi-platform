@@ -101,7 +101,7 @@ def read_experiment(path: Path, *, platform_config: Path | None = None, recorded
                     archived_inputs: tuple[Path, list[dict]] | None = None) -> ExperimentInput:
     path = path.resolve()
     if not path.exists() and path == Path("configs/experiment.toml").resolve():
-        raise FileNotFoundError(f"缺少 {path}。请从 configs/experiments/ 按算法和 Harness 版本选择示例，"
+        raise FileNotFoundError(f"缺少 {path}。请从 configs/experiments/ 按算法、算法版本和 Harness 版本选择模板，"
                                 "复制为 configs/experiment.toml，或指定实验文件。")
     original = path.read_text(encoding="utf-8")
     try:

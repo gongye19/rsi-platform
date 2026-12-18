@@ -15,6 +15,7 @@ from rsi_platform import cli
 from rsi_platform.application.commands.experiment import _run_ledger
 from rsi_platform.application.experiments.lock import verify_replay_targets
 from rsi_platform.infrastructure.artifacts import rebuild_index, verify_archive
+from rsi_platform.protocols.diagnostics import step
 from rsi_platform.protocols.model import Binding, Candidate, InfrastructureError, digest
 from support import fake_git
 
@@ -156,6 +157,33 @@ class RunRecoveryTest(unittest.TestCase):
         with patch.dict(grader, digest="other"), self.assertRaisesRegex(ValueError, "grading"):
             verify_replay_targets(experiment, lock)
 
+    def test_run_summary_is_interactive_only_and_uses_the_actual_verdict(self):
+        result = dict(state="accepted", run_id="demo", optimizer="gepa@v1", trials=14, max_trials=18,
+                      validation_split="holdout", validation_cases=4, regressed_cases=1,
+                      baseline_mean=0.5, candidate_mean=0.5, output="/tmp/demo")
+        for tty, flags in [(True, []), (True, ["--json"]), (True, ["--quiet"]), (False, [])]:
+            stdout = io.StringIO()
+            with self.subTest(tty=tty, flags=flags), patch.object(stdout, "isatty", return_value=tty), \
+                    patch.object(cli, "run_experiment", return_value=result), \
+                    redirect_stdout(stdout), redirect_stderr(io.StringIO()):
+                self.assertEqual(cli.main(["run", *flags]), 0)
+                if tty and not flags:
+                    for part in ("验收通过", "尚未发布", "14 / 18", "holdout", "得分下降 1 题",
+                                 "0.5000", "validation-report.json", "/tmp/demo"):
+                        self.assertIn(part, stdout.getvalue())
+                else:
+                    self.assertEqual(json.loads(stdout.getvalue()), result)
+        self.assertIn("验收未通过", cli._run_summary({**result, "state": "no_upgrade"}))
+
+    def test_summary_does_not_claim_validation_for_skipped_or_evidence_runs(self):
+        for state, text in (("no_upgrade", "跳过独立验收"), ("proposed", "harness-proposal.json"),
+                            ("no_change", "未产生改动")):
+            with self.subTest(state=state):
+                summary = cli._run_summary(dict(state=state, run_id="demo", optimizer="test", output="out"))
+                self.assertIn(text, summary)
+                self.assertNotIn("validation-report.json", summary)
+                self.assertNotIn("rsi publish", summary)
+
     def test_cli_live_progress_quiet_failure_and_interruption(self):
         for label, error, expected in (("ok", None, 0), ("quiet", None, 0), ("failed", InfrastructureError("offline"), 1),
                                        ("interrupt", KeyboardInterrupt(), 130)):
@@ -170,7 +198,8 @@ class RunRecoveryTest(unittest.TestCase):
                     if label != "quiet":
                         self.assertIn("trial 1/1", stderr.getvalue())
                     if error:
-                        raise error
+                        with step("提交业务任务", "检查服务连接。"):
+                            raise error
                     ledger.state("no_upgrade")
                 return {"state": "no_upgrade"}
 
@@ -187,6 +216,10 @@ class RunRecoveryTest(unittest.TestCase):
                 self.assertEqual(state["failed_phase"], "searching")
                 self.assertEqual(state["error"], "interrupted" if expected == 130 else "infrastructure_error")
                 self.assertIn("interrupted" if expected == 130 else "offline", stderr.getvalue())
+                if label == "failed":
+                    self.assertEqual(stderr.getvalue().count("检查服务连接。"), 1)
+                    diagnostic = json.loads((self.root / label / "diagnostic.json").read_bytes())
+                    self.assertIn("提交业务任务", diagnostic["step"])
                 self.assertEqual(stdout.getvalue(), "")
             else:
                 self.assertEqual(json.loads(stdout.getvalue()), {"state": "no_upgrade"})

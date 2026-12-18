@@ -22,11 +22,11 @@ rsi
 
 ## 2. 填好两份配置
 
-在仓库根目录复制模板。下例使用 GEPA，换用 RRSI 时把第二行的 `gepa` 换成 `rrsi`。`cp -n` 保留已有配置。
+平台模板每个环境复制一次。实验模板按[算法和业务实际运行的 Harness 版本](../../README.md)选一份。下例使用 GEPA v1 和 OpenCode 1.18.32，在仓库根目录执行。`cp -n` 会跳过已有文件。
 
 ```sh
 cp -n configs/platform.example.toml configs/platform.toml
-cp -n configs/gepa.experiment.example.toml configs/experiment.toml
+cp -n configs/experiments/gepa/v1/opencode/1.18.32.example.toml configs/experiment.toml
 ```
 
 ### 环境配置 `configs/platform.toml`
@@ -62,7 +62,7 @@ skill_slots = 3
 
 新增槽位默认 1 个。名称由平台分配，用途和内容由算法生成，未使用的槽位不创建文件。先确认业务支持加载新增技能。若还想优化系统提示词，保留 `components = ["system_prompt"]`。`rsi discover` 可查看已登记的资源，不派发试跑。
 
-多业务时加 `business = "invoice"`。需要固定组合时可选[版本模板](../../README.md)，调算法、验收或精确授权见[实验配置参考](experiment.md)。
+多业务时在顶层加 `business = "invoice"`。`expected_runtime` 只校验版本，需与平台的 `runtime` 一致。换算法或版本时从对应目录另选模板。调参和精确授权见[实验配置参考](experiment.md)。
 
 ## 3. 运行实验
 
@@ -86,7 +86,7 @@ rsi run
 
 ## 4. 在服务器上查看结果
 
-终端实时打印进度。运行中看 `directory=`，结束时看结果 JSON 的 `output`。默认目录是 `<state_dir>/runs/<run_id>/`。先看 `state.json` 和 `run.log`，需要核对版本时看 `experiment.lock.json`。
+终端实时打印进度，结束后显示状态、试跑次数和结果目录。完成独立验收时还会显示题数、均分变化和得分下降的题数。默认目录是 `<state_dir>/runs/<run_id>/`。脚本可用 `rsi run --json` 或直接重定向 stdout，从 `output` 取目录。
 
 | 状态 | 如何处理 |
 | --- | --- |

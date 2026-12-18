@@ -2,6 +2,7 @@
 
 import io
 import json
+import runpy
 import sys
 import tempfile
 import unittest
@@ -49,6 +50,14 @@ CREATES_RULES = replace(GEPA, runtime_rules=(*GEPA.runtime_rules, RuntimeRule(
 
 
 class OptimizerContractTest(unittest.TestCase):
+    def test_guest_imported_under_sdk_redirection_keeps_the_host_pipe(self):
+        host, log = io.StringIO(), io.StringIO()
+        with patch.object(sys, "__stdout__", host), patch.object(sys, "stdout", log):
+            wire = runpy.run_path(guest_wire.__file__)
+            wire["notify"]("evaluate", case_ids=["first"])
+        self.assertEqual(json.loads(host.getvalue()), {"operation": "evaluate", "case_ids": ["first"]})
+        self.assertEqual(log.getvalue(), "")
+
     def test_oversize_feedback_batch_preserves_rows_and_next_reply(self):
         rows = [{"score": 1, "output": str(i) * 50} for i in range(4)]
         with patch("rsi_platform.infrastructure.optimizer.sandbox._MAX_LINE", 150):

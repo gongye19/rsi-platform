@@ -54,7 +54,7 @@ rsi run --lock .rsi/pilot.lock.json --run-id pilot-01
 
 ## RRSI v1
 
-使用 [RRSI 模板](../../configs/rrsi.experiment.example.toml) 即可自动准备源码并通过 Docker 缓存构建镜像。以下仅供运维在构建机提前制备镜像。
+从 [RRSI 目录](../../configs/experiments/rrsi/) 选择匹配业务版本的模板，运行时会自动准备源码并通过 Docker 缓存构建镜像。以下仅供运维在构建机提前制备镜像。
 
 ```sh
 docker build -t rsi-rrsi-worker:v1 backend/rsi_platform/integrations/optimizers/plugins/rrsi
@@ -69,7 +69,7 @@ docker image inspect rsi-rrsi-worker:v1 --format '{{.Id}}'
 
 ## 实时进度和退出状态
 
-`run` 和 `replay` 把进度写入 stderr，成功后的 stdout 只输出 JSON。`--quiet` 隐藏终端进度，仍保留错误和 `run.log`。在另一个终端将 `RUN` 设为启动时打印的 `directory`。
+`run` 和 `replay` 把进度写入 stderr。`rsi run` 在交互终端显示结果摘要，使用 `--json`、管道或重定向时向 stdout 输出 JSON。`replay` 始终输出 JSON。`--quiet` 只保留 JSON、错误和 `run.log`。在另一个终端将 `RUN` 设为启动时打印的 `directory`。
 
 ```sh
 tail -f "$RUN/run.log"
@@ -134,7 +134,7 @@ rsi replay "$EXP" "$RUN/harness-bundle.json" --git-ref refs/tags/v2
 
 ## FDA 与 NMC 固定题包
 
-使用[研究平台模板](../../configs/research.platform.example.toml)，实验顶层选 `business = "fda"` 或 `business = "nmc"`。复现时将实验预算替换为下列设置，并在 `[validation]` 下补上对应业务的阈值。
+将[多业务示例](../../examples/research.platform.example.toml)复制为 `configs/platform.toml` 并填写，已有平台配置时只合并所需登记。按下表选择对应版本的实验模板，在顶层写 `business = "fda"` 或 `business = "nmc"`。复现时将实验预算替换为下列设置，并在 `[validation]` 下补上对应业务的阈值。
 
 ```toml
 [budget]

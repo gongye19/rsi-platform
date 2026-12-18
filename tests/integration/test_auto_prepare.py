@@ -37,7 +37,7 @@ class FirstUse(unittest.TestCase):
         self.platform.parent.mkdir()
         template = (ROOT / "configs/platform.example.toml").read_text()
         self.platform.write_text(template.replace("../examples/invoice_benchmark", str(ROOT / "examples/invoice_benchmark")))
-        self.config.write_text((ROOT / "configs/gepa.experiment.example.toml").read_text())
+        self.config.write_text((ROOT / "configs/experiments/gepa/v1/opencode/1.18.32.example.toml").read_text())
         self.spec = read_experiment(self.config)
 
     def failure(self, *args):
@@ -112,7 +112,7 @@ class FirstUse(unittest.TestCase):
             self.assertEqual(fetch.call_count, 1)
 
     def test_rrsi_builds_from_packaged_recipe_only_without_override(self):
-        self.config.write_text((ROOT / "configs/rrsi.experiment.example.toml").read_text())
+        self.config.write_text((ROOT / "configs/experiments/rrsi/v1/opencode/1.18.32.example.toml").read_text())
         spec = read_experiment(self.config)
         source = Path(spec.parameters["source_archive"])
         source.parent.mkdir(parents=True)

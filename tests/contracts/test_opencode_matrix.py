@@ -66,7 +66,7 @@ class OpenCodeMatrixTest(unittest.TestCase):
                     self.assertEqual(definition[field], "Revise")
 
     def test_research_business_selects_its_pinned_benchmark_and_grader(self):
-        platform = PROJECT / "configs/research.platform.example.toml"
+        platform = PROJECT / "examples/research.platform.example.toml"
         experiment = Path(self.enterContext(tempfile.TemporaryDirectory())) / "experiment.toml"
         for business, ref in (("fda", FDA), ("nmc", NMC)):
             experiment.write_text(f'schema = "rsi.experiment.v1"\noptimizer = "gepa"\nbusiness = "{business}"\n')

@@ -43,7 +43,7 @@ flowchart LR
 | 1.18.31、1.18.32 | 项目规则、`agent.<id>.prompt`、已有或预留 Skill 的正文 | 规则、Agent 提示与委派说明、步数、完整 Skill、子 Agent、工具和 Hook 文件 |
 | 2.5.1 | 项目规则、`agents.<id>.system`、已有或预留 Skill 的正文 | 同类原生资源，工具和 Hook 通过插件加载 |
 
-`rsi catalog` 列出已登记的组合。`discover` 和实验选择共用基线索引和兼容规则。技能模式解析为已有资源的编辑范围和新增槽位数。Harness 按基线分配未占用路径，再按算法权限校验。重放沿用冻结路径。`preflight` 的 `selection` 给出实际可写范围。扩展时同步更新[算法示例](../../configs/)和[组合示例](../../configs/experiments/)（按算法、算法版本、Harness、运行时版本组织），由[示例测试](../../tests/integration/test_config_examples.py)核对。[版本目录对照](../external/opencode-harness-template.md) · [算法清单](../../backend/rsi_platform/integrations/optimizers/plugins/)
+`rsi catalog` 列出已登记的组合。`discover` 和实验选择共用基线索引和兼容规则。技能模式解析为已有资源的编辑范围和新增槽位数。Harness 按基线分配未占用路径，再按算法权限校验。重放沿用冻结路径。`preflight` 的 `selection` 给出实际可写范围。扩展时在[实验模板目录](../../configs/experiments/)按算法、算法版本、Harness 和运行时版本维护每个组合的唯一示例，由[示例测试](../../tests/integration/test_config_examples.py)核对。[版本目录对照](../external/opencode-harness-template.md) · [算法清单](../../backend/rsi_platform/integrations/optimizers/plugins/)
 
 ## 修改功能时从哪里入手
 

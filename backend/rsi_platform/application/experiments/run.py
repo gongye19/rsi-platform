@@ -89,6 +89,8 @@ async def validate_selection(settings: Settings, ledger: TrialLedger, candidate:
         ledger.write_report("harness-bundle.json", {**bundle, "bundle_digest": digest(bundle)})
     ledger.state(state, candidate_id=candidate.id, baseline_mean=baseline_mean, candidate_mean=candidate_mean)
     return {"state": state, "run_id": ledger.run_id, "candidate_id": candidate.id,
+            "validation_split": validation_split, "validation_cases": len(baseline_rows),
+            "regressed_cases": len(assessment["regressed_case_ids"]),
             "baseline_mean": baseline_mean, "candidate_mean": candidate_mean, **origin}
 
 
