@@ -117,6 +117,16 @@ operation = "create_native_file"
         path = self.root / f"{kind}.json"
         path.write_text(json.dumps({"schema": "rsi.evidence.v1", "kind": kind, "items": items}), encoding="utf-8")
 
+    def test_evidence_only_optimizer_ignores_the_business_default_benchmark(self):
+        self.platform.write_text(self.platform.read_text().replace('[businesses."invoice@v1"]',
+                                 '[businesses."invoice@v1"]\nbenchmark = "payable"'))
+        spec = read_experiment(self.config, platform_config=self.platform)
+        self.assertIsNone(spec.benchmark)
+        self.assertEqual(spec.budget, {"max_proposals": 4})
+        self.config.write_text('benchmark = "payable"\n' + self.config.read_text())
+        with self.assertRaisesRegex(ValueError, "does not accept a Benchmark"):
+            read_experiment(self.config, platform_config=self.platform)
+
     def test_explicit_targets_accept_only_the_discovered_baseline_digest(self):
         signature = discover(self.config, platform_config=self.platform)["baseline_digest"]
         original = self.config.read_text()

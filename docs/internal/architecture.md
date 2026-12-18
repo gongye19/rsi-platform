@@ -31,7 +31,8 @@ flowchart LR
 ## 配置与身份
 
 - 平台配置按 `--config`、`RSI_CONFIG`、锁记录的路径、当前目录的 `configs/platform.toml` 依次选择。明确指定的文件不可用时立即报错。相对路径基于声明文件解析。
-- [平台模板](../../configs/platform.example.toml)登记业务、仓库、题包、反思模型和算法制品。实验按 `id@version` 引用。预算、验收和采集按字段从实验、共享默认、平台默认依次取值。
+- [平台模板](../../configs/platform.example.toml)登记业务、仓库、题包和模型。新旧格式在[配置入口](../../backend/rsi_platform/application/setup/platform.py)汇入同一套登记校验。短名只用于查找，实验锁保留完整版本。业务指定默认题包，实验设置按字段覆盖共享默认值。
+- 现有配置可继续使用。同一类登记只能选一种格式。迁移 `[businesses."invoice-staging@v1"]` 时，用 `[[business]]`、`name = "invoice"` 和 `ref = "invoice-staging@v1"` 保留身份。只改注释不改变配置摘要。迁移字段或升级平台代码后，使用 `--lock` 的实验需重新预检和审批。
 - `runtime_lock` 固定运行时版本、源码和制品，`benchmark_lock` 固定题包与评分身份，`lock_digest` 标识整轮实验条件。`worker` 是反思模型，业务模型由业务端执行。
 - `run_id` 是目录名，`execution_id` 区分同名运行。`candidate_id` 标识候选，`request_id` 关联一次试跑的回执、Trace、附件与评分。网络重发沿用请求 ID，新增试跑分配新 ID。
 
@@ -39,10 +40,10 @@ flowchart LR
 
 | OpenCode | GEPA v1 | RRSI v1 |
 | --- | --- | --- |
-| 1.18.31、1.18.32 | 项目规则、`agent.<id>.prompt`、Skill 正文 | 规则、Agent 提示与委派说明、步数、完整 Skill、子 Agent、工具和 Hook 文件 |
-| 2.5.1 | 项目规则、`agents.<id>.system`、Skill 正文 | 同类原生资源，工具和 Hook 通过插件加载 |
+| 1.18.31、1.18.32 | 项目规则、`agent.<id>.prompt`、已有或预留 Skill 的正文 | 规则、Agent 提示与委派说明、步数、完整 Skill、子 Agent、工具和 Hook 文件 |
+| 2.5.1 | 项目规则、`agents.<id>.system`、已有或预留 Skill 的正文 | 同类原生资源，工具和 Hook 通过插件加载 |
 
-`rsi catalog` 列出已登记的组合，`discover` 列出实际基线资源，`preflight` 的 `selection` 给出本轮可写范围。真实可用性还取决于业务接收器能否提供对应的加载证据。[版本目录对照](../external/opencode-harness-template.md) · [算法清单](../../backend/rsi_platform/integrations/optimizers/plugins/)
+`rsi catalog` 列出已登记的组合。`discover` 和实验选择共用基线索引和兼容规则。技能模式解析为已有资源的编辑范围和新增槽位数。Harness 按基线分配未占用路径，再按算法权限校验。重放沿用冻结路径。`preflight` 的 `selection` 给出实际可写范围。扩展时同步更新[算法示例](../../configs/)和[组合示例](../../configs/experiments/)（按算法、算法版本、Harness、运行时版本组织），由[示例测试](../../tests/integration/test_config_examples.py)核对。[版本目录对照](../external/opencode-harness-template.md) · [算法清单](../../backend/rsi_platform/integrations/optimizers/plugins/)
 
 ## 修改功能时从哪里入手
 

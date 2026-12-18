@@ -6,11 +6,22 @@ import sys
 import tarfile
 from pathlib import Path
 
-sys.path.append(str(Path(__file__).parent))
-from guest_wire import evaluate, notify, request
+
+def reflection_example(row, name, new_skills):
+    feedback = {"grade": row["score"], "reason": row["reason"],
+                "trace": row.get("component_trace", {}).get(name, row["trace"])}
+    if name in new_skills:
+        purpose = new_skills[name] or ("Infer a reusable skill from the trial evidence. Begin with one short line "
+                                       "describing when to use it, followed by actionable steps.")
+        feedback["new_skill"] = (f"{name}: {purpose} Write only the Markdown body. "
+                                 "The platform adds YAML frontmatter.")
+    return {"Inputs": row["input"], "Generated Outputs": row["output"], "Feedback": feedback}
 
 
 def main():
+    sys.path.append(str(Path(__file__).parent))
+    from guest_wire import evaluate, notify, request
+
     with tarfile.open("/author.tar.gz") as archive:
         members = (member for member in archive if "/src/gepa/" in member.name)
         archive.extractall("/tmp/source", members=members, filter="data")
@@ -30,9 +41,7 @@ def main():
         def make_reflective_dataset(self, candidate, eval_batch, components_to_update):
             if eval_batch.trajectories is None:
                 raise ValueError("GEPA reflection requires recorded trajectories")
-            return {name: [{"Inputs": row["input"], "Generated Outputs": row["output"],
-                            "Feedback": {"grade": row["score"], "reason": row["reason"],
-                                         "trace": row.get("component_trace", {}).get(name, row["trace"])}}
+            return {name: [reflection_example(row, name, config.get("new_skills", {}))
                            for row in eval_batch.trajectories] for name in components_to_update}
 
     config = json.loads(sys.stdin.readline())

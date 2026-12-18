@@ -70,6 +70,18 @@ class FirstUse(unittest.TestCase):
             self.assertIn("读取 Benchmark", self.failure("preflight"))
             fetch.assert_not_called()
 
+    def test_cached_benchmark_does_not_hide_invalid_source_configuration(self):
+        with patch("rsi_platform.infrastructure.http.JsonHttp.request") as request:
+            self.assertIn("RSI_INVOICE_TOKEN", self.failure("preflight"))
+            self.assertTrue(self.spec.platform.benchmark_registry.exists())
+            for section in ('[[benchmark]]\nname = "payable"\nref = "invoice-payable@v2"',
+                            '[benchmarks."invoice-payable@v2".source]'):
+                with self.subTest(section=section):
+                    self.platform.write_text('schema = "rsi.platform-config.v1"\nstorage.state_dir = "../.rsi"\n'
+                                             + section + '\npath = "data"\nadapter = "http-export@v1"\n')
+                    self.assertIn("adapter or fields", self.failure("preflight"))
+            request.assert_not_called()
+
     def test_toml_and_benchmark_errors_locate_files(self):
         self.config.write_text("invalid[")
         self.assertIn(str(self.config.resolve()), self.failure("run"))

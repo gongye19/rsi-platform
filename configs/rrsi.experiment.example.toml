@@ -1,36 +1,14 @@
-# Use with configs/platform.example.toml. See docs/quickstart.md.
-schema = "rsi.experiment.v1"
-business = "invoice-staging@v1"
-benchmark = "invoice-payable@v2"
-optimizer = "rrsi@v1"
+optimizer = "rrsi"  # 优化算法，默认使用当前登记版本
+components = ["system_prompt"]  # 系统提示词，可在列表里多选
+# 可选 instructions_rules（规则）、agent_definitions（Agent 定义）
+# 以及 execution_policy（步数）、custom_tools（工具）、plugin_tool_system（插件）
 
-[parameters]
-T = 1
-m = 1
-k = 2
-b_min = 1
-b_max = 4
+# 技能模式三选一，取消对应行的注释。只优化技能时，注释掉上面的 components 行。
+# skills = "existing"  # 只改已有技能
+# skills = "new"       # 保留已有技能，只允许新增
+# skills = "both"      # 既能改已有技能，也能新增
+# skill_slots = 2      # new 或 both 最多新增 2 个，省略时为 1。无需填写技能名和路径。
 
 [budget]
-max_trials = 120
-max_proposals = 60
-
-# Uses the active Git commit reported by the business when omitted.
-# [baseline]
-# tag = "v0"
-
-# Omit target tables to search compatible resources in the Git baseline.
-# To allow a multi-component candidate, list its possible resources together.
-# [[targets]]
-# id = "instructions_rules:project/AGENTS.md"
-# operation = "replace_native_resource"
-#
-# [[targets]]
-# component = "agent_definitions"
-# path = "project/.opencode/agents/invoice-checker.md"
-# operation = "create_native_file"
-#
-# [[targets]]
-# component = "custom_tools"
-# path = "project/.opencode/tools/invoice-summary.ts"
-# operation = "create_native_file"
+max_trials = 120     # 业务试跑上限，含重试和验收
+max_proposals = 60  # 反思模型调用上限

@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from rsi_platform.integrations.harnesses.bundle import NativeBundle
-from rsi_platform.integrations.harnesses.runtimes import text_edits_for
+from rsi_platform.integrations.harnesses.runtimes import native_edits_for, text_edits_for
 from rsi_platform.integrations.harnesses.documents import split_skill_document
 from rsi_platform.integrations.optimizers.compatibility import edit_operation, text_match
 from rsi_platform.integrations.optimizers.manifests import OptimizerManifest
@@ -15,6 +15,7 @@ class TextSlot:
     text: str
     prefix: str = ""
     absent: bool = False
+    new_skill: str | None = None
 
 
 class TextProjection:
@@ -22,6 +23,7 @@ class TextProjection:
         self.bundle = bundle
         self.slots: dict[str, TextSlot] = {}
         self.matches: dict[str, dict] = {}
+        skill_paths = bundle.files.keys() | {g.path for g in bundle.grants if g.label == "skill"}
         edits = text_edits_for(bundle.binding.family, bundle.binding.runtime_version)
         for grant in bundle.grants:
             if not grant.writable:
@@ -37,9 +39,17 @@ class TextProjection:
                 raise ValueError(f"AUTHOR_TARGET_UNSUPPORTED: {grant.id} for {optimizer.id}")
             if match["status"] == "blocked":
                 raise ValueError(f"AUTHOR_TARGET_UNSUPPORTED: {grant.id} blocked for {optimizer.id}: {match['reference']}")
-            if grant.label == "skill":
+            if grant.label == "skill" and grant.create:
+                if grant.path in bundle.files:
+                    raise ValueError(f"New Skill already exists: {grant.path}")
+                rules = native_edits_for(bundle.binding.family)
+                name = rules.new_skill_name(grant.path, skill_paths)
+                description = bundle.skill_descriptions.get(grant.path)
+                prefix = rules.skill_header(name, description) if description else ""
+                slot = TextSlot(grant.projection, "", prefix, absent=True, new_skill=name)
+            elif grant.label == "skill":
                 if baseline is None:
-                    raise ValueError("Skill body optimization requires a seeded SKILL.md with frontmatter")
+                    raise ValueError(f"Missing Skill baseline: {grant.path}")
                 prefix, text = split_skill_document(grant.projection, baseline)
                 slot = TextSlot(grant.projection, text, prefix)
             else:
@@ -63,7 +73,13 @@ class TextProjection:
             if not isinstance(value, str):
                 raise ValueError("Optimizer returned a non-text component")
             slot = self.slots[key]
-            if slot.absent and value == "":
+            if slot.absent and not value.strip():
                 continue
-            files[slot.path] = slot.prefix + value
+            prefix = slot.prefix
+            if slot.new_skill and not prefix:
+                # A generated slot uses the model's opening line as its invocation description.
+                first = value.strip().splitlines()[0]
+                description = (first.lstrip("# ").strip() or first)[:1024]
+                prefix = native_edits_for(self.bundle.binding.family).skill_header(slot.new_skill, description)
+            files[slot.path] = prefix + value
         return self.bundle.candidate_files(files)

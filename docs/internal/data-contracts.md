@@ -41,6 +41,6 @@ JSON 评分器版本 2 允许解释文字和代码块，要求只有一个完整
 
 ## 证据快照
 
-`[evidence."<id>@<version>"]` 登记 `kind` 和 `source`，可填 `business` 和 `expected_digest`。`json@v1` 读取 `{"schema":"rsi.evidence.v1","kind":"expert_guidance","items":[...]}`，条目为对象。实验用 `evidence` 数组选择，锁保存身份与摘要，回放从归档读取。
+`[[evidence]]` 登记 `ref = "guidance@v1"`、`kind` 和 `path`，可填 `business` 和 `expected_digest`。默认 `json@v1` 读取 `{"schema":"rsi.evidence.v1","kind":"expert_guidance","items":[...]}`，条目为对象。支持该输入的算法通过实验 `evidence` 数组选择，锁保存身份与摘要，回放从归档读取。
 
 插件声明必需和可选类型，沙箱按 `ref` 和序号读取条目。仅依赖历史证据的 `EvidenceAnalysis` 需要显式 Git 基线和可核对的运行时身份，结果限于提案。[能力边界](architecture.md#后续维护边界)

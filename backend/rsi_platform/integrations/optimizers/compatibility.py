@@ -10,7 +10,7 @@ from rsi_platform.integrations.harnesses.selectors import (
     whole_agent_file,
 )
 from rsi_platform.integrations.harnesses.bundle import BUNDLE_OPERATION
-from rsi_platform.integrations.harnesses.runtimes import specs_for, text_edits_for
+from rsi_platform.integrations.harnesses.runtimes import native_edits_for, specs_for, text_edits_for
 from rsi_platform.integrations.optimizers.manifests import (
     CREATE_NATIVE, CREATE_TEXT_FILE, DELETE_NATIVE, REPLACE_NATIVE, REPLACE_SKILL_BODY, REPLACE_TEXT,
 )
@@ -101,45 +101,53 @@ def catalog_targets(specs, optimizer, *, family, version) -> list[dict]:
     return targets
 
 
-def _native_choices(binding: Binding, resources: dict[str, NativeResource], optimizer) -> dict:
+def _distinct_native(choices: dict, resources: dict[str, NativeResource]) -> dict:
+    """Collapse overlapping grants only after the operator has narrowed the scope."""
+    whole_files = {resources[key].path for key in choices if not resources[key].selector}
+    selected, seen = {}, set()
+    for key, entry in choices.items():
+        resource = resources[key]
+        if resource.path in whole_files:
+            if resource.selector or resource.path in seen:
+                continue
+            seen.add(resource.path)
+        selected[key] = entry
+    return selected
+
+
+def editable_resources(binding: Binding, resources: dict[str, NativeResource], optimizer) -> dict:
+    """Existing, indexed and verified edits, shared by discovery and component selection."""
+    native = optimizer.operation == BUNDLE_OPERATION
     family, version = binding.family, binding.runtime_version
     specs = specs_for(family, version)
+    edits = {} if native else text_edits_for(family, version)
     choices = {}
-    whole_agents = {resource.path for resource in resources.values()
-                    if resource.component == "agent_definitions" and not resource.selector}
-    selected_files = set()
     for resource in resources.values():
-        if (resource.path in whole_agents and resource.selector) or resource.path in selected_files:
-            continue
         spec = match_native_spec(resource.component, resource.path, resource.selector, specs)
-        match = native_match(optimizer, spec, resource, family, version, REPLACE_NATIVE)
-        if match and match["status"] == "verified":
-            choices[resource.id] = {"id": resource.id,
-                                    "projection": resource.path if not resource.selector else resource.project_as()}
-            if not resource.selector:
-                selected_files.add(resource.path)
+        if native:
+            match = native_match(optimizer, spec, resource, family, version, REPLACE_NATIVE)
+        else:
+            match = text_match(optimizer, spec, edits.get(spec), family=family, version=version, path=resource.path,
+                               selector=resource.selector, value_type=resource.value_type, operation=edit_operation(resource.role))
+        if not match or match["status"] != "verified" or match["role"] != resource.role:
+            continue
+        entry = {"id": resource.id}
+        if native:
+            entry["projection"] = resource.path if not resource.selector else resource.project_as()
+        elif resource.role == "skill":
+            # Keep distinct native Skills distinct even if their directory names match.
+            entry["projection"] = resource.path
+        choices[resource.id] = entry
     return choices
 
 
-def _text_choices(binding: Binding, files: dict, resources: dict[str, NativeResource], optimizer) -> dict:
-    family, version = binding.family, binding.runtime_version
-    specs, edits = specs_for(family, version), text_edits_for(family, version)
-    choices = {}
-    for resource in resources.values():
-        spec = match_native_spec(resource.component, resource.path, resource.selector, specs)
-        match = text_match(optimizer, spec, edits.get(spec), family=family, version=version, path=resource.path,
-                             selector=resource.selector, value_type=resource.value_type, operation=edit_operation(resource.role))
-        if match is not None and match["status"] == "verified" and match["role"] == resource.role:
-            entry = {"id": resource.id}
-            if resource.role == "skill":
-                # Keep distinct native Skills distinct even if their directory names match.
-                entry["projection"] = resource.path
-            choices[resource.id] = entry
-
+def _add_missing_files(choices: dict, binding: Binding, files: dict, optimizer) -> None:
     # A create rule may reserve a concrete missing file. A template does not name a file to create.
-    fixed_files = [spec for spec in specs if spec.kind == "file"]
+    family, version = binding.family, binding.runtime_version
+    fixed_files = [spec for spec in specs_for(family, version) if spec.kind == "file"]
     for match in catalog_targets(fixed_files, optimizer, family=family, version=version):
-        if match["operation"] != CREATE_TEXT_FILE or match["status"] != "verified" or match["location"] in files:
+        if (match["operation"] != CREATE_TEXT_FILE or match["role"] == "skill"
+                or match["status"] != "verified" or match["location"] in files):
             continue
         try:
             path = relative_path(match["location"])
@@ -147,15 +155,32 @@ def _text_choices(binding: Binding, files: dict, resources: dict[str, NativeReso
             continue
         component = match["component"]
         choices[resource_id(component, path)] = {"path": path, "component": component, "create": True}
-    return choices
 
 
 def automatic_edit_plan(binding: Binding, files: dict[str, str], resources: dict[str, NativeResource], optimizer,
-                        *, target: str | None = None) -> list[dict]:
+                        *, target: str | None = None, components: tuple[str, ...] = (),
+                        skill_slots: int = 0) -> list[dict]:
     """Authorize the verified native resources and let the optimizer choose what to change."""
     family, version = binding.family, binding.runtime_version
     native = optimizer.operation == BUNDLE_OPERATION
-    choices = _native_choices(binding, resources, optimizer) if native else _text_choices(binding, files, resources, optimizer)
+    choices = editable_resources(binding, resources, optimizer)
+    if components or skill_slots:
+        available = {resources[key].component for key in choices}
+        missing = set(components) - available
+        if skill_slots:
+            # "both" can start from an empty Skill inventory using its reserved slots.
+            missing.discard("skills")
+        if missing:
+            raise ValueError(f"Unavailable components for {optimizer.name} on {family}@{version}: {', '.join(sorted(missing))}. "
+                             f"Editable: {', '.join(sorted(available)) or 'none'}. Check rsi discover")
+        choices = {key: entry for key, entry in choices.items() if resources[key].component in components}
+    elif not native:
+        _add_missing_files(choices, binding, files, optimizer)
+    if native:
+        choices = _distinct_native(choices, resources)
+    if skill_slots:
+        for path in native_edits_for(family).reserve_skill_paths(files, skill_slots):
+            choices[resource_id("skills", path)] = {"component": "skills", "path": path, "create": True}
     if not choices:
         raise ValueError(f"NO_COMPATIBLE_SLOT: {optimizer.id} has no verified editable target in {family}@{version}")
     if target is not None:

@@ -1,10 +1,11 @@
 """Keep the current OpenCode, optimizer, Trace and research package matrix aligned."""
 import json
-import tomllib
+import tempfile
 import unittest
 from pathlib import Path
 
 from rsi_platform.application.commands.catalog import catalog
+from rsi_platform.application.setup.registrations import read_experiment
 from rsi_platform.integrations.benchmarks.contracts import Case, Grade
 from rsi_platform.integrations.harnesses.bundle import BUNDLE_PROTOCOL, NativeBundle
 from rsi_platform.integrations.harnesses.inventory import indexed_resources, resource_id
@@ -64,14 +65,22 @@ class OpenCodeMatrixTest(unittest.TestCase):
                     definition = json.loads(candidate.native["files"][path])[group]["nmc-verifier"]
                     self.assertEqual(definition[field], "Revise")
 
-    def test_config_pins_both_grading_modes_and_trace_summary_reaches_both_algorithms(self):
-        platform = tomllib.loads((PROJECT / "configs/research.platform.example.toml").read_text())
-        self.assertEqual(set(platform["benchmarks"]), {FDA, NMC})
-        self.assertEqual(platform["businesses"]["nmc@v1"]["deployment_revision"], "nmc.v3")
-        self.assertEqual(platform["benchmarks"][FDA]["grader"]["adapter"], "http@v1")
-        self.assertNotIn("grader", platform["benchmarks"][NMC])
-        for ref in (FDA, NMC):
-            self.assertRegex(platform["benchmarks"][ref]["expected_package_digest"], r"^[0-9a-f]{64}$")
+    def test_research_business_selects_its_pinned_benchmark_and_grader(self):
+        platform = PROJECT / "configs/research.platform.example.toml"
+        experiment = Path(self.enterContext(tempfile.TemporaryDirectory())) / "experiment.toml"
+        for business, ref in (("fda", FDA), ("nmc", NMC)):
+            experiment.write_text(f'schema = "rsi.experiment.v1"\noptimizer = "gepa"\nbusiness = "{business}"\n')
+            spec = read_experiment(experiment, platform_config=platform)
+            self.assertEqual(spec.registrations["benchmark"]["ref"], ref)
+            self.assertRegex(spec.benchmark["package_digest"], r"^[0-9a-f]{64}$")
+            if business == "fda":
+                self.assertEqual(spec.benchmark["grader"]["url"], "https://fda-grader.example.invalid")
+                self.assertEqual(spec.git["harness_id"], "fdabench")
+            else:
+                self.assertEqual(spec.business["revision"], "nmc.v3")
+                self.assertNotIn("grader", spec.benchmark)
+
+    def test_trace_summary_reaches_both_algorithms(self):
         source = {"trace": {"format": CANONICAL_TRACE_FORMAT, "spans": [{"span_id": "runtime", "name": "opencode"}],
                             "events": [{"seq": 1, "span_id": "runtime", "type": "model.summary",
                                         "data": {"tool_calls": 2}}]}}
@@ -94,6 +103,12 @@ class OpenCodeMatrixTest(unittest.TestCase):
                           catalog_revision("opencode", version), "invoice")
         hook = {"component": "plugin_tool_system", "path": path, "selector": []}
         tool = {**hook, "component": "custom_tools"}
+        shared = indexed_resources("opencode", version, files, [hook, tool])
+        for component in ("plugin_tool_system", "custom_tools"):
+            plan = automatic_edit_plan(binding, files, shared, RRSI, components=(component,))
+            self.assertEqual([row["component"] for row in plan], [component])
+        both = automatic_edit_plan(binding, files, shared, RRSI, components=("custom_tools", "plugin_tool_system"))
+        self.assertEqual(len(both), 1)
         for index, expected_role in (([hook, tool], "tool"), ([hook], "hook")):
             with self.subTest(index=index):
                 resources = indexed_resources("opencode", version, files, index)

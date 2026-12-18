@@ -53,8 +53,7 @@ def _load_mapping(family: str, mapping: str) -> tuple[tuple[NativeSpec, ...], st
             if (not {"role"} <= text.keys() <= {"role", "selectors", "create"} or text["role"] not in {"prompt", "skill"}
                     or not isinstance(text_selectors, list) or not text_selectors
                     or any(not isinstance(item, list) or tuple(item) not in available for item in text_selectors)
-                    or type(create) is not bool or (create and (text["role"] != "prompt" or spec.selectors))
-                    or (text["role"] == "skill" and spec.selectors)):
+                    or type(create) is not bool or ((create or text["role"] == "skill") and spec.selectors)):
                 raise ValueError(f"Invalid native text edit for {spec.component} in {path.name}")
             edits[spec] = NativeTextEdit(text["role"], tuple(tuple(item) for item in text_selectors), create)
     if not specs or len(set(specs)) != len(specs):

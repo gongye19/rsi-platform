@@ -35,6 +35,7 @@ def import_benchmark(*, platform_config: Path | None = None, ref: str | None = N
     if ref is not None:
         if platform is None:
             raise ValueError("--ref requires platform.toml")
+        ref = platform.resolve_ref("benchmarks", ref)
         entry = platform.entry("benchmarks", ref, BENCHMARK_FIELDS)
         snapshot = entry_snapshot(reference(ref), entry, platform.path.parent)
     elif registration is not None:

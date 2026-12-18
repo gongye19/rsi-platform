@@ -1,87 +1,66 @@
-# Copy to platform.toml and replace the service, repository, model and dataset paths.
-schema = "rsi.platform-config.v1"
+# 多业务示例。实验顶层选 business = "fda" 或 "nmc"，复现预算和阈值见运维手册。
+# 业务鉴权待确认，Bearer 仅为示例。确认无需令牌后删除对应业务的 token_env。
+# 以下 token_env 都填环境变量名。示例摘要只适用于对应的固定题包。
+schema = "rsi.platform-config.v1"  # 平台配置格式版本
 
 [storage]
-state_dir = "../.rsi"
+state_dir = "../.rsi"  # 两个业务共享的题包库、源码缓存和归档根目录
 
-[defaults]
-worker = "reflection@v1"
+[[business]]
+name = "fda"                                  # 实验选择此业务的短名
+agent_id = "fdabench-opencode-business"        # 业务端声明的 Agent 标识
+deployment_revision = "native-http-v1"         # 部署版本，对应 runtime.business_revision
+benchmark = "report"                           # 默认使用下方报告题包
+url = "https://fda-staging.example.invalid"    # 业务测试服务根地址
+token_env = "RSI_FDA_BUSINESS_TOKEN"           # 业务 API 令牌变量
+timeout_seconds = 7320                         # 长报告任务超时秒数，按实际服务调整
+poll_seconds = 1                               # 业务任务轮询间隔秒数
+slot = "report"                                # 业务端的报告任务槽位
+repo = "fda"                                   # 下方 Harness 仓库短名
+harness_id = "fdabench"                        # 实际 Harness 标识与槽位名不同，需指定
+runtime = "opencode@1.18.32"                   # 必须匹配的运行时类型和版本
 
-[defaults.budget]
-max_trials = 400
-max_proposals = 60
+[[repo]]
+name = "fda"                                           # 供业务的 repo 引用
+url = "git@github.com:example/fda-harness.git"          # 报告业务的 Harness Git 地址
+allowed_namespaces = ["fdabench-opencode-business/fdabench"]  # 授权 agent_id/harness_id
 
-[defaults.validation]
-repeats = 3
+[[benchmark]]
+name = "report"                                       # 报告题包短名
+ref = "fdabench-report@lite-rs-train40-val20-s42"      # 真实题包 ID 和不可变版本
+expected_package_digest = "5af0b5023a5ce42728839866de7849c5ccae4aa9139a946d1e9d6ebd5732a767"  # 预期题包 SHA-256
+path = "../datasets/fdabench-report/lite-rs-train40-val20-s42"  # 本地解压目录，相对本文件解析
+grader_url = "https://fda-grader.example.invalid"       # 独立评分服务根地址
+grader_token_env = "RSI_FDA_GRADER_TOKEN"              # 评分服务令牌变量
+grader_timeout_seconds = 720                           # 评分请求超时秒数
+grader_poll_seconds = 1                                # 评分任务轮询间隔秒数
 
-[businesses."fda@v1"]
-agent_id = "fdabench-opencode-business"
-deployment_revision = "native-http-v1"
-default_slot = "report"
+[[business]]
+name = "nmc"                                  # 实验选择此业务的短名
+agent_id = "nmc-research"                      # 业务端声明的 Agent 标识
+deployment_revision = "nmc.v3"                 # 业务部署版本
+benchmark = "claims"                           # 默认使用下方检索题包
+url = "https://nmc-staging.example.invalid"    # 检索业务测试服务根地址
+token_env = "RSI_NMC_BUSINESS_TOKEN"           # 业务 API 令牌变量
+timeout_seconds = 520                          # 业务请求超时秒数
+poll_seconds = 0.4                             # 业务任务轮询间隔秒数
+slot = "verification"                          # 业务加载槽位，同时用作默认 harness_id
+repo = "nmc"                                   # 下方 Harness 仓库短名
+runtime = "opencode@1.18.31"                   # 必须匹配的运行时类型和版本
 
-[businesses."fda@v1".connection]
-base_url = "https://fda-staging.example.invalid"
-token_env = "RSI_FDA_BUSINESS_TOKEN"
-# Reference budget for the FDA report executor. Match the deployed endpoint's limit.
-timeout_seconds = 7320
-poll_seconds = 1
+[[repo]]
+name = "nmc"                                           # 供业务的 repo 引用
+url = "git@github.com:example/nmc-harness.git"          # 检索业务的 Harness Git 地址
+allowed_namespaces = ["nmc-research/verification"]      # 授权 agent_id/harness_id
 
-[businesses."fda@v1".slots.report]
-harness_repository = "fda@v1"
-harness_id = "fdabench"
-expected_runtime = "opencode@1.18.32"
+[[benchmark]]
+name = "claims"                                        # 检索题包短名，本地评分无需配置 grader_url
+ref = "nmc-claims-retrieval@train35-val15-json2-339f1b02e2c5"  # 真实题包 ID 和不可变版本
+expected_package_digest = "2c2dce3a13ef4d1aa3cc9a780d1481b33a7e7d960f8379bc67b5f1dcd2cc673e"  # 预期题包 SHA-256
+path = "../datasets/nmc-claims-retrieval/train35-val15-json2-339f1b02e2c5"  # 本地解压目录
 
-[harness_repositories."fda@v1"]
-repository = "git@github.com:example/fda-harness.git"
-allowed_namespaces = ["fdabench-opencode-business/fdabench"]
-
-[businesses."nmc@v1"]
-agent_id = "nmc-research"
-deployment_revision = "nmc.v3"
-default_slot = "verification"
-
-[businesses."nmc@v1".connection]
-base_url = "https://nmc-staging.example.invalid"
-token_env = "RSI_NMC_BUSINESS_TOKEN"
-timeout_seconds = 520
-poll_seconds = 0.4
-
-[businesses."nmc@v1".slots.verification]
-harness_repository = "nmc@v1"
-harness_id = "verification"
-expected_runtime = "opencode@1.18.31"
-
-[harness_repositories."nmc@v1"]
-repository = "git@github.com:example/nmc-harness.git"
-allowed_namespaces = ["nmc-research/verification"]
-
-[benchmarks."fdabench-report@lite-rs-train40-val20-s42"]
-expected_package_digest = "5af0b5023a5ce42728839866de7849c5ccae4aa9139a946d1e9d6ebd5732a767"
-
-[benchmarks."fdabench-report@lite-rs-train40-val20-s42".source]
-adapter = "directory@v1"
-path = "../datasets/fdabench-report/lite-rs-train40-val20-s42"
-
-[benchmarks."fdabench-report@lite-rs-train40-val20-s42".grader]
-adapter = "http@v1"
-base_url = "https://fda-grader.example.invalid"
-token_env = "RSI_FDA_GRADER_TOKEN"
-timeout_seconds = 720
-poll_seconds = 1
-
-[benchmarks."nmc-claims-retrieval@train35-val15-json2-339f1b02e2c5"]
-expected_package_digest = "2c2dce3a13ef4d1aa3cc9a780d1481b33a7e7d960f8379bc67b5f1dcd2cc673e"
-
-[benchmarks."nmc-claims-retrieval@train35-val15-json2-339f1b02e2c5".source]
-adapter = "directory@v1"
-path = "../datasets/nmc-claims-retrieval/train35-val15-json2-339f1b02e2c5"
-
-[workers."reflection@v1"]
-mode = "chat-completions"
-url = "https://models.example.invalid/v1"
-model = "reflection-model"
-token_env = "RSI_REFLECTION_TOKEN"
-
-# Optional: use a prebuilt RRSI image instead of the automatic Docker build.
-# [optimizer_artifacts."rrsi@v1"]
-# sandbox_image = "sha256:<64 hex digits>"
+[[worker]]
+name = "reflection"                        # 两个业务共用的反思模型短名
+url = "https://models.example.invalid/v1"  # 模型网关前缀，平台自动追加 /chat/completions
+model = "reflection-model"                 # 网关接受的模型名或部署名
+token_env = "RSI_REFLECTION_TOKEN"         # 模型网关令牌变量

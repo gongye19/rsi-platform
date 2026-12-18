@@ -17,6 +17,7 @@ from rsi_platform.application.setup.platform import (
 from rsi_platform.integrations.benchmarks.registration import BENCHMARK_FIELDS
 from rsi_platform.integrations.harnesses.bundle import BUNDLE_OPERATION
 from rsi_platform.integrations.harnesses.git_manifest import work_branch
+from rsi_platform.integrations.harnesses.native_files import MAX_FILES
 from rsi_platform.integrations.inputs import InputSnapshot, load_input_snapshot, restore_input_snapshot
 from rsi_platform.integrations.optimizers.manifests import OptimizerManifest, resolve_optimizer
 from rsi_platform.protocols.diagnostics import step
@@ -24,9 +25,10 @@ from rsi_platform.protocols.model import digest
 from rsi_platform.protocols.validation import HEX, required_text
 
 EXPERIMENT_SCHEMA = "rsi.experiment.v1"
-EXPERIMENT_FIELDS = {"schema", "business", "benchmark", "optimizer", "worker", "slot", "target", "targets", "parameters",
-                     "budget", "validation", "baseline", "baseline_digest", "expected_runtime", "capture", "evidence"}
-BUSINESS_FIELDS = {"agent_id", "deployment_revision", "default_slot", "connection", "slots"}
+EXPERIMENT_FIELDS = {"schema", "business", "benchmark", "optimizer", "worker", "slot", "components", "target", "targets", "parameters",
+                     "skills", "skill_slots", "budget", "validation", "baseline", "baseline_digest", "expected_runtime",
+                     "capture", "evidence"}
+BUSINESS_FIELDS = {"agent_id", "deployment_revision", "benchmark", "default_slot", "connection", "slots"}
 REFLECTION_FIELDS = {"mode", "url", "model", "model_version", "token_env", "timeout_seconds", "model_options", "proposal_file"}
 
 
@@ -34,6 +36,7 @@ REFLECTION_FIELDS = {"mode", "url", "model", "model_version", "token_env", "time
 class EditTarget:
     operation: str
     resource: dict
+    description: str | None = None
 
     def selection(self) -> dict:
         result = self.resource.copy()
@@ -61,6 +64,8 @@ class ExperimentInput:
     parameters: dict
     budget: dict
     capture: dict
+    components: tuple[str, ...]
+    skill_slots: int
     targets: tuple[EditTarget, ...]
     target: str | None
     baseline_digest: str | None
@@ -69,67 +74,95 @@ class ExperimentInput:
     inputs: tuple[InputSnapshot, ...]
 
 
-@step("读取配置", "检查实验和平台 TOML 路径、字段及 id@version。默认读取 configs/experiment.toml 和 configs/platform.toml。")
+def _select(data: dict, key: str, choices: dict, *, fallback: str | None = None) -> str:
+    if key in data:
+        return required_text(data, key)
+    if fallback is not None:
+        return fallback
+    if not isinstance(choices, dict) or len(choices) != 1:
+        raise ValueError(f"Specify {key} explicitly unless exactly one option is registered")
+    return next(iter(choices))
+
+
+def _select_benchmark(platform: PlatformConfig, data: dict, deployment: dict, optimizer: OptimizerManifest) -> str | None:
+    if optimizer.benchmark_adapter is None:
+        if "benchmark" in data:
+            raise ValueError(f"{optimizer.name}@{optimizer.version} does not accept a Benchmark")
+        return None
+    source = data if "benchmark" in data else deployment
+    if "benchmark" not in source:
+        raise ValueError(f"{optimizer.name}@{optimizer.version} requires a Benchmark. "
+                         "请在平台的业务登记或实验顶层设置 benchmark")
+    return platform.resolve_ref("benchmarks", required_text(source, "benchmark"))
+
+
+@step("读取配置", "检查实验和平台 TOML 路径、字段及登记名。默认读取 configs/experiment.toml 和 configs/platform.toml。")
 def read_experiment(path: Path, *, platform_config: Path | None = None, recorded_platform: Path | None = None,
                     archived_inputs: tuple[Path, list[dict]] | None = None) -> ExperimentInput:
     path = path.resolve()
     if not path.exists() and path == Path("configs/experiment.toml").resolve():
-        raise FileNotFoundError(f"缺少 {path}。请将 configs/gepa.experiment.example.toml 或 "
-                                "configs/rrsi.experiment.example.toml 复制为 configs/experiment.toml，或指定实验文件。")
+        raise FileNotFoundError(f"缺少 {path}。请从 configs/experiments/ 按算法和 Harness 版本选择示例，"
+                                "复制为 configs/experiment.toml，或指定实验文件。")
     original = path.read_text(encoding="utf-8")
     try:
         data = tomllib.loads(original)
     except tomllib.TOMLDecodeError as exc:
         raise ValueError(f"{path}: {exc}") from exc
-    if data.get("schema") != EXPERIMENT_SCHEMA:
+    if data.get("schema", EXPERIMENT_SCHEMA) != EXPERIMENT_SCHEMA:
         raise ValueError(f'{path}: an experiment requires schema = "{EXPERIMENT_SCHEMA}"')
     if unknown := data.keys() - EXPERIMENT_FIELDS:
         raise ValueError(f"{path}: unknown experiment fields: {', '.join(sorted(unknown))}")
+    # Keep automatic all-resource selection for existing v1 files only.
+    if "schema" not in data and not {"components", "skills", "skill_slots", "target", "targets"} & data.keys():
+        raise ValueError('请指定优化范围，例如 components = ["system_prompt"] 或 skills = "existing"')
     platform = load_platform_config(platform_config, recorded=recorded_platform)
     if platform is None:
         raise ValueError("No platform configuration. 请复制 configs/platform.example.toml "
                          "为 configs/platform.toml 并填写，或设置 RSI_CONFIG")
-    business_ref = required_text(data, "business")
-    benchmark_ref = required_text(data, "benchmark") if "benchmark" in data else None
-    optimizer_ref = required_text(data, "optimizer")
     defaults = platform.defaults
-    reflection_ref = required_text(data if "worker" in data else defaults, "worker")
+    business_ref = platform.resolve_ref("businesses", _select(data, "business", platform.entries["businesses"]))
     deployment = platform.entry("businesses", business_ref, BUSINESS_FIELDS)
+    worker = _select(data, "worker", platform.entries["workers"], fallback=defaults.get("worker"))
+    reflection_ref = platform.resolve_ref("workers", worker)
     reflection_model = dict(platform.entry("workers", reflection_ref, REFLECTION_FIELDS))
-    benchmark_entry = platform.entry("benchmarks", benchmark_ref, BENCHMARK_FIELDS) if benchmark_ref else {}
-    name, optimizer_version = reference(optimizer_ref)
+    if "proposal_file" in reflection_model and "mode" not in reflection_model:
+        raise ValueError("A worker with proposal_file requires an explicit fixture mode")
+    reflection_model.setdefault("mode", "chat-completions")
 
     # The selected platform version of an optimizer pins its upstream commit.
+    selected = required_text(data, "optimizer")
+    name, optimizer_version = reference(selected) if "@" in selected else (selected, None)
     optimizer = resolve_optimizer(name, version=optimizer_version)
-    if (optimizer.benchmark_adapter is not None) != (benchmark_ref is not None):
-        requirement = "requires" if optimizer.benchmark_adapter is not None else "does not accept"
-        raise ValueError(f"{optimizer_ref} {requirement} a Benchmark")
+    optimizer_ref = f"{optimizer.name}@{optimizer.version}"
+    benchmark_ref = _select_benchmark(platform, data, deployment, optimizer)
+    benchmark = _benchmark_settings(platform, benchmark_ref)
     if archived_inputs is None:
         with step("读取实验输入", "检查 evidence 注册名、文件格式、路径和版本。"):
             inputs = _experiment_inputs(data.get("evidence", []), platform, optimizer, business_ref)
     else:
         directory, identities = archived_inputs
         inputs = tuple(restore_input_snapshot(identity, directory) for identity in identities)
+    components, skill_slots = _edit_scope(data)
     target = required_text(data, "target") if "target" in data else None
     if target is not None and (optimizer.target_limit != 1 or "targets" in data):
         raise ValueError("Use target only for a single-target optimizer, without [[targets]]")
 
     baseline_digest = data.get("baseline_digest")
     if baseline_digest is not None and (not isinstance(baseline_digest, str) or not HEX.fullmatch(baseline_digest)
-                                        or not (data.get("targets") or target)):
+                                        or not (data.get("targets") or target or components or skill_slots)):
         raise ValueError("baseline_digest requires an explicit target and the SHA-256 from rsi discover")
-    slot = required_text(data, "slot") if "slot" in data else required_text(deployment, "default_slot")
     slots = deployment.get("slots", {})
+    default_slot = required_text(deployment, "default_slot") if "default_slot" in deployment else None
+    slot = _select(data, "slot", slots, fallback=default_slot)
     slot_data = slots.get(slot) if isinstance(slots, dict) else None
     if not isinstance(slot_data, dict):
         raise ValueError(f"{business_ref} has no Harness slot {slot}")
     business = _business_connection(deployment, slot_data, uses_benchmark=benchmark_ref is not None)
-    git, repository_registration = _harness_repository(platform, slot_data, business["agent_id"])
+    git, repository_registration = _harness_repository(platform, slot_data, business["agent_id"], slot)
     runtime_assertions = tuple(reference(value) for value in
                                (slot_data.get("expected_runtime"), data.get("expected_runtime"))
                                if value is not None)
     _apply_baseline(data, git)
-    benchmark = _benchmark_settings(benchmark_ref, benchmark_entry)
     recorded_reflection = {key: value for key, value in reflection_model.items() if key != "proposal_file"}
     if "proposal_file" in reflection_model:
         proposal = Path(required_text(reflection_model, "proposal_file")).expanduser()
@@ -154,7 +187,8 @@ def read_experiment(path: Path, *, platform_config: Path | None = None, recorded
         parameters=_optimizer_parameters(data.get("parameters", {}), platform, optimizer_ref, optimizer),
         budget=_run_budget(defaults, data, uses_benchmark=benchmark is not None),
         capture=defaults.get("capture", {}) | table(data, "capture", CAPTURE_FIELDS),
-        targets=_edit_targets(data.get("targets", []), native=optimizer.operation == BUNDLE_OPERATION),
+        components=components, skill_slots=skill_slots,
+        targets=_edit_targets(data.get("targets"), native=optimizer.operation == BUNDLE_OPERATION),
         target=target, baseline_digest=baseline_digest, registrations=registrations, platform=platform, inputs=inputs,
     )
 
@@ -187,16 +221,17 @@ def _optimizer_parameters(params, platform: PlatformConfig, optimizer_ref: str, 
     if not isinstance(params, dict):
         raise ValueError("parameters must be a table")
     if params.keys() & {"source_archive", "sandbox_image"}:
-        raise ValueError("Register source_archive and sandbox_image in platform.toml optimizer_artifacts")
+        raise ValueError("Register source_archive and sandbox_image in [[artifact]] in platform.toml")
     artifacts = platform.optimizer_artifacts(optimizer_ref)
     if optimizer.image is not None and "sandbox_image" in artifacts:
         raise ValueError(f"{optimizer_ref} pins its sandbox image in the optimizer release")
     return {**artifacts, **params}
 
 
-def _benchmark_settings(benchmark_ref: str | None, entry: dict) -> dict | None:
+def _benchmark_settings(platform: PlatformConfig, benchmark_ref: str | None) -> dict | None:
     if benchmark_ref is None:
         return None
+    entry = platform.entry("benchmarks", benchmark_ref, BENCHMARK_FIELDS)
     benchmark_id, version = reference(benchmark_ref)
     settings: dict = {"benchmark_id": benchmark_id, "version": version}
     if "expected_package_digest" in entry:
@@ -211,22 +246,62 @@ def _benchmark_settings(benchmark_ref: str | None, entry: dict) -> dict | None:
     return settings
 
 
+def _edit_scope(data: dict) -> tuple[tuple[str, ...], int]:
+    """Lower the three Skill modes to existing component selection and a creation limit."""
+    if {"components", "skills", "skill_slots"} & data.keys() and {"targets", "target"} & data.keys():
+        raise ValueError("Choose components and skills or explicit targets, not both")
+    components = data.get("components", [])
+    if "components" in data and (not isinstance(components, list) or not components
+                                 or not all(isinstance(name, str) and name.strip() for name in components)
+                                 or len(components) != len(set(components))):
+        raise ValueError("components requires a nonempty list of unique names")
+    mode = data.get("skills")
+    if mode is not None:
+        if mode not in ("existing", "new", "both"):
+            raise ValueError('skills 请选择 "existing"、"new" 或 "both"')
+        if "skills" in components:
+            raise ValueError('请从 components 中移除 "skills"，由 skills 模式统一控制')
+        if mode in ("existing", "both"):
+            components = [*components, "skills"]
+    slots = 0
+    if mode in ("new", "both"):
+        slots = data.get("skill_slots", 1)
+        if type(slots) is not int or not 1 <= slots <= MAX_FILES:
+            raise ValueError(f"skill_slots 必须是 1 到 {MAX_FILES} 之间的整数")
+    elif "skill_slots" in data:
+        raise ValueError('skill_slots 只适用于 skills = "new" 或 "both"')
+    return tuple(components), slots
+
+
 def _edit_targets(targets, *, native: bool) -> tuple[EditTarget, ...]:
+    if targets is None:
+        return ()
+    if not isinstance(targets, list) or not targets:
+        raise ValueError("targets must be a nonempty list. Omit it to allow automatic selection")
     selections = []
-    target_fields = {"id", "path", "component", "operation", "projection", "writable"}
+    target_fields = {"id", "path", "component", "projection", "writable"}
     if native:
         target_fields.add("choices")
     allowed = ({"replace_native_resource", "create_native_file", "delete_native_file"}
                if native else {"replace_text", "replace_skill_body", "create_text_file"})
-    if not isinstance(targets, list):
-        raise ValueError("Experiment targets must be a list")
     for row in targets:
-        if not isinstance(row, dict) or row.keys() - target_fields:
+        if not isinstance(row, dict):
             raise ValueError("Invalid experiment target")
         operation = required_text(row, "operation")
         if operation not in allowed:
             raise ValueError(f"Unknown target operation: {operation}")
-        selections.append(EditTarget(operation, {key: value for key, value in row.items() if key != "operation"}))
+        resource = row.copy()
+        del resource["operation"]
+        description = None
+        if operation == "create_text_file" and row.get("component") == "skills":
+            required_text(resource, "path")
+            description = required_text(resource, "description").strip()
+            del resource["description"]
+            if resource.get("writable", True) is not True:
+                raise ValueError("New Skill targets must be writable")
+        if resource.keys() - target_fields:
+            raise ValueError("Invalid experiment target")
+        selections.append(EditTarget(operation, resource, description))
     return tuple(selections)
 
 
@@ -249,7 +324,7 @@ def _experiment_inputs(refs, platform, optimizer, business_ref):
     snapshots = []
     for ref in refs:
         entry = platform.entry("evidence", ref, {"kind", "source", "expected_digest", "business"})
-        if "business" in entry and reference(entry["business"]) != reference(business_ref):
+        if "business" in entry and platform.resolve_ref("businesses", required_text(entry, "business")) != business_ref:
             raise ValueError(f"Evidence {ref} is registered for a different business")
         kind = required_text(entry, "kind")
         if kind not in accepted:
@@ -260,13 +335,13 @@ def _experiment_inputs(refs, platform, optimizer, business_ref):
     return tuple(snapshots)
 
 
-def _harness_repository(platform: PlatformConfig, slot: dict, agent_id: str) -> tuple[dict, dict]:
+def _harness_repository(platform: PlatformConfig, slot: dict, agent_id: str, slot_name: str) -> tuple[dict, dict]:
     fields = {"base_url", "branch", "harness_repository", "harness_id", "expected_runtime", "source_trace_format", "runtime_id",
               "artifact_digest"}
     if slot.keys() - fields:
         raise ValueError("Invalid platform business slot. Reference a harness_repository registration")
-    identity = required_text(slot, "harness_repository")
-    harness_id = required_text(slot, "harness_id")
+    identity = platform.resolve_ref("harness_repositories", required_text(slot, "harness_repository"))
+    harness_id = required_text(slot, "harness_id") if "harness_id" in slot else slot_name
     entry = platform.entry("harness_repositories", identity, {"repository", "allowed_namespaces"})
     namespace = f"{agent_id}/{harness_id}"
     allowed = entry.get("allowed_namespaces")

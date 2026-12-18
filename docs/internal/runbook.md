@@ -1,6 +1,6 @@
 # 实验运行手册
 
-首次接入按[快速上手](../quickstart.md)配置服务。本页用于日常操作。下文假设使用示例配置，在已激活的项目虚拟环境中执行 `rsi`，也可加 `uv run` 前缀。
+首次接入按[内网服务器 CLI 操作指南](server-first-run.md)安装 `rsi` 并配置服务。下文假设使用示例配置，在项目根目录执行命令。
 
 [预算](#预算与并发) · [日志](#实时进度和退出状态) · [验收](#验收与归档检查) · [排障](#报错怎么读) · [发布与回滚](#git-仓库与版本规则)
 
@@ -8,33 +8,34 @@
 
 日常直接执行 `rsi run`。首次使用会按登记来源导入缺少的版本，下列命令仅用于提前准备或检查。
 
-在 [平台配置](../../configs/platform.example.toml) 的 `benchmarks."<id>@<version>".source` 设置 `directory@v1` 和 `path`，或 `http-export@v1` 和 `base_url`。凭据使用 `token_env`。题包可用 `expected_package_digest` 固定摘要。仅 HTTP 评分需要在同一登记下填写 `.grader`，适配器为 `http@v1`。
+在[平台配置](../../configs/platform.example.toml)的 `[[benchmark]]` 中登记 `name` 和 `ref`。`path` 读取目录，`url` 访问导出接口，两者只能选一个。可用 `expected_package_digest` 固定摘要。[远程题包与评分](server-first-run.md#远程题包)
 
 ```sh
-rsi benchmark import --ref invoice-payable@v2
+rsi benchmark import --ref payable
 rsi benchmark show invoice-payable v2
 ```
 
-导入后按固定版本从 `<state_dir>/benchmarks.sqlite3` 读取。更改题目或评分规则时登记新版本。无平台配置时可用 `RSI_BENCHMARK_REGISTRY` 指定独立题包库。[快照与评分契约](data-contracts.md#benchmark-快照与评分)
+命中 `<state_dir>/benchmarks.sqlite3` 时仍校验配置的来源字段，直接复用快照，不重新读取目录或导出服务。更改题目或评分规则须登记新版本。无平台配置时可用 `RSI_BENCHMARK_REGISTRY` 指定独立题包库。[快照与评分契约](data-contracts.md#benchmark-快照与评分)
 
 ## 登记、预检与运行
 
-仅在需要逐项审批或指定目标时使用以下流程。默认实验文件为 `configs/experiment.toml`。
+日常执行 `rsi run` 即可完成预检和实验。常用设置见[组件与技能模式](server-first-run.md#实验配置-configsexperimenttoml)，按资源 ID 授权或调算法时看[实验配置参考](experiment.md)。需要审批预检锁时按以下步骤操作。
 
 ```sh
 EXP=configs/experiment.toml
 RUN=.rsi/runs/pilot-01
-rsi discover "$EXP"
 rsi preflight "$EXP" --write-lock .rsi/pilot.lock.json
 rsi run --lock .rsi/pilot.lock.json --run-id pilot-01
 ```
 
 1. 默认基线取业务 `active_harness.git_commit`。首次部署前可显式选 `[baseline].tag` 或 `commit`。初始仓库按[接入规范](../external/harness-repository-handoff.md)准备。
-2. 核对 `selection` 中的资源、操作和可写范围。显式选择数组元素时把 `discover` 的 `baseline_digest` 放在实验 TOML 顶层、首个表之前。基线改变后重新核对下标。
+2. 核对 `selection` 的资源与可写范围。`components` 只选已有资源，空列表或任一类别不可用都会报错。精确指定数组元素时把 `discover` 的 `baseline_digest` 放在实验 TOML 顶层，基线变化后重新核对下标。
 3. 检查 `trial_budget`、业务版本、验收分集和镜像。启动消息按实际 JSON 编码必须小于 4 MiB，超限时缩小目标或输入。批量反馈可分行，单条仍受限。
-4. 配置、平台构建或运行条件改变后重新预检。省略 `--run-id` 时自动生成唯一 ID，手动指定时每轮换新值。指定 `--output` 时，运行目录为该路径下的 `<run-id>/`，相应调整 `RUN`。
+4. 使用 `--lock` 时，若配置、平台构建或运行条件改变，需重新生成并审批锁。省略 `--run-id` 时自动生成唯一 ID，手动指定时每轮换新值。指定 `--output` 时，运行目录为该路径下的 `<run-id>/`，相应调整 `RUN`。
 
 ## 预算与并发
+
+在实验文件里设置 `[budget]`、`[validation]` 和算法专属的 `[parameters]`。旧平台配置中的 `defaults.budget` 和 `defaults.validation` 仍有效，实验按字段覆盖。未指定时总请求上限 100、反思上限 20、并发和验收次数均为 1。
 
 | 设置 | 影响 |
 | --- | --- |
@@ -47,7 +48,9 @@ rsi run --lock .rsi/pilot.lock.json --run-id pilot-01
 
 ### GEPA 0.1.4 的配置项
 
-[GEPA 模板](../../configs/gepa.experiment.example.toml)中的 `reflection_minibatch_size` 控制每次反思抽取的训练题数量，`seed` 控制算法采样。业务模型的随机性由业务端控制。GEPA 可提前淘汰候选，预算上限不等于实际执行次数。
+[GEPA 参数](experiment.md#gepa-v1)中的 `reflection_minibatch_size` 控制每次反思抽取的训练题数量，默认 3。`seed` 控制算法采样。业务模型的随机性由业务端控制。GEPA 可提前淘汰候选，预算上限不等于实际执行次数。
+
+`skills = "new"` 或 `"both"` 时，`skill_slots` 是新增上限，默认 1。OpenCode 按序预留 `skills/rsi-skill-1/SKILL.md` 等未占用路径，基线不变。GEPA 用生成正文的首行提取用途，RRSI 生成完整技能文件。候选可能只用部分槽位，也可能都不用。
 
 ## RRSI v1
 
@@ -58,7 +61,7 @@ docker build -t rsi-rrsi-worker:v1 backend/rsi_platform/integrations/optimizers/
 docker image inspect rsi-rrsi-worker:v1 --format '{{.Id}}'
 ```
 
-把完整镜像 ID 填入 `optimizer_artifacts."rrsi@v1".sandbox_image`。离线时还需预置对应版本的 `source_archive`。
+把完整镜像 ID 填入 `[[artifact]]` 的 `sandbox_image`，同时指定 `ref = "rrsi@v1"`。离线时还需预置对应版本的 `source_archive`。
 
 - `T` 为轮数，`m` 为每轮候选数，`k` 为每题试跑次数，`b_min` 和 `b_max` 限制单候选机制数。默认从基线重复测量估计 `delta`。
 - 业务须返回真实 token 用量。搜索只使用 `train`。原生选优和编辑历史保存在 `optimizer/native/frontier.json` 和 `edit-history.jsonl`。
@@ -110,6 +113,8 @@ cat "$RUN/state.json"
 
 ## Git 仓库与版本规则
 
+`run` 在本地归档后结束。只有人工执行 `publish` 才会推送远端 Harness 工作分支和新 Tag。以下命令中的 `RUN` 取自实验日志的 `directory`，`EXP` 为对应的实验配置。
+
 一个业务对应一个仓库。`main` 只存模板。业务和平台共用工作分支，默认 `work`。并行维护时在平台对应槽位设置 `branch = "opencode-2"`，为这套 Harness 分配独立 ID。首次发布前，业务需要先推送工作分支。实验锁固定目标分支和仓库，发布时以原锁为准。
 
 业务随时可以提交，定版再打 Tag。平台按业务上报的 SHA 或显式指定的 Tag、SHA 取基线。业务上报 `active_harness.dirty = true` 时先处理本地修改。实验候选保存在本轮 `harness.git`。人工确认验收结果后，用全仓库下一个编号发布。下面假设最新 Tag 为 `v1`。
@@ -129,9 +134,17 @@ rsi replay "$EXP" "$RUN/harness-bundle.json" --git-ref refs/tags/v2
 
 ## FDA 与 NMC 固定题包
 
-使用[研究平台模板](../../configs/research.platform.example.toml)，在实验配置里选择对应的题包引用。下表为复现实验时的原设置，两者均使用 `repeats = 3`。
+使用[研究平台模板](../../configs/research.platform.example.toml)，实验顶层选 `business = "fda"` 或 `business = "nmc"`。复现时将实验预算替换为下列设置，并在 `[validation]` 下补上对应业务的阈值。
+
+```toml
+[budget]
+max_trials = 400
+max_proposals = 60
+[validation]
+repeats = 3
+```
 
 | 业务与 Runtime | 题包 | 评分与阈值 |
 | --- | --- | --- |
-| `fda@v1` · 1.18.32 | `fdabench-report@lite-rs-train40-val20-s42` | HTTP，`trial_score_delta = 0.125` |
-| `nmc@v1` · 1.18.31 | `nmc-claims-retrieval@train35-val15-json2-339f1b02e2c5` | `json_fields`，`min_correct_delta = 2` |
+| `fda` · 1.18.32 | `report` | HTTP，`trial_score_delta = 0.125` |
+| `nmc` · 1.18.31 | `claims` | `json_fields`，`min_correct_delta = 2` |

@@ -1,63 +1,53 @@
-# Copy to configs/platform.toml. Fill in the business, Git and model settings.
-# See docs/quickstart.md for installation and the first experiment.
-schema = "rsi.platform-config.v1"
+# 复制为 platform.toml。每类登记可重复，name 在同类中唯一，使用小写字母、数字和连字符。
+# token_env 只填环境变量名。相对数据路径从本文件所在目录解析。
+schema = "rsi.platform-config.v1"  # 平台配置格式版本，保留此值
 
 [storage]
-# Relative paths are resolved from this TOML file. Use a persistent absolute path on servers.
-state_dir = "../.rsi"
+state_dir = "../.rsi"  # 存放题包库、算法源码缓存和实验归档，服务器建议填持久化绝对路径
 
-[defaults]
-worker = "reflection@v1"
+# 业务接入待联调确认。此处演示 Bearer，确认接口无需令牌时删除业务的 token_env。
+[[business]]
+name = "invoice"                                   # 业务短名，供实验的 business 引用
+agent_id = "invoice-service"                       # 与业务能力响应的 runtime.agent_id 一致
+deployment_revision = "invoice.v1"                 # 与 runtime.business_revision 一致
+url = "https://invoice-staging.example.invalid"    # 业务测试服务根地址，无需拼 /v1/capabilities
+token_env = "RSI_INVOICE_TOKEN"                    # 业务 API 令牌的环境变量名，配置后不能为空
+benchmark = "payable"                              # 默认题包短名，本轮可在实验里覆盖
+slot = "invoice"                                   # 业务端加载这套 Harness 的槽位名
+repo = "main"                                      # 下方仓库短名，与 Git 分支无关
+runtime = "opencode@1.18.32"                       # 要求业务实际运行的 Harness 类型和版本
+# harness_id = "invoice"                           # 仓库中的 Harness 标识，省略时等于 slot
+# branch = "work"                                  # 维护并发布候选的工作分支
+# timeout_seconds = 60                             # 业务请求超时，单位为秒
+# poll_seconds = 0.25                              # 查询异步任务状态的间隔秒数
 
-[defaults.budget]
-max_trials = 40
-max_proposals = 4
+# 同一业务有多个槽位时，删除上面的单槽位设置，改用以下列表。第二套仓库需另行登记和授权。
+# default_slot = "invoice"                         # 实验未选 slot 时使用的槽位
+# slots = [                                        # 每项独立声明槽位、仓库和运行时
+#   { slot = "invoice", repo = "main", runtime = "opencode@1.18.32" },
+#   { slot = "test", repo = "preview", runtime = "opencode@2.5.1" },
+# ]
 
-[defaults.validation]
-repeats = 1
+[[repo]]
+name = "main"                                         # 由业务的 repo 引用
+url = "git@github.com:example/invoice-harness.git"     # 业务 Harness 的 Git 地址
+allowed_namespaces = ["invoice-service/invoice"]       # 明确授权的 agent_id/harness_id，须与业务及仓库一致
 
-[businesses."invoice-staging@v1"]
-agent_id = "invoice-service"
-deployment_revision = "invoice.v1"
-default_slot = "invoice"
+[[benchmark]]
+name = "payable"                       # 由业务或实验的 benchmark 引用
+ref = "invoice-payable@v2"             # 题包清单的 benchmark_id@version，内容变化时换版本
+path = "../examples/invoice_benchmark" # 含 benchmark.json 和分集文件的本地目录
+# expected_package_digest = "替换为题包 SHA-256"   # 可选，防止同名同版本题包内容不符
+# 远程导出时删除 path，使用下面两项。远端评分另见 research.platform.example.toml。
+# url = "https://benchmark.example.invalid"         # 题包导出服务根地址
+# token_env = "BENCHMARK_TOKEN"                     # 导出接口需要认证时填写
 
-[businesses."invoice-staging@v1".connection]
-adapter = "http@v1"
-base_url = "https://invoice-staging.example.invalid"
-token_env = "RSI_INVOICE_TOKEN"
-# timeout_seconds = 120 # Set to cover business execution and attachment downloads.
-# poll_seconds = 1
-
-[businesses."invoice-staging@v1".slots.invoice]
-harness_repository = "invoice-harness@v1"
-harness_id = "invoice"
-# branch = "work"  # Override only for a parallel Harness. main is the template.
-expected_runtime = "opencode@1.18.32"
-
-[harness_repositories."invoice-harness@v1"]
-repository = "git@github.com:example/invoice-harness.git"
-allowed_namespaces = ["invoice-service/invoice"]
-
-[benchmarks."invoice-payable@v2".source]
-adapter = "directory@v1"
-path = "../examples/invoice_benchmark"
-
-[workers."reflection@v1"]
-mode = "chat-completions"
-url = "https://models.example.invalid/v1"
-model = "reflection-model"
-# model_version = "deployment-01"
-token_env = "RSI_REFLECTION_TOKEN"
-
-# Optional offline overrides. Otherwise run/preflight fetch missing sources and build the RRSI image.
-# [optimizer_artifacts."rrsi@v1"]
-# sandbox_image = "sha256:<64 hex characters>"
-# source_archive = "/path/to/rrsi-v1.tar.gz" # Optional override for a preinstalled archive.
-
-# Optional versioned input for a plugin that declares expert_guidance.
-# [evidence."invoice-guidance@v1"]
-# kind = "expert_guidance"
-# business = "invoice-staging@v1"
-# [evidence."invoice-guidance@v1".source]
-# adapter = "json@v1"
-# path = "../.rsi/evidence/invoice-guidance.v1.json"
+[[worker]]
+name = "reflection"                        # 反思模型短名，供实验的 worker 引用
+url = "https://models.example.invalid/v1"  # 模型网关前缀，平台自动追加 /chat/completions
+model = "reflection-model"                 # 网关接受的模型名或部署名
+token_env = "RSI_REFLECTION_TOKEN"         # 模型网关令牌变量
+# mode = "chat-completions"                # 默认调用协议
+# model_version = "deployment-01"           # 可选，记录实际模型版本，方便核查实验
+# timeout_seconds = 60                      # 每次模型请求的超时秒数
+# model_options = {temperature = 0.2, max_tokens = 4096}  # 采样温度和单次输出上限，需网关支持

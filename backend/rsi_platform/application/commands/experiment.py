@@ -52,7 +52,7 @@ def _prepare_optimizer(experiment: ExperimentInput, settings: Settings | Evidenc
             fetch_source(optimizer, source)
     config = settings.host_config()
     if optimizer.image is None and "sandbox_image" not in config.parameters:
-        with step("构建算法镜像", "检查 Docker 权限、基础镜像和软件源。离线可在 optimizer_artifacts 指定 sandbox_image。"):
+        with step("构建算法镜像", "检查 Docker 权限、基础镜像和软件源。离线可在 [[artifact]] 指定 sandbox_image。"):
             dockerfile = files(optimizer.package).joinpath("Dockerfile").read_bytes()
             config = replace(config, parameters={**config.parameters, "sandbox_image": build_image(dockerfile)})
     return configured_host(config)

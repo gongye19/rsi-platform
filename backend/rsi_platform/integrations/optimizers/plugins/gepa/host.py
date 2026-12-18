@@ -24,7 +24,11 @@ class GepaSearch(SearchHost):
         metric_budget = (remaining - round_cost) // repeats + 1
         if metric_budget <= len(val):
             raise ValueError("Trial budget cannot fit the seed, a proposal round, and paired validation")
+        bundle = self.config.native_bundle
+        new_skills = {grant.id: bundle.skill_descriptions.get(grant.path) for grant in bundle.grants
+                      if grant.create and grant.label == "skill"}
         return {
+            **({"new_skills": new_skills} if new_skills else {}),
             "seed_candidate": self.projection.seed, **inputs, "metric_budget": metric_budget,
             "max_proposals": self.config.max_proposals, "parameters": self.parameters,
         }

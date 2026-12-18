@@ -25,7 +25,7 @@ def load_run_benchmark(benchmark: dict, *, registry_path: Path | None = None) ->
     if "package_digest" in benchmark and required_text(benchmark, "package_digest") != snapshot.package_digest:
         raise ValueError("Registered Benchmark does not match the configured package_digest")
     if ("grader" in benchmark) != (snapshot.method == "http"):
-        raise ValueError("Only a registered HTTP evaluator requires a [benchmark.grader] table")
+        raise ValueError("Only an HTTP evaluator requires grader_url and grader_token_env in [[benchmark]]")
     return snapshot
 
 
@@ -51,7 +51,7 @@ def connect_registered_grader(registered: RegisteredBenchmark, benchmark: dict, 
     if not isinstance(config, dict) or not {"url", "token_env"} <= config.keys() <= {
         "url", "token_env", "timeout_seconds", "poll_seconds",
     }:
-        raise ValueError("Invalid [benchmark.grader] configuration")
+        raise ValueError("Check grader_url and grader_token_env in [[benchmark]]")
     remote = RemoteGrader(connection(config), registered.manifest["benchmark_id"], registered.version,
                           timeout=positive(config.get("timeout_seconds", 300), "benchmark.grader.timeout_seconds"),
                           interval=positive(config.get("poll_seconds", 0.25), "benchmark.grader.poll_seconds"))
@@ -76,18 +76,28 @@ def registration_snapshot(path: Path) -> RegisteredBenchmark:
     return entry_snapshot(identity, data, path.parent)
 
 
-def entry_snapshot(identity: tuple[str, str], data: dict, directory: Path) -> RegisteredBenchmark:
-    source = data.get("source")
+def source_adapter(source: dict) -> str:
+    """Validate a source without opening the directory or contacting the export service."""
     if not isinstance(source, dict):
-        raise ValueError("Benchmark registration requires a source table for import")
-    match source.get("adapter"):
-        case "directory@v1" if set(source) == {"adapter", "path"}:
-            snapshot = directory_snapshot(directory / Path(required_text(source, "path")).expanduser())
-        case "http-export@v1" if source.keys() <= {"adapter", "base_url", "token_env"}:
-            token_env = required_text(source, "token_env") if "token_env" in source else None
-            snapshot = http_snapshot(required_text(source, "base_url"), *identity, token_env)
-        case _:
-            raise ValueError("Unknown Benchmark source adapter or fields")
+        raise ValueError("Benchmark import requires a path or url")
+    adapter = source.get("adapter", "directory@v1" if "path" in source else "http-export@v1")
+    if adapter == "directory@v1" and source.keys() - {"adapter"} == {"path"}:
+        required_text(source, "path")
+    elif adapter == "http-export@v1" and source.keys() <= {"adapter", "base_url", "token_env"}:
+        required_text(source, "base_url")
+        if "token_env" in source:
+            required_text(source, "token_env")
+    else:
+        raise ValueError("Unknown Benchmark source adapter or fields. Choose path or url with optional token_env")
+    return adapter
+
+
+def entry_snapshot(identity: tuple[str, str], data: dict, directory: Path) -> RegisteredBenchmark:
+    source = data.get("source", {})
+    if source_adapter(source) == "directory@v1":
+        snapshot = directory_snapshot(directory / Path(source["path"]).expanduser())
+    else:
+        snapshot = http_snapshot(source["base_url"], *identity, source.get("token_env"))
     if (snapshot.manifest["benchmark_id"], snapshot.version) != identity:
         raise ValueError("Benchmark source identity does not match its registration")
     if "expected_package_digest" in data and snapshot.package_digest != required_text(data, "expected_package_digest"):

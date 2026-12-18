@@ -15,6 +15,7 @@ from rsi_platform.integrations.harnesses.git_manifest import OBJECT_ID, GitSnaps
 from rsi_platform.integrations.harnesses.inventory import indexed_resources, inventory_record
 from rsi_platform.integrations.harnesses.repository import HarnessRepository
 from rsi_platform.integrations.harnesses.runtimes import catalog_revision
+from rsi_platform.integrations.optimizers.compatibility import editable_resources
 from rsi_platform.protocols.diagnostics import step
 from rsi_platform.protocols.model import Binding
 from rsi_platform.protocols.validation import check_fields, positive, required_text
@@ -144,7 +145,7 @@ def registered_harness(experiment: ExperimentInput, *, frozen=None, local_root=N
     else:
         source = None
         progress("读取业务能力和当前 Harness 版本")
-        with step("连接业务服务", "检查 connection.base_url、token_env 和 GET /v1/capabilities。"):
+        with step("连接业务服务", "检查业务的 url、token_env 和 GET /v1/capabilities。"):
             endpoint = business_endpoint(business)
             capabilities = endpoint.capabilities(positive(business.get("timeout_seconds", 60), "business.timeout_seconds"))
         runtime = capabilities.get("runtime")
@@ -189,11 +190,19 @@ def _archived_runtime_id(experiment, source, family, version):
                 if all(binding.get(key) == value for key, value in expected.items())}
     if len(observed) == 1 and (runtime_id := next(iter(observed))):
         return runtime_id
-    raise ValueError("Archived evidence requires one matching Runtime ID or a registered slot.runtime_id")
+    raise ValueError("Archived evidence requires one matching Runtime ID or an explicit runtime_id on the slot")
 
 
 def discover(path: Path, *, platform_config: Path | None = None) -> dict:
-    resolved = registered_harness(read_experiment(path, platform_config=platform_config))
+    experiment = read_experiment(path, platform_config=platform_config)
+    resolved = registered_harness(experiment)
     source, binding = resolved.source, resolved.binding
-    return {**inventory_record(binding, source.baseline.files, resources=git_inventory(source, binding)),
-            "git_harness": source.identity}
+    resources = git_inventory(source, binding)
+    editable = editable_resources(binding, resources, experiment.optimizer)
+    inventory = inventory_record(binding, source.baseline.files, resources=resources)
+    for items in inventory["components"].values():
+        for item in items:
+            item["editable"] = item["id"] in editable
+    return {"optimizer": experiment.registrations["optimizer"]["ref"],
+            "editable_components": sorted({resources[key].component for key in editable}),
+            **inventory, "git_harness": source.identity}

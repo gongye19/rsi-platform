@@ -1,75 +1,142 @@
-# 内网服务器首跑
+# RSI CLI 操作指南 · 公司内网服务器
 
-实验机运行平台 CLI 和算法容器。业务测试服务继续处理任务、查库、鉴权和调用业务模型。实验机需要能访问业务 API、Harness Git 仓库、反思模型及选用的题包和评分服务。业务库由测试服务访问。
+首次接入按第 1、2 节安装并配置。以后进入项目根目录执行 **`rsi run`** 即可。运行自动预检，发布由审核人单独发起。
 
-## 1. 一次性准备
+下文以 Linux、GEPA 和已有的发票测试服务为例。实验机运行 RSI 和算法容器。业务服务负责加载候选、运行 OpenCode、查库和调用业务模型。
 
-把 [external 目录](../external/README.md) 整包给业务和评测负责人。收齐交接单，确认测试服务能隔离候选并允许重复执行。GEPA 和 RRSI 都需要 Benchmark，Trace 由每次试跑回传。
+## 1. 领到服务器后安装 CLI
 
-在装有 Python 3.11+、uv、Git、Docker 的实验机检出平台代码。从项目根目录执行下面两行。示例选 GEPA，选 RRSI 时把第二行的 `gepa` 换成 `rrsi`。复制命令保留现有配置。
+1. 运维在实验机上提供 Python 3.11+、uv、Git、Docker 和可写的持久化目录。运行账号要能使用 Docker，访问业务测试 API、Harness Git、反思模型和选用的题包、评分服务。外网受限时先按下文的[封闭内网配置](#封闭内网)准备依赖。
+2. 业务与评测负责人按[交接单](../external/README.md)提供测试接口、已推送的 Harness 基线和带评分规则的题包。确认候选隔离且允许重复执行。实验账号只需 Harness 仓库读权限，写权限留给发布账号。
+
+用实际运行实验的账号登录服务器。把示例地址换成公司托管的 **RSI 平台代码仓库** 地址。以下假设内网镜像保留了 `rsi-platform-v2` 分支。已有代码时进入项目根目录，从 `uv tool install .` 开始。
+
+```sh
+git clone --branch rsi-platform-v2 https://git.example.invalid/team/rsi-platform.git
+cd rsi-platform
+uv tool install .
+rsi
+```
+
+看到命令列表即安装成功。uv 已为当前账号创建独立环境，无需再执行 `uv sync`。若找不到 `rsi`，执行 `uv tool update-shell` 后重新登录。平台升级后在新版代码根目录用 `uv tool install --reinstall .` 更新 CLI。改 TOML 无需重装。
+
+## 2. 填好两份配置
+
+在仓库根目录复制模板。下例使用 GEPA，换用 RRSI 时把第二行的 `gepa` 换成 `rrsi`。`cp -n` 保留已有配置。
 
 ```sh
 cp -n configs/platform.example.toml configs/platform.toml
 cp -n configs/gepa.experiment.example.toml configs/experiment.toml
 ```
 
-## 2. 填好两份配置
+### 环境配置 `configs/platform.toml`
 
-[平台模板](../../configs/platform.example.toml) 只需每个环境配一次。将示例业务替换为交接单上的实际值。
+[平台模板](../../configs/platform.example.toml) 每个环境配一次。打开刚复制的 `configs/platform.toml`，按行内注释替换示例值。每个双括号区块登记一项，用 `name` 起短名，例如业务用 `benchmark = "payable"` 关联同名题包。
 
 | 配置位置 | 填什么 |
 | --- | --- |
-| `storage.state_dir` | 持久化目录，例如 `/srv/rsi/state`。平台账号要能创建目录并写文件。 |
-| `businesses` 和 `.connection` | 测试根地址（不拼 `/v1/capabilities`）、超时和凭据环境变量名。`agent_id`、`deployment_revision` 分别对应能力响应的 `runtime.agent_id`、`runtime.business_revision`。 |
-| `.slots` 和 `harness_repositories` | Git 地址、Harness ID、运行时版本，允许的命名空间为 `<agent_id>/<harness_id>`。默认分支 `work`。给运行账号配置 Git 读权限。 |
-| `benchmarks` | 题包解压目录内有 `benchmark.json` 和分集文件。登记名与清单的 `benchmark_id@version` 一致。远程导出和评分配置见下方。 |
-| `workers` | 反思模型网关、模型名、凭据环境变量名。业务模型由业务服务管理。 |
+| `[storage]` | 运行账号能写入的持久化目录，例如 `/srv/rsi/state`。 |
+| `[[business]]` | 业务测试 API 根地址、部署版本、Agent 标识、槽位及实际 OpenCode 版本。 |
+| `[[repo]]` | 业务 Harness 的 Git 地址、读取权限和授权范围。`repo = "main"` 引用仓库短名，工作分支默认 `work`。 |
+| `[[benchmark]]` | 实际题包版本和解压目录或[导出地址](#远程题包)。仓库自带的发票样例仅用于示范。 |
+| `[[worker]]` | 反思模型的网关前缀和模型名。业务 Agent 自己调用的模型由业务端配置。 |
 
-通过服务器的密钥管理方式注入各 `token_env` 指向的环境变量。模板使用 `RSI_INVOICE_TOKEN` 和 `RSI_REFLECTION_TOKEN`。所有相对数据路径以平台 TOML 所在目录为准。
+业务鉴权[尚待确认](../external/README.md)。示例用 `RSI_INVOICE_TOKEN` 提供 Bearer 凭据，确认无需令牌后可删除业务的 `token_env`。模型网关的 `RSI_REFLECTION_TOKEN` 单独配置。用公司密钥管理工具注入变量，TOML 只写变量名。相对数据路径从平台 TOML 所在目录解析。
 
-[实验模板](../../configs/gepa.experiment.example.toml) 选择本次的业务、题包、算法和预算。只改登记名和预算即可沿用其余示例参数。下面是使用模板中默认预算的精简示例。
+### 实验配置 `configs/experiment.toml`
+
+模板默认只改系统提示词。只优化技能时，用下表中的 `skills` 设置替换 `components` 行，保留 `[budget]` 里的试跑和反思上限。GEPA 和 RRSI 都支持以下三种模式。
+
+| 想做什么 | 模式 | 新增槽位 |
+| --- | --- | --- |
+| 只改已有技能 | `skills = "existing"` | 不填 |
+| 保留已有技能，只新增 | `skills = "new"` | `skill_slots = 2` 表示最多新增两个 |
+| 既改已有技能，也可新增。尚无技能时只新增 | `skills = "both"` | 同上 |
+
+例如，已有两个技能，本轮允许改这两个，最多再新增三个。在 `[budget]` 之前写下面两行即可。
 
 ```toml
-schema = "rsi.experiment.v1"
-business = "invoice-staging@v1"
-benchmark = "invoice-payable@v2"
-optimizer = "gepa@v1"
+skills = "both"
+skill_slots = 3
 ```
 
-## 3. 运行
+新增槽位默认 1 个。名称由平台分配，用途和内容由算法生成，未使用的槽位不创建文件。先确认业务支持加载新增技能。若还想优化系统提示词，保留 `components = ["system_prompt"]`。`rsi discover` 可查看已登记的资源，不派发试跑。
+
+多业务时加 `business = "invoice"`。需要固定组合时可选[版本模板](../../README.md)，调算法、验收或精确授权见[实验配置参考](experiment.md)。
+
+## 3. 运行实验
+
+在包含 `configs/` 的项目根目录执行下列命令。它会向测试服务派发任务并消耗模型额度。首轮想先核对预算和授权时，可选执行 `rsi preflight`，确认 `state=compatible` 并检查 `trial_budget` 和 `selection`。
 
 ```sh
-uv run --locked rsi run
+rsi run
 ```
 
-uv 按锁文件准备 Python 依赖。平台首次导入题包，读取业务当前加载的 Harness SHA，拉取基线，自动选择兼容目标，校验算法源码、镜像与预算，生成实验 ID 和版本锁。随后才会调用业务执行任务、评分、验收和归档。运行本身不会向远端推送。
+平台自动生成实验 ID、导入缺少的题包、读取业务当前加载的 Harness SHA、拉取基线、核对编辑范围、准备算法源码和镜像、检查预算。预检通过后保存版本锁，开始搜索和验收。
 
-想先检查接入时单独执行 `uv run --locked rsi preflight`。它也会准备缓存和镜像、读取业务能力及远端评分契约，但不派发试跑、不实际调用反思模型。无需先手动导入、发现组件或写锁。
+以下命令按需使用。
 
-终端的 `directory` 是本轮目录。用 `validation-report.json` 看验收结果，用 `experiment.lock.json` 查版本。`no_upgrade` 表示没有可发布的提升。`accepted` 后仍需人工决定是否[发布](runbook.md#git-仓库与版本规则)。
+| 需求 | 命令 |
+| --- | --- |
+| 查看命令和帮助 | `rsi` 或 `rsi run --help` |
+| 查看支持的运行时和算法 | `rsi catalog` |
+| 查看这份基线有哪些可选组件 | `rsi discover` |
+| 只做接入检查和依赖准备，检查后停止 | `rsi preflight` |
+| 指定本轮实验配置 | `rsi run experiments/other.toml` |
+
+## 4. 在服务器上查看结果
+
+终端实时打印进度。运行中看 `directory=`，结束时看结果 JSON 的 `output`。默认目录是 `<state_dir>/runs/<run_id>/`。先看 `state.json` 和 `run.log`，需要核对版本时看 `experiment.lock.json`。
+
+| 状态 | 如何处理 |
+| --- | --- |
+| `accepted` 且 `archive_state=complete` | 候选已通过验收并在本机归档。查看 `validation-report.json` 的逐题得分和 `harness-bundle.json` 的 `changed_slots`。 |
+| `no_upgrade` | 本轮结束。算法选回基线时会跳过独立验收，此时以 `state.json` 的原因字段为准。 |
+| `failed` 或手动中断 | 查看失败步骤和日志。Ctrl+C 退出码为 130，重试前确认远端任务是否仍在执行。 |
+
+**日常实验到此结束。** `rsi run` 将候选提交保存在实验目录的 `harness.git`，远端 Harness 工作分支和 Tag 由发布命令更新。
+
+## 5. 审核后手动发布（可选）
+
+确认验收报告、文件改动和目标仓库后，使用能读取完整实验目录且有 Harness 仓库写权限的账号操作。把示例路径换成日志打印的 `directory`，版本号换成仓库下一个编号。以下假设已有最新 Tag `v1`。
+
+```sh
+rsi publish /srv/rsi/state/runs/pilot-01 --version v2 --message "更新发票金额核对规则"
+```
+
+这条命令会核验归档和基线，再向远端推送工作分支和新 Tag。业务方自行选择加载时机。使用正式接收器时，将 `BUSINESS_RSI_HARNESS_VERSION` 设为 `v2` 并重启。回滚时切回之前已验收的 Tag 并重启。[发布与回滚细节](runbook.md#git-仓库与版本规则)
 
 ## 两种按需配置
 
-**远程题包**。用下表替换本地 `.source`。只有采用远端评分的题包才要保留 `.grader`。题目、评分规则或数据依赖变更时登记新版本。平台会复用同一版本已导入的不可变快照。
+### 远程题包
+
+在 `[[benchmark]]` 下保留 `name` 和 `ref`，用以下字段替换 `path`。仅远端评分需要 `grader_url` 和评分凭据。题目、评分规则或数据依赖变更时登记新版本，同一版本会复用已导入的快照。
 
 ```toml
-[benchmarks."invoice-payable@v2".source]
-adapter = "http-export@v1"
-base_url = "https://benchmark.example.invalid"
+url = "https://benchmark.example.invalid"
 token_env = "BENCHMARK_TOKEN"
-
-[benchmarks."invoice-payable@v2".grader]
-base_url = "https://grader.example.invalid"
-token_env = "GRADER_TOKEN"
+grader_url = "https://grader.example.invalid"
+grader_token_env = "GRADER_TOKEN"
 ```
 
-**封闭内网**。运维预置 uv 锁定的依赖、对应架构的算法镜像和固定版本的算法源码包。GEPA 需要 Docker 能按[固定镜像引用](../../backend/rsi_platform/integrations/optimizers/plugins/gepa/releases/v1.toml)查到镜像。RRSI 可预置[自建镜像](runbook.md#rrsi-v1)。在平台 TOML 中只登记使用的算法。
+### 封闭内网
+
+运维通过公司镜像源或预置缓存提供 Python 包和构建工具。`uv tool install .` 默认按 `pyproject.toml` 解析依赖。需要按项目锁定依赖版本时，在安装步骤改用以下两行，更新时给第二行加 `--reinstall`。
+
+```sh
+uv export --locked --no-emit-project --no-hashes -o /srv/rsi/packages/rsi-constraints.txt
+uv tool install --constraints /srv/rsi/packages/rsi-constraints.txt .
+```
+
+把算法源码包和匹配服务器架构的镜像导入实验机。GEPA 的源码摘要和 Docker 镜像引用见[版本清单](../../backend/rsi_platform/integrations/optimizers/plugins/gepa/releases/v1.toml)，Docker 必须能按清单中的完整 `image` 引用查到镜像。RRSI 可预置[自建镜像](runbook.md#rrsi-v1)。在平台 TOML 中只登记使用的算法。
 
 ```toml
-[optimizer_artifacts."gepa@v1"]
+[[artifact]]
+ref = "gepa@v1"
 source_archive = "/srv/rsi/packages/gepa-v1.tar.gz"
 
-[optimizer_artifacts."rrsi@v1"]
+[[artifact]]
+ref = "rrsi@v1"
 source_archive = "/srv/rsi/packages/rrsi-v1.tar.gz"
 sandbox_image = "sha256:替换为本机镜像完整ID"
 ```

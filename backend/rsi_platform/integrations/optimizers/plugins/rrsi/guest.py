@@ -122,7 +122,8 @@ def platform_domain(domain_type, task_result, config, smoke_tasks):
         def constitution(self, root):
             return ("Frozen edit plan (config fields are projected separately).\n" + json.dumps(targets, indent=2),
                     "Choose one or more compatible components based on the trial evidence. "
-                    "A new Skill needs valid name and description frontmatter. "
+                    "For a new Skill, infer its purpose from trial evidence. Use the reserved directory name as "
+                    "the YAML name, provide a description of when to use it, then write the Markdown instructions. "
                     "Code modules must use the pinned OpenCode runtime and existing dependencies.")
 
         def evolve_ids(self):

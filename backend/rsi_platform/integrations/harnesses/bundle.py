@@ -52,8 +52,10 @@ class NativeBundle:
     """Bind a platform edit plan to a frozen native baseline."""
 
     def __init__(self, binding: Binding, artifact: str, baseline: dict, grants: list, selected: list[str],
-                 *, evidence_stage: str = "native"):
+                 *, evidence_stage: str = "native", skill_descriptions: dict[str, str] | None = None):
         self.binding = binding
+        # Authoring hints belong to the experiment, never to the business loader's grants or baseline.
+        self.skill_descriptions = dict(skill_descriptions or {})
         self.component = BUNDLE_COMPONENT
         self.runtime_lock = runtime_lock(binding, artifact)
         if evidence_stage not in {"native", "fixture"}:

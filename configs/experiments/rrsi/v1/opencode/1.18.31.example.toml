@@ -1,0 +1,16 @@
+optimizer = "rrsi@v1"  # 优化算法和版本
+expected_runtime = "opencode@1.18.31"  # 核对业务运行时版本
+components = ["system_prompt"]  # 系统提示词（agent.<名称>.prompt），可在列表里多选
+# 可选 instructions_rules（规则）、agent_definitions（Agent 定义）
+# 以及 execution_policy（步数）、custom_tools（工具）、plugin_tool_system（插件）
+# 本版工具和插件分别位于 tools 和 plugins 目录。
+
+# 技能模式三选一，取消对应行的注释。只优化技能时，注释掉上面的 components 行。
+# skills = "existing"  # 只改已有技能
+# skills = "new"       # 保留已有技能，只允许新增
+# skills = "both"      # 既能改已有技能，也能新增
+# skill_slots = 2      # new 或 both 最多新增 2 个，省略时为 1。无需填写技能名和路径。
+
+[budget]
+max_trials = 120     # 业务试跑上限，含重试和验收
+max_proposals = 60  # 反思模型调用上限

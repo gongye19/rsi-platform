@@ -6,7 +6,7 @@
 
 ## 标准业务 HTTP
 
-业务执行完整流程，包括前处理、Runtime 和后处理。请求使用 JSON，按登记的环境变量提供 Bearer 凭据。双方约定并发、超时和数据保留时间。
+业务执行完整流程，包括前处理、Runtime 和后处理。请求使用 JSON。**业务鉴权待确认**。当前 HTTP 适配器配置 `token_env` 后读取非空环境变量，发送 `Authorization: Bearer …`。省略时不发该头。若网关要求其他认证方式，请先对齐适配方案。
 
 | 接口 | 约定 |
 | --- | --- |
@@ -53,6 +53,8 @@
 | `manifest` | 平台生成的完整内部清单，包含 Runtime、资源、候选和来源。`bundle_digest` 对应该清单。 |
 | `files` | 相对路径到 UTF-8 文件内容的映射。Git 根目录的 `AGENTS.md` 在协议中为 `project/AGENTS.md`。 |
 | `baseline_delta` | 变更路径对应的旧内容，新增文件填 `null`。 |
+
+联调新增 Skill 时，请分别验证基线和候选。基线中预留的路径没有文件，候选可能新增一份 `SKILL.md`。确认业务加载器会读取该路径，记录加载观察，实际调用时再报 `harness.used`。若仅支持固定清单，请先限定为优化已有 Skill。
 
 ## 终态与四类 Trace 数据
 

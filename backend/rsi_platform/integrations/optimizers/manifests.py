@@ -29,7 +29,7 @@ OPERATIONS = {TEXT_OPERATION, BUNDLE_OPERATION}
 CONTENT_ADDRESSED_IMAGE = re.compile(r"(?:[A-Za-z0-9./:_-]+@)?sha256:[0-9a-f]{64}")
 TEXT_ROLES = {
     "prompt": {REPLACE_TEXT, CREATE_TEXT_FILE},
-    "skill": {REPLACE_SKILL_BODY},
+    "skill": {REPLACE_SKILL_BODY, CREATE_TEXT_FILE},
 }
 
 
@@ -144,9 +144,11 @@ class OptimizerManifest:
         code = [root.joinpath("host.py"), root.joinpath("benchmark.py"), root.joinpath("compatibility.py"),
                 guest["guest_wire.py"], root.joinpath(projection)]
         # Runtime checks are part of native materialization and must stay pinned in experiment locks.
-        if self.operation == BUNDLE_OPERATION:
-            for family in sorted({rule.family for rule in self.runtime_rules}):
-                code.append(native_edit_source(family))
+        native_families = {rule.family for rule in self.runtime_rules
+                           if self.operation == BUNDLE_OPERATION
+                           or (rule.component == "skills" and rule.operation == CREATE_TEXT_FILE)}
+        for family in sorted(native_families):
+            code.append(native_edit_source(family))
         code.extend((plugin.joinpath("host.py"), guest[self.entrypoint]))
         if (trace := plugin.joinpath("trace.py")).is_file():
             code.append(trace)

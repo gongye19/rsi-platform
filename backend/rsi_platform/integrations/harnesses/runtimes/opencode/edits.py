@@ -2,13 +2,52 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 from rsi_platform.integrations.harnesses.documents import parse_document
+from rsi_platform.integrations.harnesses.native_files import MAX_FILES
 
 if TYPE_CHECKING:
     from rsi_platform.integrations.harnesses.selectors import Grant
+
+
+def reserve_skill_paths(files: dict[str, str], count: int) -> list[str]:
+    """Allocate stable paths without creating placeholders in the baseline."""
+    if len(files) + count > MAX_FILES:
+        raise ValueError(f"skill_slots 超出 Harness 文件上限，本轮最多可新增 {MAX_FILES - len(files)} 个 Skill")
+    occupied = set()
+    for path in files:
+        parts = path.casefold().removeprefix("project/.opencode/").split("/")
+        if len(parts) >= 2 and parts[0] == "skills":
+            occupied.add(parts[1])
+        if len(parts) >= 2 and parts[-1] == "skill.md":
+            occupied.add(parts[-2])
+    paths = []
+    index = 1
+    while len(paths) < count:
+        name = f"rsi-skill-{index}"
+        if name not in occupied:
+            paths.append(f"skills/{name}/SKILL.md")
+        index += 1
+    return paths
+
+
+def new_skill_name(path: str, paths: set[str]) -> str:
+    name = PurePosixPath(path).parent.name
+    if (not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name) or len(name) > 64
+            or path.removeprefix("project/.opencode/") != f"skills/{name}/SKILL.md"):
+        raise ValueError(f"Invalid new Skill path: {path}")
+    if any(other != path and other.casefold().endswith(f"/{name}/skill.md") for other in paths):
+        raise ValueError(f"Duplicate Skill name: {name}")
+    return name
+
+
+def skill_header(name: str, description: str) -> str:
+    if not description.strip() or len(description) > 1024:
+        raise ValueError("New Skill description must contain 1 to 1024 characters")
+    return f"---\nname: {json.dumps(name)}\ndescription: {json.dumps(description, ensure_ascii=False)}\n---\n"
 
 
 def validate_choices(grant: Grant) -> None:

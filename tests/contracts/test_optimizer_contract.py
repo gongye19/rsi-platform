@@ -107,11 +107,15 @@ class OptimizerContractTest(unittest.TestCase):
                 self.assertEqual((row["input"], row["output"], row["reason"]), ({}, "", ""))
                 self.assertNotIn("trace_digest", row)
 
-    def test_native_validators_affect_only_native_optimizer_locks(self):
+    def test_runtime_edit_code_is_pinned_for_native_edits_and_new_skill_headers(self):
+        body_only = replace(GEPA, runtime_rules=tuple(rule for rule in GEPA.runtime_rules
+                                                      if rule.operation != "create_text_file"))
+        body_digest = body_only.registration["implementation_digest"]
         digests = {opt.name: opt.registration["implementation_digest"] for opt in (RRSI, GEPA)}
         with patch("rsi_platform.integrations.optimizers.manifests.native_edit_source", return_value=Path(__file__)):
             self.assertNotEqual(RRSI.registration["implementation_digest"], digests["rrsi"])
-            self.assertEqual(GEPA.registration["implementation_digest"], digests["gepa"])
+            self.assertNotEqual(GEPA.registration["implementation_digest"], digests["gepa"])
+            self.assertEqual(body_only.registration["implementation_digest"], body_digest)
 
     def test_opencode_patch_releases_share_selectors_with_distinct_runtime_locks(self):
         versions = ("1.18.31", "1.18.32")
@@ -180,7 +184,9 @@ class OptimizerContractTest(unittest.TestCase):
             ("instructions_rules", "project/AGENTS.md", [], "replace_text"),
             ("system_prompt", "project/opencode.json", ["agent", "<id>", "prompt"], "replace_text"),
             ("skills", "skills/<id>/SKILL.md", [], "replace_skill_body"),
+            ("skills", "skills/<id>/SKILL.md", [], "create_text_file"),
             ("skills", "project/.opencode/skills", [], "replace_skill_body"),
+            ("skills", "project/.opencode/skills", [], "create_text_file"),
         ])
         self.assertEqual(active, targets("opencode", "1.18.32"))
         self.assertEqual({row["status"] for row in active}, {"verified"})

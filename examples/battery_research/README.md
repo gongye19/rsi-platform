@@ -6,10 +6,10 @@
 
 ## 跑一遍
 
-准备 OpenCode 1.18.31 CLI、同版本的原生 npm 依赖目录以及 Docker。在仓库根目录运行以下命令。
+按[安装指南](../../docs/internal/server-first-run.md)安装 `rsi`，准备 OpenCode 1.18.31 CLI、同版本的原生 npm 依赖目录以及 Docker。在仓库根目录运行以下命令。
 
 ```sh
-uv run rsi fetch-optimizer gepa /tmp/rsi-gepa.tar.gz
+rsi fetch-optimizer gepa /tmp/rsi-gepa.tar.gz
 uv run python tests/e2e/battery_gepa.py \
   --runtime /path/to/opencode \
   --modules /path/to/node_modules \
@@ -23,7 +23,7 @@ uv run python tests/e2e/battery_gepa.py \
 
 ## 从业务返回到算法输入
 
-业务使用已有 HTTP 路由承载原始运行状态、最终回答和候选回执，附上 OpenCode 的 JSONL、网关交互和交付物。平台的接入适配器从这些证据生成统一的四类记录。原版 GEPA 通过平台回调获得训练分数、输出、与 `AGENTS.md` 相关的运行证据；验证阶段只获得逐题分数所需的数据。 [平台数据结构](../../docs/internal/data-contracts.md#终态与四类-trace-数据) · [接入适配](../../docs/internal/data-contracts.md#标准业务-http) · [GEPA 数据](../../docs/internal/data-contracts.md#gepa-014-的内部输入)
+业务使用已有 HTTP 路由承载原始运行状态、最终回答和候选回执，附上 OpenCode 的 JSONL、网关交互和交付物。平台的接入适配器从这些证据生成统一的四类记录。原版 GEPA 通过平台回调获得训练分数、输出、与 `AGENTS.md` 相关的运行证据。验证阶段只获得逐题分数所需的数据。 [平台数据结构](../../docs/external/business-agent-handoff.md#终态与四类-trace-数据) · [接入适配](../../docs/internal/data-contracts.md#标准业务-http) · [GEPA 数据](../../docs/internal/data-contracts.md#gepa-014-的内部输入)
 
 ## 用公开 Benchmark 和真实模型跑实验
 

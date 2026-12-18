@@ -15,7 +15,7 @@ from unittest.mock import patch
 from rsi_platform.application.commands.benchmark import import_benchmark, list_benchmarks, show_benchmark
 from rsi_platform.application.setup.config import validation_policy
 from rsi_platform.integrations.benchmarks.importing import directory_snapshot, http_snapshot
-from rsi_platform.integrations.benchmarks.registration import load_run_benchmark
+from rsi_platform.integrations.benchmarks.registration import entry_snapshot, load_run_benchmark
 from rsi_platform.integrations.benchmarks.snapshot import RegisteredBenchmark, _split_metadata, evaluator
 from rsi_platform.integrations.benchmarks.store import BenchmarkRegistry
 from rsi_platform.protocols.model import BusinessResult, canonical, digest
@@ -57,10 +57,10 @@ class BenchmarkStoreTest(unittest.TestCase):
         registration = self.root / "registration.toml"
         registration.write_text('schema = "rsi.benchmark-registration.v1"\nid = "battery"\nversion = "v1"\n' + source)
         config.write_text('schema = "rsi.platform-config.v1"\n[storage]\nstate_dir = "."\n'
-                          '[benchmarks."battery@v1".source]\nadapter = "directory@v1"\npath = "source"\n')
+                          '[benchmarks.cells]\nref = "battery@v1"\nsource.path = "source"\n')
         registered = import_benchmark(directory=self.source, platform_config=config)
         self.assertEqual(registered["state"], "registered")
-        for options in ({"registration": registration}, {"ref": "battery@v1"}):
+        for options in ({"registration": registration}, {"ref": "battery@v1"}, {"ref": "cells"}):
             with self.subTest(options=options):
                 imported = import_benchmark(**options, platform_config=config)
                 self.assertEqual(imported, {**registered, "state": "existing"})
@@ -132,7 +132,10 @@ class BenchmarkStoreTest(unittest.TestCase):
 
         with serving(ThreadingHTTPServer(("127.0.0.1", 0), Export)) as server:
             with patch.dict(os.environ, {"BENCHMARK_TEST_TOKEN": "import-token"}):
-                remote = http_snapshot(f"http://127.0.0.1:{server.server_port}", "battery", "v1", "BENCHMARK_TEST_TOKEN")
+                source = {"base_url": f"http://127.0.0.1:{server.server_port}", "token_env": "BENCHMARK_TEST_TOKEN"}
+                remote = entry_snapshot(("battery", "v1"), {"source": source}, self.root)
+                with self.assertRaisesRegex(ValueError, "adapter or fields"):
+                    entry_snapshot(("battery", "v1"), {"source": {**source, "path": "source"}}, self.root)
         self.assertEqual(remote.identity, local.identity)
         self.assertEqual(self.registry.register(remote)["state"], "registered")
         self.assertEqual(self.registry.register(local)["state"], "existing")

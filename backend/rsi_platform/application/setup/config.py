@@ -43,6 +43,7 @@ def _prepare_bundle(experiment: ExperimentInput, harness: HarnessBaseline, *, re
             raise ValueError("Runtime version is registered for historical replay")
         require_runtime_pair(optimizer, binding.family, binding.runtime_version)
     files = source.baseline.files
+    descriptions = {item.resource["path"]: item.description for item in experiment.targets if item.description}
     if frozen_selection is not None:
         plan = frozen_selection
     elif experiment.targets:
@@ -52,9 +53,11 @@ def _prepare_bundle(experiment: ExperimentInput, harness: HarnessBaseline, *, re
     else:
         if experiment.baseline_digest is not None and experiment.baseline_digest != digest(files):
             raise ValueError("NATIVE_BASELINE_DRIFT: refresh rsi discover before choosing targets again")
-        plan = automatic_edit_plan(binding, files, git_inventory(source, binding), optimizer, target=experiment.target)
+        plan = automatic_edit_plan(binding, files, git_inventory(source, binding), optimizer,
+                                   target=experiment.target, components=experiment.components,
+                                   skill_slots=experiment.skill_slots)
     native_bundle = NativeBundle(binding, harness.artifact, files, plan, [item["id"] for item in plan],
-                                 evidence_stage=harness.evidence_stage)
+                                 evidence_stage=harness.evidence_stage, skill_descriptions=descriptions)
     if not replaying:
         projection = optimizer_projection(native_bundle, optimizer)
         for item, target in zip(plan, experiment.targets):
@@ -77,7 +80,7 @@ def _benchmark(experiment: ExperimentInput, selector: dict, replaying: bool) -> 
             raise
     entry = platform.entry("benchmarks", ref, BENCHMARK_FIELDS)
     if "source" not in entry:
-        raise ValueError(f'{ref} 尚未导入。请在 {platform.path} 中配置 [benchmarks."{ref}".source] 或先导入该版本')
+        raise ValueError(f"{ref} 尚未导入。请在 {platform.path} 对应题包下填写 path 或 url，或先导入该版本")
     progress("首次导入 Benchmark %s", ref)
     snapshot = entry_snapshot(identity, entry, platform.path.parent)
     BenchmarkRegistry(path).register(snapshot)
@@ -169,7 +172,7 @@ def validation_policy(budget: dict, benchmark: RegisteredBenchmark, optimizer: O
 
 def configured_host(config: SearchConfig | EvidenceConfig) -> SearchHost | EvidenceAnalysis:
     strategy = config.optimizer.host_strategy()
-    with step("配置反思模型", "检查 workers 下的模型地址、模型名及 token_env 指定的环境变量。"):
+    with step("配置反思模型", "检查反思模型的 url、model 及 token_env 指定的环境变量。"):
         reflection = ReflectionModel(config.reflection_model, config.max_proposals)
     if isinstance(config, SearchConfig) and config.optimizer.benchmark_adapter and issubclass(strategy, SearchHost):
         return strategy(config, reflection, run_guest)
