@@ -1,9 +1,10 @@
 # OpenCode Harness 目录与版本对照
 
-按业务实际运行的精确版本选择字段。以下路径相对业务项目目录。保留文件间的相对引用，提交方式见 [Harness 仓库交付](harness-repository-handoff.md)。
+按业务实际运行的 OpenCode 版本选择字段。用独立 Git 仓库交付，默认工作分支为 `work`。仓库根目录对应业务项目目录，保留文件间的相对引用。
 
 ```text
 项目目录/
+├── harness.json                  # 平台清单，放在仓库根目录
 ├── AGENTS.md
 ├── opencode.json                 # 或 opencode.jsonc
 └── .opencode/
@@ -14,7 +15,17 @@
     └── plugins/<plugin-id>.ts     # 2.5.1 也可使用插件包目录
 ```
 
-只提交业务实际加载的文件及其依赖。项目配置可位于根目录或 `.opencode/`。使用 `OPENCODE_CONFIG` 或 `OPENCODE_CONFIG_DIR` 时沿用指定的位置。已有的单数目录如 `agent/`、`command/`、`plugin/` 按实际加载方式保留。
+清单示例如下。将 `harness_id` 换成双方约定的标识，`runtime.version` 填实际版本。
+
+```json
+{
+  "format": "rsi.git-harness.v3",
+  "harness_id": "opencode",
+  "runtime": {"family": "opencode", "version": "1.18.32"}
+}
+```
+
+除清单外，只提交业务实际加载的文件及其依赖，密钥由部署环境提供。项目配置可位于根目录或 `.opencode/`。使用 `OPENCODE_CONFIG` 或 `OPENCODE_CONFIG_DIR` 时沿用指定的位置。已有的单数目录如 `agent/`、`command/`、`plugin/` 按实际加载方式保留。
 
 ## 各版本共用
 

@@ -2,8 +2,6 @@
 
 平台通过 HTTP 发送一条公开题目和一套候选 Harness，业务端在隔离目录加载候选，运行完整业务流程，返回结果和证据。请提供测试根地址、鉴权方式、超时与并发上限、一份能力响应和一份脱敏终态样例。不同路径或字段需要双方先对接适配器。
 
-当前接口的[完整终态 JSON 示例](business-trace-v2.example.json)使用演示业务数据。请用实际请求的 ID、摘要、版本和观测结果替换示例值。若能力接口声明了业务版本，终态还要在 `receipt.business_versions` 返回同一组实际版本。使用 RRSI 时请回传目标 Agent 的真实 `usage.total_tokens`。
-
 ## 标准业务 HTTP
 
 业务执行完整流程，包括前处理、Runtime 和后处理。请求使用 JSON。**业务鉴权待确认**。当前 HTTP 适配器配置 `token_env` 后读取非空环境变量，发送 `Authorization: Bearer …`。省略时不发该头。若网关要求其他认证方式，请先对齐适配方案。
@@ -41,7 +39,7 @@
 
 `active_harness.dirty` 必须为布尔值。为真时平台拒绝在未保存的环境下开跑。旧接口未返回此字段时仍可用，平台无法判断其工作区状态。请按启动时实际加载的 SHA 检查 HEAD 偏移、暂存、未暂存和未跟踪的文件。
 
-示例摘要和 SHA 需替换为实际制品和提交。`business_versions` 可省略，省略后平台无法验证这些版本。声明时填写业务代码的完整 SHA，无法固定数据版本时填 `null`，模型版本可选。成功和可计分失败的回执必须与声明一致。
+示例摘要和 SHA 需替换为实际制品和提交。`business_versions` 可省略，省略后平台无法验证这些版本。声明时填写业务代码的完整 SHA，无法固定数据版本时填 `null`，模型版本可选。成功或可计分失败时，`receipt.business_versions` 必须与能力接口的声明一致。
 
 ### 请求体和候选文件
 
@@ -68,7 +66,7 @@
 | `output`、`error` | 成功返回 `{media_type, content}` 和 `null`。失败返回 `null` 和 `{code, message, span_id}`，无法定位阶段时用根 span。 |
 | `receipt` | 成功或已激活候选时返回，未激活时为 `null`。包含请求和候选 ID、Git 引用、`native_digest`、`bundle_digest`、`session_id`、`binding`、`runtime_lock`、`activation_evidence`，按声明附业务版本。无原生会话时会话 ID 为 `null`。 |
 | `receipt.activation_evidence` | 原生加载使用 `kind=native_resources_loaded`，包含请求和会话 ID、`stage`、`tree_digest`、按资源 ID 记录的 `observations`，每个值为 `{kind, digest}`。 |
-| `usage` | 可选，汇总目标 Agent 的真实用量。缺失计数用 `null`，不混入反思或评分调用。 |
+| `usage` | 使用 RRSI 时须提供 `usage.total_tokens`，其他情况可省略用量。仅统计目标 Agent 的调用，未知计数填 `null`。 |
 
 `trace` 采用 `rsi.business-trace.v2`，包含 `format`、`request_id`、`trace_id` 和下列字段。没有事件或附件时使用空数组。
 

@@ -8,7 +8,7 @@ RSI Platform 在现有业务 Agent 上试跑不同的 Harness 配置，比较它
 
 | 我要做什么 | 入口 |
 | --- | --- |
-| 查看常用命令或体验发票示例 | [快速上手](docs/quickstart.md) |
+| 查看常用命令与操作演示 | [快速上手](docs/quickstart.md) · [RSI 操作演示（PDF）](docs/technical/RSI-操作演示.pdf) |
 | 了解项目设计 | [RSI Platform 技术架构与设计原理](docs/technical/RSI-Platform-技术架构与设计原理.md) |
 | 给接入方发要求 | [业务交付清单](docs/external/README.md) · [业务 API](docs/external/business-agent-handoff.md) · [Benchmark](docs/external/benchmark-handoff.md) · [Harness 仓库](docs/external/harness-repository-handoff.md) · [OpenCode 目录](docs/external/opencode-harness-template.md) |
 | 配置平台 | [通用平台模板](configs/platform.example.toml) · [FDA / NMC 多业务示例](examples/research.platform.example.toml) |
