@@ -32,10 +32,10 @@ def now():
 
 
 class NativeInvoiceService:
-    def __init__(self, root, token, facts, command, modules, upload_namespace, *, baseline_commit, business_versions):
+    def __init__(self, root, token, facts, command, modules, upload_namespace, *, baseline_commit, version_id):
         self.root, self.token, self.facts = root, token, facts
         self.command, self.modules, self.upload_namespace = command, modules, upload_namespace
-        self.baseline_commit, self.business_versions = baseline_commit, business_versions
+        self.baseline_commit, self.version_id = baseline_commit, version_id
         self.root.mkdir()
         self.lock, self.slots = threading.Lock(), threading.BoundedSemaphore(2)
 
@@ -43,8 +43,7 @@ class NativeInvoiceService:
         facts = {"runtime": self.facts, "evidence_stage": "native", "git_harness": self.upload_namespace,
                  "harness_bundle_format": UPLOAD_FORMAT, "trace_format": CANONICAL_TRACE_FORMAT,
                  "active_harness": {"git_commit": self.baseline_commit, "dirty": False}}
-        if self.business_versions is not None:
-            facts["business_versions"] = self.business_versions
+        facts["version_id"] = self.version_id
         return facts
 
     def run_runtime(self, workspace, native, task):
@@ -83,7 +82,7 @@ class NativeInvoiceService:
         key = body["request_id"]
         started = now()
         try:
-            candidate, native_bundle, delivery = restore_execution_upload(
+            candidate, native_bundle = restore_execution_upload(
                 body["harness_bundle"], self.facts, "native", **self.upload_namespace)
             family = self.facts["family"]
             allowed = {"project/AGENTS.md", OPENCODE_AGENT_FILE, SKILL_PATH}
@@ -108,16 +107,15 @@ class NativeInvoiceService:
             receipt = {
                 "request_id": key, "candidate_id": candidate.id, "native_digest": candidate.native_digest,
                 "binding": asdict(candidate.binding), "runtime_lock": native_bundle.runtime_lock, "session_id": session,
-                "activation_evidence": evidence, **delivery.reference(candidate.id),
+                "activation_evidence": evidence,
             }
-            if self.business_versions is not None:
-                receipt["business_versions"] = self.business_versions
+            receipt["version_id"] = self.version_id
             root = {"span_id": "business", "parent_span_id": None, "kind": "business", "name": "invoice_payable",
                     "started_at": started, "ended_at": now(), "status": "completed"}
             runtime = {"span_id": "runtime", "parent_span_id": "business", "kind": "runtime",
                        "name": self.facts["family"], "started_at": runtime_started, "ended_at": runtime_ended,
                        "status": "completed", "attributes": {"runtime_id": self.facts["runtime_id"],
-                                                             "session_id": session, "git_commit": delivery.commit}}
+                                                             "session_id": session, "candidate_id": candidate.id}}
             spans = [root, runtime]
             events = [
                 {"seq": 1, "span_id": "business", "at": started, "type": "step.input",
@@ -181,6 +179,8 @@ class QuietHandler(BaseHTTPRequestHandler):
         if self.path != "/v1/runs":
             return send(self, 404, {"error": "unknown route"})
         service = self.server.business
+        if self.headers.get("X-Platform-Version-Id") != str(service.version_id):
+            return send(self, 409, {"error": "inactive version_id"})
         try:
             body = read_object(self, limit=UPLOAD_BODY_LIMIT)
             validate_run_request(body, experiment=True)

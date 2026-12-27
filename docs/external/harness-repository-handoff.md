@@ -68,7 +68,32 @@ battery-agent/harness/
 }
 ```
 
-平台手动发布时自动填写 `experiment`，每版只记录本轮实验。它包含实验 ID、算法与版本、Benchmark 与版本、基线和候选提交、授权范围、两版平均分、验收状态、实验锁和报告的摘要值。业务接入时无需填写。
+业务提供四个必填值，即 `format`、`harness_id`、`runtime.family`、`runtime.version`。第五个值 `business_id` 可省略，填写时必须和仓库登记一致。业务无需手填实验信息。
+
+Workflow 实验验收后生成完整的本地 `harness/` 目录。人工运行 `publish.py` 时，脚本保持各组件原样，将目录清单转换为仓库约定的精简格式，自动生成五项 `experiment` 摘要。以下是一次本地联调结果。
+
+```json
+{
+  "format": "rsi.git-harness.v3",
+  "harness_id": "opencode",
+  "runtime": {
+    "family": "opencode",
+    "version": "1.18.32"
+  },
+  "experiment": {
+    "run_id": "search",
+    "optimizer": "gepa@v1",
+    "benchmark": {
+      "id": "battery",
+      "version": "wf-89817c50560b4bd24120bfe08f0b8bbf31a34fb307e31b3ef0385b4d1d6d2d0e"
+    },
+    "baseline_commit": "3b642e21a20de24722ce8a9ebddd91e0a0e54e5e",
+    "candidate_id": "89fd658a85aba713b97251ec983b632b5c3ce95f2fb505ef780cc93e5f53eeaf"
+  }
+}
+```
+
+`benchmark.version` 标识整份题集快照。实验锁的 `benchmark.snapshot.source_version_id` 给出唯一来源版本，快照内所有题目均与它一致。发布文件通过快照引用追溯来源。`baseline_commit` 记录基线提交，`candidate_id` 标识本次采用的候选。历史 Tag 按原格式核对。独立固定题包若有全局版本，仍可附带该字段。
 
 日常改 Skill 或规则只提交改动的文件。升级 OpenCode 时同步更新 `runtime.version`。普通升级沿用原分支。需要并行维护两套时，另开分支，例如 `opencode-2`，分配新的 Harness ID，并让平台登记对应分支和运行时。
 
@@ -116,7 +141,9 @@ git push origin refs/tags/v1
 
 ## 平台如何接手
 
-业务能力接口 `GET /v1/capabilities` 返回实际加载版本的完整 SHA 和工作区状态。例如：
+Workflow 实验在 `[baseline]` 中显式指定 Git 标签或完整提交号，预检读取并锁定基线。每道题的来源版本决定业务环境，本次上传的候选 Harness 优先于该环境中原有的 Harness。
+
+独立固定题包使用业务能力接口 `GET /v1/capabilities`，该接口返回实际加载版本的完整 SHA 和工作区状态。
 
 ```json
 {
@@ -129,7 +156,7 @@ git push origin refs/tags/v1
 
 真实工作目录可用 `git status --porcelain --untracked-files=normal` 检查改动，包括暂存区和未跟踪文件。工作目录与实际加载版本不一致时，也要报告 `dirty: true`。平台会暂停开跑。保存并推送、重新加载后再试，或恢复到已提交版本。只有已提交但没推送时，Git 可能显示干净，仍需确保远端能读取该 SHA。
 
-平台默认按实际加载的 SHA 取基线，实验候选留在平台本地。验收通过且人工决定发布后，平台才会同时更新工作分支和新 Tag。若分支已被业务推进或删除，平台停止发布并保留实验结果。请在新基线上重新验证。
+独立固定题包默认按实际加载的 SHA 取基线。实验候选留在平台本地。验收通过且人工决定发布后，平台才会同时更新工作分支和新 Tag。若分支已被业务推进或删除，平台停止发布并保留实验结果。请在新基线上重新验证。
 
 平台提交的 `RSI-Run` 可用来查询实验。业务改动后保留的 `experiment` 仅说明上次发布。正式接收器会核对当前提交和附注 Tag 中的验收凭据。业务普通 Tag 可以用于基线、手动部署和回滚。使用平台的正式发布接收器时，只能选择与当前运行环境匹配且通过验收的版本。
 

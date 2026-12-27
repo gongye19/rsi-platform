@@ -11,7 +11,7 @@ from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from platform_driver import PROJECT, cli, git, seed_git_demo
+from platform_driver import publish, PROJECT, cli, git, seed_git_demo
 from rsi_platform.infrastructure.files import write_json
 from rsi_platform.integrations.benchmarks.contracts import PACKAGE_FORMAT
 from rsi_platform.integrations.harnesses.inventory import resource_id
@@ -309,13 +309,13 @@ reflection_minibatch_size = 2
                 for row in validation["baseline"] + validation["candidate"]:
                     assert len({item["request_id"] for item in row["repetitions"]}) == args.validation_repeats
                     assert all(item["reused"] for item in row["repetitions"])
-            bundle = runs / "search" / "harness-bundle.json"
+            bundle = runs / "search" / "harness"
             # Moving the registered URL after the run must neither redirect publication nor historical replay.
             alternate_repo = root / "relocated.git"
             platform.write_text(platform.read_text(encoding="utf-8").replace(str(origin), str(alternate_repo)), encoding="utf-8")
-            release = cli(env, "publish", runs / "search", "--version", "v1")
+            release = publish(env, bundle, origin, "v1")
             assert not git(origin, "for-each-ref", "refs/heads/experiments")
-            replay = cli(env, "replay", config, bundle, "--git-commit", release["git_commit"],
+            replay = cli(env, "replay", config, bundle,
                          "--output", root, "--run-id", "sha-replay")
             assert replay["score"] == 1.0, replay
             assert not alternate_repo.exists()

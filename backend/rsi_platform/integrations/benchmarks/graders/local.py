@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 
 from rsi_platform.integrations.benchmarks.contracts import Case
+from rsi_platform.integrations.benchmarks.graders import mock_rubric
 from rsi_platform.protocols.json_output import parse_json_output
 from rsi_platform.protocols.model import digest
 from rsi_platform.protocols.validation import HEX, IDENTIFIER
@@ -12,6 +13,8 @@ JSON_METHODS = {"json_exact", "json_fields"}
 
 
 def valid_expected(method: str, expected) -> bool:
+    if method == "mock_rubric":
+        return mock_rubric.valid_reference(expected)
     if method == "text_exact":
         return isinstance(expected, str)
     if method == "json_exact":
@@ -45,6 +48,8 @@ def decode_json_output(case: Case, output: str, *, revision: str):
 
 def score_case(case: Case, output: str, method: str, raw: dict | None = None, *,
                revision: str = "1") -> tuple[float, str]:
+    if method == "mock_rubric":
+        return mock_rubric.score(case.expected, output)
     if method == "text_exact":
         score = exact_score(case, output)
         return score, "Output matched the reference" if score else "Output did not match the reference"

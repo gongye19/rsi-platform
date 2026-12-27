@@ -31,6 +31,16 @@ def cli(env: dict, *args, expect=0, timeout=420) -> dict:
         raise RuntimeError(proc.stderr + proc.stdout)
     return json.loads(proc.stdout) if expect == 0 else {"error": proc.stderr.strip()}
 
+def publish(env, folder, repo, version=None, *, expect=0):
+    args = [sys.executable, PROJECT / "publish.py", "--harness", folder, "--repo", repo]
+    if version:
+        args.extend(["--version", version])
+    proc = subprocess.run(args, cwd=PROJECT, env=env, text=True, capture_output=True, timeout=60)
+    if proc.returncode != expect:
+        raise RuntimeError(proc.stderr + proc.stdout)
+    return json.loads(proc.stdout) if expect == 0 else proc.stderr
+
+
 def seed_git_demo(root, editor, env, repository, runtime, files, index=None):
     baseline_ref = repository.release_ref("v0")
     source = root / "baseline-source"

@@ -10,7 +10,7 @@ PACKAGE_FORMAT = "rsi.benchmark.v2"  # a directory package; importing turns it i
 VALIDATION_SPLIT = "val"
 SEARCH_SPLITS = ("train", VALIDATION_SPLIT)
 HOLDOUT = "holdout"
-GRADERS = {"text_exact", "json_exact", "json_fields", "artifact_checks"}
+GRADERS = {"text_exact", "json_exact", "json_fields", "artifact_checks", "mock_rubric"}
 PRIVATE_FIELDS = {"answer", "expected", "reference", "ground_truth"}
 
 
@@ -27,6 +27,7 @@ class Case:
     public: dict
     expected: object
     tags: tuple[str, ...] = ()
+    version_id: int | None = None
 
 
 @dataclass(frozen=True)

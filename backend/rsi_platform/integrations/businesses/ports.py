@@ -5,15 +5,13 @@ from typing import Protocol
 
 from rsi_platform.integrations.businesses.http_runner import HttpBusinessEndpoint
 from rsi_platform.integrations.harnesses.bundle import NativeBundle
-from rsi_platform.integrations.harnesses.git_manifest import GitDelivery
 from rsi_platform.protocols.model import BusinessResult, Candidate
 
 
 class BusinessRunner(Protocol):
     """Execute a complete business task against an uploaded native candidate."""
 
-    def run_bundle(self, candidate: Candidate, task: dict, request_id: str,
-                   delivery: GitDelivery, upload: dict) -> BusinessResult: ...
+    def run_bundle(self, candidate: Candidate, task: dict, request_id: str, upload: dict, *, version_id: int | None = None) -> BusinessResult: ...
 
 
 class BusinessEndpoint(Protocol):

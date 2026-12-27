@@ -15,6 +15,7 @@ from rsi_platform.application.setup.platform import (
     table,
 )
 from rsi_platform.integrations.benchmarks.registration import BENCHMARK_FIELDS
+from rsi_platform.integrations.benchmarks.workflow import review_filter
 from rsi_platform.integrations.harnesses.bundle import BUNDLE_OPERATION
 from rsi_platform.integrations.harnesses.git_manifest import work_branch
 from rsi_platform.integrations.harnesses.native_files import MAX_FILES
@@ -27,7 +28,7 @@ from rsi_platform.protocols.validation import HEX, required_text
 EXPERIMENT_SCHEMA = "rsi.experiment.v1"
 EXPERIMENT_FIELDS = {"schema", "business", "benchmark", "optimizer", "worker", "slot", "components", "target", "targets", "parameters",
                      "skills", "skill_slots", "budget", "validation", "baseline", "baseline_digest", "expected_runtime",
-                     "capture", "evidence"}
+                     "capture", "evidence", "source_version_id", "review_status", "reviewed_only", "case_revisions", "validation_case_ids"}
 BUSINESS_FIELDS = {"agent_id", "deployment_revision", "benchmark", "default_slot", "connection", "slots"}
 REFLECTION_FIELDS = {"mode", "url", "model", "model_version", "token_env", "timeout_seconds", "model_options", "proposal_file"}
 
@@ -136,6 +137,26 @@ def read_experiment(path: Path, *, platform_config: Path | None = None, recorded
     optimizer_ref = f"{optimizer.name}@{optimizer.version}"
     benchmark_ref = _select_benchmark(platform, data, deployment, optimizer)
     benchmark = _benchmark_settings(platform, benchmark_ref)
+    if benchmark and benchmark["version"] == "workflow":
+        version_id = data.get("source_version_id")
+        if type(version_id) is not int or not 0 < version_id < 2**63:
+            raise ValueError("Set source_version_id to one positive integer for @workflow")
+        if "grader" in benchmark:
+            raise ValueError("@workflow uses the local frozen rubric. Remove the HTTP grader configuration")
+        benchmark["source_version_id"] = version_id
+        benchmark["review_status"] = review_filter(data)
+        if "case_revisions" in data:
+            if not isinstance(data["case_revisions"], dict) or not data["case_revisions"]:
+                raise ValueError("case_revisions must be a nonempty table")
+            benchmark["case_revisions"] = data["case_revisions"]
+        if "validation_case_ids" in data:
+            val = data["validation_case_ids"]
+            if (not isinstance(val, list) or not val
+                    or any(not isinstance(v, str) or not v.strip() for v in val) or len(set(val)) != len(val)):
+                raise ValueError("validation_case_ids must contain distinct nonempty case IDs")
+            benchmark["validation_case_ids"] = sorted(val)
+    elif {"source_version_id", "review_status", "reviewed_only", "case_revisions", "validation_case_ids"} & data.keys():
+        raise ValueError("source_version_id, review_status, case_revisions and validation_case_ids require an @workflow Benchmark")
     if archived_inputs is None:
         with step("读取实验输入", "检查 evidence 注册名、文件格式、路径和版本。"):
             inputs = _experiment_inputs(data.get("evidence", []), platform, optimizer, business_ref)

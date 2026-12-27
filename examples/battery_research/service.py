@@ -226,7 +226,7 @@ class ResearchBusiness:
         spans, events = [], []
         runtime_id = None
         try:
-            candidate, native_bundle, delivery = restore_execution_upload(body["harness_bundle"], self.facts, "native",
+            candidate, native_bundle = restore_execution_upload(body["harness_bundle"], self.facts, "native",
                                                                    **self.namespace)
             self.check_harness_files(candidate.native["files"])
             native = workspace / "harness"
@@ -242,7 +242,7 @@ class ResearchBusiness:
             runtime_ended = now()
             runtime = span(runtime_id, "run", "execute_research_agent", "runtime", runtime_started, runtime_ended)
             runtime["attributes"] = {"runtime_id": candidate.binding.runtime_id, "session_id": session,
-                                     "git_commit": delivery.commit}
+                                     "candidate_id": candidate.id}
             spans.append(runtime)
             used = self.lookup_evidence(native_events, workspace)
             calls = [json.loads(line) for line in (workspace / "provider.jsonl").read_bytes().splitlines()]
@@ -252,7 +252,7 @@ class ResearchBusiness:
                         "stage": "native", "tree_digest": native_bundle.observe_tree(native, candidate), "observations": observations}
             receipt = {"request_id": request_id, "session_id": session, "native_digest": candidate.native_digest,
                        "binding": asdict(candidate.binding), "runtime_lock": native_bundle.runtime_lock, "activation_evidence": evidence,
-                       **delivery.reference(candidate.id)}
+                       "candidate_id": candidate.id}
             checked = self.verify(reply, used)
             answer = {**reply, "verified": checked}
             write_json(workspace / "research-answer.json", {"answer": answer, "evidence": used})

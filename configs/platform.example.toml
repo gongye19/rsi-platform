@@ -16,6 +16,8 @@ benchmark = "payable"                              # 默认题包短名，本轮
 slot = "invoice"                                   # 业务端加载这套 Harness 的槽位名
 repo = "main"                                      # 下方仓库短名，与 Git 分支无关
 runtime = "opencode@1.18.32"                       # 要求业务实际运行的 Harness 类型和版本
+# runtime_id = "invoice.runtime"                   # Workflow 使用与业务约定的运行时标识
+# artifact_digest = "<64 位小写十六进制 SHA-256>"   # 使用精简版 harness.json 时登记运行时制品摘要
 # harness_id = "invoice"                           # 仓库中的 Harness 标识，省略时等于 slot
 # branch = "work"                                  # 维护并发布候选的工作分支
 # timeout_seconds = 60                             # 业务请求超时，单位为秒
@@ -40,7 +42,13 @@ path = "../examples/invoice_benchmark" # 含 benchmark.json 和分集文件的�
 # expected_package_digest = "替换为题包 SHA-256"   # 可选，防止同名同版本题包内容不符
 # 远程导出时删除 path，使用下面两项。多业务与远端评分见 ../examples/research.platform.example.toml。
 # url = "https://benchmark.example.invalid"         # 题包导出服务根地址
-# token_env = "BENCHMARK_TOKEN"                     # 导出接口需要认证时填写
+# token_env = "PACKAGE_EXPORT_TOKEN"                     # 导出接口需要认证时填写
+
+# 同机 Workflow 只需登记数据库文件，实验中选择来源版本和核验状态。
+# [[benchmark]]
+# name = "battery"
+# ref = "battery@workflow"
+# path = "../../benchmark-workflow/data/sqlite/workflow.sqlite"
 
 [[worker]]
 name = "reflection"                        # 反思模型短名，供实验的 worker 引用

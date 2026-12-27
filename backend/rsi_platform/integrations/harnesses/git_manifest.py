@@ -14,7 +14,7 @@ from rsi_platform.protocols.validation import HEX, IDENTIFIER
 
 FULL_FORMAT = "rsi.git-harness.v2"
 COMPACT_FORMAT = "rsi.git-harness.v3"
-UPLOAD_FORMAT = "rsi.git-harness-upload.v1"
+UPLOAD_FORMAT = "rsi.harness-upload.v2"
 OBJECT_ID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
 REF = re.compile(r"refs/(?:heads|tags)/[A-Za-z0-9_./-]+")
 
@@ -46,7 +46,7 @@ def checked_ref(value: object) -> str:
     return value
 
 
-def compact_manifest(manifest: dict, *, include_experiment: bool = True) -> dict:
+def compact_manifest(manifest: dict, *, include_experiment: bool = True, legacy: bool = False) -> dict:
     """Project the release receipt into the checkout. Older releases only have the header."""
     runtime = manifest["runtime"]
     header = {"format": COMPACT_FORMAT, "harness_id": manifest["harness_id"],
@@ -55,22 +55,27 @@ def compact_manifest(manifest: dict, *, include_experiment: bool = True) -> dict
         return header
     origin = manifest["origin"]
     acceptance = origin["acceptance"]
-    selection = manifest["candidate"]["native"]["selection"]
-    # Expose the scope, never resource contents, allowed values or the full experiment config.
-    fields = ("component", "path", "selector", "writable", "create", "delete")
-    header["experiment"] = {
+    summary = header["experiment"] = {
         "run_id": origin["run_id"],
         "optimizer": origin.get("optimizer_registration", origin["algorithm"]),
         "benchmark": {"id": origin.get("benchmark_id"), "version": acceptance["benchmark_version"]},
         "baseline_commit": origin["baseline_commit"],
-        "candidate_commit": origin["candidate_commit"],
-        "targets": [{key: grant[key] for key in fields} for grant in selection],
-        "baseline_mean": acceptance["baseline_mean"],
-        "candidate_mean": acceptance["candidate_mean"],
-        "state": acceptance["state"],
-        "lock_digest": origin.get("lock_digest"),
-        "report_digest": acceptance["report_digest"],
+        **({"candidate_commit": origin["candidate_commit"]} if "candidate_commit" in origin
+           else {"candidate_id": manifest["candidate"]["candidate_id"]}),
     }
+    if "version_id" in origin:
+        summary["version_id"] = origin["version_id"]
+    elif "platform_version" in origin:
+        summary["platform_version"] = origin["platform_version"]
+    elif legacy:
+        # Reconstruct old annotated tags for verification only.
+        fields = ("component", "path", "selector", "writable", "create", "delete")
+        summary.update(
+            targets=[{key: grant[key] for key in fields} for grant in manifest["candidate"]["native"]["selection"]],
+            baseline_mean=acceptance["baseline_mean"], candidate_mean=acceptance["candidate_mean"],
+            state=acceptance["state"], lock_digest=origin.get("lock_digest"),
+            report_digest=acceptance["report_digest"],
+        )
     return header
 
 
@@ -129,27 +134,28 @@ class GitSnapshot:
     compact_baseline: bool = False
 
     def candidate(self) -> Candidate:
-        packed = self.manifest.get("candidate")
-        if not isinstance(packed, dict):
-            raise ValueError("Git ref does not contain an experiment or released candidate")
-        record = {**packed, "native": {**packed["native"], "files": self.files}}
-        candidate = Candidate(Binding(**record["binding"]), record["base_digest"], record["native"])
-        if candidate.record() != record:
-            raise ActivationRejected("Git harness files do not match the recorded candidate identity")
-        return candidate
+        return unpack_candidate(self.manifest, self.files)
 
     def delivery(self, ref: str) -> GitDelivery:
         return GitDelivery(self.commit, digest(self.manifest), ref)
 
+
+def unpack_candidate(manifest: dict, files: dict) -> Candidate:
+    packed = manifest.get("candidate")
+    if not isinstance(packed, dict):
+        raise ValueError("Missing candidate metadata")
+    record = {**packed, "native": {**packed["native"], "files": files}}
+    candidate = Candidate(Binding(**record["binding"]), record["base_digest"], record["native"])
+    if candidate.record() != record:
+        raise ActivationRejected("Harness files do not match the recorded candidate identity")
+    return candidate
 
 def validate_execution_ref(snapshot: GitSnapshot, ref: str) -> None:
     manifest = snapshot.manifest
     namespace = f"{manifest['business_id']}/{manifest['harness_id']}"
     origin = manifest["origin"]
     permitted = set()
-    if origin["stage"] == "experiment":
-        permitted.add(f"refs/heads/experiments/{namespace}/runs/{origin['run_id']}")
-    elif origin["stage"] == "released":
+    if origin["stage"] == "released":
         if "branch" in origin:
             permitted = {f"refs/tags/{origin['version']}", f"refs/heads/{origin['branch']}"}
         else:  # Legacy release commits carry their own manifest.
@@ -159,46 +165,38 @@ def validate_execution_ref(snapshot: GitSnapshot, ref: str) -> None:
 
 
 def restore_execution_upload(upload: dict, identity: dict, stage: str, *, business_id: str,
-                             harness_id: str) -> tuple[Candidate, NativeBundle, GitDelivery]:
+                             harness_id: str) -> tuple[Candidate, NativeBundle]:
     """Validate an uploaded candidate without a Git client or a baseline checkout.
 
     `identity` is the business's own `runtime_identity(...)`, the same object its capabilities report.
     """
     try:
-        if (not isinstance(upload, dict) or set(upload) != {"format", "reference", "manifest", "files", "baseline_delta"}
+        if (not isinstance(upload, dict) or set(upload) != {"format", "manifest", "files", "baseline_delta"}
                 or upload["format"] != UPLOAD_FORMAT):
-            raise ValueError("Unsupported Git harness upload")
-        reference = upload["reference"]
-        commit, ref = reference["git_commit"], reference["git_ref"]
-        if not OBJECT_ID.fullmatch(commit):
-            raise ValueError("Git harness upload requires an exact commit")
+            raise ValueError("Unsupported candidate upload")
         manifest, files = upload["manifest"], upload["files"]
         validate_manifest(manifest, files, business_id, harness_id)
         if manifest["runtime"] != {"family": identity["family"], "version": identity["runtime_version"],
                                    "artifact_digest": identity["artifact_digest"]}:
-            raise ValueError("Git harness upload has a different runtime")
-        snapshot = GitSnapshot(commit, manifest, files)
-        validate_execution_ref(snapshot, ref)
-        delivery = snapshot.delivery(ref)
-        candidate = snapshot.candidate()
-        if delivery.reference(candidate.id) != reference:
-            raise ValueError("Git harness upload differs from the requested candidate reference")
+            raise ValueError("candidate upload has a different runtime")
+        if manifest["origin"]["stage"] != "experiment":
+            raise ValueError("Expected a trial candidate")
+        candidate = unpack_candidate(manifest, files)
         delta = upload["baseline_delta"]
         if not isinstance(delta, dict) or len(delta) > 256:
-            raise ValueError("Invalid Git harness baseline delta")
+            raise ValueError("Invalid candidate baseline delta")
         baseline = files.copy()
         for path, before in delta.items():
             relative_path(path)
             if before == files.get(path):
-                raise ValueError("Git harness baseline delta includes an unchanged path")
+                raise ValueError("candidate baseline delta includes an unchanged path")
             if before is None:
                 del baseline[path]
             else:
                 baseline[path] = before
-        verified, native_bundle = restore_business_candidate(candidate.record(), identity, baseline, stage)
-        return verified, native_bundle, delivery
+        return restore_business_candidate(candidate.record(), identity, baseline, stage)
     except (TypeError, ValueError, KeyError, AttributeError) as exc:
-        raise ActivationRejected("Invalid Git harness upload") from exc
+        raise ActivationRejected("Invalid candidate upload") from exc
 
 
 def validate_manifest(manifest: dict, files: dict, business_id: str, harness_id: str) -> None:
@@ -227,7 +225,7 @@ def validate_manifest(manifest: dict, files: dict, business_id: str, harness_id:
         segment(origin.get("version"), "release version")
         if "branch" in origin:
             work_branch(origin["branch"])
-        if not _is_commit(origin.get("candidate_commit")):
+        if "candidate_commit" in origin and not _is_commit(origin["candidate_commit"]):
             raise ValueError("Git harness release requires its candidate commit")
         acceptance = origin.get("acceptance")
         if not isinstance(acceptance, dict) or acceptance.get("state") != "accepted":

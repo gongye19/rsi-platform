@@ -14,18 +14,23 @@ from unittest.mock import patch
 from rsi_platform import cli
 from rsi_platform.application.commands.experiment import _run_ledger
 from rsi_platform.application.experiments.lock import verify_replay_targets
-from rsi_platform.infrastructure.artifacts import rebuild_index, verify_archive
+from rsi_platform.infrastructure.artifacts import read_state, rebuild_index
 from rsi_platform.protocols.diagnostics import step
 from rsi_platform.protocols.model import Binding, Candidate, InfrastructureError, digest
-from support import fake_git
 
 
 class RunRecoveryTest(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(TemporaryDirectory())).resolve()
         self.candidate = Candidate(Binding("demo", "v1", "test", "opencode", "1", "test", "catalog", "rules"), "base", {})
-        self.delivery = fake_git().stage().reference(self.candidate.id)
         self.lock = "a" * 64
+
+    def test_register_once_by_content_identity(self):
+        with _run_ledger(self.root, SimpleNamespace(), "test", 1) as ledger:
+            ledger.register(self.candidate)
+            ledger.register(self.candidate)
+            self.assertEqual(ledger.db.execute("SELECT * FROM candidates").fetchall(),
+                             [(self.candidate.id, ledger.execution_id, self.candidate.native_digest)])
 
     def test_index_cannot_mask_changed_or_missing_referenced_content(self):
         attachment = b"test attachment"
@@ -33,7 +38,6 @@ class RunRecoveryTest(unittest.TestCase):
         with _run_ledger(self.root, SimpleNamespace(), "accepted", 1) as ledger:
             ledger.lock_digest = self.lock
             ledger.register(self.candidate)
-            ledger.candidate_commit(self.candidate.id, self.delivery)
             key = ledger.reserve(self.candidate, "acceptance", "case", {})
             trace = ledger.archive(key, {"request_id": key, "trace": {"attachments": [
                 {"artifact_id": "text", "media_type": "text/plain", "sha256": sha}]}}, {sha: attachment})
@@ -48,17 +52,12 @@ class RunRecoveryTest(unittest.TestCase):
             ledger.state("accepted", candidate_id=self.candidate.id)
         run = ledger.root
 
-        def verify():
-            verify_archive(run, self.lock, self.delivery, "accepted")
-
-        verify()
         index = run / "artifact-index.json"
+        pristine = index.read_bytes()
         for data in (b"", b"{}", b'{"schema":"wrong"}'):
             index.write_bytes(data)
-            with self.assertRaisesRegex(ValueError, "reindex"):
-                verify()
             rebuild_index(run)
-            verify()
+            self.assertEqual(index.read_bytes(), pristine)
         for relative in (f"traces/{trace}.json", f"artifacts/{sha}", grade):
             path = run / relative
             original = path.read_bytes()
@@ -69,21 +68,35 @@ class RunRecoveryTest(unittest.TestCase):
                     else:
                         path.write_bytes(broken)
                     with self.assertRaises((ValueError, FileNotFoundError)):
-                        verify()
-                    with self.assertRaises((ValueError, FileNotFoundError)):
                         rebuild_index(run)
-                    state = json.loads((run / "state.json").read_bytes())
+                    state = read_state(run)
                     self.assertEqual((state["state"], state["archive_state"]), ("accepted", "failed"))
                     path.write_bytes(original)
                     rebuild_index(run)
-                    verify()
-        with self.assertRaises(ValueError):
-            verify_archive(run, self.lock, {**self.delivery, "git_commit": "0" * 40}, "accepted")
+                    self.assertEqual(index.read_bytes(), pristine)
 
         with closing(sqlite3.connect(run / "ledger.sqlite3")) as db, db:
             db.execute("DELETE FROM trials WHERE request_id=?", (key,))
         with self.assertRaisesRegex(ValueError, "graded trials"):
             rebuild_index(run)
+
+    def test_reindex_rejects_changed_experiment_and_missing_feedback_after_initial_failure(self):
+        with patch("rsi_platform.infrastructure.artifacts.index_artifacts", side_effect=OSError("full")):
+            with self.assertRaises(OSError), _run_ledger(self.root, SimpleNamespace(), "seal", 1) as ledger:
+                ledger.lock_digest = self.lock
+                ledger.write_report("grades/one/feedback.json", {"score": 1})
+                ledger.state("no_upgrade", reason="baseline")
+        feedback = ledger.root / "grades/one/feedback.json"
+        original = feedback.read_bytes()
+        feedback.unlink()
+        with self.assertRaisesRegex(ValueError, "digest mismatch"):
+            rebuild_index(ledger.root)
+        feedback.write_bytes(original)
+        self.assertEqual(rebuild_index(ledger.root)["state"], "no_upgrade")
+        with closing(sqlite3.connect(ledger.root / "ledger.sqlite3")) as db, db:
+            db.execute("UPDATE experiments SET state='accepted'")
+        with self.assertRaisesRegex(ValueError, "digest mismatch"):
+            rebuild_index(ledger.root)
 
     def test_legacy_reindex_checks_reported_val_trials_without_rewriting_state(self):
         state = {"state": "accepted", "run_id": "legacy", "lock_digest": self.lock, "candidate_id": "new"}
@@ -212,7 +225,7 @@ class RunRecoveryTest(unittest.TestCase):
             self.assertIn("trial 1/1", log)
             self.assertNotIn("do-not-log", log + stderr.getvalue())
             if error:
-                state = json.loads((self.root / label / "state.json").read_bytes())
+                state = read_state(self.root / label)
                 self.assertEqual(state["failed_phase"], "searching")
                 self.assertEqual(state["error"], "interrupted" if expected == 130 else "infrastructure_error")
                 self.assertIn("interrupted" if expected == 130 else "offline", stderr.getvalue())

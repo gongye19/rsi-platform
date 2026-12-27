@@ -4,20 +4,18 @@ from __future__ import annotations
 from dataclasses import asdict
 
 from rsi_platform.integrations.harnesses.bundle import NativeBundle
-from rsi_platform.integrations.harnesses.git_manifest import GitDelivery
 from rsi_platform.protocols.model import ActivationRejected, Candidate, digest
 from rsi_platform.protocols.trace import CANONICAL_TRACE_FORMAT
 from rsi_platform.protocols.validation import check_fields, require
 
 
-def verify_bundle_receipt(result: dict, candidate: Candidate, native_bundle: NativeBundle, request_id: str,
-                          delivery: GitDelivery) -> tuple[dict, dict]:
+def verify_bundle_receipt(result: dict, candidate: Candidate, native_bundle: NativeBundle, request_id: str) -> tuple[dict, dict]:
     receipt = result.get("receipt")
     if not isinstance(receipt, dict):
         raise ActivationRejected("Missing locked runtime activation receipt")
     check_fields(receipt, {"request_id": request_id, "candidate_id": candidate.id,
                            "native_digest": candidate.native_digest, "binding": asdict(candidate.binding),
-                           "runtime_lock": native_bundle.runtime_lock, **delivery.reference(candidate.id)})
+                           "runtime_lock": native_bundle.runtime_lock})
     session = receipt.get("session_id")
     trace = result.get("trace")
     no_session = (isinstance(trace, dict) and trace.get("format") == CANONICAL_TRACE_FORMAT

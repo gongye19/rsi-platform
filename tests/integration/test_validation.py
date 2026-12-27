@@ -24,35 +24,37 @@ DECISION = {"search_digest": "search", "validation_digest": "validation", "valid
 
 
 class ValidationTest(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.export = self.enterContext(patch("rsi_platform.application.experiments.run.export_harness"))
+
     def test_decimal_threshold_is_inclusive_in_both_directions(self):
         for old, new, expected in ((0.2, 0.3, 1), (0.3, 0.2, -1), (0.2, 0.29999999999, 0),
                                    (0.29999999999, 0.2, 0)):
             result = compare_case([{"score": old}] * 3, [{"score": new}] * 3, repeats=3, trial_score_delta=0.1)
             self.assertEqual(result["score"], expected)
 
-    async def test_unmatched_business_version_receipt_is_archived_without_a_grade(self):
-        versions = {"code_commit": "a" * 40, "data_version": "snapshot-1", "model": {"id": "test-model"}}
+    async def test_unmatched_platform_receipt_is_archived_without_a_grade(self):
         binding = Binding("invoice", "v1", "test", "opencode", "1", "test", "catalog", "rules")
         candidate = Candidate(binding, "base", {})
-        case = Case("claim", "val", {"question": "Check a claim"}, True)
+        case = Case("claim", "val", {"question": "Check a claim"}, True, version_id=105)
 
         def run(_candidate, _public, request_id):
             return BusinessResult("correct", {}, {}, {"request_id": request_id, "receipt": {
-                "business_versions": {**versions, "data_version": "snapshot-2"},
+                "version_id": 106,
             }})
 
-        settings = trial_settings(run, business_capabilities={"business_versions": versions})
+        settings = trial_settings(run)
         with TemporaryDirectory() as directory:
             root = Path(directory) / "run"
             with Ledger(root, "drift", 1, LocalTraceArchive(root)) as ledger:
                 ledger.register(candidate)
-                with self.assertRaisesRegex(ActivationRejected, "business_versions"):
+                with self.assertRaisesRegex(ActivationRejected, "version_id"):
                     await independent_eval(settings, ledger, candidate, (case,), "val")
                 entry, = ledger.db.execute("SELECT state, score, trace_digest, error FROM trials")
                 state, score, trace_digest, error = entry
                 self.assertEqual((state, score, error), ("failed", None, "activation_rejected"))
                 archived = json.loads((root / "traces" / f"{trace_digest}.json").read_bytes())
-                self.assertEqual(archived["receipt"]["business_versions"]["data_version"], "snapshot-2")
+                self.assertEqual(archived["receipt"]["version_id"], 106)
 
     async def test_gepa_receives_mean_and_acceptance_runs_fresh_trials(self):
         with TemporaryDirectory() as directory:
@@ -182,9 +184,8 @@ class ValidationTest(unittest.IsolatedAsyncioTestCase):
                   "compatibility": {"author_optimizer": {"benchmark_adapter": {
                       **GEPA.benchmark_adapter.identity, "version": "different",
                   }}}}
-        with patch("rsi_platform.application.experiments.replay.accepted_candidate", return_value=candidate):
-            with self.assertRaisesRegex(ValueError, "changed the frozen Benchmark adapter"):
-                await replay(settings, None, bundle, None)
+        with self.assertRaisesRegex(ValueError, "changed the frozen Benchmark adapter"):
+            await replay(settings, None, candidate, {"benchmark_version": "v1", **bundle["compatibility"]}, None)
 
     async def test_acceptance_ignores_search_scores_and_runs_both_versions_again(self):
         with TemporaryDirectory() as directory:
@@ -212,11 +213,11 @@ class ValidationTest(unittest.IsolatedAsyncioTestCase):
                 await independent_eval(settings, ledger, candidate, cases[:1], "val")
                 result = await validate_selection(settings, ledger, candidate, baseline, decision, 1, lock_digest="d" * 64)
                 report = json.loads((ledger.root / "validation-report.json").read_bytes())
-                bundle = json.loads((ledger.root / "harness-bundle.json").read_bytes())
+                self.export.assert_called_once()
                 unchanged = await validate_selection(settings, ledger, baseline, baseline, decision, 1, lock_digest="d" * 64)
                 self.assertEqual(phases(ledger), ["val"] * 3 + ["acceptance"] * 4)
             self.assertEqual(result["state"], "accepted")
-            self.assertEqual(bundle["changed_slots"], ["rules"])
+            self.assertEqual(report["changed_slots"], ["rules"])
             self.assertEqual(unchanged["state"], "no_upgrade")
             self.assertEqual(set(calls[3:]), {(version.id, case.id) for version in (baseline, candidate) for case in cases})
             self.assertFalse(any("reused" in row for row in report["baseline"] + report["candidate"]))

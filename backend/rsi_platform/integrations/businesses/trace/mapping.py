@@ -99,7 +99,8 @@ def _runtime_starts(trace, binding):
         attrs = span.get("attributes", {})
         if span["kind"] != "runtime" or span["span_id"] in recorded or attrs.get("runtime_id") != binding.runtime_id:
             continue
-        identity = {key: attrs[key] for key in ("session_id", "parent_session_id", "agent_id") if attrs.get(key)}
+        identity = {key: attrs[key] for key in ("session_id", "parent_session_id", "agent_id", "candidate_id")
+                    if attrs.get(key)}
         yield {"span_id": span["span_id"], "at": span["started_at"], "type": "runtime.started",
                "data": {**identity, "runtime_id": binding.runtime_id,
                         "family": binding.family, "runtime_version": binding.runtime_version}}

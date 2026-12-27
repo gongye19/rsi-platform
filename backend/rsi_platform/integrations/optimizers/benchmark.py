@@ -5,7 +5,7 @@ from rsi_platform.protocols.model import canonical, digest
 from rsi_platform.protocols.trace import trace_feedback
 from rsi_platform.protocols.validation import IDENTIFIER
 
-GRADING_METHODS = {"text_exact", "json_exact", "json_fields", "artifact_checks", "http"}
+GRADING_METHODS = {"text_exact", "json_exact", "json_fields", "artifact_checks", "mock_rubric", "http"}
 
 
 @dataclass(frozen=True)
@@ -67,7 +67,7 @@ class BenchmarkAdapter:
                  component_feedback=None, target_token_usage: bool = False, failed: bool = False) -> dict:
         """Project one scored trial into the row an optimizer may see. Validation rows may carry only the score."""
         score_only = case.split == "val" and (
-            self.validation_feedback == "scores" or grading_method == "http")
+            self.validation_feedback == "scores" or grading_method in ("http", "mock_rubric"))
         row = {"case_id": case.id, "score": grade.score,
                "input": {} if score_only else case.public,
                "output": "" if score_only else result.output[:12000],

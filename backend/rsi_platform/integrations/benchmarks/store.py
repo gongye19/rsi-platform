@@ -44,15 +44,24 @@ class BenchmarkRegistry:
         if not self.path.is_file():
             return []
         with self._connect() as db:
-            schema = db.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'benchmark_versions'")
-            return db.execute(query, params).fetchall() if schema.fetchone() else []
+            db.execute("BEGIN")  # Keep the table name stable during a concurrent upgrade.
+            tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if "benchmark_snapshots" not in tables:
+                if "benchmark_versions" not in tables:
+                    return []
+                # Historical read-only registries can still be replayed without mutation.
+                query = query.replace("benchmark_snapshots", "benchmark_versions")
+            return db.execute(query, params).fetchall()
 
     def register(self, snapshot: RegisteredBenchmark) -> dict:
         identity = snapshot.identity
         key = (identity["benchmark_id"], identity["version"])
         manifest, cases = canonical(snapshot.manifest), canonical(snapshot.cases)
         with self._connect(create=True) as db, db:
-            db.execute("""CREATE TABLE IF NOT EXISTS benchmark_versions (
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='benchmark_versions'").fetchone():
+                db.execute("ALTER TABLE benchmark_versions RENAME TO benchmark_snapshots")
+            db.execute("""CREATE TABLE IF NOT EXISTS benchmark_snapshots (
                 benchmark_id TEXT NOT NULL,
                 version TEXT NOT NULL,
                 package_digest TEXT NOT NULL,
@@ -61,11 +70,11 @@ class BenchmarkRegistry:
                 PRIMARY KEY (benchmark_id, version)
             )""")
             inserted = db.execute("""
-                INSERT INTO benchmark_versions (benchmark_id, version, package_digest, manifest, cases)
+                INSERT INTO benchmark_snapshots (benchmark_id, version, package_digest, manifest, cases)
                 VALUES (?, ?, ?, ?, ?) ON CONFLICT (benchmark_id, version) DO NOTHING
             """, (*key, identity["package_digest"], manifest, cases)).rowcount
             if not inserted:
-                previous = db.execute("""SELECT package_digest, manifest, cases FROM benchmark_versions
+                previous = db.execute("""SELECT package_digest, manifest, cases FROM benchmark_snapshots
                                          WHERE benchmark_id = ? AND version = ?""", key).fetchone()
                 if previous != (identity["package_digest"], manifest, cases):
                     raise ValueError(f"Benchmark {key[0]}@{key[1]} is already locked to different content; publish a new version")
@@ -74,7 +83,7 @@ class BenchmarkRegistry:
 
     def load(self, benchmark_id: str, version: str) -> RegisteredBenchmark:
         validate_identity(benchmark_id, version)
-        rows = self._read("""SELECT package_digest, manifest, cases FROM benchmark_versions
+        rows = self._read("""SELECT package_digest, manifest, cases FROM benchmark_snapshots
                              WHERE benchmark_id = ? AND version = ?""", (benchmark_id, version))
         if not rows:
             raise MissingBenchmark(f"Unknown Benchmark {benchmark_id}@{version}; import that version first")
@@ -87,7 +96,7 @@ class BenchmarkRegistry:
     def list(self, benchmark_id: str | None = None) -> list[dict]:
         if benchmark_id is not None:
             validate_identity(benchmark_id, "1")
-        rows = self._read("""SELECT benchmark_id, version, package_digest FROM benchmark_versions
+        rows = self._read("""SELECT benchmark_id, version, package_digest FROM benchmark_snapshots
                              WHERE (? IS NULL OR benchmark_id = ?) ORDER BY benchmark_id, version""",
                           (benchmark_id, benchmark_id))
         return [{"benchmark_id": name, "version": version, "package_digest": package}

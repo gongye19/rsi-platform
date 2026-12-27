@@ -15,7 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from queue import Empty, Queue
 
-from platform_driver import cli, git, push_business_revision, seed_git_demo
+from platform_driver import publish, cli, git, push_business_revision, seed_git_demo
 from rsi_platform.integrations.businesses.http_runner import submit_and_wait
 from rsi_platform.infrastructure.http import JsonHttp
 from rsi_platform.integrations.benchmarks.contracts import PACKAGE_FORMAT
@@ -231,7 +231,7 @@ def main():
             assert lock["harness"]["repository_registration"]["ref"] == "invoice-harness@v1"
             assert lock["optimizer"]["worker"]["model"] == REFLECTION_MODEL
             assert (run_dir / "optimizer/reflections.jsonl").is_file()
-            releases[tag] = cli(cli_env, "publish", run_dir, "--version", tag)
+            releases[tag] = publish(cli_env, run_dir / "harness", remote, tag)
             results[tag] = {"baseline_mean": run["baseline_mean"], "candidate_mean": run["candidate_mean"],
                             "config_digest": lock["config_digest"], "lock_digest": lock["lock_digest"],
                             "evaluation_report": str((run_dir / "validation-report.json").relative_to(root)),
@@ -245,11 +245,11 @@ def main():
         assert results["start-v1"]["tree_digest"] == results["rollback-v1"]["tree_digest"]
         assert results["start-v2"]["tree_digest"] != results["rollback-v1"]["tree_digest"]
         assert repo.load(repo.release_branch).commit == releases["v2"]["git_commit"]
-        bundle = run_dir / "harness-bundle.json"
-        replay = cli(cli_env, "replay", experiment, bundle, "--git-commit", releases["v2"]["git_commit"],
+        bundle = run_dir / "harness"
+        replay = cli(cli_env, "replay", experiment, bundle,
                      "--run-id", "historical-replay")
-        assert replay["git_commit"] == releases["v2"]["git_commit"] and replay["score"] == 1
-        results["replay-v2"] = {"git_commit": replay["git_commit"], "score": replay["score"]}
+        assert replay["candidate_id"] == releases["v2"]["candidate_id"] and replay["score"] == 1
+        results["replay-v2"] = {"candidate_id": replay["candidate_id"], "score": replay["score"]}
     (root / "result.json").write_text(json.dumps(results, indent=2) + "\n")
     print(json.dumps(results, indent=2))
 

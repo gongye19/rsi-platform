@@ -10,6 +10,7 @@ from rsi_platform.application.setup.registrations import ExperimentInput
 from rsi_platform.infrastructure.optimizer.reflection import ReflectionModel
 from rsi_platform.infrastructure.optimizer.sandbox import run_guest
 from rsi_platform.infrastructure.progress import progress
+from rsi_platform.integrations.benchmarks.workflow import fetch_snapshot, review_filter
 from rsi_platform.integrations.benchmarks.registration import (
     BENCHMARK_FIELDS, connect_registered_grader, entry_snapshot, load_run_benchmark,
 )
@@ -31,7 +32,7 @@ from rsi_platform.integrations.optimizers.manifests import OptimizerManifest
 from rsi_platform.protocols.diagnostics import step
 from rsi_platform.protocols.model import digest
 from rsi_platform.protocols.trace import CANONICAL_TRACE_FORMAT, TRACE_FORMAT
-from rsi_platform.protocols.validation import check_fields, positive
+from rsi_platform.protocols.validation import check_fields, positive, required_text
 
 
 def _prepare_bundle(experiment: ExperimentInput, harness: HarnessBaseline, *, replaying: bool,
@@ -67,6 +68,39 @@ def _prepare_bundle(experiment: ExperimentInput, harness: HarnessBaseline, *, re
     return native_bundle
 
 
+def _workflow_benchmark(experiment: ExperimentInput, frozen: dict | None,
+                        replaying: bool) -> RegisteredBenchmark:
+    selector = experiment.benchmark
+    name, version_id = selector["benchmark_id"], selector["source_version_id"]
+    status = review_filter(selector)
+    validation = selector.get("validation_case_ids")
+    revisions = selector.get("case_revisions")
+    registry = BenchmarkRegistry(experiment.platform.benchmark_registry)
+    if frozen is not None:
+        if "version_id" in frozen or "platform_version" in frozen:
+            raise ValueError("Use the source version in the Benchmark lock. Create a new preflight lock.")
+        locked = frozen["benchmark_lock"]
+        if (locked.get("benchmark_id") != name or locked.get("source_version_id") != version_id
+                or review_filter(locked) != status or locked.get("case_revisions") != revisions
+                or locked.get("validation_case_ids") != validation):
+            raise ValueError("Benchmark selection changed since preflight")
+        snapshot = registry.load(name, locked["version"])
+        if snapshot.identity != locked:
+            raise ValueError("Local Benchmark does not match the experiment lock")
+    else:
+        if replaying:
+            raise ValueError("Replay requires the original Benchmark lock")
+        ref = experiment.registrations["benchmark"]["ref"]
+        entry = experiment.platform.entry("benchmarks", ref, BENCHMARK_FIELDS)
+        path = Path(required_text(entry.get("source", {}), "path")).expanduser()
+        database = experiment.platform.path.parent / path
+        snapshot = fetch_snapshot(database, name, experiment.business["agent_id"], version_id,
+                                  review_status=status, case_revisions=revisions, validation_case_ids=validation)
+    if selector.get("package_digest", snapshot.package_digest) != snapshot.package_digest:
+        raise ValueError("Benchmark digest differs from expected_package_digest")
+    return snapshot
+
+
 def _benchmark(experiment: ExperimentInput, selector: dict, replaying: bool) -> RegisteredBenchmark:
     platform = experiment.platform
     path = platform.benchmark_registry
@@ -78,11 +112,14 @@ def _benchmark(experiment: ExperimentInput, selector: dict, replaying: bool) -> 
     except MissingBenchmark:
         if replaying:
             raise
-    entry = platform.entry("benchmarks", ref, BENCHMARK_FIELDS)
+    registration = experiment.registrations["benchmark"]["ref"]
+    entry = platform.entry("benchmarks", registration, BENCHMARK_FIELDS)
     if "source" not in entry:
         raise ValueError(f"{ref} 尚未导入。请在 {platform.path} 对应题包下填写 path 或 url，或先导入该版本")
     progress("首次导入 Benchmark %s", ref)
     snapshot = entry_snapshot(identity, entry, platform.path.parent)
+    if "package_digest" in selector and snapshot.package_digest != selector["package_digest"]:
+        raise ValueError("Resolved Benchmark digest differs from snapshot")
     BenchmarkRegistry(path).register(snapshot)
     return load_run_benchmark(selector, registry_path=path)
 
@@ -90,7 +127,7 @@ def _benchmark(experiment: ExperimentInput, selector: dict, replaying: bool) -> 
 @step("校验实验配置", "检查业务、预算、验收规则和 Trace 格式。")
 def load_settings(experiment: ExperimentInput, *, replaying: bool = False,
                   frozen_git: dict | None = None, frozen_optimizer_commit: str | None = None,
-                  frozen_selection: list[dict] | None = None,
+                  frozen_selection: list[dict] | None = None, frozen_decision: dict | None = None,
                   local_root: Path | None = None) -> Settings | EvidenceSettings:
     """Connect an experiment to its business, baseline, Benchmark and optimizer.
 
@@ -99,11 +136,16 @@ def load_settings(experiment: ExperimentInput, *, replaying: bool = False,
     optimizer = experiment.optimizer
     if frozen_optimizer_commit is not None and frozen_optimizer_commit != optimizer.commit:
         raise ValueError("Optimizer commit differs from the original experiment")
+    selector = experiment.benchmark
+    dynamic = selector is not None and selector["version"] == "workflow"
     benchmark = None
-    if experiment.benchmark is not None:
-        with step("读取 Benchmark", "核对版本、source 路径或导出接口、访问凭据和存储目录权限。"):
-            benchmark = _benchmark(experiment, experiment.benchmark, replaying)
+    if selector is not None:
+        with step("读取 Benchmark", "核对题目、来源版本和本地快照。"):
+            benchmark = (_workflow_benchmark(experiment, frozen_decision, replaying)
+                         if dynamic else _benchmark(experiment, selector, replaying))
     harness = registered_harness(experiment, frozen=frozen_git, local_root=local_root)
+    if dynamic and frozen_decision is None:
+        BenchmarkRegistry(experiment.platform.benchmark_registry).register(benchmark)
     source = harness.source
     with step("选择优化组件", "核对算法与运行时版本。可省略 targets 自动选择，或用 rsi discover 查看可用项。"):
         native_bundle = _prepare_bundle(experiment, harness, replaying=replaying, frozen_selection=frozen_selection)
@@ -115,14 +157,17 @@ def load_settings(experiment: ExperimentInput, *, replaying: bool = False,
                                 reflection_model=experiment.reflection_model, max_proposals=max_proposals,
                                 git=source, inputs=experiment.inputs, capture=capture)
     capabilities = harness.capabilities
-    check_fields(capabilities, {"harness_bundle_format": UPLOAD_FORMAT}, what="Business capabilities")
-    trace_format = capabilities.get("trace_format")
+    if dynamic:
+        trace_format = experiment.source_trace_format or CANONICAL_TRACE_FORMAT
+    else:
+        check_fields(capabilities, {"harness_bundle_format": UPLOAD_FORMAT}, what="Business capabilities")
+        trace_format = capabilities.get("trace_format")
     if trace_format not in (TRACE_FORMAT, CANONICAL_TRACE_FORMAT) or CANONICAL_TRACE_FORMAT not in optimizer.trace_formats:
         raise ValueError(f"Benchmark experiments require {CANONICAL_TRACE_FORMAT} or a supported source mapped to it")
-    if harness.endpoint is None or experiment.benchmark is None:
+    if harness.endpoint is None or selector is None:
         raise ValueError("Benchmark search requires a business endpoint and a registered Benchmark")
     with step("连接 Benchmark 评分服务", "核对 grader 地址、凭据、题目版本和业务可提供的证据。"):
-        benchmark = connect_registered_grader(benchmark, experiment.benchmark, capabilities)
+        benchmark = connect_registered_grader(benchmark, selector, capabilities)
     validation = validation_policy(budget, benchmark, optimizer)
     business = experiment.business
     service = harness.endpoint.runner(native_bundle, positive(business.get("timeout_seconds", 60), "business.timeout_seconds"),

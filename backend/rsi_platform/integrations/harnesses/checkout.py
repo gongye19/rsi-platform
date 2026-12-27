@@ -124,3 +124,7 @@ def seed_harness(spec: dict, native: Path, checkout: Path) -> dict:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(body)
     return {"state": "git_baseline_files_written", "path": str(checkout), "files": sorted(indexed_paths.values())}
+
+
+def read_checkout(folder: Path, runtime: dict) -> dict[str, str]:
+    return _seed_files(folder, bundle_paths_for(_seed_file_paths(folder), runtime))

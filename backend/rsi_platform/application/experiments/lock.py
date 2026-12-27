@@ -51,7 +51,7 @@ def make_lock(experiment, settings, decision: dict) -> dict:
     registered = experiment.registrations
     manifest = source.baseline.manifest
     business = experiment.business
-    execution = {"archive_required": True, "max_proposals": settings.max_proposals, "capture": settings.capture}
+    execution = {"max_proposals": settings.max_proposals, "capture": settings.capture}
     lock = {
         "schema": LOCK_SCHEMA,
         "config_entry": "platform.toml",
@@ -77,8 +77,8 @@ def make_lock(experiment, settings, decision: dict) -> dict:
                                                                if key != "active_harness"})
             if capabilities.get("active_harness") is not None:
                 lock["business"]["active_harness_commit"] = capabilities["active_harness"]["git_commit"]
-        if "business_versions" in decision:
-            lock["business"]["versions"] = decision["business_versions"]
+        if "version_id" in decision:
+            lock["business"]["version_id"] = decision["version_id"]
         lock["business"].update(connector=business["adapter"], trace_format=settings.source_trace_format,
                                 protocol=CANONICAL_TRACE_FORMAT, endpoint_digest=digest(required_text(business, "url")))
         lock["benchmark"] = {**registered["benchmark"], "snapshot": decision["benchmark_lock"],
@@ -103,11 +103,6 @@ def load_lock(path: Path) -> dict:
             != lock.get("lock_digest")):
         raise ValueError("Invalid experiment lock or lock digest")
     return lock
-
-
-def verify_bundle_lock(bundle: dict, lock: dict) -> None:
-    if bundle.get("lock_digest") != lock["lock_digest"] or bundle.get("compatibility") != lock["decision"]:
-        raise ValueError("The accepted bundle does not match its original experiment lock")
 
 
 def verify_replay_targets(experiment, lock: dict) -> None:

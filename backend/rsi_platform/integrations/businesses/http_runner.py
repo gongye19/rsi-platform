@@ -9,7 +9,6 @@ from rsi_platform.integrations.businesses.trace.attachments import collect_attac
 from rsi_platform.integrations.businesses.trace.mapping import normalize_terminal
 from rsi_platform.integrations.businesses.trace.receipts import verify_bundle_receipt
 from rsi_platform.integrations.harnesses.bundle import NativeBundle
-from rsi_platform.integrations.harnesses.git_manifest import GitDelivery
 from rsi_platform.protocols.diagnostics import step
 from rsi_platform.protocols.model import BusinessResult, BusinessRunFailed, Candidate, InfrastructureError, canonical
 from rsi_platform.protocols.trace import validate_content, validate_run_request, validate_trace
@@ -36,11 +35,13 @@ def _wait(deadline: float, interval: float) -> None:
     time.sleep(delay)
 
 
-def submit_and_wait(http: JsonHttp, create: str, status_path: str, body: dict, deadline: float, interval: float) -> dict:
+def submit_and_wait(http: JsonHttp, create: str, status_path: str, body: dict, deadline: float, interval: float,
+                    *, version_id: int | None = None) -> dict:
     """Submit one run and poll it to a terminal state, returning failed runs with their evidence."""
     request_id = body["request_id"]
     with step("提交业务任务", "检查 POST /v1/runs、鉴权与请求 ID。重复提交应返回同一任务。"):
-        response = request_with_retry(http, create, body=body, deadline=deadline,
+        headers = {"X-Platform-Version-Id": str(version_id)} if version_id is not None else {}
+        response = request_with_retry(http, create, body=body, deadline=deadline, headers=headers,
                                       pause=lambda attempt, _exc: _wait(deadline, interval * (attempt + 1)))
         check_fields(response, {"request_id": request_id})
 
@@ -98,17 +99,18 @@ class HttpBundleRunner:
     def __init__(self, http: JsonHttp, native_bundle: NativeBundle, timeout: float, poll: float):
         self.http, self.native_bundle, self.timeout, self.poll = http, native_bundle, timeout, poll
 
-    def run_bundle(self, candidate: Candidate, task: dict, request_id: str, delivery: GitDelivery,
-                   upload: dict) -> BusinessResult:
+    def run_bundle(self, candidate: Candidate, task: dict, request_id: str,
+                   upload: dict, *, version_id: int | None = None) -> BusinessResult:
         self.native_bundle.verify(candidate)
         body = {"request_id": request_id, "task": task, "harness_bundle": upload}
         validate_run_request(body, experiment=True)
         deadline = time.monotonic() + self.timeout
-        result = submit_and_wait(self.http, "/v1/runs", f"/v1/runs/{request_id}", body, deadline, self.poll)
+        result = submit_and_wait(self.http, "/v1/runs", f"/v1/runs/{request_id}", body, deadline, self.poll,
+                                 version_id=version_id)
         if result["state"] != "completed":
-            raise self._failure(result, candidate, request_id, delivery, deadline)
-        with step("核对候选加载回执", "核对候选 SHA、资源摘要、运行时和实际加载证据。"):
-            receipt, evidence = verify_bundle_receipt(result, candidate, self.native_bundle, request_id, delivery)
+            raise self._failure(result, candidate, request_id, deadline)
+        with step("核对候选加载回执", "核对候选 ID、资源摘要、运行时和实际加载证据。"):
+            receipt, evidence = verify_bundle_receipt(result, candidate, self.native_bundle, request_id)
         with step("读取 Trace 和附件", "检查 Trace 格式、附件地址、大小及摘要。"):
             attachments = self._trace_attachments(result, request_id, receipt, deadline)
             result = self._normalize(result, attachments, candidate, request_id)
@@ -118,14 +120,14 @@ class HttpBundleRunner:
             raise InfrastructureError(f"Invalid business output: {exc}") from exc
         return replace(_result(result, output, evidence), attachments=attachments)
 
-    def _failure(self, result: dict, candidate: Candidate, request_id: str, delivery: GitDelivery,
+    def _failure(self, result: dict, candidate: Candidate, request_id: str,
                  deadline: float) -> BusinessRunFailed:
         error = result.get("error")
         if not isinstance(error, dict):
             raise InfrastructureError("Missing business error in terminal response")
         receipt = None
         if result.get("receipt") is not None:
-            receipt, _ = verify_bundle_receipt(result, candidate, self.native_bundle, request_id, delivery)
+            receipt, _ = verify_bundle_receipt(result, candidate, self.native_bundle, request_id)
         attachments = self._trace_attachments(result, request_id, receipt, deadline, error=error)
         try:
             normalized = self._normalize(result, attachments, candidate, request_id)

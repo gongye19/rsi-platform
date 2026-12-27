@@ -71,6 +71,9 @@ class TraceMappingTest(unittest.TestCase):
         started, = [event for event in trace["events"] if event["type"] == "runtime.started"]
         self.assertEqual(started["span_id"], span["span_id"])
         validate_trace(trace, record["request_id"], receipt=receipt)
+        started["data"]["candidate_id"] = "other"
+        with self.assertRaisesRegex(ValueError, "activated runtime session"):
+            validate_trace(trace, record["request_id"], receipt=receipt)
 
     def test_v1_trace_mapping_preserves_real_tool_failure(self):
         record = normalized_example()

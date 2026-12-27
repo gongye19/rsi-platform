@@ -214,6 +214,20 @@ class BenchmarkStoreTest(unittest.TestCase):
         self.assertNotEqual(self.registry.register(directory_snapshot(self.source))["dataset_digest"], first.identity["dataset_digest"])
         self.assertEqual(self.registry.load("battery", "v1").cases["train"][0]["expected"]["answer"], "锂金属")
 
+    def test_legacy_registry_read_then_rename_without_changing_the_snapshot(self):
+        snapshot = directory_snapshot(self.source)
+        self.registry.register(snapshot)
+        with closing(sqlite3.connect(self.registry.path)) as db, db:
+            db.execute("ALTER TABLE benchmark_snapshots RENAME TO benchmark_versions")
+        before = self.registry.path.read_bytes()
+        self.assertEqual(self.registry.load("battery", "v1").identity, snapshot.identity)
+        self.assertEqual(self.registry.path.read_bytes(), before)
+        self.assertEqual(self.registry.register(snapshot)["state"], "existing")
+        with closing(sqlite3.connect(self.registry.path)) as db:
+            self.assertEqual(db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall(),
+                             [("benchmark_snapshots",)])
+        self.assertEqual(self.registry.load("battery", "v1").identity, snapshot.identity)
+
     def test_concurrent_import_is_idempotent(self):
         snapshot = directory_snapshot(self.source)
         with ThreadPoolExecutor(max_workers=4) as pool:
@@ -225,7 +239,7 @@ class BenchmarkStoreTest(unittest.TestCase):
         self.registry.register(snapshot)
         self.cases["val"][0]["expected"]["answer"] = "changed"
         with closing(sqlite3.connect(self.registry.path)) as db, db:
-            db.execute("UPDATE benchmark_versions SET cases = ?", (canonical(self.cases),))
+            db.execute("UPDATE benchmark_snapshots SET cases = ?", (canonical(self.cases),))
         with self.assertRaisesRegex(ValueError, "val count or SHA-256 mismatch"):
             self.registry.load("battery", "v1")
 

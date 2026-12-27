@@ -10,9 +10,7 @@ from pathlib import Path
 
 from rsi_platform.application.commands.benchmark import import_benchmark, list_benchmarks, show_benchmark
 from rsi_platform.application.commands.catalog import catalog, fetch_optimizer
-from rsi_platform.application.commands.experiment import preflight, replay_bundle, run_experiment, validate_run_id
-from rsi_platform.application.commands.publish import publish_run
-from rsi_platform.application.releases.export import export_git
+from rsi_platform.application.commands.experiment import preflight, replay_directory, run_experiment, validate_run_id
 from rsi_platform.application.setup.baseline import discover
 from rsi_platform.infrastructure.artifacts import rebuild_index
 from rsi_platform.infrastructure.progress import progress, progress_log
@@ -25,13 +23,13 @@ DEFAULT_EXPERIMENT = Path("configs/experiment.toml")
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
-        prog="rsi", description="rsi run 自动预检并运行实验，结果保存在本地。发布需单独执行 rsi publish。",
+        prog="rsi", description="rsi run 自动预检并运行实验，结果保存在本地。发布需单独执行 publish.py。",
         epilog=f"默认从当前目录的 configs/platform.toml 和 {DEFAULT_EXPERIMENT} 读取配置。")
     parser.add_argument("--config", dest="platform_config", type=Path,
                         help="平台配置，默认 RSI_CONFIG 或 configs/platform.toml")
     commands = parser.add_subparsers(dest="command", metavar="COMMAND", required=True)
     run = commands.add_parser("run", help="自动预检、试跑、验收并归档",
-                              description="启动时自动检查配置和依赖。验收通过后将候选保存在本地，发布需单独执行 rsi publish。")
+                              description="启动时自动检查配置和依赖。验收通过后将候选保存在本地，发布需单独执行 publish.py。")
     run.add_argument("config", type=Path, nargs="?", help=f"实验配置，默认 {DEFAULT_EXPERIMENT}")
     run.add_argument("--lock", type=Path, help="使用已审批的预检锁")
     run.add_argument("--json", action="store_true", help="以 JSON 输出结果，重定向时自动启用")
@@ -63,20 +61,14 @@ def main(argv=None) -> int:
     discover_parser = commands.add_parser("discover", help="查看基线中的可选组件")
     discover_parser.add_argument("config", type=Path, nargs="?", default=DEFAULT_EXPERIMENT,
                                  help=f"实验配置，默认 {DEFAULT_EXPERIMENT}")
-    replay_parser = commands.add_parser("replay", help="向业务重新提交已验收的候选")
+    replay_parser = commands.add_parser("replay", help="从候选目录或最终目录回放")
     replay_parser.add_argument("config", type=Path)
     for command in (run, replay_parser):
         command.add_argument("--output", type=Path, help="输出根目录，默认使用存储目录下的 runs/")
         command.add_argument("--run-id", help="实验 ID，默认自动生成")
         command.add_argument("--quiet", action="store_true", help="隐藏实时进度，保留报错和运行日志")
-    replay_parser.add_argument("bundle", type=Path)
+    replay_parser.add_argument("folder", type=Path, metavar="HARNESS", help="实验目录内的 candidates/<id>/ 或 harness/")
     replay_parser.add_argument("--case-id", default=None)
-    replay_ref = replay_parser.add_mutually_exclusive_group()
-    replay_ref.add_argument("--git-commit", help="Replay this exact harness commit")
-    replay_ref.add_argument("--git-ref", help="Load an experiment branch, release branch, or published tag")
-    export = commands.add_parser("export-git", help="导出到指定的 Harness 工作区")
-    export.add_argument("bundle", type=Path)
-    export.add_argument("destination", type=Path)
     seed = commands.add_parser("git-seed", help="将原生基线和清单写入工作区")
     seed.add_argument("spec", type=Path)
     seed.add_argument("native", type=Path)
@@ -85,10 +77,6 @@ def main(argv=None) -> int:
                                    description="Rebuild a finished run's index. Active or forcibly stopped "
                                                "runs without a final state cannot be indexed or resumed.")
     reindex.add_argument("run", type=Path)
-    publish = commands.add_parser("publish", help="手动发布已验收的结果，推送远端 Harness 工作分支和新 Tag")
-    publish.add_argument("run", type=Path, help="Run directory that holds harness-bundle.json and its experiment lock")
-    publish.add_argument("--message", help="Short description of the accepted change")
-    publish.add_argument("--version", required=True, help="Next repository-wide tag, e.g. v2")
     if argv is None:
         argv = sys.argv[1:]
     if not argv:
@@ -162,7 +150,7 @@ def _run_summary(result: dict) -> str:
         ])
     lines.extend([f"结果目录  {result['output']}", "运行日志  run.log"])
     if state == "accepted":
-        lines.append("发布操作  审核 harness-bundle.json 后，按需手动执行 rsi publish")
+        lines.append("发布操作  审核报告后，使用 publish.py 发布 harness/ 目录")
     elif state == "proposed":
         lines.append("候选提案  harness-proposal.json")
     return "\n".join(lines)
@@ -201,10 +189,6 @@ def _dispatch(args):
             return seed_harness(json.loads(args.spec.read_bytes()), args.native, args.checkout)
         case "reindex":
             return rebuild_index(args.run)
-        case "publish":
-            return publish_run(args.run, args.version, args.message)
-        case "export-git":
-            return export_git(json.loads(args.bundle.read_text(encoding="utf-8")), args.destination)
         case "run":
             if args.config is not None and args.lock is not None:
                 raise ValueError("Select either an experiment TOML or --lock")
@@ -213,8 +197,8 @@ def _dispatch(args):
             return run_experiment(args.config, args.output, args.run_id, lock_path=args.lock,
                                   platform_config=args.platform_config)
         case "replay":
-            return replay_bundle(args.config, args.output, args.run_id, args.bundle, case_id=args.case_id,
-                                 git_commit=args.git_commit, git_ref=args.git_ref, platform_config=args.platform_config)
+            return replay_directory(args.config, args.output, args.run_id, args.folder, case_id=args.case_id,
+                                 platform_config=args.platform_config)
 
 
 if __name__ == "__main__":

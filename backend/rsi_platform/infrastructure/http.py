@@ -74,9 +74,10 @@ class JsonHttp:
         self.socket_timeout = socket_timeout
         self.opener = build_opener(NoRedirect(), _DeadlineHandler())
 
-    def request(self, path: str, *, body: dict | None = None, deadline: float, idempotency_key: str | None = None) -> dict:
+    def request(self, path: str, *, body: dict | None = None, deadline: float, idempotency_key: str | None = None,
+                headers: dict | None = None) -> dict:
         payload = self.read(path, body=body, deadline=deadline, limit=32_000_000, accept="application/json",
-                             idempotency_key=idempotency_key)
+                             idempotency_key=idempotency_key, headers=headers)
         try:
             value = json.loads(payload, parse_constant=_reject_constant)
         except (UnicodeError, ValueError) as exc:
@@ -86,12 +87,12 @@ class JsonHttp:
         return value
 
     def read(self, path: str, *, body: dict | None, deadline: float, limit: int, accept: str,
-              idempotency_key: str | None = None) -> bytes:
+              idempotency_key: str | None = None, headers: dict | None = None) -> bytes:
         method = "POST" if body is not None else "GET"
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise InfrastructureError(f"Deadline expired for {method} {path}")
-        headers = {"Accept": accept}
+        headers = {**(headers or {}), "Accept": accept}
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
         if idempotency_key is not None:
@@ -138,11 +139,11 @@ TRANSIENT_STATUSES = frozenset({None, 429, 502, 503, 504})
 
 
 def request_with_retry(http: JsonHttp, path: str, *, deadline: float, pause, body: dict | None = None,
-                       idempotency_key: str | None = None, retry=TRANSIENT_STATUSES, attempts: int = 3) -> dict:
+                       idempotency_key: str | None = None, headers: dict | None = None, retry=TRANSIENT_STATUSES, attempts: int = 3) -> dict:
     """Retry transient failures. `pause(attempt, failure)` waits or raises once the deadline is spent."""
     for attempt in range(attempts):
         try:
-            return http.request(path, body=body, deadline=deadline, idempotency_key=idempotency_key)
+            return http.request(path, body=body, deadline=deadline, idempotency_key=idempotency_key, headers=headers)
         except HttpFailure as exc:
             if exc.status not in retry or attempt == attempts - 1 or time.monotonic() >= deadline:
                 raise

@@ -35,7 +35,7 @@ const runtimes = {
 };
 const zones = [
  ['platform',12,12,538,803,'RSI Platform','实验配置、原版优化器和平台账本'],
- ['api',582,12,272,803,'HTTP 与共用 Git 版本库','平台读写候选，正式业务同步指定发布 tag'],
+ ['api',582,12,272,803,'HTTP 与共用 Git 版本库','试跑上传完整文件，正式业务同步发布 tag'],
  ['business',886,12,702,803,'独立业务 Agent 服务','业务负责原生装配、执行与产出证据'],
  ['delivery',12,846,1576,171,'验证与 Git 交付','固定的版本和题单用于验收与回放'],
 ];
@@ -46,14 +46,14 @@ const nodes = [
  ['admit','platform','discover search',302,217,225,90,'预检与编辑计划','rsi preflight','锁定基线、角色与操作','检查候选资源的类型、加载位置和证据。GEPA 使用命名文本，RRSI 使用经授权的原生文件和配置字段。','平台选择、发现清单、算法 profile','可复核的版本锁、基线摘要、投影与候选范围'],
  ['worker','platform','search',32,361,221,86,'作者原版优化器','固定源码提交 + 隔离执行','GEPA / RRSI','作者优化器读取获准的任务和反馈。宿主通过 HTTP 评估候选，并只把获准结果返回给算法。','虚拟资源、训练样例、反馈','局部文本或文件编辑建议'],
  ['candidate','platform','search',302,361,225,86,'原生候选装配','Candidate + selection','写回精确文件和结构化字段','平台把编辑回写至冻结的原生基线，并校验未选内容。候选身份绑定基线、选择和原生内容。','编辑提案、基线、平台编辑计划','candidate_id、原生文件集、资源摘要'],
- ['benchmark','storage','search deliver',32,512,221,87,'Benchmark','train / val / 可选 holdout','留出集仅供验收与回放','业务只收到公开任务。算法按授权读取训练与验证反馈，留出集不参与搜索。','题库与评分规则版本','任务输入、独立分数、验证样本'],
+ ['benchmark','storage','search deliver',32,512,221,87,'Benchmark','train / val / 可选 holdout','留出集仅供验收与回放','benchmark_snapshots 保存题集和分组，每题携带自己的来源版本。业务只收到公开任务。算法按授权读取训练与验证反馈，留出集不参与搜索。','题库与评分规则版本','任务输入、独立分数、验证样本'],
  ['score','platform','search deliver',302,512,225,87,'独立评分与反馈','Benchmark scorer','先校验证据，再评分','核对远程回执中的候选、版本、组件与全量受管文件摘要。平台评分并把搜索反馈交回算法。','输出、trace、回执、参考答案','分数、请求关联、算法反馈'],
- ['records','storage','search deliver',32,664,495,92,'实验账本与原始产物','ledger.sqlite3 · traces/ · experiment.lock.json','候选谱系、分数、trace 摘要、选择与版本锁','候选、执行和评分通过 request_id、candidate_id 与摘要关联。完整远程结果落盘，便于定位具体业务会话。','运行决策、候选、回执、分数、原始 trace','可追溯的运行目录与报告','record'],
+ ['records','storage','search deliver',32,664,495,92,'实验账本与原始产物','ledger.sqlite3 · traces/ · experiment.lock.json','实验与归档状态、候选引用、评分反馈及轨迹摘要','trials 按 candidate_id 关联 candidates，再按 experiment_id 关联 experiments。实验引用共享题集快照。归档明细见 artifact-index.json。','运行决策、候选、回执、分数、原始 trace','可追溯的运行目录与报告','record'],
  ['getcap','api','discover',604,82,227,93,'GET /v1/capabilities','runtime + bundle format','运行时与 Git 命名空间','业务报告当前运行时和其配置的 Git 命名空间。基线内容由平台读取 Git。','业务身份请求','runtime、evidence_stage、命名空间和上传格式'],
- ['git_store','storage','discover search deliver',604,217,227,90,'本地候选与远端发布库','harness.json + 原生文件','本地试跑，验收后手动发布','平台从远端按 SHA 读基线。在本轮目录的 harness.git 写候选，再按精确 SHA 组装 HTTP 请求。正式版本经人工发布后以 tag 交付。','路径、清单、原生文件','固定基线、本地候选 SHA、正式 tag','record'],
- ['post','api','search deliver',604,361,227,86,'POST /v1/runs','harness_bundle + task','发送原生文件和精确 SHA','平台取出指定 SHA 的整套原生文件，把任务、清单与文件一并发送。','原生文件、Git 版本、任务、request_id','接单状态与幂等的 request_id'],
+ ['git_store','storage','discover search deliver',604,217,227,90,'本地候选与远端发布库','harness.json + 原生文件','本地试跑，验收后手动发布','平台从远端按 SHA 读取基线。每个候选保存在 candidates 目录下，用候选 ID 和摘要核对。正式版本经人工发布后以 tag 交付。','路径、清单、原生文件','固定基线、候选目录、正式 tag','record'],
+ ['post','api','search deliver',604,361,227,86,'POST /v1/runs','harness_bundle + task','发送原生文件和候选 ID','平台将任务、候选清单与完整原生文件一并发送。','原生文件、候选 ID、任务、request_id','接单状态与幂等的 request_id'],
  ['poll','api','search deliver',604,512,227,87,'GET /v1/runs/{id}','运行状态 + 完整结果','完成时带 output、receipt、trace','平台按请求 ID 轮询。完成结果自带业务会话与生效证据。','request_id','状态、实际输出、回执、trace 与用量'],
- ['contract','api','search deliver',604,664,227,92,'请求 · 回执关联','request_id / candidate_id','候选、任务、会话与证据关联','平台把回执内的会话、资源观察、原生文件树摘要与本次候选对齐。Git 回放另外核对 commit 和 bundle 摘要。','候选身份及预期摘要','可用于评分的已验收执行结果','record'],
+ ['contract','api','search deliver',604,664,227,92,'请求 · 回执关联','request_id / candidate_id','候选、任务、会话与证据关联','平台把回执内的会话、资源观察、原生文件树摘要与本次候选对齐。','候选身份及预期摘要','可用于评分的已验收执行结果','record'],
  ['snapshot','business','discover',910,82,281,93,'业务 Git 命名空间','business_id / harness_id','标识对应的业务和 harness','实验服务配置业务 ID 和 harness ID，通过 HTTP 报告运行时、命名空间和接收格式。','业务实验服务配置','实验归属和上传能力','record'],
  ['identity','business','discover',1269,82,295,93,'业务 runtime 身份','<runtime>','固定发行物及版本','平台用实际运行时版本匹配独立组件目录，业务只提供身份与事实。','业务部署和 CLI 发行物','业务身份、版本号、发行物摘要'],
  ['runbox','business','search deliver',910,217,281,90,'接单与执行工作区','request_id / result.json','解包到每次请求的独立目录','业务核对上传的候选身份、清单、文件和基线摘要，把收到的原生文件写到本次请求目录。','幂等请求、清单及整套文件','隔离执行工作区、本次运行状态'],
@@ -61,12 +61,12 @@ const nodes = [
  ['runtime','business','search deliver',1269,361,295,86,'运行自己的业务 Agent','OpenCode','调用业务工具，生成答案或产物','运行发生在业务环境。原生运行时继续使用业务代码、模型客户端、工具和数据。','任务、原生配置、运行环境','工具调用、模型请求、答案与会话'],
  ['businessdata','business','search deliver',910,361,281,86,'业务工具与数据','业务自有服务','查表、报告、图表等','数据和工具留在业务执行端。业务结束后返回结果以及可供评分和优化的执行证据。','Agent 的工具调用','业务结果与工具返回','record'],
  ['sources','storage','search deliver',1269,512,295,87,'原生证据采集','session / effective config','可见 prompt、Skill、hook 等','按组件类型采集模型请求、有效配置、工具或 hook 事件。自定义模块需要对应的业务证据。','原生会话及加载结果','原生事件、逐组件证据及用量','record'],
- ['response','business','search deliver',910,512,281,87,'结果与回执','receipt + trace','输出与摘要一起返回','业务打包任务输出和执行证据。v2 回执携带受管文件树摘要及逐资源摘要，Git 回放带 commit。','任务结果、会话、文件树与组件观察','output、receipt、trace、usage'],
+ ['response','business','search deliver',910,512,281,87,'结果与回执','receipt + trace','输出与摘要一起返回','业务打包任务输出和执行证据。v2 回执携带受管文件树摘要及逐资源摘要和候选 ID。','任务结果、会话、文件树与组件观察','output、receipt、trace、usage'],
  ['native_store','storage','search deliver',910,664,654,92,'业务侧运行产物','实验工作区 · 模型请求 · 原生会话','候选加载、业务输出和实际生效证据留在业务侧','业务保留自身日志。HTTP 返回实验所需的 trace 和证据，平台用本次候选摘要关联这一套运行记录。','业务运行与原生 loader','本地执行记录和对应 HTTP 响应','record'],
  ['sealed','delivery','deliver',37,911,330,81,'冻结候选，独立验收','Baseline vs candidate','按实验验收规则判定','在 holdout 上独立重跑基线与候选，未提供时使用 val。默认要求均分提高且逐题无退步。设置重复评分阈值后按净改善题数判定。','冻结候选、基线、验收集','validation-report.json、接受或无升级'],
- ['bundle','delivery','deliver',425,911,330,81,'保存验收结果','harness-bundle.json','实验 commit + 验证报告摘要','验收通过后记录候选、算法、基线和报告摘要。发布前校验账本、索引与原始证据。','已验收候选、验证结果','关联原始实验 commit 的验收包'],
- ['git','delivery','deliver',817,911,330,81,'发布正式 harness 版本','rsi publish <run-dir> --version','工作分支 + 不可变版本 tag','工作分支仍指向基线时，平台原子推送提交和附注 tag。提交关联实验 ID，tag 保存验收凭据。','实验 commit 与验收包','可固定的发布 tag 和 commit'],
- ['replay','delivery','deliver',1205,911,359,81,'正式同步与实验回放','启动加载 tag / rsi replay','业务从本地版本目录加载','正式业务同步指定发布 tag 到单独的本地目录，也可切回旧 tag。实验回放由平台取指定 SHA 并经 HTTP 发送原生文件。','正式发布 tag 或固定的历史 SHA','正式本地目录或独立实验回放'],
+ ['bundle','delivery','deliver',425,911,330,81,'导出最终 Harness','harness/','harness.json 与完整组件','验收通过后，把完整组件写入独立目录。配置和验收报告留在上一级供人工检查。','已验收候选、验证结果','可单独复制的 harness/ 目录'],
+ ['git','delivery','deliver',817,911,330,81,'发布正式 harness 版本','publish.py --harness … --repo …','工作分支 + 不可变版本 tag','工作分支仍指向基线时，平台原子推送提交和附注 tag。提交关联实验 ID，tag 保存验收凭据。','交付目录和指定仓库','可固定的发布 tag 和 commit'],
+ ['replay','delivery','deliver',1205,911,359,81,'正式同步与实验回放','启动加载 tag / rsi replay','业务从本地版本目录加载','正式业务同步指定发布 tag 到单独的本地目录，也可切回旧 tag。实验回放从候选目录读取文件，按冻结的题目版本发起请求。','正式发布 tag 或实验候选目录','正式本地目录或独立实验回放'],
 ];
 const colors={work:'#3763b0',return:'#058092',business:'#328766',read:'#7650a7',git:'#ac712d'};
 const wires = [

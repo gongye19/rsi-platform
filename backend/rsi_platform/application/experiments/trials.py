@@ -9,7 +9,6 @@ from rsi_platform.application.experiments.comparison import compare_case
 from rsi_platform.application.experiments.context import Settings
 from rsi_platform.application.experiments.ports import TrialLedger
 from rsi_platform.integrations.benchmarks.contracts import Case, Grade
-from rsi_platform.integrations.harnesses.git_manifest import GitDelivery
 from rsi_platform.protocols.diagnostics import step
 from rsi_platform.protocols.model import (
     ActivationRejected,
@@ -20,19 +19,18 @@ from rsi_platform.protocols.model import (
     InfrastructureError,
     digest,
 )
-from rsi_platform.protocols.validation import check_fields
 
 # Trials recorded under this phase are kept apart from the `val` scores an optimizer saw during search.
 ACCEPTANCE_PHASE = "acceptance"
 
 
-def _verify_trial_versions(settings: Settings, terminal: dict) -> None:
-    versions = (settings.business_capabilities or {}).get("business_versions")
-    if versions is not None:
-        receipt = terminal.get("receipt")
-        if not isinstance(receipt, dict):
-            raise ActivationRejected("Missing receipt for the locked business versions")
-        check_fields(receipt, {"business_versions": versions})
+def _verify_trial_version(expected: int | None, terminal: dict) -> None:
+    if expected is None:
+        return
+    receipt = terminal.get("receipt")
+    version = receipt.get("version_id") if isinstance(receipt, dict) else None
+    if type(version) is not int or version != expected:
+        raise ActivationRejected(f"Expected version_id {expected}, got {version!r} in execution receipt")
 
 
 def _check_dispatch(stopped: asyncio.Event | None) -> None:
@@ -41,25 +39,27 @@ def _check_dispatch(stopped: asyncio.Event | None) -> None:
 
 
 async def trial(settings: Settings, ledger: TrialLedger, candidate: Candidate, case: Case, phase: str,
-                delivery: GitDelivery | None = None, *, retry_of: str | None = None,
+                *, retry_of: str | None = None,
                 stopped: asyncio.Event | None = None) -> tuple[str, BusinessResult, str]:
     _check_dispatch(stopped)
+    version_id = case.version_id if case.version_id is not None else (settings.business_capabilities or {}).get("version_id")
     request_id = ledger.reserve(candidate, phase, case.id, case.public, retry_of=retry_of)
     try:
-        if delivery is None:
-            delivery = await stage(settings, ledger, candidate, settings.benchmark_version)
-        with step("打包候选 Harness", "检查实验 Git 仓库和候选文件。"):
-            upload = await asyncio.to_thread(settings.git.execution_upload, delivery, candidate)
+        with step("打包候选 Harness", "检查候选清单和原生组件。"):
+            upload = settings.git.execution_upload(candidate)
         _check_dispatch(stopped)
         with step("业务执行", "检查 /v1/runs 的任务状态、加载回执、Trace 和附件。"):
-            result = await asyncio.to_thread(settings.service.run_bundle, candidate, case.public, request_id, delivery, upload)
+            result = await asyncio.to_thread(settings.service.run_bundle, candidate, case.public, request_id,
+                                             upload, version_id=version_id)
         with step("归档和核对 Trace", "检查存储空间、回执版本和业务返回的 Trace。"):
             trace_digest = ledger.collect(request_id, result)
-            _verify_trial_versions(settings, result.raw_trace)
+            _verify_trial_version(version_id, result.raw_trace)
         return request_id, result, trace_digest
     except BusinessRunFailed as exc:
         ledger.archive(request_id, exc.result, exc.attachments)
         ledger.fail(request_id, exc.code)
+        if exc.result.get("receipt") or exc.result["error"]["code"] in _SCORABLE_FAILURES:
+            _verify_trial_version(version_id, exc.result)
         raise
     except asyncio.CancelledError:
         ledger.fail(request_id, "cancelled")
@@ -69,16 +69,15 @@ async def trial(settings: Settings, ledger: TrialLedger, candidate: Candidate, c
         raise
 
 
-async def independent_eval(settings: Settings, ledger: TrialLedger, candidate: Candidate, cases: tuple[Case, ...], phase: str,
-                           delivery: GitDelivery | None = None):
+async def independent_eval(settings: Settings, ledger: TrialLedger, candidate: Candidate, cases: tuple[Case, ...], phase: str):
     """Run every case afresh. Search-phase scores are never reused here."""
     async def evaluate(case, stopped):
-        return await validation_score(settings, ledger, candidate, case, phase, delivery, reuse=False, stopped=stopped)
+        return await validation_score(settings, ledger, candidate, case, phase, reuse=False, stopped=stopped)
 
     return await ordered_trials(settings, cases, evaluate)
 
 
-async def validation_score(settings, ledger, candidate, case, phase, delivery=None, *, reuse, stopped):
+async def validation_score(settings, ledger, candidate, case, phase, *, reuse, stopped):
     """Score one validation case `validation_repeats` times. `reuse` counts the search-phase runs already graded."""
     repeats = settings.validation.repeats
     rows = []
@@ -86,7 +85,7 @@ async def validation_score(settings, ledger, candidate, case, phase, delivery=No
         rows = [{**row, "reused": True}
                 for row in ledger.validation_results(candidate, case.id, case.public, repeats)]
     for _ in range(len(rows), repeats):
-        request_id, result, trace = await trial(settings, ledger, candidate, case, phase, delivery, stopped=stopped)
+        request_id, result, trace = await trial(settings, ledger, candidate, case, phase, stopped=stopped)
         grade = await grade_trial(settings.benchmark, ledger, case, candidate, request_id, result, trace)
         rows.append(grade_row(case.id, request_id, trace, grade))
     if repeats == 1:
@@ -96,14 +95,10 @@ async def validation_score(settings, ledger, candidate, case, phase, delivery=No
             "trace_digest": rows[0]["trace_digest"], "repetitions": rows}
 
 
-async def stage(settings, ledger: TrialLedger, candidate: Candidate, benchmark_version: str | None = None) -> GitDelivery:
-    """Commit a candidate to the run's Git branch and record the commit in the ledger."""
-    with step("保存候选版本", "检查候选文件、Git 和实验目录写权限。"):
-        delivery = await asyncio.to_thread(settings.git.stage, candidate, ledger.run_id, settings.optimizer.name,
-                                           settings.optimizer.id, benchmark_version,
-                                           algorithm_source=settings.optimizer.commit)
-    ledger.candidate_commit(candidate.id, delivery.reference(candidate.id))
-    return delivery
+def register(settings, ledger: TrialLedger, candidate: Candidate, *, baseline: bool = False) -> None:
+    """Persist the complete tree once before any trial can reference it."""
+    settings.git.save(ledger.root, candidate, baseline=baseline)
+    ledger.register(candidate)
 
 
 async def grade_trial(benchmark, ledger, case, candidate, request_id, result, trace_digest) -> Grade:
@@ -114,9 +109,7 @@ async def grade_trial(benchmark, ledger, case, candidate, request_id, result, tr
         with step("Benchmark 评分", "检查评分规则、业务输出、所需证据或评分服务。"):
             grade = await asyncio.to_thread(benchmark.grade, case, result, trace_digest, request_id=request_id,
                                             candidate_id=candidate.id, record=record)
-        if case.split == "val":
-            record("feedback", grade_row(case.id, request_id, trace_digest, grade))
-        ledger.grade(request_id, grade.score)
+        ledger.grade(request_id, grade.score, grade_feedback(grade))
     except (Exception, asyncio.CancelledError) as exc:
         ledger.fail(request_id, "cancelled" if isinstance(exc, asyncio.CancelledError) else getattr(exc, "code", "grading_failed"))
         raise
@@ -124,8 +117,12 @@ async def grade_trial(benchmark, ledger, case, candidate, request_id, result, tr
 
 
 def grade_row(case_id: str, request_id: str, trace_digest: str, grade: Grade) -> dict:
-    row = {"case_id": case_id, "score": grade.score, "reason": grade.reason,
-           "request_id": request_id, "trace_digest": trace_digest}
+    return dict(grade_feedback(grade), case_id=case_id, score=grade.score,
+                request_id=request_id, trace_digest=trace_digest)
+
+
+def grade_feedback(grade: Grade) -> dict:
+    row = {"reason": grade.reason}
     if grade.grade_id is not None:
         row.update(grade_id=grade.grade_id, evaluation_id=grade.evaluation_id, metrics=grade.metrics)
     return row
@@ -191,7 +188,6 @@ async def _search_trial(settings: Settings, ledger: TrialLedger, candidate: Cand
         raw = error.result
         if not settings.optimizer.score_agent_failures or raw["error"]["code"] not in _SCORABLE_FAILURES:
             raise
-        _verify_trial_versions(settings, raw)
         return Grade(0, str(error)), BusinessResult("", {}, raw.get("usage") or {}, raw), None, True
     grade = await grade_trial(settings.benchmark, ledger, case, candidate, request_id, result, trace_digest)
     return grade, result, trace_digest, False
@@ -200,7 +196,7 @@ async def _search_trial(settings: Settings, ledger: TrialLedger, candidate: Cand
 async def search_feedback(settings: Settings, ledger: TrialLedger, candidate: Candidate, cases: list[Case], *,
                           capture_traces: bool, baseline: Candidate | None = None) -> list[dict]:
     """Run a batch selected by the optimizer and expose only its allowed feedback."""
-    ledger.register(candidate)
+    register(settings, ledger, candidate)
     adapter = settings.optimizer.require_benchmark_adapter()
     component_feedback = settings.optimizer.component_trace() if capture_traces else None
 

@@ -21,8 +21,8 @@ from statistics import mean
 
 from platform_driver import PROJECT, cli, git, seed_git_demo
 from rsi_platform.infrastructure.files import write_json
+from rsi_platform.application.releases.versions import read_candidate
 from rsi_platform.integrations.harnesses.inventory import resource_id
-from rsi_platform.protocols.model import Candidate
 from rsi_platform.receiver import BUNDLE_PROTOCOL, Binding, HarnessRepository, catalog_revision, runtime_identity
 from rsi_platform.receiver.model_gateway import serving
 
@@ -70,14 +70,13 @@ def require_env(name):
     return value
 
 
-def search_candidates(root, binding, baseline_id, val_count, validation_repeats):
+def search_candidates(root, baseline_id, val_count, validation_repeats):
     with closing(sqlite3.connect(root / "search" / "ledger.sqlite3")) as db:
-        records = db.execute("SELECT id, record FROM candidates ORDER BY rowid").fetchall()
+        records = db.execute("SELECT id, native_digest FROM candidates ORDER BY rowid").fetchall()
         summary, variants = [], {}
-        for identity, payload in records:
-            record = json.loads(payload)
-            candidate = Candidate(binding, record["base_digest"], record["native"])
-            if candidate.id != identity:
+        for identity, expected_digest in records:
+            candidate = read_candidate(root / "search/candidates" / identity)
+            if candidate.id != identity or candidate.native_digest != expected_digest:
                 raise ValueError("Stored NMC candidate does not match its identity")
             variants[identity] = candidate
             rows = db.execute("""SELECT phase, case_id, score, trace_digest FROM trials
@@ -242,7 +241,7 @@ version = "{benchmark_version}"
         print(f"GEPA {search['state']}; validation {validation['baseline_mean']} → {validation['candidate_mean']}.",
               file=sys.stderr, flush=True)
         baseline_id = validation["baseline_id"]
-        summary, variants = search_candidates(root, binding, baseline_id, counts["val"], args.validation_repeats)
+        summary, variants = search_candidates(root, baseline_id, counts["val"], args.validation_repeats)
         write_json(root / "proposals.json", {"baseline": BASE, "rules": {identity: candidate.native["files"][RULE]
                    for identity, candidate in variants.items() if identity != baseline_id},
                    "candidate_files": {identity: candidate.native["files"] for identity, candidate in variants.items()}})

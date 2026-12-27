@@ -167,6 +167,8 @@ class RegisteredBenchmark:
         input_schema = _schema(normalized["input_schema"], "input_schema")
         output_schema = _schema(normalized["output_schema"], "output_schema")
         parsed, metadata = _parse_splits(splits, cases, manifest, method, legacy, fixture_ids, input_schema)
+        if method == "mock_rubric" and len({case.version_id for group in parsed.values() for case in group}) != 1:
+            raise ValueError("A Workflow snapshot must contain exactly one source version")
         normalized["splits"] = metadata
         dataset = {key: normalized[key] for key in ("splits", "input_schema", "output_schema", "fixtures")}
         normalized["dataset_digest"] = digest(dataset)
@@ -188,7 +190,14 @@ class RegisteredBenchmark:
 
     @property
     def identity(self) -> dict:
-        return {"format": SNAPSHOT_FORMAT, "benchmark_id": self.manifest["benchmark_id"], "version": self.version,
+        source = {}
+        if self.method == "mock_rubric":
+            source["source_version_id"] = self._parsed["train"][0].version_id
+            context = self.manifest["context"]
+            for key in ("review_status", "reviewed_only", "case_revisions", "validation_case_ids"):
+                if key in context:
+                    source[key] = context[key]
+        return {**source, "format": SNAPSHOT_FORMAT, "benchmark_id": self.manifest["benchmark_id"], "version": self.version,
                 "dataset_digest": self.manifest["dataset_digest"], "evaluator_digest": self.manifest["evaluator"]["digest"],
                 "package_digest": self.package_digest}
 
@@ -197,6 +206,8 @@ class RegisteredBenchmark:
         """A multi-part local answer can receive partial credit, even when training is binary."""
         if self.method == "http":
             return self.manifest["evaluator"]["upstream"]["score_kind"]
+        if self.method == "mock_rubric":
+            return "continuous"
         if self.method in {"json_fields", "artifact_checks"}:
             if any(isinstance(case.expected, (list, dict)) and len(case.expected) > 1 for split in ("val", HOLDOUT)
                    for case in self._parsed.get(split, ())):

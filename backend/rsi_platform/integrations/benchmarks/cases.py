@@ -1,4 +1,6 @@
 """Validate the case rows of a Benchmark split and keep splits disjoint."""
+from dataclasses import replace
+
 from rsi_platform.integrations.benchmarks.contracts import Case, private_keys
 from rsi_platform.integrations.benchmarks.graders.local import valid_expected
 from rsi_platform.protocols.model import digest
@@ -24,6 +26,10 @@ def parse_cases(rows, split: str, *, method: str, requires_question: bool = True
                 or (requires_question and (not isinstance(case.public.get("question"), str) or not case.public["question"].strip()))
                 or private_keys(case.public)):
             raise ValueError(f"Invalid benchmark case at line {number}")
+        if method == "mock_rubric":
+            if set(case.public) != {"question"}:
+                raise ValueError("Workflow tasks require only question text. Run preflight to refresh the snapshot.")
+            case = replace(case, version_id=case.expected["version_id"])
         if fixture_ids is not None:
             refs = item.get("fixture_ids", [])
             if not isinstance(refs, list) or not all(isinstance(ref, str) and ref in fixture_ids for ref in refs):

@@ -11,10 +11,9 @@ import threading
 from contextlib import closing
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-from shutil import copyfile, copytree, ignore_patterns
+from shutil import copyfile
 
 from invoice.receiver import NativeInvoiceService, QuietHandler
-from invoice.runtimes import OPENCODE_MODEL
 from invoice.scenario import (
     BASE,
     BASE_SKILL,
@@ -23,7 +22,7 @@ from invoice.scenario import (
     SKILL_PATH,
     agent_prompt_selector,
 )
-from platform_driver import cli, commit, git, push_business_revision, seed_git_demo
+from platform_driver import publish, cli, git, push_business_revision, seed_git_demo
 from rsi_platform.infrastructure.files import write_json
 from rsi_platform.integrations.benchmarks.contracts import PACKAGE_FORMAT
 from rsi_platform.integrations.benchmarks.importing import directory_snapshot
@@ -202,14 +201,7 @@ def run(args):
     _, baseline_commit = seed_git_demo(root, editor, env, repository, runtime, files)
     revision = catalog_revision(family, version)
     binding = Binding(business, "invoice.author.v1", "invoice.runtime", family, version, BUNDLE_PROTOCOL, revision, "invoice")
-    business_source = root / "business-source"
-    copytree(HERE / "invoice", business_source, ignore=ignore_patterns("__pycache__", "*.jsonl"))
-    git(business_source, "init", "-b", "main")
-    code_commit = commit(business_source, "Snapshot the mock invoice business code", timestamp="2000-01-01T00:00:00Z")
-    model_revision = digest({name: (business_source / name).read_text(encoding="utf-8")
-                             for name in ("runtimes.py", "http_fixture.py")})
-    business_versions = {"code_commit": code_commit, "data_version": None,
-                         "model": {"id": OPENCODE_MODEL, "version": model_revision}}
+    version_id = 105
     for split in ("train", "val"):
         source = HERE / "invoice" / f"{split}.jsonl"
         copyfile(source, root / source.name)
@@ -223,7 +215,7 @@ def run(args):
     with ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler) as server:
         server.business = NativeInvoiceService(root / "business", token, runtime_identity(binding, artifact),
                                                command, args.modules, namespace, baseline_commit=baseline_commit,
-                                               business_versions=business_versions)
+                                               version_id=version_id)
         worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
         worker.start()
         try:
@@ -233,25 +225,25 @@ def run(args):
             inventory = cli(env, "discover", config)
             prepared = root / "preflight.lock.json"
             cli(env, "preflight", config, "--write-lock", prepared)
-            server.business.business_versions = {**business_versions, "data_version": "changed-fixture-data"}
+            server.business.version_id = 106
             try:
                 drift = cli(env, "run", "--lock", prepared, "--output", root, "--run-id", "drift-check", expect=1)
                 if "Experiment conditions changed since preflight" not in drift["error"]:
                     raise ValueError(f"The experiment did not reject preflight version drift: {drift}")
             finally:
-                server.business.business_versions = business_versions
+                server.business.version_id = version_id
             search = cli(env, "run", "--lock", prepared, "--output", root, "--run-id", "search")
             if search["state"] != "accepted":
                 raise ValueError(f"Author optimizer did not pass independent evaluation: {search}")
-            bundle = root / "search" / "harness-bundle.json"
+            bundle = root / "search" / "harness"
             lock = json.loads((bundle.parent / "experiment.lock.json").read_text())
-            if (lock["business"].get("versions") != business_versions
+            if (lock["business"].get("version_id") != version_id
                     or lock["business"]["active_harness_commit"] != baseline_commit
                     or lock["harness"]["git"]["baseline_commit"] != baseline_commit
                     or lock["harness"]["runtime_lock"]["version"] != version
                     or not lock["benchmark"]["snapshot"]["evaluator_digest"]):
                 raise ValueError("The experiment lock did not capture the mock business and Benchmark versions")
-            changed = json.loads(bundle.read_text(encoding="utf-8"))["changed_slots"]
+            changed = json.loads((bundle.parent / "validation-report.json").read_bytes())["changed_slots"]
             if rrsi and set(changed) != {selected, resource_id("instructions_rules", "project/AGENTS.md")}:
                 raise ValueError("The selected multi-component candidate must change both slots")
             if rrsi:
@@ -262,16 +254,13 @@ def run(args):
             if args.holdout:
                 verify_holdout(bundle.parent)
                 (bundle.parent / "artifact-index.json").rename(root / "initial-index.json")
-                blocked = cli(env, "publish", bundle.parent, "--version", "v1", expect=1)
-                if "rsi reindex" not in blocked["error"]:
-                    raise ValueError("Missing archive did not block publication")
                 cli(env, "reindex", bundle.parent)
-            release = cli(env, "publish", Path(bundle).parent, "--version", "v1")
-            reloaded = cli(env, "replay", config, bundle, "--git-ref", repository.release_branch,
+            release = publish(env, bundle, repository.repository, "v1")
+            reloaded = cli(env, "replay", config, bundle,
                            "--output", root, "--run-id", "release-reload")
-            old = cli(env, "replay", config, bundle, "--git-commit", search["git_candidate"]["git_commit"],
+            old = cli(env, "replay", config, bundle.parent / "candidates" / search["candidate_id"],
                       "--output", root, "--run-id", "sha-reload")
-            if (reloaded["score"], old["score"], reloaded["git_commit"]) != (1.0, 1.0, release["git_commit"]):
+            if (reloaded["score"], old["score"], reloaded["candidate_id"]) != (1.0, 1.0, release["candidate_id"]):
                 raise ValueError("Git release or exact SHA did not reload the accepted candidate")
             rollback = verify_rollback(env, root, config, bundle, repository, release) if args.verify_rollback else None
         finally:
@@ -293,14 +282,14 @@ def verify_rollback(env, root, config, first_bundle, repository, first_release):
                              encoding="utf-8")
     (root / "reflection-v2.md").write_text(f"```\n{BETTER} Use the invoice payable field.\n```\n", encoding="utf-8")
     cli(env, "run", second_config, "--output", root, "--run-id", "search-v2")
-    second_bundle = root / "search-v2" / "harness-bundle.json"
-    second_release = cli(env, "publish", Path(second_bundle).parent, "--version", "v2")
-    latest = cli(env, "replay", second_config, second_bundle, "--git-ref", repository.release_branch,
+    second_bundle = root / "search-v2" / "harness"
+    second_release = publish(env, second_bundle, repository.repository, "v2")
+    latest = cli(env, "replay", second_config, second_bundle,
                  "--output", root, "--run-id", "v2-release-reload")
-    rollback = cli(env, "replay", config, first_bundle, "--git-ref", first_release["git_ref"],
+    rollback = cli(env, "replay", config, first_bundle,
                    "--output", root, "--run-id", "v1-rollback")
-    if (latest["score"] != 1.0 or rollback["score"] != 1.0 or rollback["git_commit"] != first_release["git_commit"]
-            or latest["git_commit"] != second_release["git_commit"]
+    if (latest["score"] != 1.0 or rollback["score"] != 1.0 or rollback["candidate_id"] != first_release["candidate_id"]
+            or latest["candidate_id"] != second_release["candidate_id"]
             or repository.load(repository.release_branch).commit != second_release["git_commit"]):
         raise ValueError("Rollback failed to reload v1 while the release branch remains on v2")
     return {"v2_release": second_release, "v2_reload": latest, "v1_rollback": rollback}

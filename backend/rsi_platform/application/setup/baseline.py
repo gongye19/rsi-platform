@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeGuard
 
-from rsi_platform.application.releases.versions import GitHarness
+from rsi_platform.application.releases.versions import GitHarness, read_directory
 from rsi_platform.application.setup.registrations import ExperimentInput, read_experiment
 from rsi_platform.infrastructure.progress import progress
 from rsi_platform.integrations.businesses.ports import business_endpoint, BusinessEndpoint
@@ -29,8 +29,12 @@ def check_capabilities(capabilities: dict, binding: Binding, artifact: str, evid
     check_fields(capabilities, {"runtime": runtime_identity(binding, artifact), "evidence_stage": evidence_stage,
                          "git_harness": {"business_id": binding.agent_id, "harness_id": harness_id}},
                  what="Business capabilities")
-    if "business_versions" in capabilities:
-        _validate_business_versions(capabilities["business_versions"])
+    if "business_versions" in capabilities and "version_id" not in capabilities:
+        raise ValueError("Agent Data must provide version_id instead of business_versions")
+    if "version_id" in capabilities:
+        version = capabilities["version_id"]
+        if type(version) is not int or version < 1:
+            raise ValueError("version_id must be a positive integer")
     active = capabilities.get("active_harness")
     if active is not None and not (isinstance(active, dict) and _full_commit(active.get("git_commit"))):
         raise ValueError("active_harness.git_commit must be a full Git commit")
@@ -38,21 +42,6 @@ def check_capabilities(capabilities: dict, binding: Binding, artifact: str, evid
         raise ValueError("active_harness.dirty must be a boolean")
     if active and active.get("dirty"):
         raise ValueError("The active Harness has uncommitted changes. Commit and push or discard them before running.")
-
-
-def _validate_business_versions(versions: dict) -> None:
-    if not isinstance(versions, dict) or versions.keys() != {"code_commit", "data_version", "model"}:
-        raise ValueError("business_versions requires code_commit, data_version and model")
-    if not _full_commit(versions["code_commit"]):
-        raise ValueError("business_versions.code_commit must be a full Git commit")
-    if versions["data_version"] is not None:
-        required_text(versions, "data_version")
-    model = versions["model"]
-    if not isinstance(model, dict) or "id" not in model or model.keys() - {"id", "version"}:
-        raise ValueError("business_versions.model requires id and may include version")
-    required_text(model, "id")
-    if "version" in model:
-        required_text(model, "version")
 
 
 def _baseline_ref(config: dict, capabilities: dict, frozen: dict | None) -> tuple[str, str | None]:
@@ -77,14 +66,6 @@ def _baseline_ref(config: dict, capabilities: dict, frozen: dict | None) -> tupl
     return commit, commit
 
 
-def open_local_baseline(local_root: Path, remote: HarnessRepository, commit: str) -> tuple[HarnessRepository, GitSnapshot]:
-    """Open the candidate repository a finished run left behind and read the baseline it was seeded with."""
-    if not (local_root / "HEAD").is_file():
-        raise ValueError("The original local experiment repository is required")
-    local = HarnessRepository(str(local_root.resolve()), remote.business_id, remote.harness_id, remote.artifact_digest, remote.branch)
-    return local, local.load(local.baseline_ref(commit), expected=commit, baseline=True)
-
-
 @step("读取 Harness 基线", "检查仓库读权限、分支、已推送的完整 SHA 和 harness.json。")
 def load_git_harness(config: dict, business_id: str, *, capabilities: dict | None = None, frozen: dict | None = None,
                      local_root: Path | None = None) -> GitHarness:
@@ -101,16 +82,15 @@ def load_git_harness(config: dict, business_id: str, *, capabilities: dict | Non
     ref, commit = _baseline_ref(config, capabilities or {}, frozen)
     if local_root is None:
         baseline = repository.load(ref, expected=commit, baseline=True)
-        local = None
     else:
-        if frozen is None:
-            raise ValueError("The original local experiment repository requires its frozen baseline")
-        local, baseline = open_local_baseline(local_root, repository, required_text(frozen, "baseline_commit"))
+        header, files = read_directory(local_root)
+        baseline = GitSnapshot(required_text(frozen, "baseline_commit"), header["origin"]["source_manifest"],
+                               files, compact_baseline="artifact_digest" in frozen)
     if baseline.manifest["origin"]["stage"] not in {"baseline", "released"}:
         raise ValueError("Git baseline must be an initial or released harness")
     if artifact is not None and baseline.manifest["runtime"]["artifact_digest"] != artifact:
         raise ValueError("Git baseline must match the locked runtime artifact_digest")
-    source = GitHarness(repository, baseline, ref, local=local)
+    source = GitHarness(repository, baseline, ref)
     if frozen is not None and source.identity != frozen:
         raise ValueError("Git harness does not match the experiment's frozen baseline")
     return source
@@ -134,20 +114,24 @@ class HarnessBaseline:
 def registered_harness(experiment: ExperimentInput, *, frozen=None, local_root=None) -> HarnessBaseline:
     business = experiment.business
     agent_id, revision = business["agent_id"], business["revision"]
-    if experiment.benchmark is None:
+    workflow = experiment.benchmark is not None and experiment.benchmark["version"] == "workflow"
+    endpoint = None
+    if experiment.benchmark is not None:
+        with step("连接业务服务", "检查业务地址和凭据。"):
+            endpoint = business_endpoint(business)
+    if workflow or experiment.benchmark is None:
         if not experiment.git.keys() & {"baseline", "baseline_commit"}:
-            raise ValueError("Experiments from archived evidence require an explicit Git baseline tag or commit")
+            raise ValueError("Workflow and archived evidence require an explicit [baseline] tag or commit")
         source = load_git_harness(experiment.git, agent_id, frozen=frozen, local_root=local_root)
         runtime = source.baseline.manifest["runtime"]
         family, version, artifact = runtime["family"], runtime["version"], runtime["artifact_digest"]
-        runtime_id = _archived_runtime_id(experiment, source, family, version)
-        endpoint, capabilities, evidence_stage = None, {}, "native"
+        runtime_id = _baseline_runtime_id(experiment, source, family, version)
+        capabilities, evidence_stage = {}, "native"
     else:
         source = None
-        progress("读取业务能力和当前 Harness 版本")
+        timeout = positive(business.get("timeout_seconds", 60), "business.timeout_seconds")
         with step("连接业务服务", "检查业务的 url、token_env 和 GET /v1/capabilities。"):
-            endpoint = business_endpoint(business)
-            capabilities = endpoint.capabilities(positive(business.get("timeout_seconds", 60), "business.timeout_seconds"))
+            capabilities = endpoint.capabilities(timeout)
         runtime = capabilities.get("runtime")
         if not isinstance(runtime, dict):
             raise ValueError("Business capabilities must include a runtime object")
@@ -171,10 +155,13 @@ def registered_harness(experiment: ExperimentInput, *, frozen=None, local_root=N
         source = load_git_harness(experiment.git, agent_id, capabilities=capabilities, frozen=frozen, local_root=local_root)
         if source.baseline.manifest["runtime"] != {"family": family, "version": version, "artifact_digest": artifact}:
             raise ValueError("Git baseline must match the locked runtime")
+    if "version_id" in capabilities:
+        if (capabilities.get("active_harness") or {}).get("git_commit") != source.baseline.commit:
+            raise ValueError("Selected baseline differs from active_harness for this version_id")
     return HarnessBaseline(binding, artifact, source, endpoint, capabilities, evidence_stage)
 
 
-def _archived_runtime_id(experiment, source, family, version):
+def _baseline_runtime_id(experiment, source, family, version):
     if experiment.runtime_id is not None:
         return experiment.runtime_id
     expected = {"agent_id": experiment.business["agent_id"], "business_revision": experiment.business["revision"],
@@ -190,7 +177,7 @@ def _archived_runtime_id(experiment, source, family, version):
                 if all(binding.get(key) == value for key, value in expected.items())}
     if len(observed) == 1 and (runtime_id := next(iter(observed))):
         return runtime_id
-    raise ValueError("Archived evidence requires one matching Runtime ID or an explicit runtime_id on the slot")
+    raise ValueError("Set runtime_id on the Harness slot when no unique Runtime ID is recorded in the baseline or evidence")
 
 
 def discover(path: Path, *, platform_config: Path | None = None) -> dict:

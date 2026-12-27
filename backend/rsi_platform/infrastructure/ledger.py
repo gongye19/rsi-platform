@@ -7,8 +7,8 @@ import sqlite3
 from pathlib import Path
 from uuid import uuid4
 
-from rsi_platform.infrastructure.artifacts import FINAL_STATES, rebuild_index
-from rsi_platform.infrastructure.files import json_bytes, write_bytes, write_json
+from rsi_platform.infrastructure.artifacts import FINAL_STATES, archive_seal, rebuild_index
+from rsi_platform.infrastructure.files import json_bytes, write_bytes
 from rsi_platform.infrastructure.progress import progress
 from rsi_platform.infrastructure.trace_archive import TraceArchive
 from rsi_platform.protocols.budget import TrialBudget
@@ -22,30 +22,42 @@ from rsi_platform.protocols.model import (
 
 
 class Ledger:
-    def __init__(self, root: Path, run_id: str, max_trials: int, trace_archive: TraceArchive):
+    def __init__(self, root: Path, run_id: str, max_trials: int, trace_archive: TraceArchive, *,
+                 lock: dict | None = None):
         root.mkdir(parents=True, exist_ok=False, mode=0o700)
         self.root, self.run_id, self.max_trials = root, run_id, max_trials
-        self.lock_digest: str | None = None
+        lock = lock or {}
+        self.lock_digest: str | None = lock.get("lock_digest")
+        snapshot = lock.get("benchmark", {}).get("snapshot", {})
+        baseline = lock.get("harness", {}).get("git", {}).get("baseline_commit")
+        optimizer = lock.get("optimizer", {}).get("ref")
         self.phase = "preparing"
         self.trace_archive = trace_archive
         self.budget: TrialBudget | None = None
-        # Grader callbacks may write distinct files on worker threads. Only the event
-        # loop persists their hashes, after all callbacks have drained.
-        self._records: dict[str, str] = {}
+        # Callbacks write distinct paths. Seal one digest when all grading has finished.
+        self._file_hashes: dict[str, str] = {}
         self.execution_id = uuid4().hex
         self.db = sqlite3.connect(root / "ledger.sqlite3")
         self.db.execute("PRAGMA foreign_keys=ON")
         self.db.executescript("""
-            CREATE TABLE records(path TEXT PRIMARY KEY, sha256 TEXT NOT NULL);
-            CREATE TABLE execution(id TEXT PRIMARY KEY, run_id TEXT NOT NULL);
-            CREATE TABLE candidates(id TEXT PRIMARY KEY, record TEXT NOT NULL);
-            CREATE TABLE candidate_commits(candidate_id TEXT PRIMARY KEY REFERENCES candidates(id),
-                git_commit TEXT NOT NULL, git_ref TEXT NOT NULL, bundle_digest TEXT NOT NULL);
+            CREATE TABLE experiments (
+                id TEXT PRIMARY KEY, run_id TEXT NOT NULL,
+                benchmark_id TEXT, benchmark_version TEXT, baseline_commit TEXT,
+                optimizer TEXT, lock_digest TEXT, state TEXT NOT NULL,
+                result TEXT, archive_digest TEXT,
+                archive_state TEXT NOT NULL DEFAULT 'pending' CHECK(archive_state IN ('pending','complete','failed')),
+                archive_error TEXT,
+                CHECK ((benchmark_id IS NULL) = (benchmark_version IS NULL))
+            );
+            CREATE TABLE candidates (
+                id TEXT PRIMARY KEY, experiment_id TEXT NOT NULL REFERENCES experiments(id),
+                native_digest TEXT NOT NULL
+            );
             CREATE TABLE trials (
                 request_id TEXT PRIMARY KEY, ordinal INTEGER UNIQUE NOT NULL,
                 candidate_id TEXT NOT NULL REFERENCES candidates(id),
                 phase TEXT NOT NULL, case_id TEXT NOT NULL, input_digest TEXT NOT NULL,
-                state TEXT NOT NULL, trace_digest TEXT, score REAL, error TEXT,
+                state TEXT NOT NULL, trace_digest TEXT, score REAL, error TEXT, feedback TEXT,
                 allocation TEXT NOT NULL, retry_of TEXT UNIQUE REFERENCES trials(request_id)
             );
             CREATE INDEX trial_allocations ON trials(allocation);
@@ -54,7 +66,12 @@ class Ledger:
         """)
 
         with self.db:
-            self.db.execute("INSERT INTO execution VALUES (?, ?)", (self.execution_id, run_id))
+            self.db.execute("""
+                INSERT INTO experiments (id, run_id, benchmark_id, benchmark_version,
+                                         baseline_commit, optimizer, lock_digest, state)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'preparing')
+            """, (self.execution_id, run_id, snapshot.get("benchmark_id"), snapshot.get("version"),
+                  baseline, optimizer, self.lock_digest))
 
     def __enter__(self):
         return self
@@ -67,15 +84,7 @@ class Ledger:
 
     def write_record(self, relative: str, data: bytes) -> None:
         write_bytes(self.root / relative, data)
-        self._records[relative] = hashlib.sha256(data).hexdigest()
-
-    def candidate_commit(self, candidate_id: str, delivery: dict) -> None:
-        row = (candidate_id, delivery["git_commit"], delivery["git_ref"], delivery["bundle_digest"])
-        with self.db:
-            self.db.execute("INSERT OR IGNORE INTO candidate_commits VALUES (?,?,?,?)", row)
-            current = self.db.execute("SELECT * FROM candidate_commits WHERE candidate_id=?", (candidate_id,)).fetchone()
-            if current != row:
-                raise InfrastructureError("Candidate Git identity changed during the experiment")
+        self._file_hashes[relative] = hashlib.sha256(data).hexdigest()
 
     def write_artifact_index(self) -> None:
         if self.lock_digest is not None:
@@ -83,7 +92,8 @@ class Ledger:
 
     def register(self, candidate: Candidate) -> None:
         with self.db:
-            self.db.execute("INSERT OR IGNORE INTO candidates VALUES (?,?)", (candidate.id, canonical(candidate.record()).decode()))
+            self.db.execute("INSERT OR IGNORE INTO candidates (id, experiment_id, native_digest) VALUES (?,?,?)",
+                            (candidate.id, self.execution_id, candidate.native_digest))
 
     def allocate(self, budget: TrialBudget) -> None:
         if budget.total != self.max_trials or self.budget is not None or self.remaining() != self.max_trials:
@@ -112,7 +122,7 @@ class Ledger:
             input_digest = digest(public)
             request_id = digest({"execution": self.execution_id, "candidate": candidate.id, "phase": phase,
                                  "case_id": case_id, "ordinal": ordinal, "input": input_digest})
-            self.db.execute("INSERT INTO trials VALUES (?,?,?,?,?,?, 'reserved', NULL, NULL, NULL, ?, ?)",
+            self.db.execute("INSERT INTO trials VALUES (?,?,?,?,?,?, 'reserved', NULL, NULL, NULL, NULL, ?, ?)",
                             (request_id, ordinal, candidate.id, phase, case_id, input_digest, allocation, retry_of))
         progress("trial %d/%d phase=%s candidate=%.12s request=%.12s%s", ordinal, self.max_trials, phase,
                  candidate.id, request_id, " retry" if retry_of else "")
@@ -133,27 +143,22 @@ class Ledger:
         progress("request=%.12s collected", request_id)
         return trace_digest
 
-    def grade(self, request_id: str, score: float) -> None:
+    def grade(self, request_id: str, score: float, feedback: dict | None = None) -> None:
         with self.db:
-            self.db.execute("UPDATE trials SET state='graded', score=? WHERE request_id=?", (score, request_id))
+            self.db.execute("UPDATE trials SET state='graded', score=?, feedback=? WHERE request_id=?",
+                            (score, canonical(feedback).decode() if feedback is not None else None, request_id))
         progress("request=%.12s graded score=%g", request_id, score)
 
     def validation_results(self, candidate: Candidate, case_id: str, public: dict, limit: int) -> list[dict]:
         # Search-phase scores only. The first graded runs are kept, so an optimizer sees one
         # stable grade per candidate and case however often it asks.
         rows = self.db.execute("""
-            SELECT request_id, score, trace_digest FROM trials
+            SELECT request_id, score, trace_digest, feedback FROM trials
             WHERE candidate_id=? AND phase='val' AND case_id=? AND input_digest=? AND state='graded'
             ORDER BY ordinal ASC LIMIT ?
         """, (candidate.id, case_id, digest(public), limit))
-        results = []
-        for request_id, score, trace_digest in rows:
-            feedback = json.loads((self.root / "grades" / request_id / "feedback.json").read_bytes())
-            if (feedback["request_id"], feedback["case_id"], feedback["score"], feedback["trace_digest"]) != (
-                    request_id, case_id, score, trace_digest):
-                raise InfrastructureError("Stored validation feedback does not match the graded trial")
-            results.append(feedback)
-        return results
+        return [dict(json.loads(feedback), request_id=request, case_id=case_id, score=score, trace_digest=trace)
+                for request, score, trace, feedback in rows]
 
     def fail(self, request_id: str, code: str) -> None:
         with self.db:
@@ -163,9 +168,11 @@ class Ledger:
     def state(self, status: str, **details) -> None:
         self.phase = status
         progress("state=%s", status)
-        if status in FINAL_STATES:
-            with self.db:
-                self.db.executemany("INSERT OR REPLACE INTO records VALUES (?, ?)", self._records.items())
-        lock = {"lock_digest": self.lock_digest} if self.lock_digest is not None else {}
-        write_json(self.root / "state.json", {"run_id": self.run_id, "execution_id": self.execution_id, "state": status,
-                                             "archive_state": "pending", **lock, **details})
+        final = status in FINAL_STATES
+        with self.db:
+            self.db.execute("""
+                UPDATE experiments SET state=?, lock_digest=?, result=? WHERE id=?
+            """, (status, self.lock_digest, canonical(details).decode(), self.execution_id))
+            if final:
+                seal = archive_seal(self.db, self._file_hashes)
+                self.db.execute("UPDATE experiments SET archive_digest=? WHERE id=?", (seal, self.execution_id))

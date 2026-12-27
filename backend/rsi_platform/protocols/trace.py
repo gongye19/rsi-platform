@@ -69,13 +69,14 @@ def validate_trace(trace: dict, request_id: str, *, receipt: dict | None, error:
         if trace.get("activation") != receipt.get("activation_evidence") or not isinstance(trace.get("activation"), dict):
             raise ValueError("Trace activation differs from the run receipt")
         identity = {"session_id": receipt["session_id"], "runtime_id": receipt["binding"]["runtime_id"],
-                    "git_commit": receipt["git_commit"]}
+                    **({"git_commit": receipt["git_commit"]} if "git_commit" in receipt
+                       else {"candidate_id": receipt["candidate_id"]})}
         activated = any(span["kind"] == "runtime" and all(span.get("attributes", {}).get(k) == v
                                                            for k, v in identity.items()) for span, _, _ in spans.values())
         if trace["format"] == CANONICAL_TRACE_FORMAT and not activated:
             activated = any(event["type"] == "runtime.started" and spans[event["span_id"]][0]["kind"] == "runtime"
                             and all(event["data"].get(k) == v for k, v in identity.items() if k != "git_commit")
-                            and event["data"].get("git_commit", identity["git_commit"]) == identity["git_commit"]
+                            and all(event["data"].get(k, v) == v for k, v in identity.items())
                             for event in trace["events"])
         if (error is None and spans[root_id][0]["status"] != "completed") or not activated:
             raise ValueError("Trace is missing the completed business run or activated runtime session")

@@ -15,7 +15,7 @@ from rsi_platform.application.experiments.trials import (
     ordered_trials,
     search_feedback,
 )
-from rsi_platform.infrastructure.artifacts import rebuild_index
+from rsi_platform.infrastructure.artifacts import read_state, rebuild_index
 from rsi_platform.infrastructure.ledger import Ledger
 from rsi_platform.infrastructure.trace_archive import LocalTraceArchive
 from rsi_platform.integrations.benchmarks.contracts import Case, Grade
@@ -44,8 +44,8 @@ class TrialSafetyTest(unittest.IsolatedAsyncioTestCase):
                 ledger.register(self.candidate)
                 ids.add(ledger.reserve(self.candidate, "train", "case", {}))
                 ledger.state(status="searching")
-                state = json.loads((root / "state.json").read_bytes())
-                self.assertEqual(ledger.db.execute("SELECT id FROM execution").fetchone(), (state["execution_id"],))
+                state = read_state(root)
+                self.assertEqual(ledger.db.execute("SELECT id FROM experiments").fetchone(), (state["execution_id"],))
                 with self.assertRaisesRegex(ValueError, "finished run"):
                     rebuild_index(root)
         self.assertEqual(len(ids), 2)
@@ -152,7 +152,7 @@ class TrialSafetyTest(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(OSError), _run_ledger(self.root, SimpleNamespace(), "test", 1) as ledger:
                 ledger.lock_digest = "a" * 64
                 ledger.state("accepted", candidate_id="candidate")
-        state = json.loads((root / "state.json").read_bytes())
+        state = read_state(root)
         self.assertEqual((state["state"], state["archive_state"]), ("accepted", "failed"))
         state = rebuild_index(root)
         self.assertEqual((state["state"], state["archive_state"]), ("accepted", "complete"))

@@ -128,7 +128,7 @@ class BusinessService:
         start = now()
         try:
             self.dataset.verify_execution_assets()
-            candidate, native_bundle, delivery = restore_execution_upload(upload, self.facts, "native",
+            candidate, native_bundle = restore_execution_upload(upload, self.facts, "native",
                                                                      business_id=self.binding.agent_id,
                                                                      harness_id=self.dataset.name)
             files = candidate.native["files"]
@@ -143,7 +143,7 @@ class BusinessService:
             if skill:
                 manifest["instructions"] = [SKILL_INSTRUCTION]
             runtime_start = now()
-            row = self.run_native(root, task_id, delivery.commit, manifest)
+            row = self.run_native(root, task_id, candidate.id, manifest)
             self.dataset.verify_execution_assets()
             end = now()
             session = row["primary_session_id"]
@@ -153,10 +153,10 @@ class BusinessService:
                         "observations": native_bundle.observations(native_bundle.observe(native))}
             receipt = {"request_id": key, "candidate_id": candidate.id, "session_id": session,
                        "native_digest": candidate.native_digest, "binding": asdict(candidate.binding),
-                       "runtime_lock": native_bundle.runtime_lock, "activation_evidence": evidence, **delivery.reference(candidate.id)}
+                       "runtime_lock": native_bundle.runtime_lock, "activation_evidence": evidence}
             root_span = span("business", None, "business", self.dataset.name, start, end, "completed")
             native_span = span("runtime", "business", "runtime", "opencode", runtime_start, end, "completed", session_id=session,
-                               runtime_id=candidate.binding.runtime_id, git_commit=delivery.commit)
+                               runtime_id=candidate.binding.runtime_id, candidate_id=candidate.id)
             messages = [{"role": item.get("role"), "content": str(item.get("content", ""))[-450:],
                          "tool_calls": [call.get("name") for call in item.get("tool_calls", [])]}
                         for item in row["messages"] if item.get("role") in {"assistant", "tool"}][-8:]

@@ -27,8 +27,8 @@ def search_plan(settings: Settings, host: SearchHost) -> tuple[dict, dict]:
     decision["trial_budget"] = asdict(host.trial_budget(plan, snapshot.acceptance_count))
     decision.update(benchmark_version=settings.benchmark_version, benchmark_package_digest=settings.benchmark.package_digest,
                     search_digest=snapshot.search_digest, trace_events=settings.trace_events)
-    if (business_versions := (settings.business_capabilities or {}).get("business_versions")) is not None:
-        decision["business_versions"] = business_versions
+    if "version_id" in (settings.business_capabilities or {}):
+        decision["version_id"] = settings.business_capabilities["version_id"]
     decision["validation_split"] = snapshot.acceptance_split
     decision["validation_repeats"] = settings.validation.repeats
     if settings.validation.min_correct_delta is not None:

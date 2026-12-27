@@ -12,6 +12,7 @@ from contextlib import closing
 from pathlib import Path
 
 from rsi_platform.infrastructure.files import write_json
+from rsi_platform.protocols.model import digest
 
 FINAL_STATES = {"accepted", "no_upgrade", "proposed", "no_change", "reloaded", "failed"}
 
@@ -86,67 +87,119 @@ def _verify_acceptance(db: sqlite3.Connection, report: dict, state: dict, *, leg
         raise ValueError("Validation report omits graded acceptance trials")
 
 
+def archive_seal(db: sqlite3.Connection, hashes: dict) -> str:
+    """Seal immutable ledger facts together with files. Reindex only changes archive status."""
+    experiment = db.execute("""
+        SELECT id,run_id,benchmark_id,benchmark_version,baseline_commit,optimizer,lock_digest,state,result
+        FROM experiments
+    """).fetchone()
+    return digest({"files": hashes, "experiment": list(experiment),
+                   "candidates": [list(row) for row in db.execute("SELECT * FROM candidates ORDER BY id")],
+                   "trials": [list(row) for row in db.execute("SELECT * FROM trials ORDER BY ordinal")]})
+
+
+def _database_state(root: Path) -> dict | None:
+    path = root / "ledger.sqlite3"
+    if not path.is_file():
+        return None
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        if "archive_state" not in {r[1] for r in db.execute("PRAGMA table_info(experiments)")}:
+            return None
+        execution, run, status, lock, details, archive, error = db.execute(
+            "SELECT id,run_id,state,lock_digest,result,archive_state,archive_error FROM experiments"
+        ).fetchone()
+        state = dict(json.loads(details or "{}"), execution_id=execution, run_id=run, state=status,
+                     lock_digest=lock, archive_state=archive)
+        if error:
+            state["archive_error"] = error
+        return state
+
+
+def read_state(root: Path) -> dict:
+    return _database_state(root) or json.loads((root / "state.json").read_bytes())
+
+
 def _build_index(root: Path, state: dict) -> dict:
     uri = (root / "ledger.sqlite3").resolve().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True)) as db:
-        if "execution_id" in state and db.execute("SELECT id, run_id FROM execution").fetchone() != (
-                state["execution_id"], state["run_id"]):
-            raise ValueError("Run state and ledger belong to different executions")
-        # Legacy ledgers lack per-file digests. Trace and attachment hashes still come from the trials.
-        has_records = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='records'").fetchone()
-        expected = dict(db.execute("SELECT path, sha256 FROM records")) if has_records else {}
+        tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        expected = {}
+        archive_digest = None
+        if "experiments" in tables:
+            row = db.execute("""
+                SELECT id, run_id, state, lock_digest, result, archive_digest FROM experiments
+            """).fetchone()
+            if not row or row[:4] != (state.get("execution_id"), state["run_id"], state["state"], state["lock_digest"]):
+                raise ValueError("Run state and ledger belong to different executions")
+            result, archive_digest = row[4:]
+            if not result or not archive_digest or any(state.get(k) != v for k, v in json.loads(result).items()):
+                raise ValueError("Experiment result and run state disagree")
+        else:
+            # Historical ledgers are immutable. Keep their original integrity checks.
+            if "execution_id" in state and db.execute("SELECT id, run_id FROM execution").fetchone() != (
+                    state["execution_id"], state["run_id"]):
+                raise ValueError("Run state and ledger belong to different executions")
+            if "records" in tables:
+                expected = dict(db.execute("SELECT path, sha256 FROM records"))
         report = root / "validation-report.json"
         if state["state"] == "accepted" and report.is_file():
             _verify_acceptance(db, json.loads(report.read_bytes()), state,
-                               legacy=not has_records and "execution_id" not in state)
+                               legacy="records" not in tables and "execution_id" not in state)
         rows = db.execute("SELECT request_id, candidate_id, phase, case_id, trace_digest FROM trials ORDER BY ordinal")
         index = index_artifacts(root, state["run_id"], state["lock_digest"], rows, expected)
+        if archive_digest is not None:
+            # Traces and attachments are checked against trials above. Optimizer logs
+            # and failure diagnostics are not emitted by the grading/report writer.
+            hashes = {item["path"]: item["sha256"] for item in index["artifacts"]
+                      if (item["kind"] in {"run-record", "assessment", "optimizer-input"}
+                          and item["path"] != "diagnostic.json") or item["path"] == "optimizer/author-selection.json"}
+            modern = "archive_state" in {r[1] for r in db.execute("PRAGMA table_info(experiments)")}
+            calculated = archive_seal(db, hashes) if modern else digest(hashes)
+            if calculated != archive_digest:
+                raise ValueError("Missing or changed experiment files: archive digest mismatch")
         if "execution_id" in state:
             index["execution_id"] = state["execution_id"]
-        index["candidates"] = [{"candidate_id": candidate_id, "git_commit": commit, "git_ref": ref, "bundle_digest": sha}
-                               for candidate_id, commit, ref, sha in db.execute("SELECT * FROM candidate_commits ORDER BY rowid")]
+        # Legacy SQL layouts are read only when rebuilding a historical index.
+        if "candidate_commits" in tables or "git_commit" in {r[1] for r in db.execute("PRAGMA table_info(candidates)")}:
+            commits = ("SELECT * FROM candidate_commits ORDER BY rowid" if "candidate_commits" in tables else
+                       "SELECT id, git_commit, git_ref, bundle_digest FROM candidates WHERE git_commit IS NOT NULL ORDER BY rowid")
+            index["candidates"] = [
+                {"candidate_id": cid, "git_commit": commit, "git_ref": ref, "bundle_digest": sha}
+                for cid, commit, ref, sha in db.execute(commits)
+            ]
         return index
-
-
-def verify_archive(root: Path, lock_digest: str, delivery: dict, run_id: str) -> None:
-    """Check the original ledger, the saved index and files before any release writes."""
-    state = json.loads((root / "state.json").read_bytes())
-    if (state.get("archive_state") != "complete" or state.get("state") != "accepted"
-            or state.get("run_id") != run_id or not state.get("execution_id")
-            or state.get("lock_digest") != lock_digest or state.get("candidate_id") != delivery["candidate_id"]):
-        raise ValueError("Publishing requires an accepted run and completed archive. Check the run and use rsi reindex")
-    try:
-        saved = json.loads((root / "artifact-index.json").read_bytes())
-    except (OSError, ValueError) as exc:
-        raise ValueError("Missing or invalid archive index. Run rsi reindex on the finished run") from exc
-    current = _build_index(root, state)
-    if saved != current or delivery not in current["candidates"]:
-        raise ValueError("Archive differs from the verified run. Check original files before running rsi reindex")
 
 
 def rebuild_index(root: Path) -> dict:
     """Rebuild from a closed or terminal run. Never resume trials or change the verdict."""
     state_path = root / "state.json"
-    state = json.loads(state_path.read_bytes())
+    stored = _database_state(root)
+    state = stored or json.loads(state_path.read_bytes())
     if state.get("state") not in FINAL_STATES:
         raise ValueError("Index rebuilding requires a finished run. If still running, wait for completion. "
                          "After a forced stop, check remote jobs and restart with a new --run-id")
     if not state.get("lock_digest"):
         raise ValueError("Index rebuilding requires a recorded lock digest")
-    # A legacy state file has no archive lifecycle. Reindex only its artifacts.
+    def mark(status: str, error: str | None = None):
+        if stored is not None:
+            with closing(sqlite3.connect(root / "ledger.sqlite3")) as db, db:
+                db.execute("UPDATE experiments SET archive_state=?, archive_error=? WHERE id=?",
+                           (status, error, state["execution_id"]))
+        state["archive_state"] = status
+        state.pop("archive_error", None)
+        if error:
+            state["archive_error"] = error
+        if stored is None and tracks_archive:
+            write_json(state_path, state)
+
     tracks_archive = "archive_state" in state
     try:
         write_json(root / "artifact-index.json", _build_index(root, state))
+        mark("complete")
     except Exception as exc:
-        if not tracks_archive:
-            raise
         try:
-            write_json(state_path, {**state, "archive_state": "failed", "archive_error": type(exc).__name__})
-        except OSError as state_error:
+            mark("failed", type(exc).__name__)
+        except (OSError, sqlite3.Error) as state_error:
             exc.add_note(f"Could not record archive failure: {type(state_error).__name__}")
         raise
-    state.pop("archive_error", None)
-    state["archive_state"] = "complete"
-    if tracks_archive:
-        write_json(state_path, state)
     return state

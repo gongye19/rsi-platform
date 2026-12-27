@@ -9,14 +9,14 @@ from rsi_platform.application.experiments.trials import (
     ACCEPTANCE_PHASE,
     search_feedback,
     independent_eval,
-    stage,
+    register,
 )
 from rsi_platform.application.experiments.ports import TrialLedger
 from rsi_platform.application.experiments.comparison import assess_validation
 from rsi_platform.integrations.optimizers.host import SearchHost, EvidenceAnalysis
-from rsi_platform.application.releases.bundles import HARNESS_BUNDLE_FORMAT
+from rsi_platform.application.releases.export import export_harness
 from rsi_platform.protocols.budget import TrialBudget
-from rsi_platform.protocols.model import Candidate, digest
+from rsi_platform.protocols.model import Candidate
 
 
 async def search(settings: Settings, ledger: TrialLedger, host: SearchHost, *, decision: dict, start: dict,
@@ -25,7 +25,7 @@ async def search(settings: Settings, ledger: TrialLedger, host: SearchHost, *, d
     budget = TrialBudget(**decision["trial_budget"])
     ledger.allocate(budget)
     baseline = settings.baseline_candidate()
-    ledger.register(baseline)
+    register(settings, ledger, baseline, baseline=True)
     ledger.state("searching", algorithm=settings.optimizer.name, search_digest=snapshot.search_digest,
                  benchmark_version=settings.benchmark_version)
     selection = {}
@@ -74,19 +74,15 @@ async def validate_selection(settings: Settings, ledger: TrialLedger, candidate:
         report["evaluated_candidates"] = evaluated_candidates
     report["benchmark_lock"] = decision["benchmark_lock"]
     report["benchmark_adapter"] = decision["author_optimizer"]["benchmark_adapter"]
-    ledger.write_report(VALIDATION_REPORT, report)
     origin = {}
     if state == "accepted":
-        changed_slots = [name for name, signature in candidate.native["resource_digests"].items()
-                         if signature != baseline.native["resource_digests"][name]]
-        delivery = await stage(settings, ledger, candidate, settings.benchmark_version)
-        origin["git_candidate"] = delivery.reference(candidate.id)
-        bundle = {"format": HARNESS_BUNDLE_FORMAT, "candidate": candidate.record(), "compatibility": decision,
-                  "changed_slots": changed_slots, "report_digest": digest(report),
-                  "validation": {"state": state, "benchmark_version": settings.benchmark_version,
-                                 "baseline_mean": baseline_mean, "candidate_mean": candidate_mean},
-                  "lock_digest": lock_digest, **origin}
-        ledger.write_report("harness-bundle.json", {**bundle, "bundle_digest": digest(bundle)})
+        report["changed_slots"] = [name for name, signature in candidate.native["resource_digests"].items()
+                                   if signature != baseline.native["resource_digests"][name]]
+    ledger.write_report(VALIDATION_REPORT, report)
+    if state == "accepted":
+        destination = ledger.root / "harness"
+        export_harness(destination, settings.git.execution_upload(candidate), report)
+        origin = {"harness": str(destination)}
     ledger.state(state, candidate_id=candidate.id, baseline_mean=baseline_mean, candidate_mean=candidate_mean)
     return {"state": state, "run_id": ledger.run_id, "candidate_id": candidate.id,
             "validation_split": validation_split, "validation_cases": len(baseline_rows),
@@ -97,18 +93,17 @@ async def validate_selection(settings: Settings, ledger: TrialLedger, candidate:
 async def propose_from_evidence(settings: EvidenceSettings, ledger: TrialLedger, host: EvidenceAnalysis, *,
                                 decision: dict, lock_digest: str, start: dict) -> dict:
     baseline = settings.native_bundle.baseline_candidate()
-    ledger.register(baseline)
+    register(settings, ledger, baseline, baseline=True)
     ledger.state("analyzing", algorithm=settings.optimizer.name, evidence=decision["evidence"])
     candidate = await host.propose(ledger.root / "optimizer", start)
-    ledger.register(candidate)
+    register(settings, ledger, candidate)
     result = {"state": "proposed" if candidate.id != baseline.id else "no_change",
               "run_id": ledger.run_id, "candidate_id": candidate.id}
     if candidate.id != baseline.id:
-        reference = (await stage(settings, ledger, candidate)).reference(candidate.id)
-        result["git_candidate"] = reference
+        result["path"] = f"candidates/{candidate.id}"
         ledger.write_report("harness-proposal.json", {
             "format": "rsi.harness-proposal.v1", "lock_digest": lock_digest,
-            "baseline_id": baseline.id, "candidate": candidate.record(), "evidence": decision["evidence"], **result,
+            "baseline_id": baseline.id, "evidence": decision["evidence"], **result,
         })
     ledger.state(result["state"], candidate_id=candidate.id, baseline_id=baseline.id)
     return result

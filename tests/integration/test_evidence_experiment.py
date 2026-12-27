@@ -13,7 +13,6 @@ from unittest.mock import patch
 
 from rsi_platform.application.commands.catalog import catalog
 from rsi_platform.application.commands.experiment import preflight, run_experiment
-from rsi_platform.application.commands.publish import publish_run
 from rsi_platform.application.setup.baseline import discover
 from rsi_platform.application.setup.registrations import read_experiment
 from rsi_platform.integrations.harnesses.checkout import seed_harness
@@ -170,12 +169,14 @@ operation = "create_native_file"
         self.assertEqual(result["state"], "proposed")
         output = Path(result["output"])
         proposed = json.loads((output / "harness-proposal.json").read_text())
-        self.assertIn("Round the final payable amount", proposed["candidate"]["native"]["files"][
-            "skills/invoice-rounding/SKILL.md"])
+        self.assertIn("Round the final payable amount", (output / proposed["path"] /
+                      "skills/invoice-rounding/SKILL.md").read_text())
         self.assertEqual(self.git(self.repo, "show-ref"), refs)
         self.assertFalse((output / "validation-report.json").exists())
         with closing(sqlite3.connect(output / "ledger.sqlite3")) as ledger:
             self.assertEqual(ledger.execute("SELECT count(*) FROM trials").fetchone()[0], 0)
+            self.assertEqual(ledger.execute("SELECT benchmark_id, benchmark_version, state FROM experiments").fetchall(),
+                             [(None, None, "proposed")])
         saved = json.loads((output / "experiment.lock.json").read_text())
         self.assertNotIn("benchmark", saved)
         self.assertEqual(saved["lock_digest"], planned["lock_digest"])
@@ -184,8 +185,7 @@ operation = "create_native_file"
         original = read_experiment(self.config, platform_config=self.platform,
                                    archived_inputs=(output / "evidence", saved["evidence"]))
         self.assertEqual([snapshot.identity for snapshot in original.inputs], saved["evidence"])
-        with self.assertRaisesRegex(ValueError, "requires Benchmark acceptance"):
-            publish_run(output, "v1")
+        self.assertFalse((output / "harness").exists())
 
     def test_expert_content_change_invalidates_prepared_lock(self):
         preflight(self.config, self.lock, platform_config=self.platform)

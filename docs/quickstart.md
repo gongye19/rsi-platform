@@ -6,11 +6,11 @@
 rsi run
 ```
 
-`run` 自动预检、选择兼容组件并保存实验锁。检查通过后即开始调用业务测试服务，结束后将结果归档到本机。**发布由你审核后另行发起。**
+`run` 自动预检、选择兼容组件并保存实验锁。检查通过后即开始调用业务测试服务，结束后将结果归档到本机。**验收通过后检查结果目录里的配置、报告和 `harness/`。** 人工运行 [publish.py](../publish.py) 即可发布，具体命令见[发布手册](internal/runbook.md#git-仓库与版本规则)。
 
 | 需求 | 操作 |
 | --- | --- |
-| 查看结果 | 打开终端打印的 `directory`。先看 `state.json`，进入独立验收后再看 `validation-report.json`。 |
+| 查看结果 | 打开终端打印的 `directory`。先看 `ledger.sqlite3` 的 `experiments` 表，进入独立验收后再看 `validation-report.json`。 |
 | 查看帮助 | `rsi` 查看全部命令，`rsi run --help` 查看运行参数。 |
 | 限定优化范围 | 在 `components` 数组中取消所需组件的注释。只用技能模式时，删除整个数组，选择一种模式。[三种模式](internal/server-first-run.md#实验配置-configsexperimenttoml) |
 | 只检查接入 | `rsi preflight` 会准备缓存、检查业务能力，不派发任务。 |

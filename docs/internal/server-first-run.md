@@ -74,7 +74,7 @@ skill_slots = 3
 rsi run
 ```
 
-平台自动生成实验 ID、导入缺少的题包、读取业务当前加载的 Harness SHA、拉取基线、核对编辑范围、准备算法源码和镜像、检查预算。预检通过后保存版本锁，开始搜索和验收。
+平台自动生成实验 ID、导入缺少的题包、确定 Harness 提交并拉取基线、核对编辑范围、准备算法源码和镜像、检查预算。预检通过后保存版本锁，开始搜索和验收。使用 [Workflow](experiment.md#从-workflow-选题) 时，实验者在 `[baseline]` 中指定标签或完整提交号，独立固定题包默认取业务当前加载的提交。
 
 以下命令按需使用。
 
@@ -92,21 +92,21 @@ rsi run
 
 | 状态 | 如何处理 |
 | --- | --- |
-| `accepted` 且 `archive_state=complete` | 候选已通过验收并在本机归档。查看 `validation-report.json` 的逐题得分和 `harness-bundle.json` 的 `changed_slots`。 |
-| `no_upgrade` | 本轮结束。算法选回基线时会跳过独立验收，此时以 `state.json` 的原因字段为准。 |
+| `accepted` 且 `archive_state=complete` | 候选已通过验收并在本机归档。查看 `validation-report.json` 中的逐题得分和 `changed_slots`，再检查 `harness/`。 |
+| `no_upgrade` | 本轮结束。算法选回基线时会跳过独立验收，此时以 `ledger.sqlite3` 的 `experiments` 表 的原因字段为准。 |
 | `failed` 或手动中断 | 查看失败步骤和日志。Ctrl+C 退出码为 130，重试前确认远端任务是否仍在执行。 |
 
-**日常实验到此结束。** `rsi run` 将候选提交保存在实验目录的 `harness.git`，远端 Harness 工作分支和 Tag 由发布命令更新。
+**日常实验到此结束。** `rsi run` 把基线和候选分别保存在实验目录的 `candidates/<id>/` 中，远端 Harness 工作分支和 Tag 由发布命令更新。
 
 ## 5. 审核后手动发布（可选）
 
-确认验收报告、文件改动和目标仓库后，使用能读取完整实验目录且有 Harness 仓库写权限的账号操作。把示例路径换成日志打印的 `directory`，版本号换成仓库下一个编号。以下假设已有最新 Tag `v1`。
+确认验收报告、文件改动和目标仓库后，从 RSI 源码根目录运行脚本。发布账号只需拿到完整的 `harness/` 和目标仓库写权限。把示例路径换成日志打印的 `directory`，版本号换成仓库下一个编号。以下假设已有最新 Tag `v1`。
 
 ```sh
-rsi publish /srv/rsi/state/runs/pilot-01 --version v2 --message "更新发票金额核对规则"
+python publish.py --harness /srv/rsi/state/runs/pilot-01/harness --repo "$HARNESS_REPO" --version v2 --message "更新发票金额核对规则"
 ```
 
-这条命令会核验归档和基线，再向远端推送工作分支和新 Tag。业务方自行选择加载时机。使用正式接收器时，将 `BUSINESS_RSI_HARNESS_VERSION` 设为 `v2` 并重启。回滚时切回之前已验收的 Tag 并重启。[发布与回滚细节](runbook.md#git-仓库与版本规则)
+将 `HARNESS_REPO` 设为目标仓库路径或 URL。脚本核验目录内容和远端基线，再向远端推送工作分支和新 Tag。业务方自行选择加载时机。使用正式接收器时，将 `BUSINESS_RSI_HARNESS_VERSION` 设为 `v2` 并重启。回滚时切回之前已验收的 Tag 并重启。[发布与回滚细节](runbook.md#git-仓库与版本规则)
 
 ## 两种按需配置
 
@@ -116,7 +116,7 @@ rsi publish /srv/rsi/state/runs/pilot-01 --version v2 --message "更新发票金
 
 ```toml
 url = "https://benchmark.example.invalid"
-token_env = "BENCHMARK_TOKEN"
+token_env = "PACKAGE_EXPORT_TOKEN"
 grader_url = "https://grader.example.invalid"
 grader_token_env = "GRADER_TOKEN"
 ```
@@ -145,4 +145,4 @@ sandbox_image = "sha256:替换为本机镜像完整ID"
 
 ## 失败时先看终端
 
-例如出现 `步骤【连接业务服务】失败` 和 `Required environment variable RSI_INVOICE_TOKEN is empty`，请在运行 CLI 的账号环境中注入这个变量。看到文件名和行列号，先修正对应文件。启动前失败可能尚未创建实验目录。已产生目录时按提示查看 `run.log`、`state.json` 和 `diagnostic.json`。业务已接单时先确认远端任务和写操作，再重新运行。[故障排查](runbook.md#报错怎么读)
+例如出现 `步骤【连接业务服务】失败` 和 `Required environment variable RSI_INVOICE_TOKEN is empty`，请在运行 CLI 的账号环境中注入这个变量。看到文件名和行列号，先修正对应文件。启动前失败可能尚未创建实验目录。已产生目录时按提示查看 `run.log`、`ledger.sqlite3` 的 `experiments` 表 和 `diagnostic.json`。业务已接单时先确认远端任务和写操作，再重新运行。[故障排查](runbook.md#报错怎么读)

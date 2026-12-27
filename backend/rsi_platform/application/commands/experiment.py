@@ -12,12 +12,14 @@ from pathlib import Path
 
 from rsi_platform.application.experiments.context import EvidenceSettings, Settings
 from rsi_platform.application.experiments.lock import (
-    LOCK_FILE, load_lock, make_lock, verify_bundle_lock, verify_prepared_lock, verify_replay_targets,
+    LOCK_FILE, VALIDATION_REPORT, load_lock, make_lock, verify_prepared_lock, verify_replay_targets,
 )
 from rsi_platform.application.experiments.replay import replay
 from rsi_platform.application.experiments.resolve import proposal_plan, search_plan
 from rsi_platform.application.experiments.run import propose_from_evidence, search
-from rsi_platform.application.releases.bundles import accepted_candidate
+from rsi_platform.application.releases.export import read_harness
+from rsi_platform.application.releases.versions import read_directory
+from rsi_platform.integrations.harnesses.git_manifest import unpack_candidate
 from rsi_platform.application.setup.config import configured_host, load_settings
 from rsi_platform.application.setup.registrations import ExperimentInput, read_experiment
 from rsi_platform.infrastructure.files import write_json
@@ -28,6 +30,7 @@ from rsi_platform.infrastructure.trace_archive import LocalTraceArchive
 from rsi_platform.integrations.harnesses.git_manifest import segment
 from rsi_platform.integrations.optimizers.host import EvidenceAnalysis, SearchHost
 from rsi_platform.protocols.diagnostics import failure_step, step
+from rsi_platform.protocols.model import digest
 from rsi_platform.protocols.validation import required_text
 
 RUN_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
@@ -93,12 +96,13 @@ def _recorded_platform(lock: dict) -> Path | None:
 
 
 @contextmanager
-def _run_ledger(output: Path | None, experiment: ExperimentInput, run_id: str, max_trials: int):
+def _run_ledger(output: Path | None, experiment: ExperimentInput, run_id: str, max_trials: int, *,
+                lock: dict | None = None):
     """Open a new run directory and leave a final state and artifact index, even when the run fails."""
     root = ((output or experiment.platform.state_dir / "runs") / run_id).resolve()
     with ExitStack() as stack:
         with step("创建实验目录", "检查目录写权限和剩余空间。指定 --run-id 时请使用新 ID。"):
-            ledger = stack.enter_context(Ledger(root, run_id, max_trials, LocalTraceArchive(root)))
+            ledger = stack.enter_context(Ledger(root, run_id, max_trials, LocalTraceArchive(root), lock=lock))
             stack.enter_context(progress_log(root / "run.log"))
         progress("run=%s directory=%s", run_id, root)
         try:
@@ -149,6 +153,10 @@ def preflight(config: Path, lock_path: Path | None = None, *, platform_config: P
               "git_harness": settings.git.identity, "selection": settings.native_bundle.selection,
               "resources": [{"path": item.path, "label": item.label, "writable": item.writable}
                             for item in settings.native_bundle.projection.resources.values()]}
+    if "version_id" in decision:
+        result["version_id"] = decision["version_id"]
+    if "benchmark_lock" in decision:
+        result["benchmark_snapshot"] = decision["benchmark_lock"]
     if host.optimizer.upstream_version:
         result["optimizer_version"] = host.optimizer.upstream_version
     if "trial_budget" in decision:
@@ -188,59 +196,72 @@ def run_experiment(config: Path | None, output: Path | None, run_id: str, *, loc
     if config is None:
         raise ValueError("Select an experiment TOML or a prepared lock")
     experiment = read_experiment(config, platform_config=platform_config, recorded_platform=recorded)
-    settings = load_settings(experiment, frozen_git=frozen_git, frozen_optimizer_commit=frozen_commit)
+    settings = load_settings(experiment, frozen_git=frozen_git, frozen_optimizer_commit=frozen_commit,
+                             frozen_decision=approved["decision"] if approved else None)
     host, lock, execute = _prepare_run(experiment, settings, approved)
     decision = lock["decision"]
     from_evidence = isinstance(settings, EvidenceSettings)
-    with _run_ledger(output, experiment, run_id, 0 if from_evidence else settings.max_trials) as ledger:
+    with _run_ledger(output, experiment, run_id, 0 if from_evidence else settings.max_trials, lock=lock) as ledger:
         root, lock_digest = ledger.root, lock["lock_digest"]
         with step("保存实验配置和版本锁", "检查实验目录权限和可用空间。"):
             ledger.write_record("experiment.toml", experiment.original.encode("utf-8"))
             ledger.write_report(LOCK_FILE, lock)
-            ledger.lock_digest = lock_digest
             for snapshot in settings.inputs:
                 ledger.write_report(f"evidence/{snapshot.digest}.json", snapshot.document())
-        provenance = {"lock_digest": lock_digest, "candidate_storage": "local",
+        provenance = {"lock_digest": lock_digest, "run_id": run_id, "algorithm": settings.optimizer.name,
+                      "algorithm_profile": settings.optimizer.id, "algorithm_source": settings.optimizer.commit,
                       "optimizer_registration": host.optimizer.registration["ref"]}
         if from_evidence:
             provenance["workflow"] = "evidence"
         else:
-            provenance.update(benchmark_id=decision["benchmark_lock"]["benchmark_id"],
+            provenance.update(benchmark_version=settings.benchmark_version, benchmark_id=decision["benchmark_lock"]["benchmark_id"],
                               benchmark_package_digest=settings.benchmark.package_digest)
+        if "version_id" in decision:
+            provenance["version_id"] = decision["version_id"]
         if "evidence" in lock:
             provenance["evidence"] = lock["evidence"]
-        with step("创建实验 Git 仓库", "检查 Git 和实验存储目录写权限。"):
-            git = settings.git.start_local(root / "harness.git", provenance)
-        with step("执行实验", "检查 run.log、state.json 中的阶段和实验产物。"):
+        git = replace(settings.git, provenance=provenance)
+        with step("执行实验", "检查 run.log、ledger.sqlite3 中的阶段和实验产物。"):
             result = asyncio.run(execute(ledger, git))
             if not from_evidence:
                 result.update(trials=ledger.max_trials - ledger.remaining(), max_trials=ledger.max_trials)
     return {**result, "optimizer": host.optimizer.registration["ref"], "output": str(root)}
 
 
-def replay_bundle(config: Path, output: Path | None, run_id: str, bundle_path: Path, *, case_id: str | None = None,
-                  git_commit: str | None = None, git_ref: str | None = None,
-                  platform_config: Path | None = None) -> dict:
-    """Reload an accepted candidate from its run directory in a fresh business request."""
+def replay_directory(config: Path, output: Path | None, run_id: str, folder: Path, *, case_id: str | None = None,
+                     platform_config: Path | None = None) -> dict:
+    """Replay a selected candidate or final harness using the original baseline and frozen cases."""
     validate_run_id(run_id)
-    bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
-    accepted_candidate(bundle)
-    run = bundle_path.parent
+    if folder.parent.name == "candidates":
+        run = folder.parent.parent
+        manifest, files = read_directory(folder)
+        if folder.name != manifest["candidate"]["candidate_id"]:
+            raise ValueError("Candidate directory name does not match its content")
+    else:
+        run = folder.parent
+        manifest, files = read_harness(folder)
+        report = json.loads((run / VALIDATION_REPORT).read_bytes())
+        if digest(report) != manifest["origin"]["acceptance"]["report_digest"]:
+            raise ValueError("Validation report does not match the selected Harness")
+    candidate = unpack_candidate(manifest, files)
     lock = load_lock(run / LOCK_FILE)
-    verify_bundle_lock(bundle, lock)
     decision = lock["decision"]
+    origin = manifest["origin"]
+    if origin["lock_digest"] != lock["lock_digest"] or origin["baseline_commit"] != decision["git_harness"]["baseline_commit"]:
+        raise ValueError("Candidate does not belong to this experiment")
     experiment = read_experiment(config, platform_config=platform_config, recorded_platform=_recorded_platform(lock),
                                  archived_inputs=(run / "evidence", lock.get("evidence", [])))
     verify_replay_targets(experiment, lock)
-    # Replaying a completed candidate uses its original Git destination even if the registry moved.
-    experiment = replace(experiment, git={**experiment.git, "repository": required_text(lock["harness"], "repository")})
-    settings = load_settings(experiment, replaying=True, frozen_git=decision["git_harness"],
+    settings = load_settings(experiment, replaying=True, frozen_decision=decision,
+                             frozen_git=decision["git_harness"],
                              frozen_optimizer_commit=decision["author_optimizer"]["commit"],
-                             frozen_selection=lock["targets"], local_root=run / "harness.git")
+                             frozen_selection=lock["targets"], local_root=run / "candidates" / decision["baseline_id"])
     if isinstance(settings, EvidenceSettings):
         raise ValueError("An evidence proposal has no Benchmark case to replay")
-    with _run_ledger(output, experiment, run_id, settings.max_trials) as ledger:
-        ledger.lock_digest = lock["lock_digest"]
-        result = asyncio.run(replay(settings, ledger, bundle, case_id, git_commit, git_ref))
+    provenance = {k: v for k, v in origin.items() if k not in {"acceptance", "source_manifest"}}
+    settings = replace(settings, git=replace(settings.git, provenance=provenance))
+    with _run_ledger(output, experiment, run_id, settings.max_trials, lock=lock) as ledger:
+        ledger.write_report(LOCK_FILE, lock)
+        result = asyncio.run(replay(settings, ledger, candidate, decision, case_id))
         root = ledger.root
     return {**result, "output": str(root)}

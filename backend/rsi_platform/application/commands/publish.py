@@ -1,49 +1,64 @@
-"""Publish an accepted candidate from its run directory."""
-from __future__ import annotations
-
-import json
+"""Manual release from one portable directory and an explicit Git destination."""
+import tempfile
 from pathlib import Path
 
-from rsi_platform.application.experiments.lock import LOCK_FILE, VALIDATION_REPORT, load_lock, verify_bundle_lock
-from rsi_platform.application.releases.bundles import accepted_candidate
-from rsi_platform.application.releases.versions import GitHarness
-from rsi_platform.application.setup.baseline import open_local_baseline
-from rsi_platform.infrastructure.artifacts import verify_archive
+from rsi_platform.application.releases.export import read_harness
+from rsi_platform.integrations.harnesses.git_manifest import GitDelivery, unpack_candidate
 from rsi_platform.integrations.harnesses.repository import HarnessRepository
-from rsi_platform.protocols.diagnostics import step
-from rsi_platform.protocols.model import digest
-from rsi_platform.protocols.validation import required_text
+from rsi_platform.protocols.model import InfrastructureError, digest
 
 
-def _verify_report(run: Path, bundle: dict, candidate_id: str) -> dict:
-    report = json.loads((run / VALIDATION_REPORT).read_bytes())
-    if (digest(report) != bundle["report_digest"] or report.get("state") != "accepted"
-            or report.get("candidate_id") != candidate_id
-            or report.get("lock_digest") != bundle.get("lock_digest")):
-        raise ValueError("Publishing requires the original accepted validation report")
-    return report
+def publish_directory(folder: Path, repo: str, version: str | None = None, *, branch: str = "work",
+                      message: str | None = None) -> dict:
+    manifest, files = read_harness(folder)
+    candidate = unpack_candidate(manifest, files)
+    repository = HarnessRepository(repo, manifest["business_id"], manifest["harness_id"],
+                                   manifest["runtime"]["artifact_digest"], branch=branch)
+    delivery = _publish(repository, manifest, files, version, message)
+    return {"state": "released", "version": delivery.ref.split("/")[-1], **delivery.reference(candidate.id)}
 
 
-@step("校验发布记录", "确认实验已通过验收，原始锁、报告和归档完整。")
-def publish_run(run: Path, version: str, message: str | None = None) -> dict:
-    """Publish from the experiment lock, so a later registry change cannot redirect the release."""
-    run = run.resolve()
-    lock = load_lock(run / LOCK_FILE)
-    if lock.get("workflow") == "evidence":
-        raise ValueError("An evidence proposal requires Benchmark acceptance before formal publication")
-    bundle = json.loads((run / "harness-bundle.json").read_bytes())
-    candidate = accepted_candidate(bundle)
-    verify_bundle_lock(bundle, lock)
-    report = _verify_report(run, bundle, candidate.id)
-    if lock.get("execution", {}).get("archive_required"):
-        verify_archive(run, lock["lock_digest"], bundle["git_candidate"], report["run_id"])
-    git = lock["harness"]["git"]
-    commit = required_text(git, "baseline_commit")
-    artifact = candidate.native["runtime_lock"]["artifact_digest"]
-    remote = HarnessRepository(required_text(lock["harness"], "repository"), git["business_id"], git["harness_id"], artifact,
-                               branch=lock["harness"].get("branch", "work"))
-    local, baseline = open_local_baseline(run / "harness.git", remote, commit)
-    source = GitHarness(remote, baseline, required_text(lock["harness"], "baseline_ref"), local=local)
-    with step("发布 Harness", "检查远端分支是否已前移、tag 序号和仓库写权限。"):
-        delivery = source.publish(bundle, version, message=message)
-    return {"state": "released", "version": version, **source.identity, **delivery.reference(candidate.id)}
+def _publish(repository: HarnessRepository, manifest: dict, files: dict, version: str | None,
+             message: str | None) -> GitDelivery:
+    branch = repository.release_branch
+    source = manifest["origin"]
+    acceptance = source["acceptance"]
+    with tempfile.TemporaryDirectory(prefix="rsi-git-release-") as directory:
+        root = Path(directory)
+        head = repository.fetch(root, branch)
+        next_tag = repository.next_version(root)
+        version = version or next_tag
+        ref = repository.release_ref(version)
+
+        def existing_release():
+            existing = repository.current(root, ref)
+            if existing is None:
+                return None
+            saved = existing.manifest["origin"]
+            if (saved["stage"] != "released" or saved["version"] != version or saved["acceptance"] != acceptance
+                    or saved.get("branch") != repository.branch
+                    or existing.candidate() != unpack_candidate(manifest, files)):
+                raise ValueError(f"Immutable Git harness ref already contains a different version: {ref}")
+            repository.fetch_execution(root, branch, expected=existing.commit)
+            return existing.delivery(ref)
+
+        if existing := existing_release():
+            return existing
+        if head != source["baseline_commit"]:
+            raise ValueError(f"{branch} differs from the experiment baseline. Review the changes and rerun before publishing.")
+        if version != next_tag:
+            raise ValueError(f"Use the next repository-wide release tag {next_tag}")
+        baseline = repository.read(root, head)
+        origin = {**source, "stage": "released", "version": version,
+                  "baseline_ref": branch, "branch": repository.branch, "acceptance": acceptance}
+        manifest = {**manifest, "origin": origin}
+        released = repository.create_commit(root, baseline, manifest, files, title=message)
+        try:
+            repository.push_release(root, released, manifest)
+        except InfrastructureError as error:
+            if existing := existing_release():
+                return existing
+            if repository.tip(root, branch) != head:
+                raise ValueError(f"{branch} advanced during publication. Review changes and rerun.") from error
+            raise
+        return GitDelivery(released, digest(manifest), ref)
